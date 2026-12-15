@@ -3075,7 +3075,7 @@ html[data-theme="ruby-red-dark"] {
   .dash-resize-w { display: none; }
 }
 
-@media (min-width: 1041px) {
+@media (min-width: 761px) {
   .dash-pane { overflow-y: auto; }
   .dash-pane .dash-grid {
     height: auto; min-height: 0; align-content: start; align-items: start;
@@ -3089,6 +3089,12 @@ html[data-theme="ruby-red-dark"] {
   .dash-pane .dash-widget > .card {
     flex: 0 0 auto; height: auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
   }
+
+  /* While editing, tiles flow in list order so Earlier and Later are clear. */
+  .dash-page.dash-editing .dash-pane .dash-grid {
+    grid-auto-flow: row; grid-auto-rows: auto; row-gap: 8px;
+  }
+  .dash-page.dash-editing .dash-pane .dash-widget { padding-bottom: 0; }
 
   /* Natural tile sizes: keep each scroll section short so cards stay snug. */
   .dash-page .dash-widget[data-widget="capture"] .dash-scroll > p.hint { display: none; }
@@ -3106,6 +3112,12 @@ html[data-theme="ruby-red-dark"] {
   .dash-widget:not(.has-custom-h) .lib-body { height: auto; align-items: start; }
   .dash-widget:not(.has-custom-h) .lib-pane { height: auto; }
   .dash-widget:not(.has-custom-h) .timer-compact { flex: 0 0 auto; }
+  .dash-pane .dash-widget .timer-compact {
+    flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; gap: 1px;
+  }
+  .dash-pane .dash-widget .timer-note { text-align: center; max-width: 100%; }
+  .dash-pane .dash-widget .timer-actions { justify-content: center; flex-wrap: wrap; }
 
   @container tile (max-width: 312px) {
     .today-page .dash-widget .card { padding: 8px 9px; }
@@ -3126,5 +3138,30 @@ html[data-theme="ruby-red-dark"] {
     .today-page .dash-widget .capture-tile { padding: 4px 5px; gap: 4px; }
     .today-page .dash-widget .capture-tile b { font-size: 10px; }
     .today-page .dash-widget .capture-tile .ico-wrap { width: 20px; height: 20px; }
+  }
+
+  @container tile (max-width: 220px) {
+    .today-page .dash-widget .card { padding: 7px 8px; }
+    .today-page .dash-widget .card-head { gap: 3px; }
+    .today-page .dash-widget .card-title { font-size: 9px; letter-spacing: 0.05em; gap: 3px; }
+    .today-page .dash-widget .card-title .ico { width: 12px; height: 12px; flex: 0 0 auto; }
+    .today-page .dash-widget .card-link { font-size: 9.5px; white-space: nowrap; }
+    .today-page .dash-widget .idea-capture-main select.input.small { flex: 1 1 0; min-width: 0; }
+    .today-page .dash-widget .idea-capture-main .btn { padding: 4px 6px; font-size: 9.5px; gap: 2px; }
+    .today-page .dash-widget .idea-capture-main .btn .ico { display: none; }
+    .today-page .dash-widget .idea-inbox-tabs { gap: 2px; }
+    .today-page .dash-widget .seg button { padding: 3px 5px; font-size: 9.5px; }
+    .today-page .dash-widget .timer-compact { gap: 1px; }
+    .today-page .dash-widget .timer-big { font-size: 29px; }
+    .today-page .dash-widget .timer-note { font-size: 9px; line-height: 1.25; max-width: 100%; }
+    .today-page .dash-widget .timer-actions { gap: 4px; flex-wrap: wrap; }
+    .today-page .dash-widget .timer-actions .btn { padding: 4px 6px; font-size: 9.5px; }
+    .today-page .dash-widget .capture-grid { gap: 3px; }
+    .today-page .dash-widget .capture-tile { padding: 4px 4px; gap: 3px; }
+    .today-page .dash-widget .capture-tile .ico-wrap { width: 18px; height: 18px; border-radius: 5px; }
+    .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 12px; height: 12px; }
+    .today-page .dash-widget .capture-tile b { font-size: 9px; }
+    .today-page .dash-widget .dash-cal-nav .card-link { font-size: 9px; }
+    .today-page .dash-widget .dash-cal-nav .icon-btn.tiny { width: 19px; height: 19px; }
   }
 }

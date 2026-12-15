@@ -661,10 +661,10 @@ export function viewToday(ctx) {
       <span class="dash-edit-label">Add widgets</span>
       <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
     </div>
-    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen or remove it. Use Narrower and Wider to change its width, and Shorter or Longer to change its height. Snug tiles fit their content and scroll inside when full. Layout is saved only for this browser session.</p>
+    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen or remove it. Use Narrower and Wider to change its width, and Shorter or Longer to change its height. Snug tiles fit their content and scroll inside when full. Tiles show in layout order while you edit. Layout is saved only for this browser session.</p>
   </div>` : '';
 
-  return `<div class="today-page dash-page">
+  return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">
     <div class="page-head ag-head">
       <div class="page-head-main">
         <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>

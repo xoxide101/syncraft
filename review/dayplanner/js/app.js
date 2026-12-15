@@ -475,17 +475,19 @@ function observeDashPanes() {
   vp.querySelectorAll('.dash-pane').forEach((pane) => dashResizeObserver.observe(pane));
 }
 
-// Size each dashboard tile to its content on desktop. Tiles pack into a dense
-// 12-column masonry grid. A height step adds or removes 40px of fixed height.
+// Size each dashboard tile to its content on tablet and desktop. Tiles pack
+// into a dense 12-column masonry grid, or stay in list order while editing.
+// A height step adds or removes 40px of fixed height.
 function applyDashSizes() {
   const page = document.querySelector('.dash-page');
   if (!page) return;
-  const desktop = window.innerWidth >= 1041;
+  const tileMode = window.innerWidth >= 761;
+  const editing = page.classList.contains('dash-editing');
   page.querySelectorAll('.dash-pane').forEach((pane) => {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
     widgets.forEach((w) => {
       const span = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
-      w.style.gridColumn = desktop ? `span ${span}` : '';
+      w.style.gridColumn = tileMode ? `span ${span}` : '';
       w.style.gridRow = '';
       w.style.gridRowEnd = '';
       w.classList.remove('has-custom-h');
@@ -502,7 +504,7 @@ function applyDashSizes() {
       w.classList.add('has-custom-h');
       card.style.height = `${target}px`;
     });
-    if (!desktop) return;
+    if (!tileMode || editing) return;
     widgets.forEach((w) => {
       const h = w.getBoundingClientRect().height;
       if (h > 0) w.style.gridRowEnd = `span ${Math.max(1, Math.ceil(h / 4))}`;

@@ -56,7 +56,8 @@ there again when this mockup changes.
 Web, tablet and phone layout:
 
 - The web dashboard uses all available height and width in a 12-column masonry grid at 1041 pixels and wider, with the sidebar on wide screens. Each tile snaps to its actual content height, packs into open space without large blank areas and keeps scrollable sections inside itself with thin smooth scrollbars. Quarter-width tiles use a compact layout. The top header and stat row stay tight. Users can resize any tile from **Edit layout**. Page dots centered under the stats show the current screen. Phones and tablets hide the arrow buttons and use swipe plus dot taps; vertical scrolling still works and the pager height follows the active screen, including when a thought detail opens.
-- Tablets and unfolded foldables use a two-column dashboard with a slide-out menu. The sidebar hides below 1040 pixels wide.
+- Tablets and unfolded foldables (761 to 1040 pixels wide) use the same 12-column tile grid with a slide-out menu, so Narrower and Wider change each tile from quarter to full width. Phones (760 pixels and narrower) show tiles in one column and show only the height controls.
+- While **Edit layout** is open, tiles show in layout order so **↑ Earlier** and **↓ Later** move a tile to a clear position. Closing the editor returns to the packed masonry layout.
 - Phones use one column with larger touch targets and readable text. Every phone view has a fixed **Add a thought** button at the bottom. On narrow phones the month calendar shows one dot per thought and the selected-day list below it opens the thought details.
 - The dashboard layout follows the screen size, so folding or unfolding a phone reflows the same widgets.
 
