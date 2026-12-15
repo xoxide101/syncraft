@@ -35,6 +35,7 @@ const ui = {
   ideaView: 'waiting',
   ideaJoinId: null,
   ideaEditId: null,
+  libFilter: 'all',
   reminders: true,
   taskFilter: 'open',
   taskSubject: 'all',
@@ -298,7 +299,10 @@ function render() {
   const viewEl = document.getElementById('view');
   if (sidebar) sidebar.innerHTML = sidebarHtml(ctx);
   if (topbar) topbar.innerHTML = topbarHtml(ctx);
-  if (viewEl) viewEl.innerHTML = renderView(ctx);
+  if (viewEl) {
+    viewEl.classList.toggle('view-wide', ui.view === 'today');
+    viewEl.innerHTML = renderView(ctx);
+  }
   document.body.classList.toggle('nav-open', Boolean(ui.navOpen));
   const scrim = document.getElementById('sidebar-scrim');
   if (scrim) scrim.hidden = !ui.navOpen;
@@ -376,6 +380,7 @@ function resetDemo() {
     ideaView: 'waiting',
     ideaJoinId: null,
     ideaEditId: null,
+    libFilter: 'all',
     reminders: true,
     taskFilter: 'open',
     taskSubject: 'all',

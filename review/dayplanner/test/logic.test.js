@@ -18,6 +18,7 @@ import {
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
 import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock } from '../js/ideas.js';
+import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards } from '../js/library.js';
 import { normalizeState } from '../js/store.js';
 
 const T = '2026-12-15';
@@ -471,4 +472,140 @@ test('thought inbox: facts and note block stay in sync', () => {
   assert.ok(removed.body.includes('Stay'));
   assert.ok(!removed.body.startsWith('<hr>'));
   assert.equal(removeIdeaBlock(removed.body, 'idea-2').body, '<p>Old notes</p><hr><p>Other</p>');
+});
+
+test('syncraft library: normalization handles malformed data and safe ids', () => {
+  const empty = normalizeLibrary(null);
+  assert.deepEqual(empty.binders, []);
+  assert.deepEqual(empty.notebooks, []);
+  assert.deepEqual(empty.inbox.notes, []);
+  const summary = librarySummary(null);
+  assert.equal(summary.cards, 0);
+  assert.equal(summary.checksTotal, 0);
+  assert.equal(summary.tagCount, 0);
+
+  const raw = {
+    binders: [{ id: 's1', name: 'Studio', color: '#112233' }, null, { name: '' }],
+    notebooks: [
+      {
+        id: 'nb1', name: 'Book', binderId: 's1',
+        sections: [{
+          name: 'Sec',
+          pages: [{
+            name: 'Page', updatedAt: 'not-a-date',
+            notes: [
+              {
+                id: 'c1', title: ' Card ', tags: 'a, A, b, c, d, e, f, g, h, i',
+                todos: [{ text: 'One', done: true }, { text: '' }, 'Two'],
+                list: { items: [{ id: 'l1', text: 'List one', done: false }] },
+                restedAt: 'not-a-time', capture: { type: 'Link', form: 'Library' },
+                updatedAt: '2026-12-15T10:00:00.000Z',
+              },
+              { id: 'g1', class: 'index' },
+              { id: 'c1', title: 'Duplicate id' },
+              null,
+            ],
+          }],
+        }],
+      },
+      { id: 'nb2', name: 'Loose', binderId: 'missing', sections: [] },
+    ],
+    inbox: { notes: [{ id: 'i1', text: 'Inbox thought\nsecond line' }, 'bad'] },
+    deleted: [{ id: 'd1', label: 'Old', kind: 'card', at: '2026-12-14T09:00:00.000Z' }, null],
+  };
+  const lib = normalizeLibrary(raw);
+  assert.equal(lib.binders.length, 2);
+  assert.equal(lib.binders[1].id, 'shelf-2');
+  assert.equal(lib.notebooks.length, 2);
+  const page = lib.notebooks[0].sections[0].pages[0];
+  assert.equal(page.updatedAt, '2026-12-15T10:00:00.000Z');
+  assert.equal(page.notes.length, 3);
+  assert.equal(page.notes[0].title, 'Card');
+  assert.deepEqual(page.notes[0].tags, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  assert.equal(page.notes[0].restedAt, null);
+  assert.equal(page.notes[1].title, 'Untitled group');
+  assert.notEqual(page.notes[2].id, 'c1');
+  assert.equal(cardTypeLabel(page.notes[0]), 'Link');
+  assert.equal(cardFormLabel(page.notes[0]), 'Library');
+  const checks = cardChecklist(page.notes[0]);
+  assert.equal(checks.total, 3);
+  assert.equal(checks.done, 1);
+  assert.equal(checks.open, 2);
+  assert.equal(checks.next, 'Two');
+  assert.equal(cardTypeLabel({ kind: 'doc' }), 'Document');
+  assert.equal(cardTypeLabel({ class: 'index' }), 'Group');
+  assert.equal(cardFormLabel({ kind: 'list' }), 'Outline');
+  assert.equal(lib.inbox.notes.length, 1);
+  assert.equal(lib.inbox.notes[0].title, 'Inbox thought');
+  assert.equal(lib.deleted.length, 1);
+});
+
+test('syncraft library: seed summary, tree and card filters', () => {
+  const seed = makeSeed(T);
+  const lib = seed.syncraft;
+  assert.ok(lib, 'seed has Syncraft data');
+  const summary = librarySummary(lib);
+  assert.equal(summary.shelves, 3);
+  assert.equal(summary.binders, 5);
+  assert.equal(summary.folders, 7);
+  assert.equal(summary.boards, 9);
+  assert.equal(summary.cards, 24);
+  assert.equal(summary.groups, 4);
+  assert.equal(summary.inbox, 2);
+  assert.equal(summary.resting, 4);
+  assert.equal(summary.links, 7);
+  assert.equal(summary.checksOpen, 20);
+  assert.equal(summary.checksTotal, 32);
+  assert.equal(summary.lists, 3);
+  assert.equal(summary.docs, 2);
+  assert.equal(summary.tagCount, 29);
+  assert.equal(summary.deleted, 2);
+  assert.ok(summary.types.some((row) => row.name === 'Sketch'));
+  assert.ok(summary.forms.some((row) => row.name === 'Product'));
+
+  const tree = libraryStructure(lib);
+  assert.equal(tree.shelves.length, 3);
+  assert.equal(tree.shelves[0].counts.binders, 2);
+  assert.equal(tree.shelves.reduce((n, shelf) => n + shelf.counts.boards, 0), 8);
+  assert.equal(tree.looseBinders.length, 1);
+  assert.equal(tree.looseBinders[0].name, 'Unsorted');
+  assert.equal(tree.looseBinders[0].counts.boards, 1);
+
+  const all = libraryCards(lib, 'all', 0);
+  assert.equal(all.length, 24);
+  assert.equal(all.filter((row) => row.isInbox).length, 2);
+  assert.equal(all[0].title, 'Launch brief');
+  assert.equal(all[0].path, 'Studio / Field Notes / Research / Launch board');
+  assert.equal(all[0].checkOpen, 1);
+  assert.equal(all[0].checkTotal, 2);
+  assert.equal(all[0].nextTask, 'Post first photos');
+  assert.equal(libraryCards(lib, 'all', 5).length, 5);
+
+  const todo = libraryCards(lib, 'todo', 0);
+  assert.equal(todo.length, 13);
+  assert.ok(todo.every((row) => row.checkOpen > 0));
+  const resting = libraryCards(lib, 'resting', 0);
+  assert.equal(resting.length, 4);
+  assert.ok(resting.every((row) => row.restedAt));
+  const inbox = libraryCards(lib, 'inbox', 0);
+  assert.equal(inbox.length, 2);
+  assert.ok(inbox.every((row) => row.isInbox && row.path === 'Inbox'));
+  const docRow = all.find((row) => row.title === 'Launch minutes');
+  assert.equal(docRow.typeLabel, 'Document');
+  assert.equal(docRow.formLabel, 'Collection');
+});
+
+test('syncraft library: state normalization fills old saves and keeps custom data', () => {
+  const legacy = makeSeed(T);
+  delete legacy.syncraft;
+  const filled = normalizeState(legacy);
+  assert.equal(filled.syncraft.notebooks.length, 5);
+  assert.equal(librarySummary(filled.syncraft).boards, 9);
+
+  const custom = makeSeed(T);
+  custom.syncraft = { binders: [{ id: 's', name: 'Only shelf' }], notebooks: [], inbox: { notes: [] } };
+  const kept = normalizeState(custom);
+  assert.equal(kept.syncraft.binders.length, 1);
+  assert.equal(kept.syncraft.binders[0].name, 'Only shelf');
+  assert.equal(kept.syncraft.notebooks.length, 0);
 });

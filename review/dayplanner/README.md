@@ -31,7 +31,7 @@ there again when this mockup changes.
 
 | Section | What you can do |
 | --- | --- |
-| At a glance day planner | The day planner minimum and home screen. Thought inbox for staging ideas during the day (text, subject, when, where, how, why and next step), plus today's plan, cover banner, quick capture tiles, history, focus timer, next deadlines, due flashcards and subject pulse. Staged thoughts can be edited, turned into tasks, or joined to a new or existing note. |
+| At a glance day planner | A compressed, detailed home screen. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. A unified Syncraft library block shows the same store shape as Syncraft: shelves, binders, folders and boards with counts; recent cards with type, form, subcategory, tags, to-dos, strings, resting state and next task; and filters for All, To-do, Resting and Inbox. Thought inbox stages ideas during the day (text, subject, when, where, how, why and next step) and can be edited, turned into tasks, or joined to a note. Also includes today's plan, quick capture tiles, history, focus timer, due next, due flashcards, subject pulse and a compact cover button. |
 | Daily page | A mini month calendar with Wk quick links and month tabs, hourly lines from 06:00 to 23:00, top 3 priorities, reminder, affirmation, for tomorrow, notes and a form to add a task to the day. |
 | Weekly page | Monday–Sunday task lists with inline add forms, five priorities, reminder, next week and a notes grid. |
 | Calendar | Month, week and day views. Colour-coded priority tasks on each day. Pick a day to add a task. Deadlines list and a reminders toggle. |
@@ -72,6 +72,7 @@ Global pieces:
 | Videos | Saved cards, bookmarks and YouTube search links | Embedded YouTube player and real progress |
 | Collaboration | Rooms, chat, whiteboard, docs and events on one device | Live shared rooms with real-time sync, permissions and public/private joins |
 | Deadlines | A reminders toggle that marks due tasks in the calendar | Browser or push notifications |
+| Syncraft library | Sample data in the Syncraft store shape (`binders`, `notebooks`, sections, pages, notes, inbox, links, deleted, activity) stored beside the planner data | Live read and write against the Syncraft store |
 | Notes → Syncraft | Copy the note text to the clipboard | A direct hand-off to a Syncraft board |
 | Charts | Inline SVG and CSS bars | Chart.js or another chart library if needed |
 
@@ -85,8 +86,9 @@ index.html            page shell and dialogs
 app.css               one stylesheet (dark chrome, warm paper, yellow accent)
 js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
 js/ideas.js           thought inbox helpers: normalize, link cleanup, note blocks
+js/library.js         unified Syncraft library helpers: normalize, summary, tree and card rows
 js/icons.js           inline SVG icon set
-js/seed.js            sample data with dates relative to today
+js/seed.js            sample data with dates relative to today, including Syncraft library data
 js/store.js           localStorage load, save and reset
 js/views-core.js      sidebar, topbar, rows, capture/history/search dialogs
 js/covers.js          patterned cover list and small cover art helper

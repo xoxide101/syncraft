@@ -898,6 +898,192 @@ export function makeSeed(today = dateKey()) {
     },
   };
 
+  const scAt = (dayOffset, hour = 9, minute = 0) => at(addDays(t, dayOffset), hour, minute);
+  const scRest = (dayOffset, hour = 9, minute = 0) => Date.parse(scAt(dayOffset, hour, minute));
+  const todo = (label, done = false) => ({ text: label, done });
+  const li = (id, label, done = false) => ({ id, text: label, done });
+  const scCard = (id, title, extra = {}) => ({
+    id,
+    class: extra.class || 'note',
+    title,
+    text: extra.text || '',
+    info: extra.info || '',
+    subcategory: extra.sub || 'General',
+    kind: extra.kind || 'note',
+    tags: extra.tags || [],
+    todos: extra.todos || [],
+    list: extra.list || null,
+    doc: extra.doc || null,
+    parentId: extra.parentId || null,
+    restedAt: extra.restedAt || null,
+    color: extra.color || 'yellow',
+    capture: extra.capture ? {
+      type: extra.capture[0],
+      form: extra.capture[1],
+      linkId: null,
+      linkLabel: '',
+      linkKind: '',
+      fileName: extra.file || '',
+      mime: extra.file ? 'text/plain' : '',
+      image: '',
+    } : null,
+    stage: extra.stage || (extra.class === 'index' ? 'group' : 'idea'),
+    createdAt: extra.at || scAt(-1, 10, 0),
+    updatedAt: extra.at || scAt(-1, 10, 0),
+  });
+
+  // The unified Syncraft library, in the same shape the Syncraft store uses:
+  // binders = shelves, notebooks = binders, sections = folders, pages = boards.
+  const syncraft = {
+    binders: [
+      { id: 'sh-studio', name: 'Studio', color: '#c9853a', note: 'Projects, launches and making' },
+      { id: 'sh-study', name: 'Study', color: '#4a8fd8', note: 'Courses and revision' },
+      { id: 'sh-life', name: 'Life', color: '#4f9a63', note: 'Home, money and plans' },
+    ],
+    notebooks: [
+      {
+        id: 'nb-field', name: 'Field Notes', color: '#6fb3ff', binderId: 'sh-studio',
+        sections: [
+          {
+            id: 'sec-boards', name: 'Boards',
+            pages: [
+              {
+                id: 'pg-welcome', name: 'Welcome', updatedAt: scAt(0, 8, 20),
+                links: [
+                  { id: 'sl-1', from: 'c-welcome', to: 'c-capture' },
+                  { id: 'sl-2', from: 'c-capture', to: 'c-checklist' },
+                ],
+                notes: [
+                  scCard('g-guide', 'How Syncraft works', { class: 'index', tags: ['guide', 'syncraft'], at: scAt(0, 8, 20) }),
+                  scCard('c-welcome', 'Welcome to Syncraft', { parentId: 'g-guide', capture: ['Note', 'Idea'], text: 'OneNote structure, WBCraft surface. Shelves, binders and pages live on the left. Every page is a board.', info: 'Start here: one home for shelves, binders, boards and cards.', tags: ['guide', 'syncraft'], todos: [todo('Open the example board', true), todo('Stage one thought in Dayplanner')], at: scAt(0, 8, 20) }),
+                  scCard('c-capture', 'Capture first', { parentId: 'g-guide', capture: ['Idea', 'Idea'], text: 'Write a quick idea in the Inbox. Drag it onto a page to file it.', info: 'Inbox items wait until they find a board.', tags: ['guide'], restedAt: scRest(-1, 17, 0), at: scAt(-1, 17, 0) }),
+                  scCard('c-checklist', 'Board setup checklist', { kind: 'list', capture: ['Note', 'Outline'], info: 'Four steps to set up a clean board.', tags: ['guide', 'checklist'], list: { items: [li('cl-1', 'Pick a binder and a folder', true), li('cl-2', 'Name the board', true), li('cl-3', 'Add three cards'), li('cl-4', 'Draw one string')] }, at: scAt(0, 7, 50) }),
+                  scCard('c-minutes', 'Launch minutes', { kind: 'doc', capture: ['Document', 'Collection'], info: 'Decisions from the launch meeting on Monday.', tags: ['notes', 'launch'], doc: { sections: [{ id: 'dm-1', kind: 'h1', text: 'Minutes, Monday' }, { id: 'dm-2', kind: 'p', text: 'Present: Maya, Sam, Dana. One small run first.' }, { id: 'dm-3', kind: 'check', text: 'Send notes to Dana', checked: true }, { id: 'dm-4', kind: 'mark', text: 'Pick one date before Friday.' }] }, at: scAt(-1, 15, 0) }),
+                ],
+              },
+              {
+                id: 'pg-strings', name: 'Strings & cards', updatedAt: scAt(-1, 11, 0),
+                links: [{ id: 'sl-3', from: 'c-string-rule', to: 'c-doc-card' }],
+                notes: [
+                  scCard('c-string-rule', 'Strings show why', { capture: ['Note', 'Idea'], text: 'A link says two ideas are near. A string says why one led to the other, and how strong the tie is.', info: 'Use one string for each pair of cards.', tags: ['spec', 'strings'], todos: [todo('Add one string between two cards', true), todo('Name the string in the info field')], at: scAt(-1, 11, 0) }),
+                  scCard('c-doc-card', 'Random ideas doc', { kind: 'doc', capture: ['Document', 'Collection'], info: 'Loose notes from the sticky wall.', tags: ['random', 'ideas'], restedAt: scRest(-1, 9, 30), doc: { sections: [{ id: 'rd-1', kind: 'h1', text: 'Random ideas' }, { id: 'rd-2', kind: 'bullet', text: 'A pin for every item' }, { id: 'rd-3', kind: 'bullet', text: 'A colour for each person' }] }, at: scAt(-2, 14, 0) }),
+                  scCard('c-link-card', 'Cork supplier list', { capture: ['Link', 'Library'], text: 'https://example.com/cork-suppliers', info: 'Three suppliers to call.', tags: ['sources', 'cork'], at: scAt(-1, 9, 30) }),
+                ],
+              },
+            ],
+          },
+          {
+            id: 'sec-research', name: 'Research',
+            pages: [
+              {
+                id: 'pg-cork', name: 'Cork tests', updatedAt: scAt(0, 10, 15),
+                links: [
+                  { id: 'sl-4', from: 'c-soft', to: 'c-plan' },
+                  { id: 'sl-5', from: 'c-grain', to: 'c-soft' },
+                  { id: 'sl-6', from: 'c-soft', to: 'c-brief' },
+                ],
+                notes: [
+                  scCard('g-cork', 'Cork press', { class: 'index', tags: ['cork'], at: scAt(0, 10, 15) }),
+                  scCard('c-soft', 'Soft cork failed press', { parentId: 'g-cork', capture: ['Reference', 'Library'], text: 'A soft cork sample failed the press. Keep the sample dry and try a slower press.', info: 'Soft sample. Keep it dry and press slower.', sub: 'Test notes', tags: ['cork', 'sample'], todos: [todo('Ask supplier for firmer grade'), todo('Press second sample dry'), todo('Photograph cork grain', true)], at: scAt(0, 10, 15) }),
+                  scCard('c-grain', 'Cork grain sketch', { parentId: 'g-cork', capture: ['Sketch', 'Sketch'], sub: 'Material', info: 'Cork grain sample for the first test.', tags: ['cork', 'sketch'], at: scAt(-1, 16, 40) }),
+                  scCard('c-plan', 'Small cork run', { parentId: 'g-cork', capture: ['Note', 'Product'], sub: 'Plan', info: 'First small run: one size, one finish, one box.', tags: ['cork', 'plan'], todos: [todo('Pick cork grade', true), todo('Press first sample', true), todo('Test box')], restedAt: scRest(-1, 8, 0), at: scAt(-1, 16, 10) }),
+                ],
+              },
+              {
+                id: 'pg-launch', name: 'Launch board', updatedAt: scAt(0, 11, 20),
+                links: [{ id: 'sl-7', from: 'c-brief', to: 'c-risks' }],
+                notes: [
+                  scCard('c-brief', 'Launch brief', { capture: ['Note', 'Idea'], sub: 'Plan', info: 'Pick one date, one small run, one box.', tags: ['launch', 'plan'], todos: [todo('Pick launch date', true), todo('Post first photos')], at: scAt(0, 11, 20) }),
+                  scCard('c-risks', 'Risks and fixes', { capture: ['Note', 'Idea'], sub: 'Risk', info: 'Load support and dry cork are the top risks.', tags: ['launch', 'risk'], todos: [todo('Test box with two kg')], at: scAt(-1, 13, 0) }),
+                  scCard('g-shops', 'Shops to visit', { class: 'index', tags: ['shops'], at: scAt(-2, 10, 0) }),
+                  scCard('c-dana', 'Dana at the corner shop', { parentId: 'g-shops', capture: ['Note', 'Product'], sub: 'Shop', info: 'Dana wants two samples for the window.', tags: ['shops'], at: scAt(-2, 10, 0) }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'nb-project', name: 'Cork Studio', color: '#ef6f6c', binderId: 'sh-studio',
+        sections: [{
+          id: 'sec-launch', name: 'Launch',
+          pages: [{
+            id: 'pg-week', name: 'Week plan', updatedAt: scAt(0, 9, 0), links: [],
+            notes: [
+              scCard('c-week-goals', 'Three small wins this week', { capture: ['Note', 'Idea'], sub: 'Plan', info: 'One sample, one box test, one shop visit.', tags: ['week', 'plan'], todos: [todo('One sample', true), todo('One box test'), todo('One shop visit')], at: scAt(0, 9, 0) }),
+              scCard('c-costs', 'Cost per box', { capture: ['Note', 'Idea'], sub: 'Money', info: 'Cardboard, cork, glue. Target cost is $2.80 per box.', tags: ['cost', 'cork'], at: scAt(-1, 12, 0) }),
+              scCard('c-price-note', 'Pricing thought', { capture: ['Idea', 'Idea'], sub: 'Price', text: 'Charge $9 per box for a set of three?', info: 'Test the price with three shops first.', tags: ['price', 'idea'], at: scAt(-2, 18, 0) }),
+            ],
+          }],
+        }],
+      },
+      {
+        id: 'nb-study', name: 'Biology 201', color: '#4f9a63', binderId: 'sh-study',
+        sections: [
+          {
+            id: 'sec-lectures', name: 'Lectures',
+            pages: [{
+              id: 'pg-cells', name: 'Cell division', updatedAt: scAt(0, 7, 30), links: [],
+              notes: [
+                scCard('g-cell', 'Mitosis', { class: 'index', tags: ['biology'], at: scAt(0, 7, 30) }),
+                scCard('c-checkpoints', 'Checkpoints', { parentId: 'g-cell', capture: ['Note', 'Idea'], sub: 'Lecture 8', info: 'G1, G2 and spindle checkpoints stop the cell cycle.', tags: ['biology', 'exam'], todos: [todo('Draw the G1 checkpoint', true), todo('Explain the spindle checkpoint')], at: scAt(0, 7, 30) }),
+                scCard('c-quiz-qs', 'Quiz questions', { kind: 'list', capture: ['Note', 'Outline'], sub: 'Lecture 8', info: 'Self-test before the midterm.', tags: ['biology', 'quiz'], list: { items: [li('qq-1', 'What starts mitosis?', true), li('qq-2', 'Role of spindle fibres'), li('qq-3', 'When does the G2 check run?'), li('qq-4', 'What stops a damaged cell?')] }, at: scAt(-1, 15, 0) }),
+              ],
+            }],
+          },
+          {
+            id: 'sec-revision', name: 'Revision',
+            pages: [{
+              id: 'pg-exam', name: 'Exam map', updatedAt: scAt(-1, 19, 0), links: [],
+              notes: [
+                scCard('c-exam-map', 'Exam map: 3 topics', { capture: ['Note', 'Idea'], sub: 'Revision', info: 'Cell cycle, mitosis stages, checkpoint control.', tags: ['biology', 'exam'], restedAt: scRest(-2, 9, 0), at: scAt(-1, 19, 0) }),
+              ],
+            }],
+          },
+        ],
+      },
+      {
+        id: 'nb-home', name: 'Home & Plans', color: '#c9853a', binderId: 'sh-life',
+        sections: [{
+          id: 'sec-life', name: 'Plans',
+          pages: [{
+            id: 'pg-summer', name: 'Summer plan', updatedAt: scAt(-2, 10, 0), links: [],
+            notes: [
+              scCard('c-trip', 'Trip ideas', { capture: ['Idea', 'Idea'], sub: 'Travel', info: 'Coast route, three nights, one backpack.', tags: ['travel', 'summer'], todos: [todo('Check train times'), todo('Book a hostel')], at: scAt(-2, 10, 0) }),
+              scCard('c-budget', 'Monthly money check', { kind: 'list', capture: ['Note', 'Outline'], sub: 'Money', tags: ['money'], list: { items: [li('mb-1', 'Rent', true), li('mb-2', 'Food and groceries'), li('mb-3', 'Books and printing')] }, at: scAt(-3, 9, 0) }),
+            ],
+          }],
+        }],
+      },
+      {
+        id: 'nb-unsorted', name: 'Unsorted', color: '#8a72df', binderId: null,
+        sections: [{
+          id: 'sec-scratch', name: 'Scratch',
+          pages: [{
+            id: 'pg-scratch', name: 'Scratch board', updatedAt: scAt(-4, 16, 0), links: [],
+            notes: [
+              scCard('c-scratch', 'Call the library', { capture: ['Idea', 'Idea'], info: 'Ask for the chapter five reading list.', tags: ['todo'], todos: [todo('Call before noon')], at: scAt(-4, 16, 0) }),
+            ],
+          }],
+        }],
+      },
+    ],
+    inbox: {
+      notes: [
+        scCard('in-idea', 'Try staging a thought here first', { capture: ['Idea', 'Idea'], text: 'Catch a thought, then drag it onto a board.', tags: ['inbox', 'idea'], at: scAt(0, 8, 55) }),
+        scCard('in-link', 'Read later: cork suppliers', { capture: ['Link', 'Library'], info: 'Three suppliers to call.', tags: ['read', 'cork'], at: scAt(0, 7, 40) }),
+      ],
+    },
+    deleted: [
+      { id: 'del-1', at: scAt(-1, 12, 0), kind: 'card', label: 'Old cork sketch' },
+      { id: 'del-2', at: scAt(-2, 10, 0), kind: 'string', label: 'Old risk string' },
+    ],
+    activity: [
+      { id: 'act-1', at: scAt(0, 10, 15), kind: 'card', label: 'Updated “Soft cork failed press”' },
+      { id: 'act-2', at: scAt(0, 9, 0), kind: 'board', label: 'Added a card to “Week plan”' },
+    ],
+  };
+
   return {
     seededAt: new Date().toISOString(),
     knownToday: t,
@@ -920,6 +1106,7 @@ export function makeSeed(today = dateKey()) {
     health,
     projects,
     life,
+    syncraft,
     timer: { focusMin: 25, shortMin: 5, longMin: 15, cycle: 0 },
   };
 }

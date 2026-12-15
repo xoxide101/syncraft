@@ -5,9 +5,10 @@ import {
   esc, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
-  monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea,
+  monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
 } from './logic.js';
 import { ideaFactsHtml } from './ideas.js';
+import { librarySummary, libraryStructure, libraryCards } from './library.js';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
@@ -92,39 +93,73 @@ export function viewToday(ctx) {
   if (tomorrow) subBits.push(`${tomorrow} tomorrow`);
   if (overdue) subBits.push(`${overdue} overdue`);
   const cover = coverById(state.profile && state.profile.cover);
-  const coverBanner = `<section class="today-cover card">
-    <div class="today-cover-art">${coverArtHtml(cover.id)}</div>
-    <div class="today-cover-text">
-      <span class="eyebrow">Planner cover</span>
-      <b>${esc(cover.name)}</b>
-      <span class="hint">Your planner, your style. Pick another cover any time.</span>
-    </div>
-    <button type="button" class="btn small" data-nav="covers">${icon('book', 14)} Change cover</button>
-  </section>`;
+  const coverButton = `<button type="button" class="ag-cover-btn" data-nav="covers" title="Change planner cover: ${esc(cover.name)}"><span class="ag-cover-swatch" aria-hidden="true">${coverArtHtml(cover.id)}</span><span class="ag-cover-label">${esc(cover.name)}</span></button>`;
 
-  const stats = `<div class="grid stats-4">
-    <div class="card stat">
-      <div class="stat-top"><span>Focus today</span>${icon('timer', 16)}</div>
-      <div class="stat-val">${focusToday}<small>min</small></div>
-      <div class="bar accent"><i style="width:${focusPct}%"></i></div>
-      <div class="stat-sub">${focusPct}% of your ${goalTarget} min goal</div>
+  const libSummary = librarySummary(state.syncraft);
+  const libStructure = libraryStructure(state.syncraft);
+  const libFilter = ['all', 'todo', 'resting', 'inbox'].includes(ui.libFilter) ? ui.libFilter : 'all';
+  const libAll = libraryCards(state.syncraft, 'all', 0);
+  const libCounts = {
+    all: libAll.length,
+    todo: libAll.filter((c) => c.checkOpen > 0).length,
+    resting: libAll.filter((c) => Boolean(c.restedAt)).length,
+    inbox: libAll.filter((c) => c.isInbox).length,
+  };
+  const libCards = libraryCards(state.syncraft, libFilter, 24);
+
+  const allIdeas = (Array.isArray(state.ideas) ? state.ideas : [])
+    .filter((i) => i && typeof i === 'object')
+    .slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const waitingIdeas = allIdeas.filter((i) => i && !i.noteId);
+  const joinedIdeas = allIdeas.filter((i) => i && i.noteId);
+  const ideaTaskCount = allIdeas.filter((i) => i && i.taskId).length;
+  const ideaView = ui.ideaView === 'joined' ? 'joined' : 'waiting';
+  const shownIdeas = ideaView === 'joined' ? joinedIdeas : waitingIdeas;
+
+  const stats = `<div class="ag-stats">
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('timer', 11)} Focus today</div>
+      <div class="ag-stat-val">${focusToday}<small>min</small></div>
+      <div class="bar accent ag-bar"><i style="width:${focusPct}%"></i></div>
+      <div class="ag-stat-sub">${focusPct}% of ${goalTarget} min goal</div>
     </div>
-    <div class="card stat">
-      <div class="stat-top"><span>Tasks today</span>${icon('tasks', 16)}</div>
-      <div class="stat-val">${doneToday}<small>of ${todays.length} done</small></div>
-      <div class="bar green"><i style="width:${taskPct}%"></i></div>
-      <div class="stat-sub">${pl(open.length, 'open task')} in total${overdue ? ` · ${overdue} overdue` : ''}</div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('tasks', 11)} Tasks today</div>
+      <div class="ag-stat-val">${doneToday}<small>of ${todays.length} done</small></div>
+      <div class="bar green ag-bar"><i style="width:${taskPct}%"></i></div>
+      <div class="ag-stat-sub">${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</div>
     </div>
-    <div class="card stat">
-      <div class="stat-top"><span>Focus streak</span>${icon('flame', 16)}</div>
-      <div class="stat-val">${streak}<small>${streak === 1 ? 'day' : 'days'}</small></div>
-      <div class="stat-sub">${streak ? `Best run: ${best} days` : 'Log a focus session to start one'}</div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('flame', 11)} Focus streak</div>
+      <div class="ag-stat-val">${streak}<small>${streak === 1 ? 'day' : 'days'}</small></div>
+      <div class="ag-stat-sub">${streak ? `Best run ${best} days` : 'Start with one session'}</div>
     </div>
-    <div class="card stat">
-      <div class="stat-top"><span>Next deadline</span>${icon('flag', 16)}</div>
-      ${next ? `<div class="stat-val title-val">${esc(cut(next.title, 46))}</div>
-        <div class="stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
-        : '<div class="stat-val title-val">All clear</div><div class="stat-sub">No open tasks with a date</div>'}
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('spark', 11)} Thoughts</div>
+      <div class="ag-stat-val">${waitingIdeas.length}<small>waiting</small></div>
+      <div class="ag-stat-sub">${joinedIdeas.length} joined · ${ideaTaskCount} with tasks</div>
+    </div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('book', 11)} Syncraft cards</div>
+      <div class="ag-stat-val">${libSummary.cards}<small>cards</small></div>
+      <div class="ag-stat-sub" title="${libSummary.shelves} shelves · ${libSummary.binders} binders · ${libSummary.folders} folders · ${libSummary.groups} groups">${libSummary.boards} boards · ${libSummary.groups} groups</div>
+    </div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('check', 11)} Open to-dos</div>
+      <div class="ag-stat-val">${libSummary.checksOpen}<small>open</small></div>
+      <div class="ag-stat-sub" title="${libSummary.inbox} inbox · ${libSummary.resting} resting · ${libSummary.lists} lists · ${libSummary.docs} docs">${libSummary.checksDone}/${libSummary.checksTotal} done · ${libSummary.inbox} inbox</div>
+    </div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('cards', 11)} Flashcards due</div>
+      <div class="ag-stat-val">${cardsDueTotal}<small>due</small></div>
+      <div class="ag-stat-sub">${dueDecks.length ? `${pl(dueDecks.length, 'deck')} due` : 'All caught up'} · ${pl((state.decks || []).length, 'deck')}</div>
+    </div>
+    <div class="ag-stat">
+      <div class="ag-stat-label">${icon('flag', 11)} Next deadline</div>
+      ${next ? `<div class="ag-stat-val title-val" title="${esc(next.title)}">${esc(cut(next.title, 46))}</div>
+        <div class="ag-stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
+        : '<div class="ag-stat-val title-val">All clear</div><div class="ag-stat-sub">No open tasks with a date</div>'}
     </div>
   </div>`;
 
@@ -157,14 +192,6 @@ export function viewToday(ctx) {
     <p class="hint" style="margin-top:10px">Everything you capture gets a date, a subject and a line in your history.</p>
   </section>`;
 
-  const allIdeas = (Array.isArray(state.ideas) ? state.ideas : [])
-    .filter((i) => i && typeof i === 'object')
-    .slice()
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-  const waitingIdeas = allIdeas.filter((i) => i && !i.noteId);
-  const joinedIdeas = allIdeas.filter((i) => i && i.noteId);
-  const ideaView = ui.ideaView === 'joined' ? 'joined' : 'waiting';
-  const shownIdeas = ideaView === 'joined' ? joinedIdeas : waitingIdeas;
   const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
 
   const ideaRows = shownIdeas.map((idea) => {
@@ -305,23 +332,131 @@ export function viewToday(ctx) {
       </div>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}
   </section>`;
 
-  return `<div class="page-head">
-      <div class="page-head-main">
-        <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
-        <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
-        <p class="page-sub">Notes, to-dos and thoughts in one place · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
+  const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
+  const boardTreeRow = (board) => `<div class="lib-row lib-board">
+      <span class="lib-board-ico">▫</span>
+      <b title="${esc(board.name)}">${esc(cut(board.name, 24))}</b>
+      <span class="lib-row-count">${pl(board.cardCount, 'card')}${board.groupCount ? ` · ${board.groupCount} grp` : ''}${board.checksOpen ? ` · ${board.checksOpen} open` : ''}${board.resting ? ` · ${board.resting} rest` : ''}${board.linkCount ? ` · ${board.linkCount} str` : ''}</span>
+      <span class="lib-when">${board.updatedAt ? esc(timeAgo(board.updatedAt)) : ''}</span>
+    </div>`;
+  const binderTreeRows = (binder, loose = false) => `<div class="lib-row lib-binder">
+      ${anchor(binder)}
+      <b title="${esc(binder.name)}">${esc(cut(binder.name, 26))}</b>
+      <span class="lib-row-count">${pl(binder.counts.folders, 'folder')} · ${binder.counts.boards} boards · ${binder.counts.cards} cards${binder.counts.checksOpen ? ` · ${binder.counts.checksOpen} open` : ''}${loose ? ' · no shelf' : ''}</span>
+    </div>${binder.folders.map((folder) => `<div class="lib-row lib-folder">
+        <span class="lib-folder-ico">▸</span>
+        <span>${esc(cut(folder.name, 22))}</span>
+        <span class="lib-row-count">${folder.counts.boards} boards · ${folder.counts.cards} cards</span>
+      </div>${folder.boards.map(boardTreeRow).join('')}`).join('')}`;
+  const libTreeRows = [];
+  for (const shelf of libStructure.shelves) {
+    libTreeRows.push(`<div class="lib-row lib-shelf">
+      ${anchor(shelf)}
+      <b title="${esc(shelf.name)}">${esc(cut(shelf.name, 22))}</b>
+      <span class="lib-row-count">${pl(shelf.counts.binders, 'binder')} · ${shelf.counts.boards} boards · ${shelf.counts.cards} cards</span>
+      ${shelf.note ? `<span class="lib-row-note" title="${esc(shelf.note)}">${esc(cut(shelf.note, 28))}</span>` : ''}
+    </div>${shelf.binders.map((binder) => binderTreeRows(binder)).join('')}`);
+  }
+  if (libStructure.looseBinders.length) {
+    libTreeRows.push(`<div class="lib-row lib-shelf lib-loose"><b>No shelf</b><span class="lib-row-count">${pl(libStructure.looseBinders.length, 'binder')}</span></div>${libStructure.looseBinders.map((binder) => binderTreeRows(binder, true)).join('')}`);
+  }
+  const libTreeHtml = libTreeRows.join('') || '<div class="empty">No Syncraft shelves or boards yet.</div>';
+
+  const libCardRows = libCards.map((card) => {
+    const typeClass = String(card.typeLabel || 'note').toLowerCase().replace(/[^a-z]+/g, '-');
+    return `<div class="lib-card-row">
+      <div class="lib-card-main">
+        <span class="lib-type t-${esc(typeClass)}">${esc(card.typeLabel)}</span>
+        <b title="${esc(card.title)}">${esc(cut(card.title, 62))}</b>
+        ${card.isInbox ? '<span class="lib-pill lib-inbox">Inbox</span>' : ''}
+        ${card.restedAt ? '<span class="lib-pill lib-rest">Resting</span>' : ''}
+        ${card.checkTotal ? `<span class="lib-pill lib-check${card.checkOpen === 0 ? ' done' : ''}">${card.checkDone}/${card.checkTotal} to-dos</span>` : ''}
+        ${card.linkCount ? `<span class="lib-pill">${card.linkCount} ${card.linkCount === 1 ? 'string' : 'strings'}</span>` : ''}
       </div>
-      <div class="page-actions">
-        ${cardsDueTotal ? `<button type="button" class="btn" data-act="review-due">${icon('cards', 15)} Review ${cardsDueTotal} due</button>` : ''}
-        <button type="button" class="btn" data-act="open-history">${icon('clock', 15)} Full history</button>
+      <div class="lib-card-meta">
+        <span class="lib-path" title="${esc(card.path || 'Inbox')}">${esc(card.path || 'Inbox')}</span>
+        <span>· ${esc(card.subcategory)}</span>
+        ${card.formLabel ? `<span>· ${esc(card.formLabel)}</span>` : ''}
+        ${card.tags.slice(0, 4).map((tag) => `<span class="lib-tag">#${esc(tag)}</span>`).join('')}
+        ${card.tags.length > 4 ? `<span class="lib-tag">+${card.tags.length - 4}</span>` : ''}
+      </div>
+      ${(card.snippet || card.nextTask) ? `<div class="lib-card-info">${card.snippet ? esc(cut(card.snippet, 126)) : ''}${card.snippet && card.nextTask ? ' · ' : ''}${card.nextTask ? `<span class="lib-next">Next: ${esc(cut(card.nextTask, 46))}${card.checkOpen > 1 ? ` +${card.checkOpen - 1}` : ''}</span>` : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const libMetricRows = [
+    ['Shelves', libSummary.shelves],
+    ['Binders', libSummary.binders],
+    ['Folders', libSummary.folders],
+    ['Boards', libSummary.boards],
+    ['Cards', libSummary.cards],
+    ['Groups', libSummary.groups],
+    ['To-dos', `${libSummary.checksOpen}/${libSummary.checksTotal}`],
+    ['Done', libSummary.checksDone],
+    ['Tags', libSummary.tagCount],
+    ['Strings', libSummary.links],
+    ['Inbox', libSummary.inbox],
+    ['Resting', libSummary.resting],
+    ['Lists', libSummary.lists],
+    ['Docs', libSummary.docs],
+    ['Deleted', libSummary.deleted],
+    ['Activity', libSummary.activity],
+  ].map(([label, value]) => `<span class="lib-metric"><b>${value}</b><span>${label}</span></span>`).join('');
+  const libFilterBtn = (key, label) => `<button type="button" class="${libFilter === key ? 'on' : ''}" aria-pressed="${libFilter === key ? 'true' : 'false'}" data-act="lib-filter" data-filter="${key}">${label} ${libCounts[key]}</button>`;
+
+  const libraryCard = `<section class="card lib-card" id="syncraft-library">
+    <div class="card-head lib-head">
+      <span class="card-title">${icon('book', 15)} Syncraft library</span>
+      <span class="lib-badge">Unified data</span>
+      <span class="hint lib-head-hint">${libSummary.updatedAt ? `Last change ${esc(timeAgo(libSummary.updatedAt))}` : 'No changes yet'}</span>
+      <a class="card-link" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener noreferrer">Open Syncraft ${icon('right', 13)}</a>
+    </div>
+    <div class="lib-metrics">${libMetricRows}</div>
+    <div class="lib-body">
+      <div class="lib-pane lib-tree-pane">
+        <div class="lib-pane-head"><span>Shelf → board</span><b>${libSummary.shelves} shelves · ${libSummary.boards} boards</b></div>
+        <div class="lib-tree">${libTreeHtml}</div>
+      </div>
+      <div class="lib-pane lib-cards-pane">
+        <div class="lib-pane-head">
+          <span>Cards &amp; inbox</span>
+          <div class="seg lib-filter" role="group" aria-label="Library card filter">
+            ${libFilterBtn('all', 'All')}${libFilterBtn('todo', 'To-do')}${libFilterBtn('resting', 'Resting')}${libFilterBtn('inbox', 'Inbox')}
+          </div>
+        </div>
+        <div class="lib-cards">${libCardRows || `<div class="empty">${libFilter === 'todo' ? 'No cards with open to-dos.' : libFilter === 'resting' ? 'No resting cards.' : libFilter === 'inbox' ? 'Inbox is empty.' : 'No cards in the library yet.'}</div>`}</div>
       </div>
     </div>
-    ${coverBanner}
+  </section>`;
+
+  return `<div class="today-page">
+    <div class="page-head ag-head">
+      <div class="page-head-main">
+        <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
+        <div class="ag-title-row">
+          <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
+          <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
+          <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
+          <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
+        </div>
+        <p class="page-sub">Notes, to-dos, thoughts and Syncraft cards in one place · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
+      </div>
+      <div class="page-actions">
+        ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
+        ${coverButton}
+        <button type="button" class="btn small" data-act="open-history">${icon('clock', 13)} Full history</button>
+      </div>
+    </div>
     ${stats}
-    <div class="grid cols-2">
-      <div class="stack">${ideasCard}${planCard}${captureCard}${historyCard}</div>
-      <div class="stack">${timerCard}${dueNextCard}${cardsCard}${pulseCard}</div>
-    </div>`;
+    <div class="ag-grid">
+      <div class="ag-main">
+        ${libraryCard}
+        <div class="ag-duo">${planCard}${dueNextCard}</div>
+        <div class="ag-trio">${historyCard}${cardsCard}${pulseCard}</div>
+      </div>
+      <div class="ag-side">${ideasCard}${timerCard}${captureCard}</div>
+    </div>
+  </div>`;
 }
 
 /* ------------------------------------------------------------- daily page */

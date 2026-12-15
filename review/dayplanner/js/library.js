@@ -1,0 +1,576 @@
+// Unified Syncraft library helpers for the day planner mockup.
+// The data shape follows the Syncraft store: binders (shelves), notebooks
+// (binders), sections (folders) and pages (boards) with notes (cards), plus
+// inbox, links (strings), deleted and activity. Every helper accepts malformed
+// or partial data and returns a safe, normalized view.
+
+const SAFE_ID = /^[A-Za-z0-9_.:-]{1,80}$/;
+
+function text(value, max = 200) {
+  return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function rawText(value, max = 4000) {
+  return String(value == null ? '' : value).trim().slice(0, max);
+}
+
+function firstLine(value) {
+  const line = String(value == null ? '' : value)
+    .split(/\r?\n/)
+    .map((part) => part.replace(/\s+/g, ' ').trim())
+    .find(Boolean) || '';
+  return line.slice(0, 160);
+}
+
+function idOf(value, prefix, index, seen) {
+  let id = typeof value === 'string' ? value.trim() : '';
+  if (!SAFE_ID.test(id)) id = '';
+  if (!id) id = `${prefix}-${index + 1}`;
+  const base = id;
+  let n = index + 2;
+  while (seen.has(id)) {
+    id = `${base}-${n}`;
+    n += 1;
+  }
+  seen.add(id);
+  return id;
+}
+
+function timeOf(value) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  const valueText = value.trim().slice(0, 40);
+  return Number.isNaN(Date.parse(valueText)) ? '' : valueText;
+}
+
+function cleanTags(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw == null ? '' : raw).split(',');
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const tag = text(item, 24);
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+function cleanTodos(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const out = [];
+  for (const item of list) {
+    const label = text(item && typeof item === 'object' ? item.text : item, 160);
+    if (!label) continue;
+    out.push({ text: label, done: Boolean(item && typeof item === 'object' && item.done) });
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+function cleanList(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return null;
+  const items = raw.items
+    .filter((item) => item && typeof item === 'object')
+    .map((item, i) => ({
+      ...item,
+      id: text(item.id, 60) || `item-${i + 1}`,
+      text: text(item.text, 240),
+      done: Boolean(item.done),
+    }))
+    .filter((item) => item.text);
+  return items.length ? { ...raw, items } : null;
+}
+
+function cleanDoc(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.sections)) return null;
+  const sections = raw.sections
+    .filter((section) => section && typeof section === 'object')
+    .map((section, i) => ({
+      ...section,
+      id: text(section.id, 60) || `section-${i + 1}`,
+      kind: text(section.kind, 16) || 'p',
+      text: rawText(section.text, 2000),
+      checked: Boolean(section.checked),
+    }));
+  return sections.length ? { ...raw, sections } : null;
+}
+
+function cleanCapture(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    ...raw,
+    type: text(raw.type, 24) || 'Note',
+    form: text(raw.form, 24),
+    linkId: raw.linkId ? text(raw.linkId, 80) : null,
+    linkLabel: text(raw.linkLabel, 160),
+    linkKind: text(raw.linkKind, 24),
+    fileName: text(raw.fileName, 160),
+    mime: text(raw.mime, 80),
+  };
+}
+
+function normalizeCard(raw, index, seen, fallbackAt = '') {
+  if (!raw || typeof raw !== 'object') return null;
+  const cls = raw.class === 'index' ? 'index' : 'note';
+  const kind = raw.kind === 'list' ? 'list' : raw.kind === 'doc' ? 'doc' : 'note';
+  const title = text(raw.title, 160)
+    || firstLine(raw.text)
+    || text(raw.capture && raw.capture.fileName, 160)
+    || (cls === 'index' ? 'Untitled group' : 'Untitled card');
+  const createdAt = timeOf(raw.createdAt) || fallbackAt;
+  const updatedAt = timeOf(raw.updatedAt) || createdAt;
+  const rested = Number(raw.restedAt);
+  return {
+    ...raw,
+    id: idOf(raw.id, 'card', index, seen),
+    title,
+    class: cls,
+    kind,
+    text: rawText(raw.text, 4000),
+    info: text(raw.info, 2000),
+    subcategory: text(raw.subcategory, 80) || 'General',
+    tags: cleanTags(raw.tags),
+    todos: cleanTodos(raw.todos),
+    list: cleanList(raw.list),
+    doc: cleanDoc(raw.doc),
+    capture: cleanCapture(raw.capture),
+    parentId: typeof raw.parentId === 'string' && raw.parentId.trim() ? raw.parentId.trim().slice(0, 80) : null,
+    restedAt: Number.isFinite(rested) && rested > 0 ? rested : null,
+    createdAt,
+    updatedAt,
+    stage: text(raw.stage, 24),
+  };
+}
+
+function laterTime(a, b) {
+  const left = timeOf(a);
+  const right = timeOf(b);
+  if (!left) return right;
+  if (!right) return left;
+  return Date.parse(right) > Date.parse(left) ? right : left;
+}
+
+export function normalizeLibrary(raw, fallback) {
+  const source = raw && typeof raw === 'object'
+    ? raw
+    : fallback && typeof fallback === 'object'
+      ? fallback
+      : {};
+
+  const shelfSeen = new Set();
+  const shelves = (Array.isArray(source.binders) ? source.binders : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((item, i) => ({
+      ...item,
+      id: idOf(item.id, 'shelf', i, shelfSeen),
+      name: text(item.name, 80) || 'Untitled shelf',
+      color: text(item.color, 24),
+      note: text(item.note, 200),
+    }));
+
+  const binderSeen = new Set();
+  const folderSeen = new Set();
+  const pageSeen = new Set();
+  const cardSeen = new Set();
+  const notebooks = (Array.isArray(source.notebooks) ? source.notebooks : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((book, bi) => {
+      const sections = (Array.isArray(book.sections) ? book.sections : [])
+        .filter((item) => item && typeof item === 'object')
+        .map((section, si) => {
+          const pages = (Array.isArray(section.pages) ? section.pages : [])
+            .filter((item) => item && typeof item === 'object')
+            .map((page, pi) => {
+              const pageAt = timeOf(page.updatedAt);
+              const notes = (Array.isArray(page.notes) ? page.notes : [])
+                .filter((item) => item && typeof item === 'object')
+                .map((note, ni) => normalizeCard(note, ni, cardSeen, pageAt))
+                .filter(Boolean);
+              const cardAt = notes.reduce((latest, note) => laterTime(latest, note.updatedAt), '');
+              const links = (Array.isArray(page.links) ? page.links : [])
+                .filter((link) => link && typeof link === 'object')
+                .map((link, li) => ({
+                  ...link,
+                  id: text(link.id, 60) || `link-${li + 1}`,
+                  from: text(link.from, 80),
+                  to: text(link.to, 80),
+                }));
+              return {
+                ...page,
+                id: idOf(page.id, 'board', pi, pageSeen),
+                name: text(page.name, 100) || 'Untitled board',
+                updatedAt: laterTime(pageAt, cardAt),
+                notes,
+                links,
+              };
+            });
+          return {
+            ...section,
+            id: idOf(section.id, 'folder', si, folderSeen),
+            name: text(section.name, 100) || 'Untitled folder',
+            pages,
+          };
+        });
+      return {
+        ...book,
+        id: idOf(book.id, 'binder', bi, binderSeen),
+        name: text(book.name, 100) || 'Untitled binder',
+        color: text(book.color, 24) || '#6fb3ff',
+        binderId: typeof book.binderId === 'string' && book.binderId.trim() ? book.binderId.trim().slice(0, 80) : null,
+        sections,
+      };
+    });
+
+  const inboxRaw = source.inbox && typeof source.inbox === 'object' ? source.inbox : {};
+  const inboxNotes = (Array.isArray(inboxRaw.notes) ? inboxRaw.notes : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((note, i) => normalizeCard(note, i, cardSeen, timeOf(inboxRaw.updatedAt)))
+    .filter(Boolean);
+
+  const deleted = (Array.isArray(source.deleted) ? source.deleted : [])
+    .filter((item) => item && typeof item === 'object')
+    .slice(-50)
+    .map((item, i) => ({
+      ...item,
+      id: text(item.id, 60) || `deleted-${i + 1}`,
+      at: timeOf(item.at),
+      kind: text(item.kind, 20) || 'card',
+      label: text(item.label, 160) || 'Deleted item',
+    }));
+
+  const activity = (Array.isArray(source.activity) ? source.activity : [])
+    .filter((item) => item && typeof item === 'object')
+    .slice(-50)
+    .map((item, i) => ({
+      ...item,
+      id: text(item.id, 60) || `activity-${i + 1}`,
+      at: timeOf(item.at),
+      kind: text(item.kind, 20) || 'card',
+      label: text(item.label, 160) || 'Library change',
+    }));
+
+  return {
+    ...source,
+    binders: shelves,
+    notebooks,
+    inbox: { ...inboxRaw, notes: inboxNotes },
+    deleted,
+    activity,
+  };
+}
+
+export function cardChecklist(card) {
+  const checks = [];
+  for (const todo of Array.isArray(card && card.todos) ? card.todos : []) {
+    if (todo && text(todo.text, 160)) checks.push({ text: text(todo.text, 160), done: Boolean(todo.done) });
+  }
+  const items = card && card.list && Array.isArray(card.list.items) ? card.list.items : [];
+  for (const item of items) {
+    if (item && text(item.text, 240)) checks.push({ text: text(item.text, 240), done: Boolean(item.done) });
+  }
+  const done = checks.filter((item) => item.done).length;
+  return {
+    total: checks.length,
+    done,
+    open: checks.length - done,
+    next: (checks.find((item) => !item.done) || {}).text || '',
+    items: checks,
+  };
+}
+
+export function cardTypeLabel(card) {
+  if (!card) return 'Card';
+  if (card.class === 'index') return 'Group';
+  if (card.capture && card.capture.type) return card.capture.type;
+  if (card.kind === 'list') return 'List';
+  if (card.kind === 'doc') return 'Document';
+  return 'Note';
+}
+
+export function cardFormLabel(card) {
+  if (!card) return '';
+  if (card.class === 'index') return 'Group';
+  if (card.capture && card.capture.form) return card.capture.form;
+  if (card.kind === 'list') return 'Outline';
+  if (card.kind === 'doc') return 'Collection';
+  return 'Idea';
+}
+
+export function cardSnippet(card, max = 150) {
+  if (!card) return '';
+  let source = card.info || card.text || '';
+  if (!source && card.doc && Array.isArray(card.doc.sections)) {
+    source = card.doc.sections.map((section) => section.text).filter(Boolean).join(' ');
+  }
+  if (!source && card.list && Array.isArray(card.list.items)) {
+    source = card.list.items.map((item) => item.text).filter(Boolean).join(', ');
+  }
+  if (!source && card.capture && card.capture.linkLabel) source = card.capture.linkLabel;
+  return text(source, max);
+}
+
+function bump(map, key) {
+  const label = text(key, 40);
+  if (!label) return;
+  map.set(label, (map.get(label) || 0) + 1);
+}
+
+function rowsOf(map) {
+  return Array.from(map.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+export function librarySummary(rawLib) {
+  const data = normalizeLibrary(rawLib);
+  let folders = 0;
+  let boards = 0;
+  let boardCards = 0;
+  let cards = 0;
+  let groups = 0;
+  let links = 0;
+  let resting = 0;
+  let checksTotal = 0;
+  let checksDone = 0;
+  let lists = 0;
+  let docs = 0;
+  let updatedAt = '';
+  const tagMap = new Map();
+  const tagDisplay = new Map();
+  const typeMap = new Map();
+  const formMap = new Map();
+
+  const visit = (card, isInbox) => {
+    if (card.class === 'index') {
+      groups += 1;
+    } else {
+      cards += 1;
+      if (!isInbox) boardCards += 1;
+      if (card.kind === 'list') lists += 1;
+      if (card.kind === 'doc') docs += 1;
+      const checks = cardChecklist(card);
+      checksTotal += checks.total;
+      checksDone += checks.done;
+    }
+    if (card.restedAt) resting += 1;
+    for (const tag of card.tags) {
+      const key = tag.toLowerCase();
+      tagMap.set(key, (tagMap.get(key) || 0) + 1);
+      if (!tagDisplay.has(key)) tagDisplay.set(key, tag);
+    }
+    bump(typeMap, cardTypeLabel(card));
+    bump(formMap, cardFormLabel(card));
+    updatedAt = laterTime(updatedAt, card.updatedAt);
+  };
+
+  for (const book of data.notebooks) {
+    for (const section of book.sections) {
+      for (const page of section.pages) {
+        boards += 1;
+        links += page.links.length;
+        updatedAt = laterTime(updatedAt, page.updatedAt);
+        for (const card of page.notes) visit(card, false);
+      }
+      folders += 1;
+    }
+  }
+  for (const card of data.inbox.notes) visit(card, true);
+
+  const tagRows = Array.from(tagMap.entries())
+    .map(([key, count]) => ({ tag: tagDisplay.get(key) || key, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+
+  return {
+    shelves: data.binders.length,
+    binders: data.notebooks.length,
+    folders,
+    boards,
+    pages: boards,
+    boardCards,
+    cards,
+    groups,
+    inbox: data.inbox.notes.length,
+    resting,
+    links,
+    deleted: data.deleted.length,
+    activity: data.activity.length,
+    checksTotal,
+    checksDone,
+    checksOpen: checksTotal - checksDone,
+    tags: tagRows,
+    tagCount: tagRows.length,
+    types: rowsOf(typeMap),
+    forms: rowsOf(formMap),
+    lists,
+    docs,
+    updatedAt,
+  };
+}
+
+function boardRow(page) {
+  let cards = 0;
+  let groups = 0;
+  let checksOpen = 0;
+  let checksTotal = 0;
+  let resting = 0;
+  for (const card of page.notes) {
+    if (card.restedAt) resting += 1;
+    if (card.class === 'index') {
+      groups += 1;
+      continue;
+    }
+    cards += 1;
+    const checks = cardChecklist(card);
+    checksOpen += checks.open;
+    checksTotal += checks.total;
+  }
+  return {
+    id: page.id,
+    name: page.name,
+    updatedAt: page.updatedAt,
+    cardCount: cards,
+    groupCount: groups,
+    checksOpen,
+    checksTotal,
+    resting,
+    linkCount: page.links.length,
+  };
+}
+
+function sumRows(rows) {
+  const totals = { boards: 0, cards: 0, groups: 0, checksOpen: 0, checksTotal: 0, resting: 0, links: 0 };
+  for (const row of rows) {
+    totals.boards += row.counts.boards;
+    totals.cards += row.counts.cards;
+    totals.groups += row.counts.groups;
+    totals.checksOpen += row.counts.checksOpen;
+    totals.checksTotal += row.counts.checksTotal;
+    totals.resting += row.counts.resting;
+    totals.links += row.counts.links;
+  }
+  return totals;
+}
+
+function folderRow(section) {
+  const boards = section.pages.map(boardRow);
+  const counts = sumRows(boards.map((board) => ({
+    counts: {
+      boards: 1,
+      cards: board.cardCount,
+      groups: board.groupCount,
+      checksOpen: board.checksOpen,
+      checksTotal: board.checksTotal,
+      resting: board.resting,
+      links: board.linkCount,
+    },
+  })));
+  return { id: section.id, name: section.name, boards, counts };
+}
+
+function binderRow(book) {
+  const folders = book.sections.map(folderRow);
+  const counts = sumRows(folders);
+  counts.folders = folders.length;
+  return {
+    id: book.id,
+    name: book.name,
+    color: book.color,
+    binderId: book.binderId,
+    folders,
+    counts,
+  };
+}
+
+export function libraryStructure(rawLib) {
+  const data = normalizeLibrary(rawLib);
+  const shelfIds = new Set(data.binders.map((shelf) => shelf.id));
+  const shelves = data.binders.map((shelf) => {
+    const binders = data.notebooks
+      .filter((book) => book.binderId === shelf.id)
+      .map(binderRow);
+    const counts = sumRows(binders);
+    counts.binders = binders.length;
+    return {
+      id: shelf.id,
+      name: shelf.name,
+      color: shelf.color,
+      note: shelf.note,
+      binders,
+      counts,
+    };
+  });
+  const looseBinders = data.notebooks
+    .filter((book) => !book.binderId || !shelfIds.has(book.binderId))
+    .map(binderRow);
+  return { shelves, looseBinders };
+}
+
+export function libraryCards(rawLib, filter = 'all', limit = 24) {
+  const data = normalizeLibrary(rawLib);
+  const shelfById = new Map(data.binders.map((shelf) => [shelf.id, shelf]));
+  const rows = [];
+
+  const push = (card, pathParts, meta) => {
+    if (card.class === 'index') return;
+    const checks = cardChecklist(card);
+    rows.push({
+      ...card,
+      ...meta,
+      path: pathParts.filter(Boolean).join(' / '),
+      checkTotal: checks.total,
+      checkDone: checks.done,
+      checkOpen: checks.open,
+      nextTask: checks.next,
+      typeLabel: cardTypeLabel(card),
+      formLabel: cardFormLabel(card),
+      snippet: cardSnippet(card, 160),
+    });
+  };
+
+  for (const book of data.notebooks) {
+    const shelf = book.binderId ? shelfById.get(book.binderId) : null;
+    for (const section of book.sections) {
+      for (const page of section.pages) {
+        for (const card of page.notes) {
+          const linkCount = page.links.filter((link) => link.from === card.id || link.to === card.id).length;
+          push(card, [shelf && shelf.name, book.name, section.name, page.name], {
+            isInbox: false,
+            pageId: page.id,
+            pageName: page.name,
+            folderName: section.name,
+            binderName: book.name,
+            shelfName: shelf ? shelf.name : '',
+            linkCount,
+          });
+        }
+      }
+    }
+  }
+  for (const card of data.inbox.notes) {
+    push(card, ['Inbox'], {
+      isInbox: true,
+      pageId: null,
+      pageName: 'Inbox',
+      folderName: '',
+      binderName: '',
+      shelfName: '',
+      linkCount: 0,
+    });
+  }
+
+  rows.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+    || a.path.localeCompare(b.path)
+    || a.title.localeCompare(b.title));
+
+  const key = String(filter || 'all');
+  let out = rows;
+  if (key === 'todo') out = rows.filter((row) => row.checkOpen > 0);
+  else if (key === 'resting') out = rows.filter((row) => Boolean(row.restedAt));
+  else if (key === 'inbox') out = rows.filter((row) => row.isInbox);
+
+  const max = Number(limit);
+  if (Number.isFinite(max) && max > 0) out = out.slice(0, Math.floor(max));
+  return out;
+}

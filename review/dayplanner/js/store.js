@@ -3,6 +3,7 @@
 
 import { makeSeed } from './seed.js';
 import { normalizeIdeas, pruneIdeaLinks } from './ideas.js';
+import { normalizeLibrary } from './library.js';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -13,6 +14,7 @@ function normalize(data) {
     if (!Array.isArray(merged[key])) merged[key] = base[key];
   }
   merged.ideas = pruneIdeaLinks(normalizeIdeas(merged.ideas), merged.notes, merged.tasks);
+  merged.syncraft = normalizeLibrary(merged.syncraft, base.syncraft);
   merged.profile = { ...base.profile, ...(merged.profile && typeof merged.profile === 'object' ? merged.profile : {}) };
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;

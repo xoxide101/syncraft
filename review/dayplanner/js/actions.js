@@ -1030,6 +1030,12 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'lib-filter': {
+      const filter = ['all', 'todo', 'resting', 'inbox'].includes(el.dataset.filter) ? el.dataset.filter : 'all';
+      ui.libFilter = filter;
+      app.render();
+      break;
+    }
     case 'idea-join-toggle': {
       const id = el.dataset.id;
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
