@@ -9,7 +9,8 @@ import {
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
 } from './logic.js';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem } from './ideas.js';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
 import { coverById } from './covers.js';
@@ -85,6 +86,18 @@ function val(form, name) {
 function currentNote(state, ui) {
   const notes = state.notes || [];
   return notes.find((n) => n.id === ui.noteId) || notes[0] || null;
+}
+
+function ensureDashWidget(app, widgetId) {
+  const ui = app.ui;
+  let layout = normalizeDashLayout(ui.dashLayout);
+  const slide = clamp(Number(ui.dashSlide) || 0, 0, layout.slides - 1);
+  if (!layout.pages.some((page) => page.includes(widgetId))) layout = addWidget(layout, widgetId, slide);
+  ui.dashLayout = layout;
+  app.saveDash();
+  const pageIndex = layout.pages.findIndex((page) => page.includes(widgetId));
+  if (pageIndex >= 0) ui.dashSlide = pageIndex;
+  ui.dashEdit = false;
 }
 
 function activeRoom(state, ui) {
@@ -442,7 +455,7 @@ export function buddyReply(state, todayKey, rawQuestion) {
   }
   if (q.includes('note')) {
     const notes = state.notes || [];
-    return notes.length ? `You have ${notes.length} notes in Notes. The most recent is “${notes[0].title}” (${subjectOf(state, notes[0].subject).name}). You can search them by word or tag.` : 'You have no notes yet. Use Capture or open Notes to write your first one.';
+    return notes.length ? `You have ${notes.length} notes in Notes. The most recent is “${notes[0].title}” (${subjectOf(state, notes[0].subject).name}). You can search them by word or tag.` : 'You have no notes yet. Use Add a thought or open Notes to write your first one.';
   }
   return `Here is your snapshot, ${name}: ${open.length} open task${open.length === 1 ? '' : 's'}, ${dueTotal} card${dueTotal === 1 ? '' : 's'} due and ${focusToday} focus min today.\nAsk me to plan your evening, list deadlines, quiz you from a deck or check a grade.`;
 }
@@ -1069,12 +1082,159 @@ export function handleClick(app, el) {
       break;
     }
 
+    /* ---------------------------------------------------- dashboard */
+    case 'dash-slide': {
+      app.setDashSlide(Number(el.dataset.slide) || 0);
+      break;
+    }
+    case 'dash-prev': {
+      const slides = normalizeDashLayout(ui.dashLayout).slides;
+      app.setDashSlide(clamp((Number(ui.dashSlide) || 0) - 1, 0, slides - 1));
+      break;
+    }
+    case 'dash-next': {
+      const slides = normalizeDashLayout(ui.dashLayout).slides;
+      app.setDashSlide(clamp((Number(ui.dashSlide) || 0) + 1, 0, slides - 1));
+      break;
+    }
+    case 'dash-edit': {
+      ui.dashEdit = !ui.dashEdit;
+      app.render();
+      break;
+    }
+    case 'dash-slides': {
+      const count = clamp(Math.round(Number(el.dataset.count) || 1), 1, 3);
+      ui.dashLayout = setSlideCount(ui.dashLayout, count);
+      ui.dashSlide = clamp(Number(ui.dashSlide) || 0, 0, count - 1);
+      app.saveDash();
+      app.toast(`${count} dashboard ${count === 1 ? 'screen' : 'screens'}`);
+      app.render();
+      break;
+    }
+    case 'dash-move': {
+      ui.dashLayout = moveWidget(ui.dashLayout, el.dataset.widget, el.dataset.dir === 'up' ? -1 : 1);
+      app.saveDash();
+      app.render();
+      break;
+    }
+    case 'dash-shift': {
+      ui.dashLayout = shiftWidget(ui.dashLayout, el.dataset.widget, Number(el.dataset.dir) === -1 ? -1 : 1);
+      app.saveDash();
+      app.render();
+      break;
+    }
+    case 'dash-remove': {
+      const def = widgetDef(el.dataset.widget);
+      if (!def) return;
+      ui.dashLayout = removeWidget(ui.dashLayout, def.id);
+      app.saveDash();
+      app.toast(`${def.title} widget removed · add it back from Edit layout`);
+      app.render();
+      break;
+    }
+    case 'dash-add-widget': {
+      const def = widgetDef(el.dataset.widget);
+      if (!def) return;
+      const layout = normalizeDashLayout(ui.dashLayout);
+      ui.dashLayout = addWidget(layout, def.id, clamp(Number(ui.dashSlide) || 0, 0, layout.slides - 1));
+      app.saveDash();
+      app.render();
+      break;
+    }
+    case 'dash-reset': {
+      ui.dashLayout = defaultDashLayout();
+      ui.dashSlide = 0;
+      ui.dashEdit = true;
+      app.saveDash();
+      app.toast('Dashboard layout reset for this session');
+      app.render();
+      break;
+    }
+    case 'dash-cal-prev':
+    case 'dash-cal-next': {
+      const cur = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
+      const nextMonth = addMonths(cur, act === 'dash-cal-prev' ? -1 : 1);
+      ui.dashCalMonth = nextMonth;
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
+      if (day.slice(0, 7) !== nextMonth.slice(0, 7)) ui.dashCalDay = nextMonth;
+      ui.dashCalThoughtId = null;
+      app.render();
+      break;
+    }
+    case 'dash-cal-today': {
+      ui.dashCalMonth = `${todayKey.slice(0, 7)}-01`;
+      ui.dashCalDay = todayKey;
+      ui.dashCalThoughtId = null;
+      app.render();
+      break;
+    }
+    case 'dash-cal-day': {
+      const key = el.dataset.key || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      ui.dashCalDay = key;
+      ui.dashCalMonth = `${key.slice(0, 7)}-01`;
+      ui.dashCalThoughtId = null;
+      app.render();
+      break;
+    }
+    case 'dash-cal-thought': {
+      const idea = (state.ideas || []).find((i) => i && i.id === el.dataset.id);
+      if (!idea) return;
+      const day = ideaCalendarDay(idea);
+      if (day) {
+        ui.dashCalDay = day;
+        ui.dashCalMonth = `${day.slice(0, 7)}-01`;
+      }
+      ui.dashCalThoughtId = idea.id;
+      app.render();
+      break;
+    }
+    case 'dash-cal-close': {
+      ui.dashCalThoughtId = null;
+      app.render();
+      break;
+    }
+    case 'dash-cal-open-month': {
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
+      ui.dashCalMonth = `${day.slice(0, 7)}-01`;
+      ensureDashWidget(app, 'calendarMonth');
+      app.render();
+      break;
+    }
+    case 'dash-cal-open-thought': {
+      const idea = (state.ideas || []).find((i) => i && i.id === el.dataset.id);
+      if (!idea) return;
+      const day = ideaCalendarDay(idea);
+      if (day) {
+        ui.dashCalDay = day;
+        ui.dashCalMonth = `${day.slice(0, 7)}-01`;
+      }
+      ensureDashWidget(app, 'calendarMonth');
+      ui.dashCalThoughtId = idea.id;
+      app.render();
+      break;
+    }
+    case 'dash-cal-open-inbox': {
+      const idea = (state.ideas || []).find((i) => i && i.id === el.dataset.id);
+      if (!idea) return;
+      ensureDashWidget(app, 'ideas');
+      ui.ideaView = idea.noteId ? 'joined' : 'waiting';
+      ui.ideaJoinId = null;
+      ui.ideaEditId = null;
+      ui.ideaMoveId = null;
+      ui.ideaFocusId = idea.id;
+      app.render();
+      focusLater(`idea-${idea.id}`, 120);
+      break;
+    }
+
     /* ---------------------------------------------------- thought inbox */
     case 'idea-view': {
       ui.ideaView = el.dataset.view === 'joined' ? 'joined' : 'waiting';
       ui.ideaJoinId = null;
       ui.ideaEditId = null;
       ui.ideaMoveId = null;
+      ui.ideaFocusId = null;
       app.render();
       break;
     }
@@ -1132,6 +1292,7 @@ export function handleClick(app, el) {
         }
       }
       const title = note ? (note.title || 'Untitled note') : 'a note';
+      touchIdea(idea);
       idea.noteId = null;
       ui.ideaMoveId = null;
       ui.ideaJoinId = null;
@@ -1160,6 +1321,7 @@ export function handleClick(app, el) {
         addHistory(state, 'capture', `Carried thought to next day · ${idea.text}`);
         app.toast(`Carried to ${formatDayMonth(tomorrow, true)}`);
       }
+      touchIdea(idea);
       ui.ideaEditId = null;
       app.save();
       app.render();
@@ -1171,6 +1333,7 @@ export function handleClick(app, el) {
       const item = idea && Array.isArray(idea.checklist) ? idea.checklist.find((c) => c.id === el.dataset.check) : null;
       if (!idea || !item) return;
       item.done = !item.done;
+      touchIdea(idea);
       const synced = syncIdeaNote(state, idea);
       app.toast(`${item.done ? 'Step done' : 'Step reopened'}${synced ? ' · note updated' : ''}`);
       app.save();
@@ -1184,6 +1347,7 @@ export function handleClick(app, el) {
       const item = idea.checklist.find((c) => c.id === el.dataset.check);
       if (!item) return;
       idea.checklist = idea.checklist.filter((c) => c.id !== item.id);
+      touchIdea(idea);
       syncIdeaNote(state, idea);
       app.toast('Checklist item removed');
       app.save();
@@ -1204,6 +1368,7 @@ export function handleClick(app, el) {
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
       idea.taskId = task.id;
+      touchIdea(idea);
       addHistory(state, 'capture', `Added task from thought · ${title}`);
       app.toast(`Task added · ${title}`);
       app.save();
@@ -1539,7 +1704,7 @@ export function handleSubmit(app, form) {
       const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: todayKey, type: 'assignment' });
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title}`);
+      addHistory(state, 'capture', `Added task · ${title}`);
       app.toast(`Added to today · ${title}`);
       app.save();
       app.render();
@@ -1551,7 +1716,7 @@ export function handleSubmit(app, form) {
       const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type') });
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title}`);
+      addHistory(state, 'capture', `Added task · ${title}`);
       app.toast(`Task added${task.due ? ` · ${relativeDue(task.due, todayKey)}` : ''}`);
       app.save();
       app.render();
@@ -1564,7 +1729,7 @@ export function handleSubmit(app, form) {
       const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: day, type: val(form, 'type') });
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title} (${formatDayMonth(day)})`);
+      addHistory(state, 'capture', `Added task · ${title} (${formatDayMonth(day)})`);
       app.toast(`Added to ${formatDayMonth(day)}`);
       app.save();
       app.render();
@@ -1584,7 +1749,7 @@ export function handleSubmit(app, form) {
       });
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title}`);
+      addHistory(state, 'capture', `Added task · ${title}`);
       app.toast(`Added to ${formatDayMonth(key)}`);
       app.save();
       app.render();
@@ -1604,7 +1769,7 @@ export function handleSubmit(app, form) {
       });
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title}`);
+      addHistory(state, 'capture', `Added task · ${title}`);
       app.toast(`Added to ${formatDayMonth(day)}`);
       app.save();
       app.render();
@@ -1643,7 +1808,7 @@ export function handleSubmit(app, form) {
       setTaskStage(task, stage.id);
       state.tasks = state.tasks || [];
       state.tasks.unshift(task);
-      addHistory(state, 'capture', `Captured task · ${title}`);
+      addHistory(state, 'capture', `Added task · ${title}`);
       app.toast(`Added to ${stage.label} · ${title}`);
       app.save();
       app.render();
@@ -1929,10 +2094,10 @@ export function handleSubmit(app, form) {
         where: val(form, 'where').slice(0, 60), how: val(form, 'how').slice(0, 120),
         why: val(form, 'why').slice(0, 160), next: val(form, 'next').slice(0, 140),
         checklist: [], carriedFrom: '', carryCount: 0,
-        createdAt: now.toISOString(), date: dateKey(now), noteId: null, taskId: null,
+        createdAt: now.toISOString(), updatedAt: now.toISOString(), date: dateKey(now), noteId: null, taskId: null,
       });
-      addHistory(state, 'capture', `Staged thought · ${text}`);
-      app.toast('Thought staged in your inbox');
+      addHistory(state, 'capture', `Added thought · ${text}`);
+      app.toast('Thought added to your inbox');
       app.save();
       app.render();
       break;
@@ -1949,6 +2114,7 @@ export function handleSubmit(app, form) {
       idea.why = val(form, 'why').slice(0, 160);
       idea.next = val(form, 'next').slice(0, 140);
       idea.subject = (state.subjects || []).some((s) => s.id === rawSubj) ? rawSubj : '';
+      touchIdea(idea);
       const changedNote = syncIdeaNote(state, idea);
       ui.ideaEditId = null;
       ui.ideaMoveId = null;
@@ -1965,6 +2131,7 @@ export function handleSubmit(app, form) {
       state.notes = state.notes || [];
       let note = choice !== '__new' ? state.notes.find((n) => n.id === choice) : null;
       const nowIso = new Date().toISOString();
+      touchIdea(idea, nowIso);
       const block = ideaBlockHtml(idea);
       if (!note) {
         const title = noteTitleFromIdea(idea.text);
@@ -1999,6 +2166,7 @@ export function handleSubmit(app, form) {
       if (!Array.isArray(idea.checklist)) idea.checklist = [];
       if (idea.checklist.length >= 20) { app.toast('Checklist is full · 20 items max'); return; }
       idea.checklist.push({ id: uid('chk'), text: item, done: false });
+      touchIdea(idea);
       syncIdeaNote(state, idea);
       app.save();
       app.render();
@@ -2024,6 +2192,7 @@ export function handleSubmit(app, form) {
         }
       }
       const nowIso = new Date().toISOString();
+      touchIdea(idea, nowIso);
       const block = ideaBlockHtml(idea);
       if (!target) {
         target = {
@@ -2056,8 +2225,8 @@ export function handleSubmit(app, form) {
         const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type') });
         state.tasks = state.tasks || [];
         state.tasks.unshift(task);
-        addHistory(state, 'capture', `Captured task · ${title}`);
-        app.toast(`Task captured · ${relativeDue(task.due, todayKey)}`);
+        addHistory(state, 'capture', `Added task · ${title}`);
+        app.toast(`Task added · ${relativeDue(task.due, todayKey)}`);
       } else if (ctype === 'note') {
         const title = val(form, 'title');
         if (!title) return;

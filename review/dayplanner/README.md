@@ -31,7 +31,7 @@ there again when this mockup changes.
 
 | Section | What you can do |
 | --- | --- |
-| At a glance day planner | A compressed, detailed home screen. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. A unified Syncraft library block shows the same store shape as Syncraft: shelves, binders, folders and boards with counts; recent cards with type, form, subcategory, tags, to-dos, strings, resting state and next task; and filters for All, To-do, Resting and Inbox. Thought inbox stages ideas during the day (text, subject, when, where, how, why and next step) with per-thought checklists, carry-to-tomorrow and bring-back actions, and join, unjoin or move-to-another-note actions. A staged thought can be edited or turned into a task (the first open checklist item becomes the task title when no next step is set). Also includes today's plan, quick capture tiles, history, focus timer, due next, due flashcards, subject pulse and a compact cover button. |
+| At a glance day planner | A customizable dashboard of 1, 2 or 3 screens. Swipe left or right, or use the screen tabs, to move between screens. **Edit layout** changes the screen count, reorders widgets, moves them between screens, removes them or adds them back. Layout is saved in `sessionStorage` for the current browser session. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. Widgets include a unified Syncraft library block (shelves, binders, folders, boards, cards and filters for All, To-do, Resting and Inbox), thought inbox, today's plan, due next, focus timer, due flashcards, today's history, subject pulse, add-a-thought tiles and two calendars: a small **Mini calendar** you can place anywhere or remove, and a larger **Month calendar** with month flip and a selected-day thought list. Click a thought in either calendar to see its created and modified times, checklist and linked note or task. Thought inbox keeps ideas with text, subject, when, where, how, why and next step, plus per-thought checklists, carry-to-tomorrow and bring-back actions, join, unjoin or move-to-another-note actions, and created/modified timestamps. A thought can be edited or turned into a task (the first open checklist item becomes the task title when no next step is set). |
 | Daily page | A mini month calendar with Wk quick links and month tabs, hourly lines from 06:00 to 23:00, top 3 priorities, reminder, affirmation, for tomorrow, notes and a form to add a task to the day. |
 | Weekly page | Monday–Sunday task lists with inline add forms, five priorities, reminder, next week and a notes grid. |
 | Calendar | Month, week and day views. Colour-coded priority tasks on each day. Pick a day to add a task. Deadlines list and a reminders toggle. |
@@ -55,11 +55,11 @@ there again when this mockup changes.
 
 Global pieces:
 
-- **Capture** in the topbar opens a dialog with four entry points: task, note,
-  flashcard and focus log. Each save adds a line to the history.
+- **Add a thought** in the topbar opens a dialog with four entry points: task, note,
+  flashcard and focus log. Each save adds a line to the history with a date and time.
 - **Search** in the topbar (or `Ctrl/Cmd + K`) searches sections, tasks, notes,
   cards, videos, rooms and grade modules, and jumps to the result.
-- **Full history** groups every capture, completed task, note, card review,
+- **Full history** groups every thought, addition, completed task, note, card review,
   focus session and mark edit by month and day.
 - **Undo for deletes** appears as an Undo button on the delete toast. It restores the item and any linked data, such as a note with its joined thoughts or a thought removed from a note.
 - **Reset demo data** in the sidebar restores the sample state.
@@ -86,12 +86,13 @@ drag layer. The mockup has no external dependencies.
 index.html            page shell and dialogs
 app.css               one stylesheet (dark chrome, warm paper, yellow accent)
 js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
-js/ideas.js           thought inbox helpers: normalize, link cleanup, note blocks
+js/ideas.js           thought inbox helpers: normalize, link cleanup, timestamps, note blocks
+js/dashboard.js       dashboard layout helpers: screens, widgets, move and session storage
 js/library.js         unified Syncraft library helpers: normalize, summary, tree and card rows
 js/icons.js           inline SVG icon set
 js/seed.js            sample data with dates relative to today, including Syncraft library data
 js/store.js           localStorage load, save and reset
-js/views-core.js      sidebar, topbar, rows, capture/history/search dialogs
+js/views-core.js      sidebar, topbar, rows, add-thought/history/search dialogs
 js/covers.js          patterned cover list and small cover art helper
 js/views-plan.js      At a glance day planner, Daily page, Weekly page, Calendar, Tasks
 js/views-more.js      Productivity, Health & fitness, Covers

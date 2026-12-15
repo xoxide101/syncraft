@@ -1,0 +1,144 @@
+// Dashboard layout helpers for the day planner mockup.
+// The layout lives in sessionStorage so each browser session can arrange
+// 1, 2 or 3 screens of widgets without changing saved planner data.
+
+export const DASH_KEY = 'studyplanner.mock.dash.v1';
+
+export const DASH_WIDGETS = [
+  { id: 'ideas', title: 'Thought inbox', span: 4 },
+  { id: 'plan', title: 'Today’s plan', span: 4 },
+  { id: 'due', title: 'Due next', span: 4 },
+  { id: 'calendarMini', title: 'Mini calendar', span: 4 },
+  { id: 'timer', title: 'Focus timer', span: 4 },
+  { id: 'capture', title: 'Add a thought', span: 4 },
+  { id: 'library', title: 'Syncraft library', span: 12 },
+  { id: 'calendarMonth', title: 'Month calendar', span: 8 },
+  { id: 'history', title: 'Today’s history', span: 4 },
+  { id: 'cards', title: 'Flashcards ready', span: 6 },
+  { id: 'pulse', title: 'Subject pulse', span: 6 },
+];
+
+const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
+const DEFAULT_PAGES = [
+  ['ideas', 'plan', 'due', 'calendarMini', 'timer', 'capture'],
+  ['library', 'calendarMonth', 'history', 'cards', 'pulse'],
+];
+
+function clonePages(pages) {
+  return pages.map((page) => page.slice());
+}
+
+export function defaultDashLayout() {
+  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES) };
+}
+
+export function widgetDef(id) {
+  return WIDGET_MAP.get(id) || null;
+}
+
+export function normalizeDashLayout(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pages)) return defaultDashLayout();
+  const rawSlides = Math.floor(Number(raw.slides));
+  const slides = rawSlides >= 1 && rawSlides <= 3 ? rawSlides : Math.min(3, Math.max(1, raw.pages.length || 2));
+  const pages = [];
+  const seen = new Set();
+  for (let i = 0; i < slides; i += 1) {
+    const page = [];
+    const list = Array.isArray(raw.pages[i]) ? raw.pages[i] : [];
+    for (const id of list) {
+      if (typeof id !== 'string' || !WIDGET_MAP.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      page.push(id);
+    }
+    pages.push(page);
+  }
+  return { slides, pages };
+}
+
+export function placedWidgets(layout) {
+  const norm = normalizeDashLayout(layout);
+  return norm.pages.flat();
+}
+
+export function missingWidgets(layout) {
+  const placed = new Set(placedWidgets(layout));
+  return DASH_WIDGETS.filter((w) => !placed.has(w.id));
+}
+
+export function setSlideCount(layout, count) {
+  const norm = normalizeDashLayout(layout);
+  const slides = Math.min(3, Math.max(1, Math.floor(Number(count) || 1)));
+  const pages = [];
+  for (let i = 0; i < slides; i += 1) pages.push((norm.pages[i] || []).slice());
+  for (let i = slides; i < norm.pages.length; i += 1) {
+    pages[slides - 1].push(...(norm.pages[i] || []));
+  }
+  return { slides, pages };
+}
+
+function locate(layout, widgetId) {
+  const norm = normalizeDashLayout(layout);
+  for (let s = 0; s < norm.pages.length; s += 1) {
+    const idx = norm.pages[s].indexOf(widgetId);
+    if (idx >= 0) return { layout: norm, slide: s, index: idx };
+  }
+  return null;
+}
+
+export function moveWidget(layout, widgetId, dir) {
+  const found = locate(layout, widgetId);
+  if (!found) return normalizeDashLayout(layout);
+  const page = found.layout.pages[found.slide];
+  const next = found.index + (Number(dir) < 0 ? -1 : 1);
+  if (next < 0 || next >= page.length || next === found.index) return found.layout;
+  const [item] = page.splice(found.index, 1);
+  page.splice(next, 0, item);
+  return found.layout;
+}
+
+export function shiftWidget(layout, widgetId, dir) {
+  const found = locate(layout, widgetId);
+  if (!found) return normalizeDashLayout(layout);
+  const target = found.slide + (Number(dir) < 0 ? -1 : 1);
+  if (target < 0 || target >= found.layout.slides) return found.layout;
+  found.layout.pages[found.slide].splice(found.index, 1);
+  found.layout.pages[target].push(widgetId);
+  return found.layout;
+}
+
+export function removeWidget(layout, widgetId) {
+  const norm = normalizeDashLayout(layout);
+  norm.pages = norm.pages.map((page) => page.filter((id) => id !== widgetId));
+  return norm;
+}
+
+export function addWidget(layout, widgetId, pageIndex = 0) {
+  const norm = normalizeDashLayout(layout);
+  if (!WIDGET_MAP.has(widgetId) || placedWidgets(norm).includes(widgetId)) return norm;
+  const target = Math.min(norm.slides - 1, Math.max(0, Math.floor(Number(pageIndex) || 0)));
+  norm.pages[target].push(widgetId);
+  return norm;
+}
+
+export function loadDashLayout(storage) {
+  try {
+    const store = storage || globalThis.sessionStorage;
+    if (!store) return defaultDashLayout();
+    const raw = store.getItem(DASH_KEY);
+    if (!raw) return defaultDashLayout();
+    return normalizeDashLayout(JSON.parse(raw));
+  } catch (err) {
+    return defaultDashLayout();
+  }
+}
+
+export function saveDashLayout(layout, storage) {
+  try {
+    const store = storage || globalThis.sessionStorage;
+    if (!store) return false;
+    store.setItem(DASH_KEY, JSON.stringify(normalizeDashLayout(layout)));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}

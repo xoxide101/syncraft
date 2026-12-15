@@ -54,6 +54,8 @@ export function normalizeIdeas(rawIdeas) {
       createdAt = when.toISOString();
     }
     const date = /^\d{4}-\d{2}-\d{2}$/.test(raw.date || '') ? raw.date : dateKey(when);
+    const rawUpdated = typeof raw.updatedAt === 'string' ? raw.updatedAt : '';
+    const updatedAt = rawUpdated && !Number.isNaN(new Date(rawUpdated).getTime()) ? rawUpdated : createdAt;
     out.push({
       id,
       text,
@@ -63,6 +65,7 @@ export function normalizeIdeas(rawIdeas) {
       why: cleanText(raw.why, 160),
       next: cleanText(raw.next, 140),
       createdAt,
+      updatedAt,
       date,
       noteId: typeof raw.noteId === 'string' && raw.noteId ? raw.noteId : null,
       taskId: typeof raw.taskId === 'string' && raw.taskId ? raw.taskId : null,
@@ -72,6 +75,18 @@ export function normalizeIdeas(rawIdeas) {
     });
   }
   return out;
+}
+
+export function touchIdea(idea, at = new Date().toISOString()) {
+  if (idea && typeof idea === 'object') idea.updatedAt = at;
+  return idea;
+}
+
+export function ideaCalendarDay(idea) {
+  if (!idea || typeof idea !== 'object') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(idea.date || '')) return idea.date;
+  const d = idea.createdAt ? new Date(idea.createdAt) : null;
+  return d && !Number.isNaN(d.getTime()) ? dateKey(d) : '';
 }
 
 export function pruneIdeaLinks(ideas, notes, tasks) {

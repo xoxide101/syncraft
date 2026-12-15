@@ -7,6 +7,7 @@ import {
   searchResultsHtml, formatClock, subjectOf,
 } from './views.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop } from './actions.js';
+import { loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout } from './dashboard.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -36,6 +37,13 @@ const ui = {
   ideaJoinId: null,
   ideaEditId: null,
   ideaMoveId: null,
+  ideaFocusId: null,
+  dashLayout: loadDashLayout(),
+  dashSlide: 0,
+  dashEdit: false,
+  dashCalMonth: `${todayKey.slice(0, 7)}-01`,
+  dashCalDay: todayKey,
+  dashCalThoughtId: null,
   libFilter: 'all',
   reminders: true,
   taskFilter: 'open',
@@ -84,6 +92,7 @@ function addUndoButton(el) {
   btn.type = 'button';
   btn.className = 'toast-undo';
   btn.textContent = 'Undo';
+  btn.setAttribute('aria-label', 'Undo delete');
   btn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -391,6 +400,19 @@ function go(view) {
   }
 }
 
+function saveDash() {
+  saveDashLayout(ui.dashLayout);
+}
+
+function setDashSlide(index) {
+  const layout = normalizeDashLayout(ui.dashLayout);
+  ui.dashLayout = layout;
+  const next = clamp(Math.floor(Number(index) || 0), 0, layout.slides - 1);
+  if (next === ui.dashSlide) return;
+  ui.dashSlide = next;
+  render();
+}
+
 function setView(view) {
   if (!VIEW_META[view]) return;
   if (view === 'flashcards') {
@@ -427,6 +449,13 @@ function resetDemo() {
     ideaJoinId: null,
     ideaEditId: null,
     ideaMoveId: null,
+    ideaFocusId: null,
+    dashLayout: defaultDashLayout(),
+    dashSlide: 0,
+    dashEdit: false,
+    dashCalMonth: `${todayKey.slice(0, 7)}-01`,
+    dashCalDay: todayKey,
+    dashCalThoughtId: null,
     libFilter: 'all',
     reminders: true,
     taskFilter: 'open',
@@ -446,6 +475,7 @@ function resetDemo() {
     roomTab: 'chat',
     docId: null,
   });
+  saveDash();
   app.review = null;
   undoStack.length = 0;
   timer.subject = (state.subjects[0] && state.subjects[0].id) || '';
@@ -479,6 +509,8 @@ const app = {
   resetDemo,
   offerUndo,
   undoDelete,
+  saveDash,
+  setDashSlide,
 };
 
 /* ---------------------------------------------------------------- events */
@@ -608,6 +640,28 @@ function bindEvents() {
       }
     }
   });
+
+  // Dashboard: swipe left or right between screens.
+  let dashSwipe = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'today' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const t = e.target;
+    const vp = t && t.closest ? t.closest('[data-dash-viewport]') : null;
+    if (!vp) return;
+    if (t.closest('button, a, input, select, textarea, label, summary, [data-dash-noswipe]')) return;
+    dashSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!dashSwipe || e.pointerId !== dashSwipe.id) return;
+    const dx = e.clientX - dashSwipe.x;
+    const dy = e.clientY - dashSwipe.y;
+    dashSwipe = null;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+    const slides = normalizeDashLayout(ui.dashLayout).slides;
+    const next = clamp((Number(ui.dashSlide) || 0) + (dx < 0 ? 1 : -1), 0, slides - 1);
+    if (next !== ui.dashSlide) setDashSlide(next);
+  });
+  document.addEventListener('pointercancel', () => { dashSwipe = null; });
 
   // Whiteboard: drag a sticky note, double-click to remove it. Positions are
   // kept as percentages of the board so they survive a render.

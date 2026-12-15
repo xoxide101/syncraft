@@ -151,7 +151,7 @@ export function sidebarHtml(ctx) {
     </div>
     ${groups}
     <div class="side-foot">
-      <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Capture it once with where, how and why.</div></div>
+      <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Add a thought with where, how and why.</div></div>
       <button type="button" class="reset-btn" data-act="reset-demo">${icon('reset', 14)}<span>Reset demo data</span>${icon('right', 13)}</button>
     </div>`;
 }
@@ -171,16 +171,16 @@ export function topbarHtml(ctx) {
       </button>
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
-      <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task">${icon('plus', 15)}<span class="tb-capture-text">Capture</span></button>
+      <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task" aria-label="Add a thought">${icon('plus', 15)}<span class="tb-capture-text">Add a thought</span></button>
     </div>`;
 }
 
 /* ------------------------------------------------------------ dialogs */
 
 const CAPTURE_HINT = {
-  task: 'Something to do. It lands on today’s plan, the calendar and your history.',
-  note: 'Something to remember. It waits in Notes, tagged and searchable.',
-  card: 'Something to learn. It joins a deck and returns on the SM-2 schedule.',
+  task: 'A thought to act on. It lands on today’s plan, the calendar and your history with a created time.',
+  note: 'A thought to keep. It waits in Notes, tagged and searchable, with created and modified times.',
+  card: 'A thought to learn. It joins a deck and returns on the SM-2 schedule.',
   log: 'Time you focused or worked. It counts toward today’s focus, goals and streak.',
 };
 
@@ -224,11 +224,11 @@ export function captureDialogHtml(ctx) {
   const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : 'Add task';
   return `<div class="dialog-inner">
     <div class="dialog-head">
-      <div><h3>Capture something</h3><p>${esc(CAPTURE_HINT[type] || CAPTURE_HINT.task)}</p></div>
+      <div><h3>Add a thought</h3><p>${esc(CAPTURE_HINT[type] || CAPTURE_HINT.task)}</p></div>
       <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="capture-dialog" aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="dialog-body">
-      <div class="cap-tabs" role="tablist" aria-label="What do you want to capture?">
+      <div class="cap-tabs" role="tablist" aria-label="What should this thought become?">
         ${CAPTURE_TABS.map(([key, label, ic, tone]) => `<button type="button" class="cap-tab${key === type ? ' on' : ''}" data-act="capture-tab" data-type="${key}" role="tab" aria-selected="${key === type}"><span class="ico-wrap ${tone}">${icon(ic, 15)}</span>${esc(label)}</button>`).join('')}
       </div>
       <form class="form-grid" data-form="capture">
@@ -267,7 +267,7 @@ export function historyDialogHtml(ctx) {
   }
   return `<div class="dialog-inner">
     <div class="dialog-head">
-      <div><h3>Full history</h3><p>Each capture, completed task, note, card review and focus session, newest first.</p></div>
+      <div><h3>Full history</h3><p>Each thought, addition, completed task, note, card review and focus session, newest first.</p></div>
       <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="history-dialog" aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="dialog-body">${body}</div>

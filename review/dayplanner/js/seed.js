@@ -532,7 +532,7 @@ export function makeSeed(today = dateKey()) {
         { id: 'chk-2', text: 'Ask Priya about the checkpoint diagram', done: false },
       ],
       carriedFrom: '', carryCount: 0,
-      createdAt: at(t, 9, 40), date: t, noteId: null, taskId: null,
+      createdAt: at(t, 9, 40), updatedAt: at(t, 10, 5), date: t, noteId: null, taskId: null,
     },
     {
       id: 'id2', text: 'Try the tabular method for integration by parts',
@@ -543,7 +543,7 @@ export function makeSeed(today = dateKey()) {
         { id: 'chk-4', text: 'Check the answer by differentiating', done: false },
       ],
       carriedFrom: '', carryCount: 0,
-      createdAt: at(t, 11, 15), date: t, noteId: null, taskId: null,
+      createdAt: at(t, 11, 15), updatedAt: at(t, 11, 25), date: t, noteId: null, taskId: null,
     },
     {
       id: 'id3', text: 'Compare the alliance system to a row of dominoes',
@@ -553,7 +553,7 @@ export function makeSeed(today = dateKey()) {
         { id: 'chk-5', text: 'Find one quote for the dominoes hook', done: false },
       ],
       carriedFrom: '', carryCount: 0,
-      createdAt: at(addDays(t, -1), 17, 50), date: addDays(t, -1), noteId: 'n3', taskId: null,
+      createdAt: at(addDays(t, -1), 17, 50), updatedAt: at(addDays(t, -1), 18, 5), date: addDays(t, -1), noteId: 'n3', taskId: null,
     },
     {
       id: 'id4', text: 'Check if the recursion quiz covers tree traversal',
@@ -563,7 +563,7 @@ export function makeSeed(today = dateKey()) {
         { id: 'chk-6', text: 'Ask Sam for the topic list', done: false },
       ],
       carriedFrom: addDays(t, -1), carryCount: 1,
-      createdAt: at(addDays(t, -1), 15, 10), date: t, noteId: null, taskId: null,
+      createdAt: at(addDays(t, -1), 15, 10), updatedAt: at(t, 8, 5), date: t, noteId: null, taskId: null,
     },
   ];
 

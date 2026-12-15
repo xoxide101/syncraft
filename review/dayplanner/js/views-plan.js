@@ -2,13 +2,14 @@
 
 import { icon } from './icons.js';
 import {
-  esc, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, monthName, relativeDue, greetingFor,
+  esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
 } from './logic.js';
-import { ideaFactsHtml, ideaCarryState } from './ideas.js';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js';
 import { librarySummary, libraryStructure, libraryCards } from './library.js';
+import { normalizeDashLayout, widgetDef, missingWidgets } from './dashboard.js';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
@@ -20,10 +21,10 @@ function clock(sec) {
 }
 
 const CAPTURE_TILES = [
-  ['task', 'Task', 'tasks', 'tone-green', 'Add a task for today'],
-  ['note', 'Note', 'notes', 'tone-yellow', 'Save a thought or fact'],
-  ['card', 'Flashcard', 'cards', 'tone-violet', 'Review it later with SM-2'],
-  ['log', 'Focus log', 'timer', 'tone-blue', 'Log minutes you focused'],
+  ['task', 'Task', 'tasks', 'tone-green', 'Make it a task for today'],
+  ['note', 'Note', 'notes', 'tone-yellow', 'Keep it as a note'],
+  ['card', 'Flashcard', 'cards', 'tone-violet', 'Learn it with SM-2'],
+  ['log', 'Focus log', 'timer', 'tone-blue', 'Log focused minutes'],
 ];
 
 const MONTH_NAMES = [
@@ -179,8 +180,8 @@ export function viewToday(ctx) {
 
   const captureCard = `<section class="card">
     <div class="card-head">
-      <span class="card-title">${icon('plus', 15)} Capture something</span>
-      <span class="hint">One entry point for the day</span>
+      <span class="card-title">${icon('spark', 15)} Add a thought</span>
+      <span class="hint">Start here, shape it later</span>
     </div>
     <div class="capture-grid">
       ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}">
@@ -189,7 +190,7 @@ export function viewToday(ctx) {
         <span class="tile-hint">${esc(hint)}</span>
       </button>`).join('')}
     </div>
-    <p class="hint" style="margin-top:10px">Everything you capture gets a date, a subject and a line in your history.</p>
+    <p class="hint" style="margin-top:10px">Every thought keeps its created and modified time, a subject and a line in your history. Find it again in the calendars.</p>
   </section>`;
 
   const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
@@ -202,15 +203,18 @@ export function viewToday(ctx) {
     const editOpen = ui.ideaEditId === idea.id;
     const moveOpen = ui.ideaMoveId === idea.id && Boolean(idea.noteId);
     const carry = ideaCarryState(idea, todayKey);
+    const updatedShown = idea.updatedAt && idea.updatedAt !== idea.createdAt;
+    const focused = ui.ideaFocusId === idea.id;
     const checklist = Array.isArray(idea.checklist) ? idea.checklist : [];
     const checklistHtml = checklist.map((item) => `<li class="${item.done ? 'done' : ''}">
         <button type="button" class="idea-check${item.done ? ' on' : ''}" data-act="idea-check-toggle" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Reopen' : 'Complete'} checklist item: ${esc(item.text)}">${icon('check', 10)}</button>
         <span class="idea-check-text">${esc(item.text)}</span>
         <button type="button" class="idea-check-x" data-act="idea-check-del" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" title="Remove checklist item" aria-label="Remove checklist item: ${esc(item.text)}">${icon('close', 10)}</button>
       </li>`).join('');
-    return `<article class="idea-card${idea.noteId ? ' joined' : ''}${carry.state ? ` carried-${carry.state}` : ''}">
+    return `<article class="idea-card${idea.noteId ? ' joined' : ''}${carry.state ? ` carried-${carry.state}` : ''}${focused ? ' focus' : ''}" id="idea-${esc(idea.id)}">
         <div class="idea-top">
-          <span class="idea-when">${icon('clock', 12)} ${esc(ideaWhen(idea, todayKey) || 'No time')}</span>
+          <span class="idea-when" title="Created ${esc(ideaWhen(idea, todayKey) || 'No time')}">${icon('clock', 12)} ${esc(ideaWhen(idea, todayKey) || 'No time')}</span>
+          ${updatedShown ? `<span class="idea-when idea-updated" title="Last modified ${esc(String(idea.updatedAt))}">${icon('edit', 10)} ${esc(timeAgo(idea.updatedAt))}</span>` : ''}
           ${carry.label ? `<span class="chip idea-carry ${carry.state}">${icon('calendar', 11)} ${esc(carry.label)}</span>` : ''}
           ${idea.where ? `<span class="chip idea-where">${icon('globe', 11)} ${esc(idea.where)}</span>` : ''}
           ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
@@ -274,12 +278,12 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('spark', 15)} Thought inbox</span>
       <span class="hint" style="margin-left:auto">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>
     </div>
-    <p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Catch a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
+    <p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Add a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
     <form class="idea-capture" data-form="idea-add">
       <div class="idea-capture-main">
         <input class="input" name="text" placeholder="Type a thought before it slips away…" aria-label="New thought" required maxlength="240" autocomplete="off" />
         <select class="input small" name="subject" aria-label="Thought subject">${subjectOptions('')}</select>
-        <button type="submit" class="btn primary">${icon('plus', 14)} Stage thought</button>
+        <button type="submit" class="btn primary">${icon('plus', 14)} Add thought</button>
       </div>
       <details class="idea-more">
         <summary>Add where, how, why and next step</summary>
@@ -298,8 +302,8 @@ export function viewToday(ctx) {
       </div>
       <button type="button" class="card-link" data-nav="notes">Open notes ${icon('right', 13)}</button>
     </div>
-    <div class="idea-list" id="idea-list">${ideaRows || (ideaView === 'joined' ? '<div class="empty">No thoughts joined yet. Stage one above, then join it to a note.</div>' : '<div class="empty">No staged thoughts. Type one above and it stays here with its time.</div>')}</div>
-    <p class="hint">You do not need to keep it all in your head. Every thought keeps its time, where, how and why. Join it to a note when it grows.</p>
+    <div class="idea-list" id="idea-list">${ideaRows || (ideaView === 'joined' ? '<div class="empty">No thoughts joined yet. Add one above, then join it to a note.</div>' : '<div class="empty">No thoughts yet. Add one above and it stays here with its time.</div>')}</div>
+    <p class="hint">You do not need to keep it all in your head. Every thought keeps its created and modified time, where, how and why. Join it to a note when it grows.</p>
   </section>`;
 
   const historyCard = `<section class="card">
@@ -457,7 +461,180 @@ export function viewToday(ctx) {
     </div>
   </section>`;
 
-  return `<div class="today-page">
+  /* ------------------------------------------------ dashboard calendars */
+  const thoughtByDay = new Map();
+  for (const idea of allIdeas) {
+    const key = ideaCalendarDay(idea);
+    if (!key) continue;
+    if (!thoughtByDay.has(key)) thoughtByDay.set(key, []);
+    thoughtByDay.get(key).push(idea);
+  }
+  for (const list of thoughtByDay.values()) {
+    list.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  }
+  const calMonth = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
+  const calDay = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
+  const calGrid = monthGrid(parseKey(calMonth).getFullYear(), parseKey(calMonth).getMonth());
+  const calMonthLabel = monthName(calMonth);
+  const calDayList = thoughtByDay.get(calDay) || [];
+  const calThoughtId = ui.dashCalThoughtId || null;
+  const calThought = calThoughtId ? allIdeas.find((i) => i.id === calThoughtId) || null : null;
+  const stampOf = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return `${formatDayMonth(dateKey(d), true)} · ${formatTime(iso)}`;
+  };
+  const calNav = (label) => `<div class="dash-cal-nav">
+      <button type="button" class="icon-btn tiny" data-act="dash-cal-prev" aria-label="Previous month">${icon('left', 13)}</button>
+      <button type="button" class="icon-btn tiny" data-act="dash-cal-next" aria-label="Next month">${icon('right', 13)}</button>
+      <button type="button" class="card-link" data-act="dash-cal-today">Today</button>
+    </div>`;
+  const miniWeekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const miniCells = calGrid.map((key) => {
+    const inMonth = key.slice(0, 7) === calMonth.slice(0, 7);
+    const count = (thoughtByDay.get(key) || []).length;
+    return `<div class="dash-cal-cell mini${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
+      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${count ? `, ${count} thought${count === 1 ? '' : 's'}` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}>
+        <span>${dayNum(key)}</span>${count ? '<i class="dash-cal-dot" aria-hidden="true"></i>' : ''}
+      </button>
+    </div>`;
+  }).join('');
+  const miniDayIdeas = thoughtByDay.get(calDay) || [];
+  const miniCard = `<section class="card dash-cal-mini">
+    <div class="card-head">
+      <span class="card-title">${icon('calendar', 15)} Mini calendar</span>
+      <button type="button" class="card-link" data-act="dash-cal-open-month">Open month ${icon('right', 12)}</button>
+    </div>
+    <div class="dash-cal-topline"><b>${esc(calMonthLabel)}</b>${calNav()}</div>
+    <div class="dash-cal-weekdays">${miniWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="dash-cal-grid mini">${miniCells}</div>
+    <div class="dash-cal-mineday">
+      <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayIdeas.length ? pl(miniDayIdeas.length, 'thought') : 'No thoughts'}</span></div>
+      ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
+      ${miniDayIdeas.length > 2 ? `<span class="hint">+${miniDayIdeas.length - 2} more in the month calendar</span>` : ''}
+      ${miniDayIdeas.length === 0 ? '<span class="hint">Pick a day with a dot to see its thoughts.</span>' : ''}
+    </div>
+  </section>`;
+
+  const monthWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const monthCells = calGrid.map((key) => {
+    const inMonth = key.slice(0, 7) === calMonth.slice(0, 7);
+    const list = inMonth ? (thoughtByDay.get(key) || []) : [];
+    const shown = list.slice(0, 2);
+    return `<div class="dash-cal-cell${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
+      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${list.length ? `, ${list.length} thoughts` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}><span>${dayNum(key)}</span></button>
+      <div class="dash-cal-items">
+        ${shown.map((idea) => `<button type="button" class="dash-cal-pill${idea.noteId ? ' joined' : ''}${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 20))}</button>`).join('')}
+        ${list.length > 2 ? `<button type="button" class="dash-cal-more" data-act="dash-cal-day" data-key="${key}">+${list.length - 2} more</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  const calDayItems = calDayList.slice(0, 5).map((idea) => `<button type="button" class="dash-cal-dayitem${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}">
+      <span>${esc(cut(idea.text, 58))}</span><small>${esc(ideaWhen(idea, todayKey))}${idea.updatedAt && idea.updatedAt !== idea.createdAt ? ` · edited ${esc(timeAgo(idea.updatedAt))}` : ''}</small>
+    </button>`).join('');
+  const calDayListHtml = calDayList.length
+    ? `<div class="dash-cal-daylist">
+        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${pl(calDayList.length, 'thought')} · click one for details</span></div>
+        ${calDayItems}${calDayList.length > 5 ? `<span class="hint">and ${calDayList.length - 5} more</span>` : ''}
+      </div>`
+    : `<div class="hint dash-cal-empty">No thoughts on ${esc(formatDayMonth(calDay, true))}. Pick a day with a thought or add one.</div>`;
+  let calDetailHtml = '';
+  if (calThought) {
+    const note = calThought.noteId ? (state.notes || []).find((n) => n.id === calThought.noteId) : null;
+    const task = calThought.taskId ? (state.tasks || []).find((t) => t.id === calThought.taskId) : null;
+    calDetailHtml = `<div class="dash-cal-detail">
+      <div class="dash-cal-detail-head">
+        <span class="chip">${icon('clock', 11)} Created ${esc(stampOf(calThought.createdAt))}</span>
+        ${calThought.updatedAt && calThought.updatedAt !== calThought.createdAt ? `<span class="chip">${icon('edit', 11)} Modified ${esc(stampOf(calThought.updatedAt))}</span>` : ''}
+        ${note ? `<span class="chip">${icon('link', 11)} ${esc(cut(note.title || 'Untitled note', 26))}</span>` : ''}
+        ${task ? `<span class="chip">${icon('tasks', 11)} ${esc(cut(task.title, 26))}</span>` : ''}
+        <button type="button" class="card-link" data-act="dash-cal-close">Close ${icon('close', 11)}</button>
+      </div>
+      <p class="dash-cal-detail-text">${esc(calThought.text)}</p>
+      ${ideaFactsHtml(calThought)}
+      ${ideaChecklistReadHtml(calThought)}
+      <div class="dash-cal-detail-foot">
+        <span class="hint">${calThought.noteId ? 'Joined to a note' : (Number(calThought.carryCount) > 0 ? 'Carried forward' : 'In Waiting')} · shown on ${esc(formatDayMonth(ideaCalendarDay(calThought) || todayKey, true))}</span>
+        <button type="button" class="btn small primary" data-act="dash-cal-open-inbox" data-id="${esc(calThought.id)}">Open in thought inbox ${icon('right', 11)}</button>
+      </div>
+    </div>`;
+  }
+  const monthCard = `<section class="card dash-cal-month">
+    <div class="card-head">
+      <span class="card-title">${icon('calendar', 15)} Month calendar</span>
+      <div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav()}</div>
+    </div>
+    <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="dash-cal-grid month">${monthCells}</div>
+    ${calDayListHtml}
+    ${calDetailHtml}
+  </section>`;
+
+  const widgetMap = {
+    library: libraryCard,
+    ideas: ideasCard,
+    plan: planCard,
+    due: dueNextCard,
+    calendarMini: miniCard,
+    calendarMonth: monthCard,
+    history: historyCard,
+    timer: timerCard,
+    cards: cardsCard,
+    pulse: pulseCard,
+    capture: captureCard,
+  };
+  const layout = normalizeDashLayout(ui.dashLayout);
+  const slideCount = layout.slides;
+  const slideIndex = clamp(Number(ui.dashSlide) || 0, 0, slideCount - 1);
+  const activeIds = layout.pages[slideIndex] || [];
+  const activeWidgets = activeIds.map((id) => ({ def: widgetDef(id), html: widgetMap[id] })).filter((w) => w.def && w.html);
+  const hidden = missingWidgets(layout);
+  const slideHtml = activeWidgets.length
+    ? activeWidgets.map(({ def, html }, idx) => `<div class="dash-widget w-${def.span}" data-widget="${def.id}">
+        ${ui.dashEdit ? `<div class="dash-wedit">
+          <span class="dash-wedit-name">${esc(def.title)}</span>
+          <span class="hint">Screen ${slideIndex + 1} · ${idx + 1} of ${activeWidgets.length}</span>
+          <div class="dash-wedit-btns">
+            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="up" aria-label="Move ${esc(def.title)} earlier"${idx === 0 ? ' disabled' : ''}>↑ Earlier</button>
+            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === activeWidgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
+            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${slideIndex === 0 ? ' disabled' : ''}>← Screen</button>
+            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${slideIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
+            <button type="button" class="btn small danger" data-act="dash-remove" data-widget="${def.id}">Remove</button>
+          </div>
+        </div>` : ''}
+        ${html}
+      </div>`).join('')
+    : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
+
+  const dashTabs = Array.from({ length: slideCount }, (_, i) => `<button type="button" role="tab" aria-selected="${i === slideIndex ? 'true' : 'false'}" aria-label="Screen ${i + 1}" class="dash-tab${i === slideIndex ? ' on' : ''}" data-act="dash-slide" data-slide="${i}"><span class="dash-tab-num">${i + 1}</span><span class="dash-tab-label">Screen ${i + 1}</span></button>`).join('');
+  const dashBar = `<div class="dash-bar">
+    <div class="dash-tabs" role="tablist" aria-label="Dashboard screens">${dashTabs}</div>
+    <div class="dash-nav">
+      <button type="button" class="icon-btn tiny" data-act="dash-prev" aria-label="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>
+      <span class="dash-count">${slideIndex + 1} / ${slideCount}</span>
+      <button type="button" class="icon-btn tiny" data-act="dash-next" aria-label="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>
+      <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
+    </div>
+  </div>`;
+
+  const editPanel = ui.dashEdit ? `<div class="dash-edit-panel card">
+    <div class="dash-edit-row">
+      <span class="dash-edit-label">Screens</span>
+      <div class="seg dash-slide-count" role="group" aria-label="Number of dashboard screens">
+        ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
+      </div>
+      <span class="hint">Swipe or use the tabs to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
+    </div>
+    <div class="dash-edit-row">
+      <span class="dash-edit-label">Add widgets</span>
+      <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
+    </div>
+    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen, or remove it. Layout is saved only for this browser session.</p>
+  </div>` : '';
+
+  return `<div class="today-page dash-page">
     <div class="page-head ag-head">
       <div class="page-head-main">
         <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
@@ -467,7 +644,7 @@ export function viewToday(ctx) {
           <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
           <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
         </div>
-        <p class="page-sub">Notes, to-dos, thoughts and Syncraft cards in one place · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
+        <p class="page-sub">Your dashboard · swipe or use the screen tabs · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
       </div>
       <div class="page-actions">
         ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
@@ -476,14 +653,12 @@ export function viewToday(ctx) {
       </div>
     </div>
     ${stats}
-    <div class="ag-grid">
-      <div class="ag-main">
-        ${libraryCard}
-        <div class="ag-duo">${planCard}${dueNextCard}</div>
-        <div class="ag-trio">${historyCard}${cardsCard}${pulseCard}</div>
-      </div>
-      <div class="ag-side">${ideasCard}${timerCard}${captureCard}</div>
+    ${dashBar}
+    ${editPanel}
+    <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
+      <div class="dash-grid">${slideHtml}</div>
     </div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, or use the screen tabs, to move between screens.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
   </div>`;
 }
 

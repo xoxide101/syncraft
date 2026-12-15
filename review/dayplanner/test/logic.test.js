@@ -17,8 +17,12 @@ import {
   noteTitleFromIdea, ideaWhen,
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
-import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState } from '../js/ideas.js';
+import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay } from '../js/ideas.js';
 import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards } from '../js/library.js';
+import {
+  DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
+  setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout,
+} from '../js/dashboard.js';
 import { normalizeState } from '../js/store.js';
 
 const T = '2026-12-15';
@@ -528,6 +532,72 @@ test('thought inbox: checklists, carry state and checklist note blocks', () => {
   const seed = makeSeed(T);
   assert.equal(seed.ideas[0].checklist.length, 2);
   assert.equal(ideaCarryState(seed.ideas[3], T).state, 'today');
+});
+
+test('thought inbox: updatedAt, touchIdea and calendar day', () => {
+  const ideas = normalizeIdeas([
+    { id: 'a', text: 'first', createdAt: '2026-12-15T09:00:00', updatedAt: '2026-12-15T10:05:00', date: '2026-12-15' },
+    { id: 'b', text: 'second', createdAt: '2026-12-15T11:15:00', updatedAt: 'not a date', date: '2026-12-16' },
+    { id: 'c', text: 'third', createdAt: '2026-12-14T12:00:00' },
+  ]);
+  assert.equal(ideas[0].updatedAt, '2026-12-15T10:05:00');
+  assert.equal(ideas[1].updatedAt, '2026-12-15T11:15:00');
+  assert.equal(ideas[2].updatedAt, '2026-12-14T12:00:00');
+  touchIdea(ideas[0], '2026-12-15T15:30:00');
+  assert.equal(ideas[0].updatedAt, '2026-12-15T15:30:00');
+  assert.equal(ideaCalendarDay(ideas[0]), '2026-12-15');
+  assert.equal(ideaCalendarDay({ date: '', createdAt: '2026-12-14T12:00:00' }), '2026-12-14');
+  assert.equal(ideaCalendarDay(null), '');
+});
+
+test('dashboard layout: screens, widget moves, removal and session storage', () => {
+  const base = defaultDashLayout();
+  assert.equal(base.slides, 2);
+  assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
+  assert.equal(widgetDef('calendarMonth').span, 8);
+  assert.equal(widgetDef('missing'), null);
+  assert.deepEqual(missingWidgets(base), []);
+  assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
+
+  const norm = normalizeDashLayout({ slides: 3, pages: [['ideas', 'ideas', 'bogus'], ['plan'], null] });
+  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []] });
+  assert.deepEqual(normalizeDashLayout(null), base);
+  assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
+
+  let layout = moveWidget(base, 'plan', -1);
+  assert.deepEqual(layout.pages[0].slice(0, 3), ['plan', 'ideas', 'due']);
+  layout = moveWidget(layout, 'plan', 1);
+  assert.deepEqual(layout.pages[0].slice(0, 2), ['ideas', 'plan']);
+  layout = moveWidget(base, 'ideas', -1);
+  assert.deepEqual(layout.pages[0][0], 'ideas');
+
+  const shifted = shiftWidget(base, 'ideas', 1);
+  assert.ok(!shifted.pages[0].includes('ideas'));
+  assert.equal(shifted.pages[1][shifted.pages[1].length - 1], 'ideas');
+  assert.deepEqual(shiftWidget(base, 'ideas', -1).pages, base.pages);
+
+  let hidden = removeWidget(base, 'calendarMonth');
+  assert.ok(missingWidgets(hidden).some((w) => w.id === 'calendarMonth'));
+  hidden = addWidget(hidden, 'calendarMonth', 0);
+  assert.ok(hidden.pages[0].includes('calendarMonth'));
+  assert.deepEqual(addWidget(hidden, 'calendarMonth', 0), hidden);
+
+  const one = setSlideCount(base, 1);
+  assert.equal(one.slides, 1);
+  assert.equal(one.pages.length, 1);
+  assert.equal(placedWidgets(one).length, DASH_WIDGETS.length);
+  const three = setSlideCount(one, 3);
+  assert.equal(three.slides, 3);
+  assert.deepEqual(three.pages[1], []);
+  assert.equal(placedWidgets(three).length, DASH_WIDGETS.length);
+
+  const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
+  assert.deepEqual(loadDashLayout(store), base);
+  saveDashLayout(three, store);
+  assert.equal(store.data[DASH_KEY], JSON.stringify(three));
+  assert.deepEqual(loadDashLayout(store), three);
+  store.data[DASH_KEY] = '{bad json';
+  assert.deepEqual(loadDashLayout(store), base);
 });
 
 test('syncraft library: normalization handles malformed data and safe ids', () => {
