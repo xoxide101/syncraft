@@ -12,6 +12,7 @@ import { librarySummary, libraryStructure, libraryCards } from './library.js';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX,
 } from './dashboard.js';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
@@ -120,51 +121,48 @@ export function viewToday(ctx) {
   const ideaView = ui.ideaView === 'joined' ? 'joined' : 'waiting';
   const shownIdeas = ideaView === 'joined' ? joinedIdeas : waitingIdeas;
 
-  const stats = `<div class="ag-stats">
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('timer', 11)} Focus today</div>
+  const statText = {
+    focus: (label) => `<div class="ag-stat-label">${icon('timer', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${focusToday}<small>min</small></div>
       <div class="bar accent ag-bar"><i style="width:${focusPct}%"></i></div>
-      <div class="ag-stat-sub">${focusPct}% of ${goalTarget} min goal</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('tasks', 11)} Tasks today</div>
+      <div class="ag-stat-sub">${focusPct}% of ${goalTarget} min goal</div>`,
+    tasks: (label) => `<div class="ag-stat-label">${icon('tasks', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${doneToday}<small>of ${todays.length} done</small></div>
       <div class="bar green ag-bar"><i style="width:${taskPct}%"></i></div>
-      <div class="ag-stat-sub">${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('flame', 11)} Focus streak</div>
+      <div class="ag-stat-sub">${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</div>`,
+    streak: (label) => `<div class="ag-stat-label">${icon('flame', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${streak}<small>${streak === 1 ? 'day' : 'days'}</small></div>
-      <div class="ag-stat-sub">${streak ? `Best run ${best} days` : 'Start with one session'}</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('spark', 11)} Thoughts</div>
+      <div class="ag-stat-sub">${streak ? `Best run ${best} days` : 'Start with one session'}</div>`,
+    thoughts: (label) => `<div class="ag-stat-label">${icon('spark', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${waitingIdeas.length}<small>waiting</small></div>
-      <div class="ag-stat-sub">${joinedIdeas.length} joined · ${ideaTaskCount} with tasks</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('book', 11)} Syncraft cards</div>
+      <div class="ag-stat-sub">${joinedIdeas.length} joined · ${ideaTaskCount} with tasks</div>`,
+    cards: (label) => `<div class="ag-stat-label">${icon('book', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${libSummary.cards}<small>cards</small></div>
-      <div class="ag-stat-sub" title="${libSummary.shelves} shelves · ${libSummary.binders} binders · ${libSummary.folders} folders · ${libSummary.groups} groups">${libSummary.boards} boards · ${libSummary.groups} groups</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('check', 11)} Open to-dos</div>
+      <div class="ag-stat-sub" title="${libSummary.shelves} shelves · ${libSummary.binders} binders · ${libSummary.folders} folders · ${libSummary.groups} groups">${libSummary.boards} boards · ${libSummary.groups} groups</div>`,
+    todos: (label) => `<div class="ag-stat-label">${icon('check', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${libSummary.checksOpen}<small>open</small></div>
-      <div class="ag-stat-sub" title="${libSummary.inbox} inbox · ${libSummary.resting} resting · ${libSummary.lists} lists · ${libSummary.docs} docs">${libSummary.checksDone}/${libSummary.checksTotal} done · ${libSummary.inbox} inbox</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('cards', 11)} Flashcards due</div>
+      <div class="ag-stat-sub" title="${libSummary.inbox} inbox · ${libSummary.resting} resting · ${libSummary.lists} lists · ${libSummary.docs} docs">${libSummary.checksDone}/${libSummary.checksTotal} done · ${libSummary.inbox} inbox</div>`,
+    flashcards: (label) => `<div class="ag-stat-label">${icon('cards', 11)} ${esc(label)}</div>
       <div class="ag-stat-val">${cardsDueTotal}<small>due</small></div>
-      <div class="ag-stat-sub">${dueDecks.length ? `${pl(dueDecks.length, 'deck')} due` : 'All caught up'} · ${pl((state.decks || []).length, 'deck')}</div>
-    </div>
-    <div class="ag-stat">
-      <div class="ag-stat-label">${icon('flag', 11)} Next deadline</div>
+      <div class="ag-stat-sub">${dueDecks.length ? `${pl(dueDecks.length, 'deck')} due` : 'All caught up'} · ${pl((state.decks || []).length, 'deck')}</div>`,
+    deadline: (label) => `<div class="ag-stat-label">${icon('flag', 11)} ${esc(label)}</div>
       ${next ? `<div class="ag-stat-val title-val" title="${esc(next.title)}">${esc(cut(next.title, 46))}</div>
         <div class="ag-stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
-        : '<div class="ag-stat-val title-val">All clear</div><div class="ag-stat-sub">No open tasks with a date</div>'}
-    </div>
-  </div>`;
+        : '<div class="ag-stat-val title-val">All clear</div><div class="ag-stat-sub">No open tasks with a date</div>'}`,
+  };
+  const statTiles = normalizeStatLinks(ui.statLinks);
+  const stats = `<div class="ag-stats">${statTiles.length ? statTiles.map((tile) => {
+    const builtin = statBuiltin(tile.id);
+    const inner = builtin && statText[tile.id]
+      ? statText[tile.id](tile.label)
+      : `<div class="ag-stat-label">${icon(statTileIcon(tile), 11)} ${esc(tile.label)}</div>
+        <div class="ag-stat-val title-val">${esc(statTargetLabel(tile.target))}</div>
+        <div class="ag-stat-sub">Shortcut · tap to follow</div>`;
+    return `<button type="button" class="ag-stat ag-stat-link" data-act="stat-follow" data-stat="${esc(tile.id)}" title="${esc(tile.label)} → ${esc(statTargetLabel(tile.target))}">
+      ${inner}
+      <span class="ag-stat-go" aria-hidden="true">${icon('right', 11)}</span>
+    </button>`;
+  }).join('') : `<button type="button" class="ag-stat-empty" data-act="stat-edit">${icon('plus', 12)} Add or restore stat tiles</button>`}</div>`;
 
   const planCard = `<section class="card">
     <div class="card-head">
@@ -644,6 +642,7 @@ export function viewToday(ctx) {
       <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
     </div>
     <div class="dash-nav">
+      <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
       <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
     </div>
   </div>`;

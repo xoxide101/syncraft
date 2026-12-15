@@ -11,6 +11,9 @@ import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handle
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, TILE_MIN_H,
 } from './dashboard.js';
+import {
+  loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
+} from './stat-links.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -44,6 +47,7 @@ const ui = {
   ideaMoveId: null,
   ideaFocusId: null,
   dashLayout: loadDashLayout(),
+  statLinks: loadStatLinks(),
   dashSlide: 0,
   dashEdit: false,
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
@@ -327,6 +331,66 @@ function openTheme() {
   if (!dlg) return;
   dlg.innerHTML = themeDialogHtml({ state, ui, todayKey, timer, review: app.review });
   openDialog('theme-dialog');
+}
+
+function saveStats() {
+  ui.statLinks = normalizeStatLinks(ui.statLinks);
+  saveStatLinks(ui.statLinks);
+}
+
+function openStatEditor() {
+  const dlg = document.getElementById('stat-dialog');
+  if (!dlg) return;
+  dlg.innerHTML = statDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  openDialog('stat-dialog');
+}
+
+function flashDashSpot(widgetId, slide) {
+  const widget = document.querySelector(`.dash-pane[data-pane="${slide}"] .dash-widget[data-widget="${widgetId}"]`);
+  if (!widget) return;
+  widget.scrollIntoView({ block: 'center', inline: 'nearest', behavior: dashReduceMotion() ? 'auto' : 'smooth' });
+  widget.classList.remove('dash-spot-flash');
+  void widget.offsetWidth;
+  widget.classList.add('dash-spot-flash');
+  setTimeout(() => widget.classList.remove('dash-spot-flash'), 1600);
+}
+
+function followStat(target) {
+  const spec = statTarget(target);
+  if (!spec) {
+    toast('This tile has no connection. Open Edit tiles to pick a spot.');
+    return;
+  }
+  if (spec.kind === 'page') {
+    const view = spec.id.slice(5);
+    setView(view);
+    if (view === 'today') {
+      const main = document.getElementById('main');
+      if (main) main.scrollTop = 0;
+    }
+    return;
+  }
+  const widgetId = spec.id.slice(5);
+  const layout = normalizeDashLayout(ui.dashLayout);
+  const slide = layout.pages.findIndex((ids) => ids.includes(widgetId));
+  if (slide < 0) {
+    toast(`${spec.label} is not on a dashboard screen. Open Edit layout to add it back.`);
+    return;
+  }
+  const alreadyToday = ui.view === 'today';
+  const sameSlide = alreadyToday && ui.dashSlide === slide;
+  if (!alreadyToday) {
+    go('today');
+    if (ui.dashSlide !== slide) setDashSlide(slide);
+  } else if (ui.dashEdit) {
+    ui.dashEdit = false;
+    render();
+    if (ui.dashSlide !== slide) setDashSlide(slide);
+  } else if (ui.dashSlide !== slide) {
+    setDashSlide(slide);
+  }
+  const delay = sameSlide ? 40 : dashReduceMotion() ? 60 : 460;
+  setTimeout(() => flashDashSpot(widgetId, slide), delay);
 }
 
 function setTheme(id) {
@@ -661,6 +725,7 @@ function resetDemo() {
     ideaMoveId: null,
     ideaFocusId: null,
     dashLayout: defaultDashLayout(),
+    statLinks: defaultStatLinks(),
     dashSlide: 0,
     dashEdit: false,
     dashCalMonth: `${todayKey.slice(0, 7)}-01`,
@@ -686,6 +751,7 @@ function resetDemo() {
     docId: null,
   });
   saveDash();
+  saveStats();
   app.review = null;
   undoStack.length = 0;
   timer.subject = (state.subjects[0] && state.subjects[0].id) || '';
@@ -710,6 +776,9 @@ const app = {
   openSearch,
   openTheme,
   setTheme,
+  openStatEditor,
+  saveStats,
+  followStat,
   openDialog,
   closeDialog,
   startTimer,
@@ -1101,12 +1170,13 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog']) {
+  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) dlg.close();
     });
+    if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
   }
 
   window.addEventListener('hashchange', () => {

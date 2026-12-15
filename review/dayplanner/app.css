@@ -3165,3 +3165,77 @@ html[data-theme="ruby-red-dark"] {
     .today-page .dash-widget .dash-cal-nav .icon-btn.tiny { width: 19px; height: 19px; }
   }
 }
+
+/* ------------------------------------------------ clickable stat tiles */
+
+.ag-stat-link {
+  width: 100%; border: 1px solid var(--card-line); background: var(--card); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; position: relative; appearance: none; -webkit-appearance: none;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.ag-stat-link:hover { border-color: var(--accent-deep); box-shadow: 0 2px 8px -4px rgba(43, 33, 15, 0.28); transform: translateY(-1px); }
+.ag-stat-link:active { transform: translateY(0); }
+.ag-stat-link:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+.ag-stat-link .ag-stat-label { padding-right: 12px; }
+.ag-stat-go {
+  position: absolute; right: 5px; top: 5px; color: var(--ink-dim); opacity: 0.55;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: opacity 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+.ag-stat-link:hover .ag-stat-go, .ag-stat-link:focus-visible .ag-stat-go { opacity: 1; transform: translateX(1px); color: var(--accent-deep); }
+.ag-stat-empty {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px;
+  border: 1px dashed var(--line-strong); border-radius: 9px; background: var(--surface-2); color: var(--ink-soft);
+  font: inherit; font-size: 11.5px; font-weight: 650; cursor: pointer;
+}
+.ag-stat-empty:hover { border-color: var(--accent-deep); color: var(--ink); }
+.dash-stats-btn { gap: 4px; }
+.dash-widget.dash-spot-flash > .card { animation: dashSpotFlash 1.5s ease; }
+@keyframes dashSpotFlash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  20%, 70% { box-shadow: 0 0 0 3px var(--accent), 0 0 22px -4px var(--accent); }
+}
+
+/* tile connection editor */
+.dialog-stats { width: min(94vw, 680px); max-width: min(94vw, 680px); }
+.stat-edit-list { display: flex; flex-direction: column; gap: 6px; }
+.stat-edit-row {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 8px; align-items: center;
+  padding: 6px 8px; border: 1px solid var(--card-line-soft); border-radius: 9px; background: var(--surface-2);
+}
+.stat-edit-badge {
+  width: 28px; height: 28px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-deep);
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+}
+.stat-edit-fields { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 6px; align-items: center; min-width: 0; }
+.stat-edit-fields .input { width: 100%; min-width: 0; padding: 5px 7px; font-size: 11.5px; }
+.stat-edit-kind { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+.stat-edit-row .btn { padding: 4px 7px; font-size: 10px; }
+.stat-add-form {
+  border: 1px dashed var(--line-strong); border-radius: 10px; padding: 9px 10px;
+  display: flex; flex-direction: column; gap: 7px; background: var(--paper-2);
+}
+.stat-add-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.stat-add-head b { font-size: 12px; }
+.stat-add-head .hint { font-size: 10px; }
+.stat-add-fields { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto; gap: 6px; align-items: center; }
+.stat-add-fields .input { width: 100%; min-width: 0; padding: 5px 7px; font-size: 11.5px; }
+.stat-add-fields .btn { white-space: nowrap; }
+.stat-edit-foot { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.stat-edit-foot .hint { font-size: 10px; flex: 1 1 240px; }
+
+@media (max-width: 560px) {
+  .dash-stats-label { display: none; }
+  .dash-stats-btn { width: 34px; height: 34px; min-height: 34px; padding: 0; justify-content: center; }
+  .stat-edit-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; }
+  .stat-edit-kind { display: none; }
+  .stat-edit-fields { grid-template-columns: 1fr; }
+  .stat-edit-fields .input, .stat-add-fields .input { font-size: 16px; padding: 8px 9px; }
+  .stat-edit-row .btn { padding: 7px 9px; font-size: 12px; }
+  .stat-add-fields { grid-template-columns: 1fr; }
+  .stat-add-fields .btn { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-widget.dash-spot-flash > .card { animation: none; box-shadow: 0 0 0 3px var(--accent); }
+  .ag-stat-link { transition: none; }
+}

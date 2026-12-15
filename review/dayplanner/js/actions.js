@@ -11,6 +11,7 @@ import {
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
 import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
 import { coverById } from './covers.js';
@@ -504,6 +505,27 @@ export function handleClick(app, el) {
     case 'open-capture': app.openCapture(el.dataset.type || 'task'); break;
     case 'open-theme': app.openTheme(); break;
     case 'theme-set': app.setTheme(el.dataset.theme || 'light'); break;
+    case 'stat-edit': app.openStatEditor(); break;
+    case 'stat-follow': {
+      const tile = normalizeStatLinks(ui.statLinks).find((item) => item.id === el.dataset.stat);
+      if (tile) app.followStat(tile.target);
+      break;
+    }
+    case 'stat-remove': {
+      ui.statLinks = removeStatTile(ui.statLinks, el.dataset.id);
+      app.saveStats();
+      app.render();
+      app.openStatEditor();
+      break;
+    }
+    case 'stat-reset': {
+      ui.statLinks = defaultStatLinks();
+      app.saveStats();
+      app.render();
+      app.openStatEditor();
+      app.toast('Default tiles restored');
+      break;
+    }
     case 'capture-tab': {
       ui.captureType = el.dataset.type || 'task';
       const dlg = document.getElementById('capture-dialog');
@@ -1708,6 +1730,16 @@ export function handleSubmit(app, form) {
   if (!kind) return;
 
   switch (kind) {
+    case 'stat-add': {
+      const label = val(form, 'label');
+      const target = val(form, 'target');
+      if (!label) return;
+      ui.statLinks = addStatTile(ui.statLinks, { label, target });
+      app.saveStats();
+      app.render();
+      app.openStatEditor();
+      break;
+    }
     case 'quick-task': {
       const title = val(form, 'title');
       if (!title) return;
@@ -2639,6 +2671,23 @@ export async function handleChange(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
 
+  if (target.matches('[data-stat-label]')) {
+    const tileId = target.dataset.statLabel;
+    ui.statLinks = setStatLabel(ui.statLinks, tileId, target.value);
+    const tile = normalizeStatLinks(ui.statLinks).find((item) => item.id === tileId);
+    if (tile) target.value = tile.label;
+    app.saveStats();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-stat-target]')) {
+    const tileId = target.dataset.statTarget;
+    ui.statLinks = setStatTarget(ui.statLinks, tileId, target.value);
+    app.saveStats();
+    app.render();
+    app.toast(`Tile connected to ${statTargetLabel(target.value)}`);
+    return;
+  }
   if (id === 'task-subject-filter') {
     ui.taskSubject = target.value || 'all';
     app.render();

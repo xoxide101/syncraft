@@ -26,6 +26,10 @@ import {
 } from '../js/dashboard.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
+import {
+  STAT_KEY, STAT_TARGETS, STAT_BUILTINS, defaultStatLinks, normalizeStatLinks, loadStatLinks, saveStatLinks,
+  statTarget, statTargetLabel, setStatLabel, setStatTarget, addStatTile, removeStatTile,
+} from '../js/stat-links.js';
 
 const T = '2026-12-15';
 
@@ -648,6 +652,58 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.deepEqual(loadDashLayout(store), three);
   store.data[DASH_KEY] = '{bad json';
   assert.deepEqual(loadDashLayout(store), base);
+});
+
+test('stat tiles: clickable targets, edits, add and remove, and saved connections', () => {
+  const base = defaultStatLinks();
+  assert.equal(base.length, STAT_BUILTINS.length);
+  assert.equal(base.length, 8);
+  assert.deepEqual(base[0], { id: 'focus', label: 'Focus today', target: 'view:timer' });
+  assert.deepEqual(base.find((t) => t.id === 'thoughts'), { id: 'thoughts', label: 'Thoughts', target: 'spot:ideas' });
+  assert.deepEqual(base.find((t) => t.id === 'flashcards'), { id: 'flashcards', label: 'Flashcards due', target: 'view:flashcards' });
+  for (const tile of base) assert.ok(statTarget(tile.target), `${tile.id} needs a valid target`);
+  assert.ok(STAT_TARGETS.some((t) => t.id === 'view:tasks' && t.kind === 'page'));
+  assert.ok(STAT_TARGETS.some((t) => t.id === 'spot:library' && t.kind === 'spot'));
+  assert.equal(statTargetLabel('view:timer'), 'Focus timer');
+  assert.equal(statTargetLabel('missing'), 'Not connected');
+  assert.equal(statTarget('view:missing'), null);
+
+  let tiles = setStatTarget(base, 'tasks', 'view:calendar');
+  assert.equal(tiles.find((t) => t.id === 'tasks').target, 'view:calendar');
+  assert.equal(setStatTarget(tiles, 'tasks', 'bad:target').find((t) => t.id === 'tasks').target, 'view:calendar');
+  tiles = setStatLabel(tiles, 'tasks', '  My   tasks  ');
+  assert.equal(tiles.find((t) => t.id === 'tasks').label, 'My tasks');
+  assert.equal(normalizeStatLinks(setStatLabel(tiles, 'tasks', '   ')).find((t) => t.id === 'tasks').label, 'My tasks');
+  assert.equal(setStatLabel(tiles, 'missing', 'Nope').find((t) => t.id === 'missing'), undefined);
+
+  tiles = addStatTile(tiles, { label: 'Study timer', target: 'view:timer' });
+  const custom = tiles[tiles.length - 1];
+  assert.ok(custom.id.startsWith('c-'));
+  assert.deepEqual({ label: custom.label, target: custom.target }, { label: 'Study timer', target: 'view:timer' });
+  tiles = addStatTile(tiles, { label: '', target: 'bad:target' });
+  assert.equal(tiles[tiles.length - 1].label, 'Shortcut');
+  assert.equal(tiles[tiles.length - 1].target, 'view:tasks');
+  tiles = removeStatTile(tiles, custom.id);
+  assert.equal(tiles.some((t) => t.id === custom.id), false);
+  assert.equal(removeStatTile(base, 'deadline').length, base.length - 1);
+
+  const norm = normalizeStatLinks([null, { id: 'focus', label: 'A', target: 'view:notes' }, { id: 'focus', label: 'Dup', target: 'view:tasks' }, { id: 'bad id!', label: 'X', target: 'view:tasks' }, { id: 'c-ok', label: '', target: 'nope' }, { id: 'c-ok', label: 'Dup', target: 'view:tasks' }]);
+  assert.deepEqual(norm, [
+    { id: 'focus', label: 'A', target: 'view:notes' },
+    { id: 'c-ok', label: 'Shortcut', target: 'view:today' },
+  ]);
+  assert.deepEqual(normalizeStatLinks(null), base);
+  assert.deepEqual(normalizeStatLinks([]), []);
+
+  const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
+  assert.deepEqual(loadStatLinks(store), base);
+  saveStatLinks(norm, store);
+  assert.equal(store.data[STAT_KEY], JSON.stringify(norm));
+  assert.deepEqual(loadStatLinks(store), norm);
+  store.data[STAT_KEY] = '{bad json';
+  assert.deepEqual(loadStatLinks(store), base);
+  store.data[STAT_KEY] = '{"nope":1}';
+  assert.deepEqual(loadStatLinks(store), base);
 });
 
 test('syncraft library: normalization handles malformed data and safe ids', () => {
