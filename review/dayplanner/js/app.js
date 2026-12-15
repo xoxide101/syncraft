@@ -614,10 +614,8 @@ function syncDashChrome(index, opts = {}) {
       pane.setAttribute('inert', '');
     }
   });
-  const prev = page.querySelector('[data-act="dash-prev"]');
-  const next = page.querySelector('[data-act="dash-next"]');
-  if (prev) prev.disabled = current <= 0;
-  if (next) next.disabled = current >= slides - 1;
+  page.querySelectorAll('[data-act="dash-prev"]').forEach((btn) => { btn.disabled = current <= 0; });
+  page.querySelectorAll('[data-act="dash-next"]').forEach((btn) => { btn.disabled = current >= slides - 1; });
   const count = page.querySelector('.dash-count');
   if (count) count.textContent = `Screen ${current + 1} of ${slides}`;
   return { slides, current, vp, track };

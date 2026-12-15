@@ -636,10 +636,18 @@ export function viewToday(ctx) {
   }).join('') : '';
   const dashBar = `<div class="dash-bar">
     <div class="dash-pager">
-      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow" data-act="dash-prev" aria-label="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>` : ''}
+      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow dash-inline-prev" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>` : ''}
       ${slideCount > 1 ? `<div class="dash-dots" role="tablist" aria-label="Dashboard screens">${dashDots}</div>` : ''}
-      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow" data-act="dash-next" aria-label="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>` : ''}
+      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow dash-inline-next" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>` : ''}
       <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
+    </div>
+    <div class="dash-greeting" title="Your dashboard · ${esc(subBits.join(' · '))} · ${focusToday} focus min today">
+      <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
+      <div class="ag-title-row">
+        <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
+        <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
+        <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
+      </div>
     </div>
     <div class="dash-nav">
       <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
@@ -653,7 +661,7 @@ export function viewToday(ctx) {
       <div class="seg dash-slide-count" role="group" aria-label="Number of dashboard screens">
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
-      <span class="hint">Swipe or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <span class="hint">Swipe, tap a side arrow or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">
@@ -664,16 +672,9 @@ export function viewToday(ctx) {
   </div>` : '';
 
   return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">
-    <div class="page-head ag-head">
+    <div class="page-head ag-head ag-head-slim">
       <div class="page-head-main">
         <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
-        <div class="ag-title-row">
-          <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
-          <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
-          <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
-          <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
-        </div>
-        <p class="page-sub">Your dashboard · swipe or tap the page dots · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
       </div>
       <div class="page-actions">
         ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
@@ -685,9 +686,11 @@ export function viewToday(ctx) {
     ${dashBar}
     ${editPanel}
     <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
+      ${slideCount > 1 ? `<button type="button" class="dash-edge dash-edge-prev" data-act="dash-prev" data-dash-noswipe aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 18)}</button>` : ''}
       <div class="dash-track" style="--dash-index:${slideIndex}">${panesHtml}</div>
+      ${slideCount > 1 ? `<button type="button" class="dash-edge dash-edge-next" data-act="dash-next" data-dash-noswipe aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 18)}</button>` : ''}
     </div>
-    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, or tap the page dots, to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap a side arrow or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
   </div>`;
 }
 
