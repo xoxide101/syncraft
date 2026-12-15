@@ -20,7 +20,7 @@ export const DASH_WIDGETS = [
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'plan', 'due', 'calendarMini', 'timer', 'capture'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse'],
 ];
 

@@ -169,7 +169,7 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('tasks', 15)} Today’s plan</span>
       <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
     </div>
-    ${todays.length ? todays.map((t) => taskRow(t, ctx)).join('') : '<div class="empty">Nothing is due today. Add a task below, or capture what comes next.</div>'}
+    <div class="dash-scroll plan-list">${todays.length ? todays.map((t) => taskRow(t, ctx)).join('') : '<div class="empty">Nothing is due today. Add a task below, or capture what comes next.</div>'}</div>
     <form class="quick-add" data-form="quick-task">
       <input class="input" name="title" placeholder="Add a task for today…" aria-label="Task title" autocomplete="off" required maxlength="160" />
       <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubject)}</select>
@@ -183,14 +183,16 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('spark', 15)} Add a thought</span>
       <span class="hint">Start here, shape it later</span>
     </div>
-    <div class="capture-grid">
-      ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}">
-        <span class="ico-wrap ${tone}">${icon(ic, 16)}</span>
-        <b>${esc(label)}</b>
-        <span class="tile-hint">${esc(hint)}</span>
-      </button>`).join('')}
+    <div class="dash-scroll">
+      <div class="capture-grid">
+        ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}">
+          <span class="ico-wrap ${tone}">${icon(ic, 16)}</span>
+          <b>${esc(label)}</b>
+          <span class="tile-hint">${esc(hint)}</span>
+        </button>`).join('')}
+      </div>
+      <p class="hint" style="margin-top:10px">Every thought keeps its created and modified time, a subject and a line in your history. Find it again in the calendars.</p>
     </div>
-    <p class="hint" style="margin-top:10px">Every thought keeps its created and modified time, a subject and a line in your history. Find it again in the calendars.</p>
   </section>`;
 
   const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
@@ -311,7 +313,7 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('clock', 15)} Today’s history</span>
       <button type="button" class="card-link" data-act="open-history">Full history ${icon('right', 13)}</button>
     </div>
-    ${todayEvents.length ? `<div class="trail">${todayEvents.map(trailItem).join('')}</div>` : '<div class="empty">Nothing logged yet today. Your actions will show up here.</div>'}
+    ${todayEvents.length ? `<div class="trail dash-scroll">${todayEvents.map(trailItem).join('')}</div>` : '<div class="empty">Nothing logged yet today. Your actions will show up here.</div>'}
   </section>`;
 
   const timerCard = `<section class="card">
@@ -335,7 +337,7 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('flag', 15)} Due next</span>
       <button type="button" class="card-link" data-nav="calendar">Calendar ${icon('right', 13)}</button>
     </div>
-    ${upcoming.length ? upcoming.map((t) => taskRow(t, ctx, { noDelete: true })).join('') : '<div class="empty">Nothing else is due soon. Add a task when you think of it.</div>'}
+    <div class="dash-scroll due-list">${upcoming.length ? upcoming.map((t) => taskRow(t, ctx, { noDelete: true })).join('') : '<div class="empty">Nothing else is due soon. Add a task when you think of it.</div>'}</div>
     <p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('bell', 13)} Deadline reminders are ${ui.reminders === false ? 'off' : 'on'} · change in Calendar</p>
   </section>`;
 
@@ -344,12 +346,12 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('cards', 15)} Flashcards ready</span>
       <button type="button" class="card-link" data-nav="flashcards">All decks ${icon('right', 13)}</button>
     </div>
-    ${cardsDueTotal ? `<div class="stack" style="gap:8px">
+    <div class="dash-scroll">${cardsDueTotal ? `<div class="stack" style="gap:8px">
         <div class="stat-val">${cardsDueTotal}<small>${cardsDueTotal === 1 ? 'card' : 'cards'} due</small></div>
         ${dueDecks.map((d) => `<div class="goal-top" style="margin-bottom:0"><b>${esc(d.name)}</b><span class="goal-val">${d.due} due</span></div>`).join('')}
         <button type="button" class="btn primary block" data-act="review-due">${icon('cards', 15)} Review now</button>
       </div>`
-      : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}
+      : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}</div>
   </section>`;
 
   const pulseCard = `<section class="card">
@@ -357,11 +359,11 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('progress', 15)} Subject pulse</span>
       <span class="hint">Focus time this week</span>
     </div>
-    ${pulse.length ? pulse.map((s) => `<div class="sb-row">
+    <div class="dash-scroll">${pulse.length ? pulse.map((s) => `<div class="sb-row">
         <span class="sb-label"><span class="dot" style="--dot-color:${esc(s.color)}"></span>${esc(s.name)}</span>
         <div class="bar"><i style="width:${Math.round((s.mins / pulseMax) * 100)}%"></i></div>
         <span class="sb-val">${s.mins} min</span>
-      </div>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}
+      </div>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
   </section>`;
 
   const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
@@ -506,14 +508,16 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('calendar', 15)} Mini calendar</span>
       <button type="button" class="card-link" data-act="dash-cal-open-month">Open month ${icon('right', 12)}</button>
     </div>
-    <div class="dash-cal-topline"><b>${esc(calMonthLabel)}</b>${calNav()}</div>
-    <div class="dash-cal-weekdays">${miniWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
-    <div class="dash-cal-grid mini">${miniCells}</div>
-    <div class="dash-cal-mineday">
-      <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayIdeas.length ? pl(miniDayIdeas.length, 'thought') : 'No thoughts'}</span></div>
-      ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
-      ${miniDayIdeas.length > 2 ? `<span class="hint">+${miniDayIdeas.length - 2} more in the month calendar</span>` : ''}
-      ${miniDayIdeas.length === 0 ? '<span class="hint">Pick a day with a dot to see its thoughts.</span>' : ''}
+    <div class="dash-scroll">
+      <div class="dash-cal-topline"><b>${esc(calMonthLabel)}</b>${calNav()}</div>
+      <div class="dash-cal-weekdays">${miniWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="dash-cal-grid mini">${miniCells}</div>
+      <div class="dash-cal-mineday">
+        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayIdeas.length ? pl(miniDayIdeas.length, 'thought') : 'No thoughts'}</span></div>
+        ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
+        ${miniDayIdeas.length > 2 ? `<span class="hint">+${miniDayIdeas.length - 2} more in the month calendar</span>` : ''}
+        ${miniDayIdeas.length === 0 ? '<span class="hint">Pick a day with a dot to see its thoughts.</span>' : ''}
+      </div>
     </div>
   </section>`;
 
@@ -565,10 +569,12 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('calendar', 15)} Month calendar</span>
       <div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav()}</div>
     </div>
-    <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
-    <div class="dash-cal-grid month">${monthCells}</div>
-    ${calDayListHtml}
-    ${calDetailHtml}
+    <div class="dash-scroll">
+      <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="dash-cal-grid month">${monthCells}</div>
+      ${calDayListHtml}
+      ${calDetailHtml}
+    </div>
   </section>`;
 
   const widgetMap = {

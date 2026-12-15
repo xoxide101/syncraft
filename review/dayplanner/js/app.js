@@ -4,8 +4,9 @@ import { dateKey, clamp, uid, startOfWeek } from './logic.js';
 import { loadState, saveState, resetState } from './store.js';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml, searchDialogHtml,
-  searchResultsHtml, formatClock, subjectOf,
+  searchResultsHtml, formatClock, subjectOf, themeDialogHtml,
 } from './views.js';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop } from './actions.js';
 import { loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout } from './dashboard.js';
 
@@ -18,8 +19,10 @@ function $(sel, root = document) {
 let state = loadState();
 const todayKey = dateKey();
 const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
+const initialTheme = applyTheme(loadTheme());
 
 const ui = {
+  theme: initialTheme,
   view: 'today',
   navOpen: false,
   calMonth: `${todayKey.slice(0, 7)}-01`,
@@ -317,6 +320,25 @@ function openCapture(type) {
   }, 30);
 }
 
+function openTheme() {
+  const dlg = document.getElementById('theme-dialog');
+  if (!dlg) return;
+  dlg.innerHTML = themeDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  openDialog('theme-dialog');
+}
+
+function setTheme(id) {
+  const theme = normalizeTheme(id);
+  applyTheme(theme);
+  saveTheme(theme);
+  ui.theme = theme;
+  render();
+  const dlg = document.getElementById('theme-dialog');
+  if (dlg && dlg.open) dlg.innerHTML = themeDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  const def = themeDef(theme);
+  toast(`Theme set · ${def.name}`);
+}
+
 function openHistory() {
   const dlg = document.getElementById('history-dialog');
   if (!dlg) return;
@@ -498,6 +520,8 @@ const app = {
   openCapture,
   openHistory,
   openSearch,
+  openTheme,
+  setTheme,
   openDialog,
   closeDialog,
   startTimer,
@@ -722,7 +746,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog']) {
+  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {

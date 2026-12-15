@@ -3,7 +3,7 @@
 
 export {
   VIEW_META, NAV_GROUPS, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml,
-  searchDialogHtml, searchResultsHtml, searchEverything, subjectOf,
+  searchDialogHtml, searchResultsHtml, searchEverything, subjectOf, themeDialogHtml,
 } from './views-core.js';
 
 export { viewToday, viewDaily, viewWeekly, viewCalendar, viewTasks, formatClock } from './views-plan.js';

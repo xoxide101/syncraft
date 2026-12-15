@@ -502,6 +502,8 @@ export function handleClick(app, el) {
   try {
     switch (act) {
     case 'open-capture': app.openCapture(el.dataset.type || 'task'); break;
+    case 'open-theme': app.openTheme(); break;
+    case 'theme-set': app.setTheme(el.dataset.theme || 'light'); break;
     case 'capture-tab': {
       ui.captureType = el.dataset.type || 'task';
       const dlg = document.getElementById('capture-dialog');

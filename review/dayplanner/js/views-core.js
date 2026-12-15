@@ -6,6 +6,7 @@ import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey,
 } from './logic.js';
+import { THEMES, themeDef, normalizeTheme } from './theme.js';
 
 export const VIEW_META = {
   today: { title: 'At a glance day planner', icon: 'glance', group: 'Plan' },
@@ -171,6 +172,7 @@ export function topbarHtml(ctx) {
       </button>
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
+      <button type="button" class="icon-btn theme-top" data-act="open-theme" aria-label="Change theme" title="Theme: ${esc(themeDef(ui.theme).name)}">${icon('palette', 16)}</button>
       <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task" aria-label="Add a thought">${icon('plus', 15)}<span class="tb-capture-text">Add a thought</span></button>
     </div>`;
 }
@@ -239,6 +241,29 @@ export function captureDialogHtml(ctx) {
           <button type="submit" class="btn primary">${esc(submitLabel)}</button>
         </div>
       </form>
+    </div>
+  </div>`;
+}
+
+export function themeDialogHtml(ctx) {
+  const current = normalizeTheme(ctx.ui.theme);
+  const cards = THEMES.map((theme) => {
+    const on = theme.id === current;
+    return `<button type="button" class="theme-card${on ? ' on' : ''}" data-act="theme-set" data-theme="${esc(theme.id)}" aria-pressed="${on ? 'true' : 'false'}">
+      <span class="theme-swatches" aria-hidden="true">${theme.swatches.map((colour) => `<i style="background:${esc(colour)}"></i>`).join('')}</span>
+      <b>${esc(theme.name)}</b>
+      <span class="hint">${esc(theme.hint)}</span>
+      <span class="theme-check">${on ? '✓ In use' : 'Use theme'}</span>
+    </button>`;
+  }).join('');
+  return `<div class="dialog-inner">
+    <div class="dialog-head">
+      <div><h3>Themes</h3><p>Pick a colour that is easy on your eyes. The theme is saved in this browser.</p></div>
+      <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="theme-dialog" aria-label="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="dialog-body">
+      <div class="theme-grid">${cards}</div>
+      <p class="hint">Light and dark use neutral tones. Grey Slate and Night Slate cut bright contrast. Blue Sapphire and Ruby Red Dark use deep colour for long sessions.</p>
     </div>
   </div>`;
 }

@@ -24,6 +24,7 @@ import {
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout,
 } from '../js/dashboard.js';
 import { normalizeState } from '../js/store.js';
+import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
 
 const T = '2026-12-15';
 
@@ -553,6 +554,7 @@ test('thought inbox: updatedAt, touchIdea and calendar day', () => {
 test('dashboard layout: screens, widget moves, removal and session storage', () => {
   const base = defaultDashLayout();
   assert.equal(base.slides, 2);
+  assert.deepEqual(base.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
   assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
   assert.equal(widgetDef('calendarMonth').span, 8);
   assert.equal(widgetDef('missing'), null);
@@ -565,9 +567,9 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
 
   let layout = moveWidget(base, 'plan', -1);
-  assert.deepEqual(layout.pages[0].slice(0, 3), ['plan', 'ideas', 'due']);
+  assert.deepEqual(layout.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'plan', 'due']);
   layout = moveWidget(layout, 'plan', 1);
-  assert.deepEqual(layout.pages[0].slice(0, 2), ['ideas', 'plan']);
+  assert.deepEqual(layout.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
   layout = moveWidget(base, 'ideas', -1);
   assert.deepEqual(layout.pages[0][0], 'ideas');
 
@@ -734,4 +736,32 @@ test('syncraft library: state normalization fills old saves and keeps custom dat
   assert.equal(kept.syncraft.binders.length, 1);
   assert.equal(kept.syncraft.binders[0].name, 'Only shelf');
   assert.equal(kept.syncraft.notebooks.length, 0);
+});
+
+test('themes: six palettes, normalization and persistence', () => {
+  assert.equal(THEMES.length, 6);
+  assert.deepEqual(THEMES.map((t) => t.id), ['light', 'dark', 'grey-slate', 'night-slate', 'blue-sapphire', 'ruby-red-dark']);
+  assert.equal(normalizeTheme('bogus'), 'light');
+  assert.equal(normalizeTheme('night-slate'), 'night-slate');
+  assert.equal(themeDef('blue-sapphire').name, 'Blue Sapphire');
+  assert.equal(themeDef('missing').id, 'light');
+
+  const mem = new Map();
+  const storage = {
+    getItem: (key) => (mem.has(key) ? mem.get(key) : null),
+    setItem: (key, value) => mem.set(key, String(value)),
+  };
+  assert.equal(loadTheme(storage), 'light');
+  assert.equal(saveTheme('ruby-red-dark', storage), 'ruby-red-dark');
+  assert.equal(mem.get(THEME_KEY), 'ruby-red-dark');
+  assert.equal(loadTheme(storage), 'ruby-red-dark');
+  assert.equal(saveTheme('nope', storage), 'light');
+
+  const attrs = {};
+  const root = { setAttribute: (key, value) => { attrs[key] = value; } };
+  assert.equal(applyTheme('blue-sapphire', root), 'blue-sapphire');
+  assert.equal(attrs['data-theme'], 'blue-sapphire');
+  assert.equal(applyTheme('nonsense', root), 'light');
+  assert.equal(attrs['data-theme'], 'light');
+  assert.equal(loadTheme({ getItem: () => { throw new Error('blocked'); } }), 'light');
 });

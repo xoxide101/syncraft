@@ -31,7 +31,7 @@ there again when this mockup changes.
 
 | Section | What you can do |
 | --- | --- |
-| At a glance day planner | A customizable dashboard of 1, 2 or 3 screens. Swipe left or right, or use the screen tabs, to move between screens. **Edit layout** changes the screen count, reorders widgets, moves them between screens, removes them or adds them back. Layout is saved in `sessionStorage` for the current browser session. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. Widgets include a unified Syncraft library block (shelves, binders, folders, boards, cards and filters for All, To-do, Resting and Inbox), thought inbox, today's plan, due next, focus timer, due flashcards, today's history, subject pulse, add-a-thought tiles and two calendars: a small **Mini calendar** you can place anywhere or remove, and a larger **Month calendar** with month flip and a selected-day thought list. Click a thought in either calendar to see its created and modified times, checklist and linked note or task. Thought inbox keeps ideas with text, subject, when, where, how, why and next step, plus per-thought checklists, carry-to-tomorrow and bring-back actions, join, unjoin or move-to-another-note actions, and created/modified timestamps. A thought can be edited or turned into a task (the first open checklist item becomes the task title when no next step is set). |
+| At a glance day planner | A customizable dashboard of 1, 2 or 3 screens. Swipe left or right, or use the screen tabs, to move between screens. **Edit layout** changes the screen count, reorders widgets, moves them between screens, removes them or adds them back. Layout is saved in `sessionStorage` for the current browser session. Eight compact, uniform stat tiles cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. The default first screen puts the Mini calendar before Today's plan and Due next, and Today's plan sits in the bottom row. Widgets include a unified Syncraft library block (shelves, binders, folders, boards, cards and filters for All, To-do, Resting and Inbox), thought inbox, today's plan, due next, focus timer, due flashcards, today's history, subject pulse, add-a-thought tiles and two calendars: a small **Mini calendar** you can place anywhere or remove, and a larger **Month calendar** with month flip and a selected-day thought list. Click a thought in either calendar to see its created and modified times, checklist and linked note or task. Thought inbox keeps ideas with text, subject, when, where, how, why and next step, plus per-thought checklists, carry-to-tomorrow and bring-back actions, join, unjoin or move-to-another-note actions, and created/modified timestamps. A thought can be edited or turned into a task (the first open checklist item becomes the task title when no next step is set). |
 | Daily page | A mini month calendar with Wk quick links and month tabs, hourly lines from 06:00 to 23:00, top 3 priorities, reminder, affirmation, for tomorrow, notes and a form to add a task to the day. |
 | Weekly page | Monday–Sunday task lists with inline add forms, five priorities, reminder, next week and a notes grid. |
 | Calendar | Month, week and day views. Colour-coded priority tasks on each day. Pick a day to add a task. Deadlines list and a reminders toggle. |
@@ -55,13 +55,14 @@ there again when this mockup changes.
 
 Web, tablet and phone layout:
 
-- The web dashboard uses up to 12 grid columns and shows the sidebar on wide screens.
+- The web dashboard uses all available height and width in a 12-column grid (three compact widget columns at 1041 pixels and wider) and shows the sidebar on wide screens. The top header and stat row are tight, and the dashboard fills the rest of the screen. Panels stretch to the bottom edge. When content needs more room, each panel scrolls inside its own controlled area with thin smooth scrollbars, and the widget area scrolls vertically only when the rows need more height than the screen gives.
 - Tablets and unfolded foldables use a two-column dashboard with a slide-out menu. The sidebar hides below 1040 pixels wide.
 - Phones use one column with larger touch targets and readable text. Every phone view has a fixed **Add a thought** button at the bottom. On narrow phones the month calendar shows one dot per thought and the selected-day list below it opens the thought details.
 - The dashboard layout follows the screen size, so folding or unfolding a phone reflows the same widgets.
 
 Global pieces:
 
+- **Themes** in the topbar (palette button) offers six saved palettes: Light, Dark, Grey Slate, Night Slate, Blue Sapphire and Ruby Red Dark. The choice is stored in `localStorage` under `studyplanner.mock.theme.v1` and applies to every view, dialog and panel.
 - **Add a thought** in the topbar opens a dialog with four entry points: task, note,
   flashcard and focus log. Each save adds a line to the history with a date and time.
 - **Search** in the topbar (or `Ctrl/Cmd + K`) searches sections, tasks, notes,
@@ -91,10 +92,11 @@ drag layer. The mockup has no external dependencies.
 
 ```
 index.html            page shell and dialogs
-app.css               one stylesheet (dark chrome, warm paper, yellow accent)
+app.css               one stylesheet (theme tokens, six palettes, dashboard layout)
 js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
 js/ideas.js           thought inbox helpers: normalize, link cleanup, timestamps, note blocks
 js/dashboard.js       dashboard layout helpers: screens, widgets, move and session storage
+js/theme.js           theme list, normalization, apply and localStorage persistence
 js/library.js         unified Syncraft library helpers: normalize, summary, tree and card rows
 js/icons.js           inline SVG icon set
 js/seed.js            sample data with dates relative to today, including Syncraft library data
