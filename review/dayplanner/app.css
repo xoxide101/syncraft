@@ -3033,3 +3033,98 @@ html[data-theme="ruby-red-dark"] {
 @media (prefers-reduced-motion: reduce) {
   .dash-track, .dash-dot-mark { transition: none !important; }
 }
+
+/* ------------------------------------------------ dashboard tile sizing */
+
+.dash-grid .dash-widget { align-self: start; }
+.dash-widget { container-type: inline-size; container-name: tile; }
+.dash-widget > .card { min-width: 0; }
+.dash-wedit { flex-direction: column; align-items: stretch; gap: 4px; }
+.dash-wedit-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; width: 100%; }
+.dash-wedit-size {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-top: 4px;
+  border-top: 1px dashed var(--card-line);
+}
+.dash-wedit-size-label { font-size: 9px; font-weight: 750; color: var(--ink-dim); margin-right: auto; }
+
+/* Fixed-height tiles keep their inner scroll sections working on every viewport. */
+.dash-widget.has-custom-h { display: flex; }
+.dash-widget.has-custom-h > .card {
+  flex: 0 0 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.dash-widget.has-custom-h .dash-scroll,
+.dash-widget.has-custom-h .idea-list,
+.dash-widget.has-custom-h .trail,
+.dash-widget.has-custom-h .lib-tree,
+.dash-widget.has-custom-h .lib-cards {
+  flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+.dash-widget.has-custom-h .lib-body {
+  flex: 1 1 auto; min-height: 0; overflow: hidden; grid-auto-rows: minmax(0, 1fr); align-items: stretch;
+}
+.dash-widget.has-custom-h .lib-pane { display: flex; flex-direction: column; min-height: 0; height: auto; overflow: hidden; }
+.dash-widget.has-custom-h .timer-compact {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; text-align: center;
+}
+.dash-widget.has-custom-h .timer-note { text-align: center; }
+.dash-widget.has-custom-h .timer-actions { justify-content: center; }
+.dash-widget.has-custom-h .quick-add { margin-top: auto; }
+
+@media (max-width: 760px) {
+  .dash-resize-w { display: none; }
+}
+
+@media (min-width: 1041px) {
+  .dash-pane { overflow-y: auto; }
+  .dash-pane .dash-grid {
+    height: auto; min-height: 0; align-content: start; align-items: start;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: 4px; grid-auto-flow: row dense; column-gap: 8px; row-gap: 0;
+  }
+  .dash-pane .dash-widget {
+    grid-column: span var(--tile-w, 4); height: auto; min-height: 0; align-self: start;
+    padding-bottom: 8px; gap: 4px;
+  }
+  .dash-pane .dash-widget > .card {
+    flex: 0 0 auto; height: auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Natural tile sizes: keep each scroll section short so cards stay snug. */
+  .dash-page .dash-widget[data-widget="capture"] .dash-scroll > p.hint { display: none; }
+  .dash-widget:not(.has-custom-h) .dash-scroll { flex: 0 1 auto; min-height: 0; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.plan-list { max-height: 190px; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.due-list { max-height: 205px; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.cards-scroll,
+  .dash-widget:not(.has-custom-h) .dash-scroll.pulse-scroll { max-height: 200px; }
+  .dash-widget[data-widget="calendarMini"]:not(.has-custom-h) .dash-scroll { max-height: 292px; }
+  .dash-widget[data-widget="calendarMonth"]:not(.has-custom-h) .dash-scroll { max-height: 372px; }
+  .dash-widget:not(.has-custom-h) .idea-list { flex: 0 1 auto; min-height: 0; max-height: 205px; }
+  .dash-widget:not(.has-custom-h) .trail { flex: 0 1 auto; min-height: 0; max-height: 140px; }
+  .dash-widget:not(.has-custom-h) .lib-tree,
+  .dash-widget:not(.has-custom-h) .lib-cards { flex: 0 1 auto; min-height: 0; max-height: 200px; }
+  .dash-widget:not(.has-custom-h) .lib-body { height: auto; align-items: start; }
+  .dash-widget:not(.has-custom-h) .lib-pane { height: auto; }
+  .dash-widget:not(.has-custom-h) .timer-compact { flex: 0 0 auto; }
+
+  @container tile (max-width: 312px) {
+    .today-page .dash-widget .card { padding: 8px 9px; }
+    .today-page .dash-widget .card-head { margin-bottom: 5px; gap: 4px; }
+    .today-page .dash-widget .card-head > .hint { display: none; }
+    .today-page .dash-widget .idea-capture-main { gap: 4px; }
+    .today-page .dash-widget .idea-capture-main input[name="text"] { flex: 1 1 100%; min-width: 0; width: 100%; }
+    .today-page .dash-widget .idea-capture-main select.input.small { flex: 1 1 84px; width: auto; min-width: 0; }
+    .today-page .dash-widget .idea-capture-main .btn { flex: 0 0 auto; padding: 5px 7px; font-size: 10.5px; }
+    .today-page .dash-widget .idea-inbox-tabs { margin: 4px 0 2px; padding-top: 4px; }
+    .today-page .dash-widget .seg button { padding: 3px 6px; font-size: 10px; }
+    .today-page .dash-widget .idea-list { max-height: 192px; }
+    .today-page .dash-widget .timer-compact { gap: 1px; }
+    .today-page .dash-widget .timer-big { font-size: 32px; }
+    .today-page .dash-widget .timer-note { font-size: 9.5px; }
+    .today-page .dash-widget .timer-actions .btn { padding: 4px 7px; font-size: 10.5px; }
+    .today-page .dash-widget .capture-grid { gap: 4px; }
+    .today-page .dash-widget .capture-tile { padding: 4px 5px; gap: 4px; }
+    .today-page .dash-widget .capture-tile b { font-size: 10px; }
+    .today-page .dash-widget .capture-tile .ico-wrap { width: 20px; height: 20px; }
+  }
+}

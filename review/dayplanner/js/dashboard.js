@@ -3,14 +3,19 @@
 // 1, 2 or 3 screens of widgets without changing saved planner data.
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
+export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
+export const HEIGHT_MIN = -4;
+export const HEIGHT_MAX = 12;
+export const HEIGHT_STEP_PX = 40;
+export const TILE_MIN_H = 128;
 
 export const DASH_WIDGETS = [
-  { id: 'ideas', title: 'Thought inbox', span: 4 },
-  { id: 'plan', title: 'Today’s plan', span: 4 },
-  { id: 'due', title: 'Due next', span: 4 },
-  { id: 'calendarMini', title: 'Mini calendar', span: 4 },
-  { id: 'timer', title: 'Focus timer', span: 4 },
-  { id: 'capture', title: 'Add a thought', span: 4 },
+  { id: 'ideas', title: 'Thought inbox', span: 3 },
+  { id: 'plan', title: 'Today’s plan', span: 6 },
+  { id: 'due', title: 'Due next', span: 6 },
+  { id: 'calendarMini', title: 'Mini calendar', span: 3 },
+  { id: 'timer', title: 'Focus timer', span: 3 },
+  { id: 'capture', title: 'Add a thought', span: 3 },
   { id: 'library', title: 'Syncraft library', span: 12 },
   { id: 'calendarMonth', title: 'Month calendar', span: 8 },
   { id: 'history', title: 'Today’s history', span: 4 },
@@ -28,8 +33,54 @@ function clonePages(pages) {
   return pages.map((page) => page.slice());
 }
 
+function defaultSizes() {
+  const sizes = {};
+  for (const widget of DASH_WIDGETS) sizes[widget.id] = { w: widget.span, h: 0 };
+  return sizes;
+}
+
 export function defaultDashLayout() {
-  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES) };
+  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes() };
+}
+
+export function widthLabel(span) {
+  const map = { 3: '1/4', 4: '1/3', 6: '1/2', 8: '2/3', 9: '3/4', 12: 'Full' };
+  return map[span] || `${span}/12`;
+}
+
+export function heightLabel(steps) {
+  const n = Math.round(Number(steps) || 0);
+  if (n === 0) return 'snug';
+  return n > 0 ? `+${n} longer` : `${Math.abs(n)} shorter`;
+}
+
+export function widgetSize(layout, widgetId) {
+  const norm = normalizeDashLayout(layout);
+  return norm.sizes[widgetId] || { w: 4, h: 0 };
+}
+
+export function resizeWidget(layout, widgetId, axis, dir) {
+  const norm = normalizeDashLayout(layout);
+  if (!WIDGET_MAP.has(widgetId)) return norm;
+  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  const step = Number(dir) < 0 ? -1 : 1;
+  if (axis === 'h') {
+    const h = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, cur.h + step));
+    norm.sizes[widgetId] = { w: cur.w, h };
+    return norm;
+  }
+  const sorted = WIDTH_STEPS.slice().sort((a, b) => a - b);
+  let nextW = cur.w;
+  const at = sorted.indexOf(cur.w);
+  if (at >= 0) {
+    nextW = sorted[Math.min(sorted.length - 1, Math.max(0, at + step))];
+  } else if (step < 0) {
+    nextW = sorted.slice().reverse().find((v) => v < cur.w) || sorted[0];
+  } else {
+    nextW = sorted.find((v) => v > cur.w) || sorted[sorted.length - 1];
+  }
+  norm.sizes[widgetId] = { w: nextW, h: cur.h };
+  return norm;
 }
 
 export function widgetDef(id) {
@@ -52,7 +103,19 @@ export function normalizeDashLayout(raw) {
     }
     pages.push(page);
   }
-  return { slides, pages };
+  const sizes = defaultSizes();
+  const rawSizes = raw && typeof raw.sizes === 'object' && raw.sizes ? raw.sizes : {};
+  for (const widget of DASH_WIDGETS) {
+    const saved = rawSizes[widget.id];
+    if (!saved || typeof saved !== 'object') continue;
+    const wRaw = Math.round(Number(saved.w));
+    const hRaw = Math.round(Number(saved.h));
+    sizes[widget.id] = {
+      w: Number.isFinite(wRaw) ? Math.min(12, Math.max(3, wRaw)) : widget.span,
+      h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : 0,
+    };
+  }
+  return { slides, pages, sizes };
 }
 
 export function placedWidgets(layout) {
@@ -84,7 +147,7 @@ export function setSlideCount(layout, count) {
   for (let i = slides; i < norm.pages.length; i += 1) {
     pages[slides - 1].push(...(norm.pages[i] || []));
   }
-  return { slides, pages };
+  return { slides, pages, sizes: norm.sizes };
 }
 
 function locate(layout, widgetId) {

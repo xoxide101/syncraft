@@ -8,7 +8,9 @@ import {
 } from './views.js';
 import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop } from './actions.js';
-import { loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget } from './dashboard.js';
+import {
+  loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, TILE_MIN_H,
+} from './dashboard.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -389,6 +391,7 @@ function render() {
   if (main && main.scrollTop !== scroll) main.scrollTop = scroll;
   if (ui.view === 'today') {
     syncDashChrome(ui.dashSlide, { moveTrack: true });
+    applyDashSizes();
     const pane = document.querySelector('.dash-page .dash-pane.on');
     if (pane && paneScroll) pane.scrollTop = paneScroll;
     sizeDashViewport();
@@ -470,6 +473,41 @@ function observeDashPanes() {
   if (dashResizeObserver) dashResizeObserver.disconnect();
   dashResizeObserver = new ResizeObserver(() => sizeDashViewport());
   vp.querySelectorAll('.dash-pane').forEach((pane) => dashResizeObserver.observe(pane));
+}
+
+// Size each dashboard tile to its content on desktop. Tiles pack into a dense
+// 12-column masonry grid. A height step adds or removes 40px of fixed height.
+function applyDashSizes() {
+  const page = document.querySelector('.dash-page');
+  if (!page) return;
+  const desktop = window.innerWidth >= 1041;
+  page.querySelectorAll('.dash-pane').forEach((pane) => {
+    const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
+    widgets.forEach((w) => {
+      const span = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
+      w.style.gridColumn = desktop ? `span ${span}` : '';
+      w.style.gridRow = '';
+      w.style.gridRowEnd = '';
+      w.classList.remove('has-custom-h');
+      const card = w.querySelector(':scope > .card');
+      if (card) card.style.height = '';
+    });
+    widgets.forEach((w) => {
+      const steps = Math.round(Number(w.dataset.h) || 0);
+      const card = w.querySelector(':scope > .card');
+      if (!card || !steps) return;
+      const natural = card.getBoundingClientRect().height;
+      if (natural <= 0) return;
+      const target = Math.max(TILE_MIN_H, Math.round(natural + steps * HEIGHT_STEP_PX));
+      w.classList.add('has-custom-h');
+      card.style.height = `${target}px`;
+    });
+    if (!desktop) return;
+    widgets.forEach((w) => {
+      const h = w.getBoundingClientRect().height;
+      if (h > 0) w.style.gridRowEnd = `span ${Math.max(1, Math.ceil(h / 4))}`;
+    });
+  });
 }
 
 function syncDashChrome(index, opts = {}) {
@@ -990,7 +1028,17 @@ function bindEvents() {
     dashWheelTimer = setTimeout(finishDashWheel, 120);
   }, { passive: false });
 
-  window.addEventListener('resize', () => sizeDashViewport());
+  window.addEventListener('resize', () => {
+    if (ui.view === 'today') applyDashSizes();
+    sizeDashViewport();
+  });
+  document.addEventListener('toggle', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    if (!t || !t.closest || !t.closest('.dash-page')) return;
+    applyDashSizes();
+    sizeDashViewport();
+  }, true);
 
   // Whiteboard: drag a sticky note, double-click to remove it. Positions are
   // kept as percentages of the board so they survive a render.

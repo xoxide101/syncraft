@@ -22,6 +22,7 @@ import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, libraryS
 import {
   DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
+  resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX,
 } from '../js/dashboard.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
@@ -562,7 +563,7 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
   const norm = normalizeDashLayout({ slides: 3, pages: [['ideas', 'ideas', 'bogus'], ['plan'], null] });
-  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []] });
+  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
 
@@ -592,6 +593,53 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.equal(three.slides, 3);
   assert.deepEqual(three.pages[1], []);
   assert.equal(placedWidgets(three).length, DASH_WIDGETS.length);
+
+  // Tile sizes: defaults give timer and capture a quarter width, due next a half.
+  assert.deepEqual(base.sizes.ideas, { w: 3, h: 0 });
+  assert.deepEqual(base.sizes.timer, { w: 3, h: 0 });
+  assert.deepEqual(base.sizes.capture, { w: 3, h: 0 });
+  assert.deepEqual(base.sizes.due, { w: 6, h: 0 });
+  assert.deepEqual(base.sizes.calendarMini, { w: 3, h: 0 });
+  assert.equal(widthLabel(3), '1/4');
+  assert.equal(widthLabel(6), '1/2');
+  assert.equal(widthLabel(12), 'Full');
+  assert.equal(heightLabel(0), 'snug');
+  assert.equal(heightLabel(2), '+2 longer');
+  assert.equal(heightLabel(-1), '1 shorter');
+
+  const rawSizes = normalizeDashLayout({ pages: base.pages, sizes: { ideas: { w: 99, h: 99 }, due: { w: 1, h: -99 } } });
+  assert.deepEqual(rawSizes.sizes.ideas, { w: 12, h: HEIGHT_MAX });
+  assert.deepEqual(rawSizes.sizes.due, { w: 3, h: HEIGHT_MIN });
+  assert.deepEqual(rawSizes.sizes.timer, { w: 3, h: 0 });
+
+  let resized = resizeWidget(base, 'timer', 'w', 1);
+  assert.equal(widgetSize(resized, 'timer').w, 4);
+  resized = resizeWidget(resized, 'timer', 'w', 1);
+  assert.equal(widgetSize(resized, 'timer').w, 6);
+  resized = resizeWidget(resized, 'timer', 'w', -1);
+  assert.equal(widgetSize(resized, 'timer').w, 4);
+  resized = resizeWidget(base, 'timer', 'w', -1);
+  assert.equal(widgetSize(resized, 'timer').w, WIDTH_STEPS[0]);
+  resized = resizeWidget(base, 'capture', 'w', 1);
+  resized = resizeWidget(resized, 'capture', 'h', 1);
+  resized = resizeWidget(resized, 'capture', 'h', 1);
+  assert.deepEqual(widgetSize(resized, 'capture'), { w: 4, h: 2 });
+  resized = resizeWidget(resized, 'capture', 'h', -1);
+  assert.deepEqual(widgetSize(resized, 'capture'), { w: 4, h: 1 });
+  for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', -1);
+  assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MIN);
+  for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', 1);
+  assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MAX);
+  assert.equal(resizeWidget(base, 'missing', 'w', 1).sizes.ideas.w, 3);
+
+  // Sizes survive moves, screen shifts, slide count changes and removal.
+  const sized = resizeWidget(resizeWidget(base, 'due', 'h', 1), 'plan', 'w', 1);
+  assert.deepEqual(widgetSize(shiftWidget(sized, 'plan', 1), 'plan'), { w: 8, h: 0 });
+  assert.deepEqual(widgetSize(moveWidget(sized, 'due', -1), 'due'), { w: 6, h: 1 });
+  assert.deepEqual(widgetSize(setSlideCount(sized, 1), 'due'), { w: 6, h: 1 });
+  const removed = removeWidget(sized, 'due');
+  assert.deepEqual(widgetSize(addWidget(removed, 'due', 0), 'due'), { w: 6, h: 1 });
+  assert.deepEqual(widgetSize(normalizeDashLayout({ pages: base.pages, sizes: { timer: { w: 4, h: 2 } } }), 'timer'), { w: 4, h: 2 });
 
   const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
   assert.deepEqual(loadDashLayout(store), base);

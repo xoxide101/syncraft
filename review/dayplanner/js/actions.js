@@ -10,7 +10,7 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
 import { coverById } from './covers.js';
@@ -1131,6 +1131,14 @@ export function handleClick(app, el) {
       ui.dashLayout = removeWidget(ui.dashLayout, def.id);
       app.saveDash();
       app.toast(`${def.title} widget removed · add it back from Edit layout`);
+      app.render();
+      break;
+    }
+    case 'dash-resize': {
+      const axis = el.dataset.axis === 'h' ? 'h' : 'w';
+      const dir = Number(el.dataset.dir) < 0 ? -1 : 1;
+      ui.dashLayout = resizeWidget(ui.dashLayout, el.dataset.widget, axis, dir);
+      app.saveDash();
       app.render();
       break;
     }

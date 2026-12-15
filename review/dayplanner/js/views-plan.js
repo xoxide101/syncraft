@@ -9,7 +9,9 @@ import {
 } from './logic.js';
 import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js';
 import { librarySummary, libraryStructure, libraryCards } from './library.js';
-import { normalizeDashLayout, widgetDef, missingWidgets } from './dashboard.js';
+import {
+  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX,
+} from './dashboard.js';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
@@ -596,18 +598,29 @@ export function viewToday(ctx) {
   const hidden = missingWidgets(layout);
   const paneHtml = (pageIndex) => {
     const ids = layout.pages[pageIndex] || [];
-    const widgets = ids.map((id) => ({ def: widgetDef(id), html: widgetMap[id] })).filter((w) => w.def && w.html);
+    const widgets = ids.map((id) => ({ def: widgetDef(id), size: widgetSize(layout, id), html: widgetMap[id] })).filter((w) => w.def && w.html);
     const gridHtml = widgets.length
-      ? widgets.map(({ def, html }, idx) => `<div class="dash-widget w-${def.span}" data-widget="${def.id}">
+      ? widgets.map(({ def, size, html }, idx) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" style="--tile-w:${size.w}">
         ${ui.dashEdit ? `<div class="dash-wedit">
-          <span class="dash-wedit-name">${esc(def.title)}</span>
-          <span class="hint">Screen ${pageIndex + 1} · ${idx + 1} of ${widgets.length}</span>
-          <div class="dash-wedit-btns">
-            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="up" aria-label="Move ${esc(def.title)} earlier"${idx === 0 ? ' disabled' : ''}>↑ Earlier</button>
-            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === widgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
-            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${pageIndex === 0 ? ' disabled' : ''}>← Screen</button>
-            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${pageIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
-            <button type="button" class="btn small danger" data-act="dash-remove" data-widget="${def.id}">Remove</button>
+          <div class="dash-wedit-head">
+            <span class="dash-wedit-name">${esc(def.title)}</span>
+            <span class="hint">Screen ${pageIndex + 1} · ${idx + 1} of ${widgets.length}</span>
+            <div class="dash-wedit-btns">
+              <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="up" aria-label="Move ${esc(def.title)} earlier"${idx === 0 ? ' disabled' : ''}>↑ Earlier</button>
+              <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === widgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
+              <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${pageIndex === 0 ? ' disabled' : ''}>← Screen</button>
+              <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${pageIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
+              <button type="button" class="btn small danger" data-act="dash-remove" data-widget="${def.id}">Remove</button>
+            </div>
+          </div>
+          <div class="dash-wedit-size">
+            <span class="dash-wedit-size-label">${widthLabel(size.w)} wide · ${heightLabel(size.h)}</span>
+            <div class="dash-wedit-btns">
+              <button type="button" class="btn small dash-resize-w" data-act="dash-resize" data-widget="${def.id}" data-axis="w" data-dir="-1" aria-label="Make ${esc(def.title)} narrower"${size.w <= 3 ? ' disabled' : ''}>Narrower</button>
+              <button type="button" class="btn small dash-resize-w" data-act="dash-resize" data-widget="${def.id}" data-axis="w" data-dir="1" aria-label="Make ${esc(def.title)} wider"${size.w >= 12 ? ' disabled' : ''}>Wider</button>
+              <button type="button" class="btn small" data-act="dash-resize" data-widget="${def.id}" data-axis="h" data-dir="-1" aria-label="Make ${esc(def.title)} shorter"${size.h <= HEIGHT_MIN ? ' disabled' : ''}>Shorter</button>
+              <button type="button" class="btn small" data-act="dash-resize" data-widget="${def.id}" data-axis="h" data-dir="1" aria-label="Make ${esc(def.title)} longer"${size.h >= HEIGHT_MAX ? ' disabled' : ''}>Longer</button>
+            </div>
           </div>
         </div>` : ''}
         ${html}
@@ -648,7 +661,7 @@ export function viewToday(ctx) {
       <span class="dash-edit-label">Add widgets</span>
       <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
     </div>
-    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen, or remove it. Layout is saved only for this browser session.</p>
+    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen or remove it. Use Narrower and Wider to change its width, and Shorter or Longer to change its height. Snug tiles fit their content and scroll inside when full. Layout is saved only for this browser session.</p>
   </div>` : '';
 
   return `<div class="today-page dash-page">
