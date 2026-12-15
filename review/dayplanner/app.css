@@ -1063,7 +1063,7 @@ button.tag-chip:hover { border-color: #cdbfa4; color: var(--ink); }
   .tb-search { width: 170px; }
   .tb-date { display: none; }
 }
-@media (max-width: 860px) {
+@media (max-width: 1040px) {
   .sidebar {
     position: fixed;
     left: 0;
@@ -2225,4 +2225,226 @@ button.tag-chip:hover { border-color: #cdbfa4; color: var(--ink); }
   .dash-cal-grid.month .dash-cal-cell { min-height: 54px; }
   .dash-cal-pill { font-size: 8px; padding: 1px 2px; }
   .dash-cal-dayitem { align-items: flex-start; flex-direction: column; gap: 1px; }
+}
+
+/* ------------------------------------- phones, foldables and touch screens */
+
+.mobile-add { display: none; }
+
+@media (pointer: coarse) {
+  .btn.small { min-height: 36px; padding: 7px 10px; }
+  .icon-btn.tiny { width: 36px; height: 36px; }
+  .task-check { width: 21px; height: 21px; }
+  .idea-check { width: 21px; height: 21px; }
+  .dash-tab { min-height: 38px; padding: 6px 10px 6px 5px; }
+  .dash-cal-daybtn { min-height: 28px; }
+  .dash-cal-pill { min-height: 22px; padding: 2px 4px; }
+  .dash-cal-mini-item, .dash-cal-dayitem { min-height: 36px; }
+  .card-link { min-height: 32px; display: inline-flex; align-items: center; gap: 3px; }
+  .today-page .idea-capture-main .input,
+  .today-page .idea-capture-main .input[name="text"] { min-height: 38px; font-size: 13.5px; padding: 7px 9px; flex: none; }
+  .today-page .idea-capture-main select.input.small,
+  .today-page .quick-add select.input.small { min-height: 38px; font-size: 12.5px; padding: 7px 24px 7px 8px; }
+  .today-page .quick-add .input { min-height: 38px; font-size: 13.5px; padding: 7px 9px; }
+  .today-page .idea-capture-main .btn,
+  .today-page .quick-add .btn,
+  .today-page .idea-actions .btn.small { min-height: 38px; }
+}
+
+.topbar .tb-nav-toggle { display: none; }
+@media (max-width: 1040px) {
+  .topbar .tb-nav-toggle { display: inline-flex; }
+}
+
+@media (max-width: 560px) {
+  .topbar { flex-basis: 54px; }
+  .tb-title-wrap { flex: 1 1 auto; overflow: hidden; }
+  .tb-title { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+  .tb-nav-toggle { width: 38px; height: 38px; }
+  .tb-search { min-width: 38px; min-height: 38px; justify-content: center; padding: 7px; }
+  .streak-chip { min-height: 34px; padding: 4px 8px; }
+  .capture-top { display: none; }
+
+  .mobile-add {
+    display: inline-flex; align-items: center; gap: 6px; position: fixed; right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 24; min-height: 46px;
+    padding: 11px 16px; border-radius: 99px; border: 1px solid var(--accent-deep);
+    background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 800;
+    box-shadow: 0 8px 22px -8px rgba(43, 33, 15, 0.45);
+  }
+  .mobile-add:active { transform: translateY(1px); background: #ffd873; }
+  .mobile-add-plus { font-size: 19px; line-height: 1; font-weight: 800; }
+  .view, .view.view-wide { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+  /* dashboard shell and widgets */
+  .today-page .card { padding: 12px 12px; }
+  .today-page .card-head { margin-bottom: 8px; min-height: 24px; }
+  .today-page .card-title { font-size: 11px; }
+  .today-page .card-link { font-size: 12px; min-height: 32px; }
+  .today-page .hint { font-size: 11.5px; }
+  .today-page .empty { font-size: 13px; padding: 14px 8px; }
+  .today-page .page-title { font-size: 24px; }
+  .today-page .page-sub { font-size: 12px; line-height: 1.4; }
+  .today-page .page-actions .btn.small { padding: 7px 10px; font-size: 12px; min-height: 36px; }
+  .today-page .ag-cover-btn { min-height: 36px; padding: 4px 8px 4px 5px; font-size: 12px; }
+  .ag-head-tag { font-size: 11px; padding: 3px 8px; }
+  .today-page .ag-stats { gap: 6px; }
+  .today-page .ag-stat { padding: 8px 9px; }
+  .ag-stat-label { font-size: 9.5px; }
+  .ag-stat-sub { font-size: 10.5px; white-space: normal; line-height: 1.3; }
+
+  /* tasks and quick add */
+  .today-page .task-row { padding: 8px 2px; gap: 9px; align-items: flex-start; }
+  .today-page .task-check { width: 24px; height: 24px; border-radius: 6px; flex: 0 0 24px; }
+  .today-page .task-check .ico { width: 15px; height: 15px; }
+  .today-page .task-title { font-size: 14px; line-height: 1.35; }
+  .today-page .task-meta { font-size: 11.5px; gap: 3px 7px; margin-top: 2px; }
+  .today-page .prio { font-size: 9.5px; padding: 2px 6px; }
+  .today-page .type-chip { font-size: 10.5px; }
+  .today-page .due-chip { font-size: 11px; }
+  .today-page .task-x { width: 34px; height: 34px; }
+  .today-page .quick-add { flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; }
+  .today-page .quick-add .input { padding: 8px 9px; font-size: 14px; border-radius: 8px; }
+  .today-page .quick-add .input[name="title"] { flex: 1 1 100%; }
+  .today-page .quick-add select.input.small { flex: 1 1 110px; padding: 8px 24px 8px 8px; font-size: 12.5px; }
+  .today-page .quick-add .btn { flex: 1 1 100%; min-height: 40px; font-size: 13px; padding: 8px 10px; }
+
+  /* thought inbox */
+  .today-page .idea-inbox-card { padding: 12px 12px; }
+  .today-page .idea-capture { gap: 7px; margin-bottom: 6px; }
+  .today-page .idea-capture-main { flex-direction: column; align-items: stretch; gap: 6px; }
+  .today-page .idea-capture-main .input,
+  .today-page .idea-capture-main .input[name="text"] { flex: none; height: 44px; padding: 9px 10px; font-size: 15px; }
+  .today-page .idea-capture-main select.input.small { flex: none; width: 100%; height: 44px; padding: 9px 24px 9px 10px; font-size: 13px; }
+  .today-page .idea-capture-main .btn { width: 100%; min-height: 42px; font-size: 13.5px; padding: 9px 12px; }
+  .today-page .idea-more summary { font-size: 12px; padding: 4px 0; }
+  .today-page .idea-more-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+  .today-page .idea-more-grid .input { font-size: 14px; padding: 8px 9px; }
+  .today-page .idea-inbox-tabs { margin: 8px 0 5px; padding-top: 8px; gap: 6px; }
+  .today-page .seg { padding: 3px; border-radius: 9px; }
+  .today-page .seg button { padding: 7px 11px; font-size: 12px; border-radius: 7px; min-height: 34px; }
+  .today-page .idea-list { gap: 8px; max-height: 420px; }
+  .today-page .idea-card { padding: 10px 10px; gap: 7px; border-radius: 10px; }
+  .today-page .idea-when { font-size: 11px; }
+  .today-page .idea-where { font-size: 10.5px; padding: 2px 6px; }
+  .today-page .subj { font-size: 11.5px; }
+  .today-page .idea-text { font-size: 14.5px; line-height: 1.4; }
+  .today-page .idea-facts { padding: 6px 8px; gap: 3px; border-radius: 7px; }
+  .today-page .idea-facts > div { font-size: 12px; line-height: 1.4; gap: 6px; }
+  .today-page .idea-facts dt { flex-basis: 42px; font-size: 9.5px; padding-top: 2px; }
+  .today-page .idea-checklist { padding: 5px 6px; gap: 3px; }
+  .today-page .idea-checklist li { font-size: 13px; gap: 6px; align-items: center; }
+  .today-page .idea-check { width: 22px; height: 22px; border-radius: 6px; margin-top: 0; }
+  .today-page .idea-check-x { padding: 8px; margin: -8px -4px -8px 0; opacity: 0.75; }
+  .today-page .idea-check-add { gap: 6px; }
+  .today-page .idea-check-add .input { padding: 8px 9px; font-size: 13.5px; border-radius: 8px; }
+  .today-page .idea-check-add .btn { min-height: 38px; min-width: 38px; padding: 8px 10px; font-size: 12px; }
+  .today-page .idea-actions { gap: 6px; }
+  .today-page .idea-actions .btn.small { padding: 8px 10px; font-size: 12.5px; min-height: 40px; border-radius: 8px; }
+  .today-page .idea-del { width: 40px; height: 40px; opacity: 0.75; }
+  .today-page .idea-joined { font-size: 11.5px; }
+  .today-page .idea-carry { font-size: 10.5px; padding: 2px 6px; }
+  .today-page .idea-edit-grid { grid-template-columns: 1fr; gap: 8px; }
+  .today-page .idea-edit-form .input, .today-page .idea-join-form .input { font-size: 14px; padding: 8px 9px; }
+  .today-page .idea-join-form { flex-direction: column; align-items: stretch; }
+  .today-page .idea-join-form .btn { min-height: 40px; }
+
+  /* timer, add tiles, history, pulse */
+  .today-page .timer-compact { grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+  .today-page .timer-big { font-size: 40px; }
+  .today-page .timer-actions .btn { padding: 9px 13px; font-size: 13px; min-height: 40px; }
+  .today-page .capture-grid { gap: 8px; }
+  .today-page .capture-tile { padding: 10px 10px; min-height: 52px; gap: 8px; }
+  .today-page .capture-tile b { font-size: 13px; }
+  .today-page .capture-tile .ico-wrap { width: 30px; height: 30px; border-radius: 8px; }
+  .today-page .trail { max-height: 200px; }
+  .today-page .trail-item { padding: 6px 0; gap: 8px; }
+  .today-page .trail-time { width: 42px; flex-basis: 42px; font-size: 11px; }
+  .today-page .trail-text { font-size: 12.5px; line-height: 1.4; }
+  .today-page .goal-top { font-size: 12.5px; margin-bottom: 4px; }
+  .today-page .sb-row { grid-template-columns: 86px 1fr 46px; gap: 6px; font-size: 12px; margin-bottom: 6px; }
+  .today-page .stat-val { font-size: 22px; }
+
+  /* dashboard nav and layout editor */
+  .dash-bar { margin-bottom: 10px; gap: 8px; }
+  .dash-tab { min-height: 40px; padding: 4px 10px 4px 5px; font-size: 12px; }
+  .dash-tab-num { width: 24px; height: 24px; font-size: 11.5px; }
+  .dash-nav .icon-btn { width: 38px; height: 38px; }
+  .dash-edit-btn { min-height: 40px; padding: 7px 10px; font-size: 12px; }
+  .dash-edit-panel { padding: 11px 12px; gap: 8px; }
+  .dash-slide-count button { padding: 8px 10px; font-size: 12px; min-height: 38px; }
+  .dash-add-list .btn { padding: 8px 10px; font-size: 12px; min-height: 38px; }
+  .dash-wedit { padding: 6px; gap: 6px; }
+  .dash-wedit-btns .btn { padding: 7px 9px; font-size: 12px; min-height: 38px; }
+  .dash-foot-hint .hint { font-size: 11px; }
+
+  /* calendars */
+  .dash-cal-nav .icon-btn.tiny { width: 36px; height: 36px; }
+  .dash-cal-nav .card-link { font-size: 12px; min-height: 32px; padding: 0 5px; }
+  .dash-cal-topline b, .dash-cal-month-label { font-size: 13px; }
+  .dash-cal-cell { min-height: 48px; }
+  .dash-cal-grid.mini { gap: 3px; }
+  .dash-cal-grid.mini .dash-cal-cell { min-height: 34px; }
+  .dash-cal-grid.mini .dash-cal-daybtn { font-size: 12px; padding: 5px 1px; min-height: 30px; }
+  .dash-cal-grid.month { gap: 3px; }
+  .dash-cal-grid.month .dash-cal-cell { min-height: 46px; padding: 3px; }
+  .dash-cal-grid.month .dash-cal-daybtn { font-size: 12px; min-height: 24px; }
+  .dash-cal-grid.month .dash-cal-items { flex-direction: row; flex-wrap: wrap; gap: 3px; align-items: center; }
+  .dash-cal-grid.month .dash-cal-pill {
+    width: 8px; height: 8px; min-width: 8px; padding: 0; border-radius: 50%;
+    font-size: 0; line-height: 0; overflow: hidden; color: transparent; flex: 0 0 8px; min-height: 8px;
+  }
+  .dash-cal-grid.month .dash-cal-pill.joined { background: var(--low); }
+  .dash-cal-grid.month .dash-cal-more { font-size: 9px; padding: 0 1px; }
+  .dash-cal-daybtn { font-size: 12px; }
+  .dash-cal-mini-item { font-size: 12.5px; padding: 9px 10px; min-height: 38px; }
+  .dash-cal-dayitem { font-size: 13px; padding: 9px 10px; gap: 4px; flex-direction: column; align-items: flex-start; min-height: 44px; }
+  .dash-cal-dayitem span { width: 100%; max-width: 100%; }
+  .dash-cal-dayitem small { font-size: 11px; }
+  .dash-cal-daylist-head b { font-size: 13px; }
+  .dash-cal-daylist-head .hint { font-size: 11px; }
+  .dash-cal-detail { padding: 10px; gap: 8px; }
+  .dash-cal-detail-head .chip { font-size: 11px; padding: 3px 6px; }
+  .dash-cal-detail-head .card-link { font-size: 12px; min-height: 32px; }
+  .dash-cal-detail-text { font-size: 15px; }
+  .dash-cal-detail .idea-checklist-read li { font-size: 13px; gap: 6px; }
+  .dash-cal-detail .idea-facts > div { font-size: 12px; }
+  .dash-cal-detail-foot .hint { font-size: 11px; }
+  .dash-cal-detail-foot .btn { padding: 8px 11px; font-size: 12.5px; min-height: 38px; }
+
+  /* dialogs and toast */
+  .dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 28px); }
+  .dialog-inner { max-height: calc(100dvh - 28px); }
+  .dialog-head h3 { font-size: 18px; }
+  .form-grid .input, .dialog .input { font-size: 16px; padding: 9px 10px; }
+  .cap-tabs { gap: 6px; }
+  .cap-tab { min-height: 44px; padding: 7px 9px; font-size: 12px; }
+  .form-foot .btn { min-height: 42px; padding: 9px 14px; font-size: 13px; }
+  .toast.has-undo { gap: 8px; }
+  .toast-undo { min-height: 36px; padding: 8px 12px; font-size: 12.5px; }
+  .search-input-row input { font-size: 16px; }
+}
+
+@media (min-width: 561px) and (max-width: 860px) {
+  /* tablets and unfolded foldables: touch-friendly but still compact */
+  .today-page .idea-text { font-size: 13px; line-height: 1.4; }
+  .today-page .task-title { font-size: 12.5px; }
+  .today-page .idea-capture-main .input { font-size: 14px; padding: 7px 9px; }
+  .today-page .idea-capture-main .btn { min-height: 36px; padding: 6px 10px; }
+  .today-page .idea-actions .btn.small { min-height: 34px; padding: 6px 9px; font-size: 12px; }
+  .today-page .idea-check { width: 18px; height: 18px; }
+  .today-page .idea-check-x { opacity: 0.7; padding: 5px; margin: -5px; }
+  .today-page .idea-del { width: 34px; height: 34px; }
+  .today-page .task-check { width: 19px; height: 19px; }
+  .today-page .task-row { padding: 6px 1px; gap: 8px; }
+  .today-page .quick-add .input { font-size: 13px; padding: 6px 8px; }
+  .today-page .quick-add .btn { min-height: 34px; }
+  .dash-tab { min-height: 34px; }
+  .dash-nav .icon-btn { width: 34px; height: 34px; }
+  .dash-edit-btn { min-height: 34px; font-size: 12px; }
+  .dash-wedit-btns .btn { min-height: 32px; }
+  .dash-cal-nav .icon-btn.tiny { width: 33px; height: 33px; }
+  .dash-cal-mini-item, .dash-cal-dayitem { min-height: 36px; }
+  .dash-cal-pill { font-size: 9px; padding: 2px 4px; }
+  .dash-cal-grid.month .dash-cal-cell { min-height: 58px; }
 }

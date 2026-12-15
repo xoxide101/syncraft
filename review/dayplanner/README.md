@@ -53,6 +53,13 @@ there again when this mockup changes.
 | Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup, import a backup file, and reset demo data. |
 | Covers | Ten patterned planner covers drawn with pure CSS. Pick a cover and see it on your day planner. |
 
+Web, tablet and phone layout:
+
+- The web dashboard uses up to 12 grid columns and shows the sidebar on wide screens.
+- Tablets and unfolded foldables use a two-column dashboard with a slide-out menu. The sidebar hides below 1040 pixels wide.
+- Phones use one column with larger touch targets and readable text. Every phone view has a fixed **Add a thought** button at the bottom. On narrow phones the month calendar shows one dot per thought and the selected-day list below it opens the thought details.
+- The dashboard layout follows the screen size, so folding or unfolding a phone reflows the same widgets.
+
 Global pieces:
 
 - **Add a thought** in the topbar opens a dialog with four entry points: task, note,
