@@ -1,0 +1,346 @@
+// Connect views for the day planner mockup: AI helper, Shared rooms.
+
+import { icon } from './icons.js';
+import {
+  esc, colorForName, initials, timeAgo, formatTime, addDays, relativeDue, monthShort, dayDiff,
+  openTasks, dueCards, minutesOn, formatDayMonth,
+} from './logic.js';
+import { subjectOf, subjChip, optionsSubjects, pl, cut } from './views-core.js';
+
+/* ---------------------------------------------------------------------- AI */
+
+const AI_PROMPTS = [
+  'Plan my evening',
+  'What is due this week?',
+  'Quiz me on Biology',
+  'How is my grade in Mathematics?',
+  'Make a 3-day revision plan',
+];
+
+export function aiMessagesHtml(ctx) {
+  const { state, ui } = ctx;
+  const chat = state.chat || [];
+  if (!chat.length && !ui.aiPending) {
+    const first = String((state.profile && state.profile.name) || 'there').split(/\s+/)[0];
+    return `<div class="msg assistant">
+      <div class="msg-meta">${icon('spark', 12)} AI helper</div>
+      <div class="bubble">${esc(`Hi ${first}. Ask me about your deadlines, your week or a topic you are revising. In this mockup I read only the planner data on this page.`)}</div>
+    </div>`;
+  }
+  const html = chat.map((m) => `<div class="msg ${m.role === 'user' ? 'user' : 'assistant'}">
+      <div class="msg-meta">${m.role === 'user' ? 'You' : `${icon('spark', 12)} AI helper`} · ${esc(formatTime(m.at))}</div>
+      <div class="bubble">${esc(m.text)}</div>
+    </div>`).join('');
+  const pending = ui.aiPending
+    ? `<div class="msg assistant"><div class="msg-meta">${icon('spark', 12)} AI helper</div><div class="bubble">Thinking about your planner…</div></div>`
+    : '';
+  return html + pending;
+}
+
+export function viewAi(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const open = openTasks(state.tasks);
+  const late = open.filter((t) => t.due && t.due < todayKey).length;
+  const cardsDue = (state.decks || []).reduce((n, d) => n + dueCards(d.cards, todayKey).length, 0);
+  const next = [...open].filter((t) => t.due).sort((a, b) => String(a.due).localeCompare(String(b.due)))[0] || null;
+  const focusToday = minutesOn(state.sessions, todayKey);
+  const chat = state.chat || [];
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Connect</div>
+        <h1 class="page-title">AI helper</h1>
+        <p class="page-sub">Ask about your week, your deadlines or a topic. Answers here come from your own planner data on this page.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" data-act="ai-clear">${icon('trash', 14)} Clear chat</button>
+      </div>
+    </div>
+    <div class="ai-layout">
+      <section class="card chat-box">
+        <div class="form-row" style="padding:10px 12px;border-bottom:1px solid var(--card-line-soft);flex-wrap:nowrap">
+          <span class="status-chip mock">${icon('spark', 12)} Demo replies</span>
+          <span class="hint">Google Gemini in the real build</span>
+          <span class="hint" style="margin-left:auto">${pl(chat.length, 'message')} saved</span>
+        </div>
+        <div class="chat-scroll" id="chat-scroll">${aiMessagesHtml(ctx)}</div>
+        <div class="chip-row" aria-label="Suggested questions">
+          ${AI_PROMPTS.map((p) => `<button type="button" class="prompt-chip" data-act="ai-chip" data-text="${esc(p)}">${esc(p)}</button>`).join('')}
+        </div>
+        <form class="chat-compose" data-form="ai-send">
+          <input class="input" id="ai-input" name="text" placeholder="Ask about your day, deadlines, notes or a subject…" aria-label="Message the helper" autocomplete="off" required maxlength="400" />
+          <button class="btn primary" type="submit" aria-label="Send message">${icon('send', 15)}</button>
+        </form>
+      </section>
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">${icon('spark', 15)} Gemini connection</span>
+            <span class="status-chip mock" style="margin-left:auto">Not connected</span>
+          </div>
+          <div class="gemini-row">
+            <span class="gemini-logo" aria-hidden="true">${icon('spark', 18)}</span>
+            <div>
+              <div style="font-weight:700">Google Gemini AI</div>
+              <div class="hint">Mockup only. No request leaves this page.</div>
+            </div>
+          </div>
+          <div class="mock-note" style="margin-top:12px">${icon('info', 15)}<span>In the real build you add a Gemini API key. The helper then sends your question plus a short summary of your planner. Chat history stays in your account.</span></div>
+        </section>
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">${icon('eye', 15)} What the helper can see</span>
+          </div>
+          <div class="context-list">
+            <div>${icon('tasks', 14)} ${pl(open.length, 'open task')}${late ? ` · ${late} overdue` : ''}</div>
+            <div>${icon('flag', 14)} ${next ? `Next deadline: ${esc(cut(next.title, 34))} (${esc(relativeDue(next.due, todayKey))})` : 'No dated tasks yet'}</div>
+            <div>${icon('cards', 14)} ${pl(cardsDue, 'flashcard')} due for review</div>
+            <div>${icon('timer', 14)} ${focusToday} focus min today</div>
+            <div>${icon('notes', 14)} ${pl((state.notes || []).length, 'note')} in Notes</div>
+          </div>
+          <p class="hint" style="margin-top:10px">Demo answers use simple rules over these numbers. The full build would pass the same summary to Gemini.</p>
+        </section>
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">${icon('book', 15)} Planner support</span>
+          </div>
+          <div class="context-list">
+            <div>${icon('calendar', 14)} Plan a realistic focus block for tonight</div>
+            <div>${icon('notes', 14)} Explain a concept from your notes</div>
+            <div>${icon('cards', 14)} Quiz you with questions on a subject</div>
+            <div>${icon('grades', 14)} Check what mark you need on the final</div>
+          </div>
+        </section>
+      </div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- rooms */
+
+const STICKY_COLORS = {
+  yellow: '#ffe08a',
+  blue: '#b9d9f7',
+  pink: '#f8bfd0',
+  green: '#c3e6bd',
+  orange: '#f8d2a8',
+  violet: '#d9cdf8',
+};
+
+function avatar(who, me, size = '') {
+  return `<span class="avatar${size ? ' ' + size : ''}${who === me ? ' me' : ''}" style="--av:${colorForName(who)}" title="${esc(who)}">${esc(initials(who))}</span>`;
+}
+
+function roomChatHtml(room, state) {
+  const me = (state.profile && state.profile.name) || 'You';
+  const msgs = [...(room.chat || [])].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const body = msgs.length
+    ? msgs.map((m) => {
+      const mine = m.who === me;
+      return `<div class="room-msg${mine ? ' me' : ''}">
+        ${avatar(m.who, me)}
+        <div class="room-msg-main">
+          <div class="room-msg-head"><b>${esc(m.who)}${mine ? ' (you)' : ''}</b><span>${esc(timeAgo(m.at))}</span></div>
+          <div class="room-msg-bubble">${esc(m.text)}</div>
+        </div>
+      </div>`;
+    }).join('')
+    : '<div class="empty">No messages yet. Say hello and share what you are studying.</div>';
+  return `<div class="room-chat-scroll" id="room-chat-scroll">${body}</div>
+    <form class="chat-compose" data-form="room-chat" style="border-radius:10px;border:1px solid var(--card-line-soft);margin-top:8px">
+      <input class="input" name="text" placeholder="Message the room…" aria-label="Message the room" autocomplete="off" required maxlength="500" />
+      <button class="btn primary" type="submit" aria-label="Send message">${icon('send', 15)}</button>
+    </form>
+    <p class="hint" style="margin-top:8px">Mockup: messages save in this browser only. The real build shares them live between room members.</p>`;
+}
+
+function roomBoardHtml(room) {
+  const board = room.board || [];
+  const notesHtml = board.map((s, i) => {
+    const x = Math.max(1, Math.min(66, Number(s.x) || 5));
+    const y = Math.max(2, Math.min(72, Number(s.y) || 8));
+    const rot = (((i % 5) - 2) * 0.8).toFixed(1);
+    const col = STICKY_COLORS[s.color] || STICKY_COLORS.yellow;
+    return `<div class="sticky" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${esc(s.text)}<small>${esc(s.author || '')}</small></div>`;
+  }).join('');
+  return `<p class="hint" style="margin-bottom:10px">Drag a note to move it. Double-click a note to remove it. Positions save in this browser.</p>
+    <div class="wb-board" id="wb-board">
+      ${notesHtml || '<div class="empty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">No sticky notes yet. Add the first idea below.</div>'}
+    </div>
+    <form class="quick-add" data-form="room-sticky">
+      <input class="input" name="text" placeholder="Add a sticky note…" aria-label="Sticky note text" autocomplete="off" required maxlength="120" />
+      <button class="btn primary" type="submit">${icon('plus', 14)} Add note</button>
+    </form>
+    <p class="hint" style="margin-top:8px">Mockup: the shared board is your own canvas. The real build would use a live shared whiteboard.</p>`;
+}
+
+function roomDocsHtml(room, state, ui) {
+  const docs = room.docs || [];
+  const selected = docs.find((d) => d.id === ui.docId) || docs[0] || null;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start">
+    <div>
+      <div class="card-head">
+        <span class="card-title">${icon('doc', 15)} Shared docs</span>
+        <span class="hint" style="margin-left:auto">${pl(docs.length, 'file')}</span>
+      </div>
+      ${docs.length ? docs.map((d) => `<button type="button" class="doc-row" data-act="room-doc" data-id="${esc(d.id)}">
+          <span class="ico-wrap tone-blue">${icon('doc', 15)}</span>
+          <span class="doc-main">
+            <span class="doc-title"${d.id === (selected && selected.id) ? ' style="color:#8a5e0e"' : ''}>${esc(d.title)}</span>
+            <span class="doc-sub">${esc(d.author || 'Someone')} · ${esc(timeAgo(d.updatedAt))}</span>
+          </span>
+        </button>`).join('') : '<div class="empty">No shared docs yet. Add the first one below.</div>'}
+      <form class="quick-add" data-form="room-doc-add">
+        <input class="input" name="title" placeholder="New doc title…" aria-label="New document title" autocomplete="off" required maxlength="80" />
+        <button class="btn small primary" type="submit">${icon('plus', 13)} Create doc</button>
+      </form>
+    </div>
+    <div>
+      ${selected ? `<div class="card-head">
+          <span class="card-title">${icon('edit', 15)} ${esc(selected.title)}</span>
+          <span class="hint" style="margin-left:auto">by ${esc(selected.author || 'Someone')}</span>
+        </div>
+        <textarea class="input doc-preview" data-room-doc-body="${esc(selected.id)}" rows="10" style="width:100%;min-height:210px;resize:vertical" aria-label="Edit ${esc(selected.title)}">${esc(selected.body || '')}</textarea>
+        <p class="hint" style="margin-top:8px">Mockup: you can edit this shared doc in place. The real build would sync edits live between room members.</p>`
+        : '<div class="empty">Pick a document on the left to read or edit it.</div>'}
+    </div>
+  </div>`;
+}
+
+function roomCalendarHtml(room, todayKey) {
+  const events = [...(room.events || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return `${events.length ? events.map((e) => {
+      const diff = dayDiff(todayKey, e.date);
+      const rel = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : relativeDue(e.date, todayKey);
+      return `<div class="event-row">
+        <div class="event-date"><b>${esc(String(Number(e.date.slice(8, 10))))}</b><span>${esc(monthShort(e.date).split(' ')[0])}</span></div>
+        <div class="task-main">
+          <div class="task-title" style="font-size:13px">${esc(e.title)}</div>
+          <div class="task-meta" style="margin-top:3px">
+            <span>Added by ${esc(e.by || 'Someone')}</span>
+            <span class="due-chip${diff === 0 ? ' today' : ''}">${icon('clock', 12)} ${esc(rel)}</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn tiny" data-act="room-event-del" data-id="${esc(e.id)}" title="Remove event" aria-label="Remove event ${esc(e.title)}">${icon('close', 13)}</button>
+      </div>`;
+    }).join('') : '<div class="empty">No group dates yet. Add a session, quiz or deadline so everyone sees it.</div>'}
+    <form class="quick-add" data-form="room-event-add">
+      <input class="input" name="title" placeholder="Group event or deadline…" aria-label="Event title" autocomplete="off" required maxlength="90" />
+      <input class="input small" name="date" type="date" value="${esc(addDays(todayKey, 1))}" aria-label="Event date" required />
+      <button class="btn small primary" type="submit">${icon('plus', 13)} Add to shared calendar</button>
+    </form>
+    <p class="hint" style="margin-top:8px">Mockup: the shared calendar stays in this browser. The real build shows it to every room member.</p>`;
+}
+
+export function viewRooms(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const me = (state.profile && state.profile.name) || 'You';
+  const rooms = state.rooms || [];
+  const active = ui.roomId ? rooms.find((r) => r.id === ui.roomId) : null;
+  const defaultSubject = (state.subjects[0] && state.subjects[0].id) || '';
+
+  if (ui.roomId && !active) {
+    return `<div class="page-head"><div class="page-head-main"><div class="eyebrow">Connect</div><h1 class="page-title">Shared rooms</h1><p class="page-sub">That room no longer exists.</p></div></div>
+      <section class="card"><div class="empty">Pick another room or create a new one.<br><br><button type="button" class="btn primary" data-act="room-back">${icon('left', 14)} All rooms</button></div></section>`;
+  }
+
+  if (active) {
+    const room = active;
+    const subj = subjectOf(room.subject);
+    const tab = ui.roomTab || 'chat';
+    const tabs = [
+      ['chat', 'Chat', 'chat', (room.chat || []).length],
+      ['board', 'Whiteboard', 'board', (room.board || []).length],
+      ['docs', 'Docs', 'doc', (room.docs || []).length],
+      ['calendar', 'Calendar', 'calendar', (room.events || []).length],
+    ];
+    let body = '';
+    if (tab === 'board') body = roomBoardHtml(room);
+    else if (tab === 'docs') body = roomDocsHtml(room, state, ui);
+    else if (tab === 'calendar') body = roomCalendarHtml(room, todayKey);
+    else body = roomChatHtml(room, state);
+
+    return `<div class="page-head">
+        <div class="page-head-main">
+          <div class="eyebrow">Connect · Shared rooms</div>
+          <h1 class="page-title">${esc(room.name)}</h1>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn small" data-act="room-back">${icon('left', 14)} All rooms</button>
+        </div>
+      </div>
+      <section class="card room-head-card" style="margin-bottom:14px">
+        <div class="room-head">
+          <span class="ico-wrap lg" style="background:${esc(subj.color)}1f;color:${esc(subj.color)}">${icon('rooms', 20)}</span>
+          <div class="task-main">
+            <h2>${esc(room.name)}</h2>
+            <div class="room-head-sub">
+              ${subjChip(state, room.subject)}
+              <span class="status-chip">${icon(room.isPublic ? 'globe' : 'lock', 12)} ${room.isPublic ? 'Public room' : 'Private room'}</span>
+              <span><span class="live-dot"></span> ${Number(room.online) || 0} online</span>
+              <span>${pl((room.members || []).length, 'member')}</span>
+            </div>
+            <p class="room-desc" style="margin-top:6px">${esc(room.desc || '')}</p>
+            <div class="room-meta" style="margin-top:8px">
+              <span class="avatars">${(room.members || []).slice(0, 6).map((m) => avatar(m, me)).join('')}</span>
+              <span>${room.isPublic ? 'Anyone with the link can join' : 'Only invited members can join'}</span>
+            </div>
+          </div>
+        </div>
+        <div class="room-tabs" role="tablist" aria-label="Room sections">
+          ${tabs.map(([key, label, ic, count]) => `<button type="button" class="room-tab${tab === key ? ' on' : ''}" data-act="room-tab" data-tab="${key}" role="tab" aria-selected="${tab === key}">${icon(ic, 14)} ${label} <span class="count">${count}</span></button>`).join('')}
+        </div>
+      </section>
+      <section class="card">${body}</section>`;
+  }
+
+  const cards = rooms.map((room) => {
+    const subj = subjectOf(room.subject);
+    const members = room.members || [];
+    return `<article class="card room-card">
+      <div class="room-strip" style="--room-c:${esc(subj.color)}"></div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <h3>${esc(room.name)}</h3>
+        <span class="status-chip">${icon(room.isPublic ? 'globe' : 'lock', 12)} ${room.isPublic ? 'Public' : 'Private'}</span>
+      </div>
+      <p class="room-desc">${esc(room.desc || '')}</p>
+      <div class="room-meta">
+        ${subjChip(state, room.subject)}
+        <span class="avatars">${members.slice(0, 4).map((m) => avatar(m, me)).join('')}${members.length > 4 ? `<span class="hint">+${members.length - 4}</span>` : ''}</span>
+        <span><span class="live-dot"></span> ${Number(room.online) || 0} online</span>
+      </div>
+      <div class="room-meta">
+        <span>${(room.chat || []).length} chat</span>·<span>${(room.board || []).length} sticky notes</span>·<span>${(room.docs || []).length} docs</span>·<span>${(room.events || []).length} events</span>
+      </div>
+      <button type="button" class="btn primary block" data-act="room-open" data-id="${esc(room.id)}">${icon('rooms', 14)} Open room</button>
+    </article>`;
+  }).join('');
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Connect</div>
+        <h1 class="page-title">Shared rooms</h1>
+        <p class="page-sub">A home for a class, a project or a group: chat, a shared whiteboard, docs and a shared calendar in one place.</p>
+      </div>
+      <div class="page-actions">
+        <span class="status-chip mock">${icon('lock', 12)} Mockup · local only</span>
+      </div>
+    </div>
+
+    <div class="mock-note" style="margin-bottom:16px">${icon('info', 15)}<span><b>Collaboration is mocked.</b> Rooms, chat, whiteboard notes, shared docs and group dates save in this browser only. The real build needs live shared storage and a real-time connection so every member sees the same room.</span></div>
+
+    ${rooms.length ? `<div class="room-grid" style="margin-bottom:16px">${cards}</div>` : '<section class="card" style="margin-bottom:16px"><div class="empty">No shared rooms yet. Create the first one below.</div></section>'}
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">${icon('plus', 15)} Create a shared room</span>
+        <span class="hint" style="margin-left:auto">Public rooms can be found by anyone · private rooms are invite only</span>
+      </div>
+      <form class="form-grid" data-form="create-room">
+        <div class="field full"><label for="cr-name">Room name</label><input class="input" id="cr-name" name="name" placeholder="e.g. Project team — weekly check-in" required maxlength="70" /></div>
+        <div class="field"><label for="cr-subject">Subject</label><select class="input" id="cr-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+        <div class="field"><label for="cr-vis">Who can join?</label><select class="input" id="cr-vis" name="visibility"><option value="public">Public — anyone with the link</option><option value="private">Private — invited members only</option></select></div>
+        <div class="field full"><label for="cr-desc">What is the room for?</label><input class="input" id="cr-desc" name="desc" placeholder="e.g. Go through the lab checklist together on Thursday" maxlength="140" /></div>
+        <div class="form-foot full"><button class="btn primary" type="submit">${icon('plus', 14)} Create room</button></div>
+      </form>
+    </section>`;
+}

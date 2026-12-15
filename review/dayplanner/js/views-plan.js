@@ -1,0 +1,835 @@
+// Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
+
+import { icon } from './icons.js';
+import {
+  esc, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, monthName, relativeDue, greetingFor,
+  tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
+  bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
+  monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea,
+} from './logic.js';
+import { ideaFactsHtml } from './ideas.js';
+import {
+  taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
+} from './views-core.js';
+import { coverArtHtml, coverById } from './covers.js';
+
+function clock(sec) {
+  const s = Math.max(0, Math.ceil(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const CAPTURE_TILES = [
+  ['task', 'Task', 'tasks', 'tone-green', 'Add a task for today'],
+  ['note', 'Note', 'notes', 'tone-yellow', 'Save a thought or fact'],
+  ['card', 'Flashcard', 'cards', 'tone-violet', 'Review it later with SM-2'],
+  ['log', 'Focus log', 'timer', 'tone-blue', 'Log minutes you focused'],
+];
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const WEEKDAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function padPriorities(list, count) {
+  const arr = Array.isArray(list) ? list : [];
+  return Array.from({ length: count }, (_, i) => {
+    const item = arr[i];
+    if (typeof item === 'string') return { text: item, done: false };
+    return { text: (item && item.text) || '', done: Boolean(item && item.done) };
+  });
+}
+
+function dayKeyOf(ui, todayKey) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(ui.daySelected || '') ? ui.daySelected : todayKey;
+}
+
+/* -------------------------------------------------- at a glance day planner */
+
+export function viewToday(ctx) {
+  const { state, ui, todayKey, timer } = ctx;
+  const firstName = String((state.profile && state.profile.name) || 'there').split(/\s+/)[0];
+  const week = weekDates(todayKey);
+  const todays = sortTasks(tasksDueOn(state.tasks, todayKey));
+  const doneToday = todays.filter((t) => t.done).length;
+  const open = openTasks(state.tasks);
+  const dueByToday = open.filter((t) => t.due && t.due <= todayKey);
+  const overdue = dueByToday.filter((t) => t.due < todayKey).length;
+  const tomorrow = open.filter((t) => t.due === addDays(todayKey, 1)).length;
+  const next = nextOpenTasks(state.tasks, 1)[0] || null;
+  const upcoming = nextOpenTasks(state.tasks, 8).filter((t) => t.due && t.due > todayKey).slice(0, 4);
+
+  const focusToday = minutesOn(state.sessions, todayKey);
+  const goal = (state.goals || []).find((g) => g.metric === 'minutesToday') || null;
+  const goalTarget = goal && Number(goal.target) > 0 ? Number(goal.target) : 120;
+  const focusPct = Math.min(100, Math.round((focusToday / goalTarget) * 100));
+  const taskPct = todays.length ? Math.round((doneToday / todays.length) * 100) : 0;
+  const streak = studyStreak(state.sessions, todayKey);
+  const best = Math.max(bestStreak(state.sessions), streak);
+
+  const dueDecks = (state.decks || [])
+    .map((d) => ({ name: d.name, due: dueCards(d.cards, todayKey).length }))
+    .filter((d) => d.due > 0);
+  const cardsDueTotal = dueDecks.reduce((n, d) => n + d.due, 0);
+
+  const todayEvents = (state.history || [])
+    .filter((h) => dateKey(new Date(h.at)) === todayKey)
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+  const weekBySubject = minutesBySubject(state.sessions, week);
+  const pulse = state.subjects
+    .map((s) => ({ name: s.name, color: s.color, mins: weekBySubject.get(s.id) || 0 }))
+    .filter((s) => s.mins > 0)
+    .sort((a, b) => b.mins - a.mins);
+  const pulseMax = Math.max(1, ...pulse.map((s) => s.mins));
+
+  const defaultSubject = (state.subjects[0] && state.subjects[0].id) || '';
+  const modeLabel = timer.mode === 'focus' ? 'Focus' : timer.mode === 'short' ? 'Short break' : 'Long break';
+  const timerSubject = subjectOf(state, timer.subject);
+  const startLabel = timer.running ? 'Pause' : timer.leftSec < timer.totalSec ? 'Resume' : timer.mode === 'focus' ? 'Start focus' : 'Start break';
+
+  const subBits = [`${pl(todays.length, 'task')} today`];
+  if (tomorrow) subBits.push(`${tomorrow} tomorrow`);
+  if (overdue) subBits.push(`${overdue} overdue`);
+  const cover = coverById(state.profile && state.profile.cover);
+  const coverBanner = `<section class="today-cover card">
+    <div class="today-cover-art">${coverArtHtml(cover.id)}</div>
+    <div class="today-cover-text">
+      <span class="eyebrow">Planner cover</span>
+      <b>${esc(cover.name)}</b>
+      <span class="hint">Your planner, your style. Pick another cover any time.</span>
+    </div>
+    <button type="button" class="btn small" data-nav="covers">${icon('book', 14)} Change cover</button>
+  </section>`;
+
+  const stats = `<div class="grid stats-4">
+    <div class="card stat">
+      <div class="stat-top"><span>Focus today</span>${icon('timer', 16)}</div>
+      <div class="stat-val">${focusToday}<small>min</small></div>
+      <div class="bar accent"><i style="width:${focusPct}%"></i></div>
+      <div class="stat-sub">${focusPct}% of your ${goalTarget} min goal</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-top"><span>Tasks today</span>${icon('tasks', 16)}</div>
+      <div class="stat-val">${doneToday}<small>of ${todays.length} done</small></div>
+      <div class="bar green"><i style="width:${taskPct}%"></i></div>
+      <div class="stat-sub">${pl(open.length, 'open task')} in total${overdue ? ` · ${overdue} overdue` : ''}</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-top"><span>Focus streak</span>${icon('flame', 16)}</div>
+      <div class="stat-val">${streak}<small>${streak === 1 ? 'day' : 'days'}</small></div>
+      <div class="stat-sub">${streak ? `Best run: ${best} days` : 'Log a focus session to start one'}</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-top"><span>Next deadline</span>${icon('flag', 16)}</div>
+      ${next ? `<div class="stat-val title-val">${esc(cut(next.title, 46))}</div>
+        <div class="stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
+        : '<div class="stat-val title-val">All clear</div><div class="stat-sub">No open tasks with a date</div>'}
+    </div>
+  </div>`;
+
+  const planCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('tasks', 15)} Today’s plan</span>
+      <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
+    </div>
+    ${todays.length ? todays.map((t) => taskRow(t, ctx)).join('') : '<div class="empty">Nothing is due today. Add a task below, or capture what comes next.</div>'}
+    <form class="quick-add" data-form="quick-task">
+      <input class="input" name="title" placeholder="Add a task for today…" aria-label="Task title" autocomplete="off" required maxlength="160" />
+      <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubject)}</select>
+      <select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select>
+      <button type="submit" class="btn small primary">Add</button>
+    </form>
+  </section>`;
+
+  const captureCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('plus', 15)} Capture something</span>
+      <span class="hint">One entry point for the day</span>
+    </div>
+    <div class="capture-grid">
+      ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}">
+        <span class="ico-wrap ${tone}">${icon(ic, 16)}</span>
+        <b>${esc(label)}</b>
+        <span class="tile-hint">${esc(hint)}</span>
+      </button>`).join('')}
+    </div>
+    <p class="hint" style="margin-top:10px">Everything you capture gets a date, a subject and a line in your history.</p>
+  </section>`;
+
+  const allIdeas = (Array.isArray(state.ideas) ? state.ideas : [])
+    .filter((i) => i && typeof i === 'object')
+    .slice()
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const waitingIdeas = allIdeas.filter((i) => i && !i.noteId);
+  const joinedIdeas = allIdeas.filter((i) => i && i.noteId);
+  const ideaView = ui.ideaView === 'joined' ? 'joined' : 'waiting';
+  const shownIdeas = ideaView === 'joined' ? joinedIdeas : waitingIdeas;
+  const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
+
+  const ideaRows = shownIdeas.map((idea) => {
+    const subj = idea.subject ? subjectOf(state, idea.subject) : null;
+    const noteDest = idea.noteId ? (state.notes || []).find((n) => n.id === idea.noteId) : null;
+    const taskDone = idea.taskId && (state.tasks || []).some((t) => t.id === idea.taskId);
+    const joinOpen = ui.ideaJoinId === idea.id && !idea.noteId;
+    const editOpen = ui.ideaEditId === idea.id;
+    return `<article class="idea-card${idea.noteId ? ' joined' : ''}">
+        <div class="idea-top">
+          <span class="idea-when">${icon('clock', 12)} ${esc(ideaWhen(idea, todayKey) || 'No time')}</span>
+          ${idea.where ? `<span class="chip idea-where">${icon('globe', 11)} ${esc(idea.where)}</span>` : ''}
+          ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
+        </div>
+        <p class="idea-text">${esc(idea.text)}</p>
+        ${ideaFactsHtml(idea)}
+        ${idea.noteId ? `<div class="idea-joined">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>` : ''}
+        ${taskDone ? `<div class="idea-joined">${icon('tasks', 12)} <span>Added to today’s tasks</span></div>` : ''}
+        <div class="idea-actions">
+          ${!idea.noteId ? `<button type="button" class="btn small primary" data-act="idea-join-toggle" data-id="${esc(idea.id)}">${icon('link', 12)} ${joinOpen ? 'Close join' : 'Add to note'}</button>` : ''}
+          <button type="button" class="btn small" data-act="idea-edit-toggle" data-id="${esc(idea.id)}">${icon('edit', 12)} ${editOpen ? 'Close details' : 'More info'}</button>
+          ${!taskDone ? `<button type="button" class="btn small" data-act="idea-task" data-id="${esc(idea.id)}">${icon('plus', 12)} Add task</button>` : ''}
+          <button type="button" class="icon-btn tiny idea-del" data-act="idea-del" data-id="${esc(idea.id)}" title="Delete thought" aria-label="Delete thought: ${esc(idea.text)}">${icon('trash', 12)}</button>
+        </div>
+        ${joinOpen ? `<form class="idea-join-form" data-form="idea-join">
+            <input type="hidden" name="idea" value="${esc(idea.id)}" />
+            <label class="field"><span class="field-label">Join this thought to</span>
+              <select class="input small" name="note" aria-label="Choose a note">
+                <option value="__new">New note: ${esc(noteTitleFromIdea(idea.text))}</option>
+                ${(state.notes || []).map((n) => `<option value="${esc(n.id)}">${esc(n.title || 'Untitled note')}</option>`).join('')}
+              </select>
+            </label>
+            <button type="submit" class="btn small primary">${icon('link', 12)} Join thought</button>
+          </form>` : ''}
+        ${editOpen ? `<form class="idea-edit-form" data-form="idea-update">
+            <input type="hidden" name="idea" value="${esc(idea.id)}" />
+            <label class="field idea-edit-full"><span class="field-label">Thought</span><input class="input small" name="text" value="${esc(idea.text)}" required maxlength="240" aria-label="Thought text" autocomplete="off" /></label>
+            <div class="idea-edit-grid">
+              <label class="field"><span class="field-label">Where</span><input class="input small" name="where" value="${esc(idea.where || '')}" maxlength="60" aria-label="Where" autocomplete="off" /></label>
+              <label class="field"><span class="field-label">How it came up</span><input class="input small" name="how" value="${esc(idea.how || '')}" maxlength="120" aria-label="How it came up" autocomplete="off" /></label>
+              <label class="field"><span class="field-label">Why it matters</span><input class="input small" name="why" value="${esc(idea.why || '')}" maxlength="160" aria-label="Why it matters" autocomplete="off" /></label>
+              <label class="field"><span class="field-label">Next step</span><input class="input small" name="next" value="${esc(idea.next || '')}" maxlength="140" aria-label="Next step" autocomplete="off" /></label>
+              <label class="field"><span class="field-label">Subject</span><select class="input small" name="subject" aria-label="Thought subject">${subjectOptions(idea.subject || '')}</select></label>
+            </div>
+            <div class="idea-actions"><button type="submit" class="btn small primary">Save details</button></div>
+          </form>` : ''}
+      </article>`;
+  }).join('');
+
+  const ideasCard = `<section class="card idea-inbox-card" id="idea-inbox">
+    <div class="card-head">
+      <span class="card-title">${icon('spark', 15)} Thought inbox</span>
+      <span class="hint" style="margin-left:auto">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>
+    </div>
+    <p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Catch a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
+    <form class="idea-capture" data-form="idea-add">
+      <div class="idea-capture-main">
+        <input class="input" name="text" placeholder="Type a thought before it slips away…" aria-label="New thought" required maxlength="240" autocomplete="off" />
+        <select class="input small" name="subject" aria-label="Thought subject">${subjectOptions('')}</select>
+        <button type="submit" class="btn primary">${icon('plus', 14)} Stage thought</button>
+      </div>
+      <details class="idea-more">
+        <summary>Add where, how, why and next step</summary>
+        <div class="idea-more-grid">
+          <label class="field"><span class="field-label">Where are you?</span><input class="input small" name="where" placeholder="Library, bus, class…" maxlength="60" aria-label="Where are you" autocomplete="off" /></label>
+          <label class="field"><span class="field-label">How did it come up?</span><input class="input small" name="how" placeholder="While reading, in a lecture…" maxlength="120" aria-label="How did it come up" autocomplete="off" /></label>
+          <label class="field"><span class="field-label">Why does it matter?</span><input class="input small" name="why" placeholder="Why keep this thought?" maxlength="160" aria-label="Why does it matter" autocomplete="off" /></label>
+          <label class="field"><span class="field-label">Next small step</span><input class="input small" name="next" placeholder="e.g. Ask Priya in class" maxlength="140" aria-label="Next small step" autocomplete="off" /></label>
+        </div>
+      </details>
+    </form>
+    <div class="idea-inbox-tabs">
+      <div class="seg idea-tabs" role="group" aria-label="Thought inbox views">
+        <button type="button" aria-pressed="${ideaView === 'waiting' ? 'true' : 'false'}" class="${ideaView === 'waiting' ? 'on' : ''}" data-act="idea-view" data-view="waiting">Waiting ${waitingIdeas.length}</button>
+        <button type="button" aria-pressed="${ideaView === 'joined' ? 'true' : 'false'}" class="${ideaView === 'joined' ? 'on' : ''}" data-act="idea-view" data-view="joined">Joined ${joinedIdeas.length}</button>
+      </div>
+      <button type="button" class="card-link" data-nav="notes">Open notes ${icon('right', 13)}</button>
+    </div>
+    <div class="idea-list" id="idea-list">${ideaRows || (ideaView === 'joined' ? '<div class="empty">No thoughts joined yet. Stage one above, then join it to a note.</div>' : '<div class="empty">No staged thoughts. Type one above and it stays here with its time.</div>')}</div>
+    <p class="hint">You do not need to keep it all in your head. Every thought keeps its time, where, how and why. Join it to a note when it grows.</p>
+  </section>`;
+
+  const historyCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('clock', 15)} Today’s history</span>
+      <button type="button" class="card-link" data-act="open-history">Full history ${icon('right', 13)}</button>
+    </div>
+    ${todayEvents.length ? `<div class="trail">${todayEvents.map(trailItem).join('')}</div>` : '<div class="empty">Nothing logged yet today. Your actions will show up here.</div>'}
+  </section>`;
+
+  const timerCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('timer', 15)} Focus timer</span>
+      <button type="button" class="card-link" data-nav="timer">Open timer ${icon('right', 13)}</button>
+    </div>
+    <div class="timer-compact">
+      <span class="timer-mode-chip"><span class="dot"></span>${esc(modeLabel)} · ${state.timer.focusMin} min</span>
+      <div class="timer-big" data-timer-display>${clock(timer.leftSec)}</div>
+      <div class="timer-note">${esc(timerSubject.name)} · focus time logs to Progress</div>
+      <div class="timer-actions">
+        <button type="button" class="btn primary" data-act="timer-start">${esc(startLabel)}</button>
+        <button type="button" class="btn" data-act="timer-reset">${icon('reset', 14)} Reset</button>
+      </div>
+    </div>
+  </section>`;
+
+  const dueNextCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('flag', 15)} Due next</span>
+      <button type="button" class="card-link" data-nav="calendar">Calendar ${icon('right', 13)}</button>
+    </div>
+    ${upcoming.length ? upcoming.map((t) => taskRow(t, ctx, { noDelete: true })).join('') : '<div class="empty">Nothing else is due soon. Add a task when you think of it.</div>'}
+    <p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('bell', 13)} Deadline reminders are ${ui.reminders === false ? 'off' : 'on'} · change in Calendar</p>
+  </section>`;
+
+  const cardsCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('cards', 15)} Flashcards ready</span>
+      <button type="button" class="card-link" data-nav="flashcards">All decks ${icon('right', 13)}</button>
+    </div>
+    ${cardsDueTotal ? `<div class="stack" style="gap:8px">
+        <div class="stat-val">${cardsDueTotal}<small>${cardsDueTotal === 1 ? 'card' : 'cards'} due</small></div>
+        ${dueDecks.map((d) => `<div class="goal-top" style="margin-bottom:0"><b>${esc(d.name)}</b><span class="goal-val">${d.due} due</span></div>`).join('')}
+        <button type="button" class="btn primary block" data-act="review-due">${icon('cards', 15)} Review now</button>
+      </div>`
+      : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}
+  </section>`;
+
+  const pulseCard = `<section class="card">
+    <div class="card-head">
+      <span class="card-title">${icon('progress', 15)} Subject pulse</span>
+      <span class="hint">Focus time this week</span>
+    </div>
+    ${pulse.length ? pulse.map((s) => `<div class="sb-row">
+        <span class="sb-label"><span class="dot" style="--dot-color:${esc(s.color)}"></span>${esc(s.name)}</span>
+        <div class="bar"><i style="width:${Math.round((s.mins / pulseMax) * 100)}%"></i></div>
+        <span class="sb-val">${s.mins} min</span>
+      </div>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}
+  </section>`;
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
+        <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
+        <p class="page-sub">Notes, to-dos and thoughts in one place · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
+      </div>
+      <div class="page-actions">
+        ${cardsDueTotal ? `<button type="button" class="btn" data-act="review-due">${icon('cards', 15)} Review ${cardsDueTotal} due</button>` : ''}
+        <button type="button" class="btn" data-act="open-history">${icon('clock', 15)} Full history</button>
+      </div>
+    </div>
+    ${coverBanner}
+    ${stats}
+    <div class="grid cols-2">
+      <div class="stack">${ideasCard}${planCard}${captureCard}${historyCard}</div>
+      <div class="stack">${timerCard}${dueNextCard}${cardsCard}${pulseCard}</div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------- daily page */
+
+export function viewDaily(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const selected = dayKeyOf(ui, todayKey);
+  const md = parseKey(selected);
+  const year = md.getFullYear();
+  const month = md.getMonth();
+  const monthFirst = `${selected.slice(0, 7)}-01`;
+  const wkStarts = monthWeeks(monthFirst);
+  const grid = monthGrid(year, month);
+  const dayTasks = sortTasks(tasksDueOn(state.tasks, selected));
+  const hours = dayHours();
+  const taskHours = new Map(hours.map((h) => [h, []]));
+  const anytime = [];
+  for (const t of dayTasks) {
+    const match = /^([01]\d|2[0-3]):/.exec(String(t.time || ''));
+    const hour = match ? `${match[1]}:00` : '';
+    if (hour && taskHours.has(hour)) taskHours.get(hour).push(t);
+    else anytime.push(t);
+  }
+
+  const raw = (state.planner && state.planner.days && state.planner.days[selected]) || {};
+  const priorities = padPriorities(raw.priorities, 3);
+  const blocks = raw.blocks && typeof raw.blocks === 'object' ? raw.blocks : {};
+  const tasksDone = dayTasks.filter((t) => t.done).length;
+  const prioDone = priorities.filter((p) => p.done).length;
+  const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
+
+  const weekLinks = wkStarts.map((wk, i) => {
+    const active = selected >= wk && selected <= addDays(wk, 6);
+    return `<button type="button" class="day-wk-link${active ? ' on' : ''}" data-act="day-week" data-key="${wk}" title="Open the week of ${esc(formatDayMonth(wk))}">Wk ${i + 1}</button>`;
+  }).join('');
+
+  const miniCells = grid.map((key) => {
+    const inMonth = key.slice(0, 7) === selected.slice(0, 7);
+    const dots = tasksDueOn(state.tasks, key).slice(0, 3)
+      .map((t) => `<i class="mini-dot ${t.done ? 'done' : esc(t.priority || 'medium')}"></i>`).join('');
+    return `<button type="button" class="mini-cal-day${inMonth ? '' : ' out'}${key === selected ? ' sel' : ''}" data-act="day-pick" data-key="${key}" aria-label="${esc(formatDayLong(key))}">
+      <span class="${key === todayKey ? 'today-mark' : ''}">${dayNum(key)}</span>
+      <span class="mini-dots">${dots}</span>
+    </button>`;
+  }).join('');
+
+  const hourRows = hours.map((hour) => {
+    const list = taskHours.get(hour) || [];
+    const taskHtml = list.map((t) => `<div class="day-task${t.done ? ' done' : ''}">
+      <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
+      <span class="day-task-main">${esc(t.title)}</span>
+      ${t.time ? `<span class="day-task-time">${esc(t.time)}</span>` : ''}
+    </div>`).join('');
+    return `<div class="day-hour">
+      <span class="day-hour-time">${hour}</span>
+      <div class="day-hour-body">
+        <input class="day-line-input" data-day-block="${hour}" value="${esc(blocks[hour] || '')}" placeholder="Plan this hour…" aria-label="Plan for ${hour}" autocomplete="off" maxlength="140" />
+        ${taskHtml}
+      </div>
+    </div>`;
+  }).join('');
+
+  const anytimeHtml = anytime.length ? `<div class="day-anytime">
+    <div class="day-anytime-title">No set time</div>
+    ${anytime.map((t) => `<div class="day-task${t.done ? ' done' : ''}">
+      <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
+      <span class="day-task-main">${esc(t.title)}</span>
+      <span class="subj"><span class="dot" style="--dot-color:${esc(subjectOf(state, t.subject).color)}"></span>${esc(subjectOf(state, t.subject).name)}</span>
+    </div>`).join('')}
+  </div>` : '';
+
+  const prioHtml = priorities.map((p, i) => `<div class="day-prio${p.done ? ' done' : ''}">
+    <button type="button" class="day-circle${p.done ? ' on' : ''}" data-act="day-priority-done" data-index="${i}" aria-label="Mark priority ${i + 1} ${p.done ? 'not done' : 'done'}">${p.done ? icon('check', 12) : ''}</button>
+    <input class="day-prio-input" data-day-field="priority" data-index="${i}" value="${esc(p.text)}" placeholder="Top priority ${i + 1}…" aria-label="Top priority ${i + 1}" maxlength="120" autocomplete="off" />
+  </div>`).join('');
+
+  const monthTabs = `<nav class="month-tabs" aria-label="Jump to a month">${MONTH_NAMES.map((name, i) => `<button type="button" class="month-tab${i === month ? ' on' : ''}" data-act="day-month" data-month="${i}" title="${name} ${year}"${i === month ? ' aria-current="true"' : ''}>${name.slice(0, 3)}</button>`).join('')}</nav>`;
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Plan · Daily page</div>
+        <h1 class="page-title">${esc(formatDayLong(selected))}</h1>
+        <p class="page-sub">${pl(dayTasks.length, 'task')} on this day · ${tasksDone} done · ${prioDone} of 3 priorities ticked.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn small" data-act="day-prev" aria-label="Previous day">${icon('left', 13)} Prev</button>
+        <button type="button" class="btn small" data-act="day-today">Today</button>
+        <button type="button" class="btn small" data-act="day-next" aria-label="Next day">Next ${icon('right', 13)}</button>
+        <button type="button" class="btn small primary" data-act="day-open-week">${icon('calendar', 14)} Open week</button>
+      </div>
+    </div>
+
+    <div class="daily-layout">
+      <aside class="daily-side">
+        <section class="card mini-cal-card">
+          <div class="mini-cal-head">
+            <button type="button" class="icon-btn tiny" data-act="day-month-prev" aria-label="Previous month">${icon('left', 14)}</button>
+            <b>${MONTH_NAMES[month]} ${year}</b>
+            <button type="button" class="icon-btn tiny" data-act="day-month-next" aria-label="Next month">${icon('right', 14)}</button>
+          </div>
+          <div class="day-wk-links" aria-label="Weeks in this month">${weekLinks}</div>
+          <div class="mini-cal-grid">
+            ${weekDates(selected).map((k) => `<span class="mini-cal-dow">${esc(weekdayName(k).slice(0, 2))}</span>`).join('')}
+            ${miniCells}
+          </div>
+          <p class="hint" style="margin-top:8px">Coloured dots mark tasks. Pick a day to open it.</p>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="card-title">${icon('link', 15)} Quick links</span></div>
+          <p class="hint">Use the Wk buttons above to open a weekly page. Use the month tabs to jump across the year.</p>
+        </section>
+      </aside>
+
+      <section class="diary-paper">
+        <div class="diary-top">
+          <div>
+            <div class="diary-kicker">${esc(WEEKDAY_FULL[parseKey(selected).getDay()])}</div>
+            <div class="diary-daynum">${MONTH_NAMES[month]} ${dayNum(selected)}</div>
+          </div>
+          <p class="diary-quote">Be clear about what you want.</p>
+        </div>
+        <div class="daily-main">
+          <div class="daily-hours">
+            ${anytimeHtml}
+            ${hourRows}
+            <form class="quick-add day-add" data-form="day-add">
+              <input class="input small" name="title" placeholder="Add a task to this day…" aria-label="Task title" autocomplete="off" required maxlength="160" />
+              <input class="input small" name="time" type="time" aria-label="Time" />
+              <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubj)}</select>
+              <select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select>
+              <button type="submit" class="btn small primary">${icon('plus', 13)} Add</button>
+            </form>
+          </div>
+          <div class="daily-widgets">
+            <div>
+              <div class="day-widget-head day-prio-head">Top 3 priorities</div>
+              ${prioHtml}
+            </div>
+            <label class="day-field">
+              <span class="day-widget-head">Reminder</span>
+              <textarea class="day-textarea day-reminder" data-day-field="reminder" rows="3" maxlength="400" placeholder="What must you not forget?">${esc(raw.reminder || '')}</textarea>
+            </label>
+            <label class="day-field">
+              <span class="day-widget-head">Daily affirmation</span>
+              <textarea class="day-textarea day-affirm" data-day-field="affirmation" rows="2" maxlength="240" placeholder="A line to lift your day…">${esc(raw.affirmation || '')}</textarea>
+            </label>
+            <label class="day-field">
+              <span class="day-widget-head">For tomorrow</span>
+              <textarea class="day-textarea day-tomorrow" data-day-field="tomorrow" rows="2" maxlength="240" placeholder="What comes next?">${esc(raw.tomorrow || '')}</textarea>
+            </label>
+            <label class="day-field">
+              <span class="day-widget-head">Notes</span>
+              <textarea class="day-textarea day-notes" data-day-field="notes" rows="4" maxlength="1000" placeholder="Notes, ideas and small wins…">${esc(raw.notes || '')}</textarea>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      ${monthTabs}
+    </div>`;
+}
+
+/* ------------------------------------------------------------ weekly page */
+
+export function viewWeekly(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const selected = startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(ui.weekSelected || '') ? ui.weekSelected : todayKey);
+  const days = weekDates(selected);
+  const raw = (state.planner && state.planner.weeks && state.planner.weeks[selected]) || {};
+  const priorities = padPriorities(raw.priorities, 5);
+  const weekTasks = days.flatMap((key) => tasksDueOn(state.tasks, key));
+  const doneCount = weekTasks.filter((t) => t.done).length;
+  const anchorMonth = `${addDays(selected, 3).slice(0, 7)}-01`;
+  const wkIndex = monthWeeks(anchorMonth).indexOf(selected);
+  const weekNo = wkIndex + 1;
+
+  const dayBlocks = days.map((key) => {
+    const list = sortTasks(tasksDueOn(state.tasks, key));
+    const isToday = key === todayKey;
+    const lines = list.map((t) => {
+      const subj = subjectOf(state, t.subject);
+      return `<div class="wk-line${t.done ? ' done' : ''}">
+        <button type="button" class="task-check tiny${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 10)}</button>
+        <span class="wk-line-title">${esc(t.title)}${t.time ? `<small>${esc(t.time)}</small>` : ''}</span>
+        <span class="dot" style="--dot-color:${esc(subj.color)}" title="${esc(subj.name)}"></span>
+      </div>`;
+    }).join('');
+    return `<section class="wk-day${isToday ? ' today' : ''}">
+      <div class="wk-day-head">
+        <span class="wk-day-name">${WEEKDAY_FULL[parseKey(key).getDay()]}${isToday ? ' · Today' : ''}</span>
+        <button type="button" class="wk-day-date" data-act="week-open-day" data-key="${key}" title="Open ${esc(formatDayLong(key))} in the Daily page">${esc(formatDayMonth(key))} ${icon('right', 12)}</button>
+      </div>
+      <div class="wk-day-lines">${lines || '<div class="wk-empty">No tasks yet. Write the first line below.</div>'}</div>
+      <form class="wk-add" data-form="week-add">
+        <input type="hidden" name="day" value="${key}" />
+        <input type="hidden" name="subject" value="${esc((state.subjects[0] && state.subjects[0].id) || '')}" />
+        <input class="wk-add-input" name="title" placeholder="Add a task…" aria-label="Add a task for ${esc(formatDayLong(key))}" autocomplete="off" maxlength="160" required />
+        <input class="wk-add-time" name="time" type="time" aria-label="Time" />
+        <button type="submit" class="icon-btn tiny" aria-label="Add task">${icon('plus', 13)}</button>
+      </form>
+    </section>`;
+  }).join('');
+
+  const prioHtml = priorities.map((p, i) => `<div class="wk-prio${p.done ? ' done' : ''}">
+    <button type="button" class="day-circle${p.done ? ' on' : ''}" data-act="week-priority-done" data-index="${i}" aria-label="Mark priority ${i + 1} ${p.done ? 'not done' : 'done'}">${p.done ? icon('check', 12) : ''}</button>
+    <input data-week-field="priority" data-index="${i}" value="${esc(p.text)}" placeholder="Priority ${i + 1}…" aria-label="Priority ${i + 1}" maxlength="120" autocomplete="off" />
+  </div>`).join('');
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Plan · Weekly page</div>
+        <h1 class="page-title">Week of ${esc(formatDayMonth(selected))}${weekNo > 0 ? ` · Wk ${weekNo}` : ''}</h1>
+        <p class="page-sub">${esc(formatDayMonth(days[0]))} to ${esc(formatDayMonth(days[6]))} · ${pl(weekTasks.length, 'task')} · ${doneCount} done · break big goals into small steps.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn small" data-act="week-prev" aria-label="Previous week">${icon('left', 13)} Prev</button>
+        <button type="button" class="btn small" data-act="week-today">This week</button>
+        <button type="button" class="btn small" data-act="week-next" aria-label="Next week">Next ${icon('right', 13)}</button>
+      </div>
+    </div>
+
+    <div class="weekly-layout">
+      <section class="diary-paper weekly-paper">
+        <div class="diary-top">
+          <div>
+            <div class="diary-kicker">Weekly layout</div>
+            <div class="diary-daynum">Week of ${esc(formatDayMonth(selected))}</div>
+          </div>
+          <p class="diary-quote">Progress, not perfection.</p>
+        </div>
+        <div class="week-days">${dayBlocks}</div>
+      </section>
+
+      <div class="weekly-side">
+        <section class="week-box week-priorities">
+          <h3 class="week-box-title">Priorities</h3>
+          ${prioHtml}
+        </section>
+        <section class="week-box week-reminder">
+          <h3 class="week-box-title">Reminder</h3>
+          <textarea data-week-field="reminder" rows="4" maxlength="400" placeholder="What must happen this week?">${esc(raw.reminder || '')}</textarea>
+        </section>
+        <section class="week-box week-next">
+          <h3 class="week-box-title">Next week</h3>
+          <textarea data-week-field="nextWeek" rows="3" maxlength="400" placeholder="What comes next week?">${esc(raw.nextWeek || '')}</textarea>
+        </section>
+        <section class="week-box weekly-notes">
+          <h3 class="week-box-title">Notes</h3>
+          <textarea class="week-notes-area" data-week-field="notes" rows="7" maxlength="1200" placeholder="Notes, ideas and next steps…">${esc(raw.notes || '')}</textarea>
+        </section>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- calendar */
+
+const PRIORITY_TONE = {
+  high: ['#fbe3e1', '#d9534f'],
+  medium: ['#fbefd7', '#d38f2a'],
+  low: ['#e6f2e8', '#4f9d69'],
+};
+
+export function viewCalendar(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const selected = ui.calSelected || todayKey;
+  const mode = ui.calMode || 'month';
+  const monthKey = ui.calMonth || `${todayKey.slice(0, 7)}-01`;
+  const md = parseKey(monthKey);
+  const grid = monthGrid(md.getFullYear(), md.getMonth());
+  const monthPrefix = monthKey.slice(0, 7);
+  const monthTasks = openTasks(state.tasks).filter((t) => t.due && t.due.startsWith(monthPrefix)).length;
+  const dayTasks = sortTasks(tasksDueOn(state.tasks, selected));
+  const allEvents = state.planner && Array.isArray(state.planner.events) ? state.planner.events : [];
+  const eventsOn = (key) => allEvents.filter((e) => e && e.date === key).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+  const dayEvents = eventsOn(selected);
+  const reminders = ui.reminders !== false;
+
+  let label = monthName(monthKey);
+  if (mode === 'week') label = `Week of ${formatDayMonth(startOfWeek(selected))}`;
+  if (mode === 'day') label = formatDayLong(selected);
+
+  const dow = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  let gridHtml = '';
+  if (mode === 'month') {
+    const cells = grid.map((key) => {
+      const out = key.slice(0, 7) !== monthPrefix;
+      const list = sortTasks(tasksDueOn(state.tasks, key));
+      const dayEvents = eventsOn(key);
+      const shown = list.slice(0, 2);
+      const shownEvents = dayEvents.slice(0, 2);
+      const total = list.length + dayEvents.length;
+      const shownTotal = shown.length + shownEvents.length;
+      const isToday = key === todayKey;
+      return `<button type="button" class="cal-cell${out ? ' out' : ''}${key === selected ? ' sel' : ''}" data-act="cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}, ${pl(total, 'item')}">
+        <span class="cal-num"><span class="${isToday ? 'today-mark' : ''}">${dayNum(key)}</span></span>
+        ${shownEvents.map((e) => `<span class="cal-ev ev-event p-${esc(e.priority || 'medium')}">${esc(cut(e.title, 24))}</span>`).join('')}
+        ${shown.map((t) => `<span class="cal-ev p-${esc(t.priority || 'medium')}${t.done ? ' done' : ''}">${esc(cut(t.title, 26))}</span>`).join('')}
+        ${total > shownTotal ? `<span class="cal-more">+${total - shownTotal} more</span>` : ''}
+      </button>`;
+    }).join('');
+    gridHtml = `<div class="cal-scroll"><div class="cal-grid">
+      ${dow.map((d) => `<div class="cal-dow">${d}</div>`).join('')}
+      ${cells}
+    </div></div>`;
+  } else if (mode === 'week') {
+    const week = weekDates(selected);
+    const cols = week.map((key) => {
+      const list = sortTasks(tasksDueOn(state.tasks, key));
+      return `<div class="week-col${key === todayKey ? ' today' : ''}${key === selected ? ' sel' : ''}">
+        <button type="button" class="week-col-head" data-act="cal-day" data-key="${key}" aria-label="Select ${esc(formatDayLong(key))}" style="background:none;border:none;padding:0;width:100%">
+          <b>${esc(weekdayName(key))}</b><span>${dayNum(key)}</span>
+        </button>
+        ${list.length ? list.map((t) => {
+          const tone = PRIORITY_TONE[t.priority] || PRIORITY_TONE.medium;
+          return `<span class="week-task${t.done ? ' done' : ''}" style="--ev-bg:${tone[0]};--ev-c:${tone[1]}">${esc(cut(t.title, 44))}</span>`;
+        }).join('') : '<span class="hint">Nothing due</span>'}
+      </div>`;
+    }).join('');
+    gridHtml = `<div class="cal-scroll"><div class="week-grid">${cols}</div></div>
+      <p class="hint" style="margin-top:10px">Click a day card header to select that day and add a task below.</p>`;
+  } else {
+    gridHtml = `<p class="hint">Day view. Tasks for ${esc(formatDayLong(selected))} are listed below.</p>`;
+  }
+
+  const remindersHint = reminders
+    ? `<p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('bell', 13)} Reminders are on. Overdue and today’s tasks are marked in the calendar.</p>`
+    : `<p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('clock', 13)} Reminders are off for this session.</p>`;
+
+  const dayEventRows = dayEvents.map((ev) => {
+    const subj = ev.subject ? subjectOf(state, ev.subject) : { name: 'Personal', color: '#8b8171' };
+    const priority = ev.priority || 'medium';
+    return `<div class="cal-event-row">
+        <span class="cal-event-time">${ev.start ? esc(ev.start) : 'All day'}${ev.end ? `–${esc(ev.end)}` : ''}</span>
+        <div class="task-main">
+          <div class="task-title" style="font-size:12.5px">${esc(ev.title)}</div>
+          <div class="task-meta" style="margin-top:2px">
+            <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
+            <span class="prio ${esc(priority)}">${esc({ high: 'High', medium: 'Medium', low: 'Low' }[priority] || 'Medium')}</span>
+            ${ev.location ? `<span class="due-chip">${icon('link', 11)} ${esc(ev.location)}</span>` : ''}
+            ${ev.reminder ? `<span class="due-chip">${icon('bell', 11)} ${esc(ev.reminder)}</span>` : ''}
+          </div>
+          ${ev.notes ? `<div class="hint" style="margin-top:3px">${esc(ev.notes)}</div>` : ''}
+        </div>
+        <button type="button" class="icon-btn tiny" data-act="planner-event-del" data-id="${esc(ev.id)}" title="Delete event" aria-label="Delete event: ${esc(ev.title)}">${icon('trash', 12)}</button>
+      </div>`;
+  }).join('');
+  const dayEmpty = !dayEvents.length && !dayTasks.length ? '<div class="empty">No events or tasks on this day yet.</div>' : '';
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Plan</div>
+        <h1 class="page-title">Calendar</h1>
+        <p class="page-sub">Every task lives on a day. ${monthTasks ? `${pl(monthTasks, 'open task')} in ${esc(monthName(monthKey))}.` : `No open tasks in ${esc(monthName(monthKey))}.`} Pick a day to see it and add to it.</p>
+      </div>
+      <div class="page-actions">
+        <span class="legend">
+          <span><span class="dot" style="--dot-color:var(--high)"></span>High</span>
+          <span><span class="dot" style="--dot-color:var(--medium)"></span>Medium</span>
+          <span><span class="dot" style="--dot-color:var(--low)"></span>Low</span>
+        </span>
+      </div>
+    </div>
+
+    <section class="card">
+      <div class="cal-toolbar">
+        <button type="button" class="icon-btn" data-act="cal-prev" aria-label="Previous">${icon('left', 16)}</button>
+        <div class="cal-month">${esc(label)}</div>
+        <button type="button" class="icon-btn" data-act="cal-next" aria-label="Next">${icon('right', 16)}</button>
+        <button type="button" class="btn small" data-act="cal-today">Today</button>
+        <span style="flex:1"></span>
+        <div class="seg" role="group" aria-label="Calendar view">
+          ${['month', 'week', 'day'].map((m) => `<button type="button" class="${mode === m ? 'on' : ''}" data-act="cal-mode" data-mode="${m}" aria-pressed="${mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
+        </div>
+        <button type="button" class="btn small" data-act="cal-remind" aria-pressed="${reminders}">${icon('bell', 14)} Reminders ${reminders ? 'on' : 'off'}</button>
+      </div>
+      ${gridHtml}
+    </section>
+
+    <div class="cal-below">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('tasks', 15)} ${esc(formatDayLong(selected))}</span>
+          <span class="hint" style="margin-left:auto">${pl(dayEvents.length, 'event')} · ${pl(dayTasks.length, 'task')}</span>
+        </div>
+        ${dayEventRows}
+        ${dayTasks.map((t) => taskRow(t, ctx)).join('')}
+        ${dayEmpty}
+        <form class="planner-form" data-form="planner-add">
+          <div class="planner-form-head">
+            <span class="card-title">${icon('plus', 15)} Add event or task</span>
+            <select class="input small" name="kind" aria-label="Event or task"><option value="event">Event</option><option value="task">Task</option></select>
+          </div>
+          <label class="field"><span class="field-label">Title</span><input class="input" name="title" placeholder="e.g. Team meeting, study block, quiz…" aria-label="Event or task title" autocomplete="off" required maxlength="120" /></label>
+          <div class="planner-form-row">
+            <label class="field"><span class="field-label">Date</span><input class="input small" type="date" name="date" value="${esc(selected)}" aria-label="Date" required /></label>
+            <label class="field"><span class="field-label">Start time</span><input class="input small" type="time" name="start" value="09:00" aria-label="Start time" /></label>
+            <label class="field"><span class="field-label">End time</span><input class="input small" type="time" name="end" value="10:00" aria-label="End time" /></label>
+          </div>
+          <div class="planner-form-row">
+            <label class="field"><span class="field-label">Subject / area</span><select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, (state.subjects[0] && state.subjects[0].id) || '')}<option value="">Personal / other</option></select></label>
+            <label class="field"><span class="field-label">Priority</span><select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select></label>
+          </div>
+          <label class="field"><span class="field-label">Location (optional)</span><input class="input small" name="location" placeholder="Room, library, online…" aria-label="Location" maxlength="80" autocomplete="off" /></label>
+          <label class="field"><span class="field-label">Reminder</span><select class="input small" name="reminder" aria-label="Reminder"><option value="">None</option><option value="10 min before">10 min before</option><option value="15 min before">15 min before</option><option value="30 min before">30 min before</option><option value="1 hour before">1 hour before</option></select></label>
+          <label class="field"><span class="field-label">Notes (optional)</span><textarea class="prod-textarea" name="notes" rows="2" maxlength="300" placeholder="Details, links or things to bring…" aria-label="Notes"></textarea></label>
+          <label class="check-inline"><input type="checkbox" name="weekPlan" value="1" /> Add the title to this week’s plan notes</label>
+          <button type="submit" class="btn small primary">${icon('plus', 13)} Save event or task</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('flag', 15)} Deadlines</span>
+          <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
+        </div>
+        ${nextOpenTasks(state.tasks, 6).map((t) => {
+          const subj = subjectOf(state, t.subject);
+          const late = t.due && t.due < todayKey;
+          const cls = t.due === todayKey ? 'today' : late ? 'overdue' : '';
+          const priority = t.priority || 'medium';
+          return `<div class="event-row">
+            <span class="prio ${esc(priority)}">${esc({ high: 'High', medium: 'Medium', low: 'Low' }[priority] || 'Medium')}</span>
+            <div class="task-main">
+              <div class="task-title" style="font-size:12.5px">${esc(t.title)}</div>
+              <div class="task-meta" style="margin-top:2px">
+                <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
+                <span class="due-chip ${cls}">${icon('clock', 12)} ${esc(t.due ? relativeDue(t.due, todayKey) : 'No date')}${t.time ? ` · ${esc(t.time)}` : ''}</span>
+              </div>
+            </div>
+          </div>`;
+        }).join('') || '<div class="empty">No open tasks. You are all clear.</div>'}
+        ${remindersHint}
+      </section>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- tasks */
+
+const TASK_FILTERS = [
+  ['open', 'Open'],
+  ['today', 'Today'],
+  ['overdue', 'Overdue'],
+  ['upcoming', 'Upcoming'],
+  ['done', 'Done'],
+  ['all', 'All'],
+];
+
+function filterTaskList(state, ui, todayKey) {
+  const filter = ui.taskFilter || 'open';
+  const subject = ui.taskSubject || 'all';
+  let list = state.tasks || [];
+  if (filter === 'open') list = list.filter((t) => !t.done);
+  else if (filter === 'today') list = list.filter((t) => t.due === todayKey);
+  else if (filter === 'overdue') list = list.filter((t) => !t.done && t.due && t.due < todayKey);
+  else if (filter === 'upcoming') list = list.filter((t) => !t.done && t.due && t.due > todayKey);
+  else if (filter === 'done') list = list.filter((t) => t.done);
+  if (subject !== 'all') list = list.filter((t) => t.subject === subject);
+  if (filter === 'done') return [...list].sort((a, b) => String(b.doneAt || '').localeCompare(String(a.doneAt || '')));
+  return sortTasks(list);
+}
+
+export function viewTasks(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const filter = ui.taskFilter || 'open';
+  const subjectFilter = ui.taskSubject || 'all';
+  const shown = filterTaskList(state, ui, todayKey);
+  const all = state.tasks || [];
+  const doneAll = all.filter((t) => t.done).length;
+  const openAll = all.filter((t) => !t.done).length;
+  const overdueAll = openAll && all.filter((t) => !t.done && t.due && t.due < todayKey).length;
+  const rate = completionRate(all);
+  const filterLabel = (TASK_FILTERS.find(([k]) => k === filter) || TASK_FILTERS[0])[1].toLowerCase();
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Plan</div>
+        <h1 class="page-title">Tasks</h1>
+        <p class="page-sub">${pl(openAll, 'open task')}${overdueAll ? ` · ${overdueAll} overdue` : ''} · ${doneAll} done in total · ${rate}% complete</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" data-act="open-capture" data-type="task">${icon('plus', 15)} Capture dialog</button>
+      </div>
+    </div>
+
+    <form class="card form-row" data-form="add-task" style="padding:12px 14px;margin-bottom:14px">
+      <input class="input" name="title" placeholder="Add a task…" aria-label="Task title" autocomplete="off" required maxlength="160" style="flex:1 1 220px" />
+      <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, (state.subjects[0] && state.subjects[0].id) || '')}</select>
+      <select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select>
+      <input class="input small" name="due" type="date" value="${esc(todayKey)}" aria-label="Due date" />
+      <select class="input small" name="type" aria-label="Task type">${optionsTaskType('assignment')}</select>
+      <button type="submit" class="btn primary">${icon('plus', 14)} Add task</button>
+    </form>
+
+    <section class="card">
+      <div class="card-head" style="flex-wrap:wrap">
+        <div class="seg" role="group" aria-label="Filter tasks">
+          ${TASK_FILTERS.map(([key, label]) => `<button type="button" class="${filter === key ? 'on' : ''}" data-act="task-filter" data-filter="${key}" aria-pressed="${filter === key}">${label}</button>`).join('')}
+        </div>
+        <div class="card-actions">
+          <select class="input small" id="task-subject-filter" aria-label="Filter by subject">
+            <option value="all"${subjectFilter === 'all' ? ' selected' : ''}>All subjects</option>
+            ${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${subjectFilter === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      ${shown.length ? shown.map((t) => taskRow(t, ctx)).join('') : `<div class="empty">No ${esc(filterLabel)} tasks${subjectFilter !== 'all' ? ' for this subject' : ''}. Try another filter or add a task above.</div>`}
+      <div class="hint" style="margin-top:10px">${doneAll} of ${all.length} tasks done (${rate}%). Completed tasks can be opened with the Done filter.</div>
+    </section>`;
+}
+
+export { clock as formatClock };

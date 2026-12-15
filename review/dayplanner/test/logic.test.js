@@ -1,0 +1,474 @@
+// Pure-logic tests for the day planner mockup. Run with `npm test`
+// (node --test) inside mockups/student-planner.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  pad2, esc, clamp, dateKey, parseKey, addDays, addMonths, dayDiff, startOfWeek, weekDates, monthGrid,
+  formatDayLong, formatDayMonth, monthName, relativeDue, timeAgo, greetingFor,
+  reviewCard, dueCards, nextIntervalLabel, GRADE_QUALITY,
+  moduleStats, letterGrade, overallAverage,
+  openTasks, tasksDueOn, sortTasks, nextOpenTasks, completionRate,
+  minutesOn, minutesInRange, studyStreak, bestStreak, minutesBySubject, goalValue, GOAL_METRICS,
+  initials, colorForName, monthWeeks, dayHours, blankDayPlan, blankWeekPlan,
+  taskStage, KANBAN_STAGES, decisionQuadrant, projectProgress, phaseStatus,
+  goalProgressPct, lifeGoalCompleted, nextStepStatus, habitStreak, habitConsistency,
+  noteTitleFromIdea, ideaWhen,
+} from '../js/logic.js';
+import { makeSeed } from '../js/seed.js';
+import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock } from '../js/ideas.js';
+import { normalizeState } from '../js/store.js';
+
+const T = '2026-12-15';
+
+test('small helpers: pad2, esc, clamp, initials, colorForName', () => {
+  assert.equal(pad2(3), '03');
+  assert.equal(pad2(12), '12');
+  assert.equal(esc('<b>"Tom" & \'Ann\'</b>'), '&lt;b&gt;&quot;Tom&quot; &amp; &#39;Ann&#39;&lt;/b&gt;');
+  assert.equal(clamp(5, 0, 3), 3);
+  assert.equal(clamp(-2, 0, 3), 0);
+  assert.equal(initials('Maya Chen'), 'MC');
+  assert.equal(initials('  '), '?');
+  assert.equal(colorForName('Maya Chen'), colorForName('Maya Chen'));
+  assert.match(colorForName('Jonas Weber'), /^#[0-9a-f]{6}$/);
+});
+
+test('dates: round trips, month and year edges', () => {
+  assert.equal(dateKey(parseKey(T)), T);
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(addDays('2024-03-01', -1), '2024-02-29');
+  assert.equal(addMonths('2026-12-01', 1), '2027-01-01');
+  assert.equal(addMonths('2026-01-31', 1), '2026-02-01');
+  assert.equal(dayDiff(T, '2026-12-20'), 5);
+  assert.equal(dayDiff('2026-12-20', T), -5);
+});
+
+test('dates: study week starts on Monday and month grid has 42 days', () => {
+  const week = weekDates(T);
+  assert.equal(week.length, 7);
+  assert.equal(parseKey(week[0]).getDay(), 1);
+  assert.ok(week.includes(T));
+  assert.equal(week[0], startOfWeek(T));
+  for (let i = 1; i < week.length; i += 1) assert.equal(dayDiff(week[i - 1], week[i]), 1);
+
+  const grid = monthGrid(2026, 11);
+  assert.equal(grid.length, 42);
+  assert.equal(parseKey(grid[0]).getDay(), 1);
+  assert.ok(grid.includes(T));
+  for (let i = 1; i < grid.length; i += 1) assert.equal(dayDiff(grid[i - 1], grid[i]), 1);
+});
+
+test('dates: readable labels and relative due text', () => {
+  assert.equal(formatDayLong(T), 'Tuesday 15 December');
+  assert.equal(formatDayMonth(T), '15 Dec');
+  assert.equal(formatDayMonth(T, true), '15 Dec 2026');
+  assert.equal(monthName(T), 'December 2026');
+  assert.equal(relativeDue(T, T), 'Today');
+  assert.equal(relativeDue('2026-12-16', T), 'Tomorrow');
+  assert.equal(relativeDue('2026-12-14', T), 'Yesterday');
+  assert.equal(relativeDue('2026-12-10', T), '5 days late');
+  assert.equal(relativeDue('2026-12-20', T), 'In 5 days');
+  assert.equal(relativeDue('2026-12-22', T), '22 Dec');
+  assert.equal(relativeDue('', T), 'No date');
+});
+
+test('times: formatting, timeAgo and greeting', () => {
+  const iso = new Date(2026, 11, 15, 9, 5).toISOString();
+  assert.equal(greetingFor(new Date(2026, 11, 15, 9, 5)), 'Good morning');
+  assert.equal(greetingFor(new Date(2026, 11, 15, 14, 0)), 'Good afternoon');
+  assert.equal(greetingFor(new Date(2026, 11, 15, 21, 0)), 'Good evening');
+  const now = new Date(new Date(iso).getTime() + 3 * 3600 * 1000 + 5000);
+  assert.equal(timeAgo(iso, now), '3h ago');
+  assert.equal(timeAgo(iso, new Date(new Date(iso).getTime() + 30 * 1000)), 'just now');
+});
+
+test('SM-2: a pass grows the gap, a miss resets the run', () => {
+  const base = { id: 'c1', ease: 2.5, interval: 0, reps: 0, lapses: 0, due: T };
+  const r1 = reviewCard(base, 'good', T);
+  assert.equal(r1.reps, 1);
+  assert.equal(r1.interval, 1);
+  assert.equal(r1.ease, 2.5);
+  assert.equal(r1.due, '2026-12-16');
+
+  const r2 = reviewCard(r1, 'good', '2026-12-16');
+  assert.equal(r2.reps, 2);
+  assert.equal(r2.interval, 3);
+  assert.equal(r2.due, '2026-12-19');
+
+  const r3 = reviewCard(r2, 'good', '2026-12-19');
+  assert.equal(r3.reps, 3);
+  assert.equal(r3.interval, 8);
+  assert.equal(r3.due, '2026-12-27');
+
+  const easy = reviewCard(base, 'easy', T);
+  assert.equal(easy.ease, 2.6);
+
+  const hard = reviewCard(base, 'hard', T);
+  assert.equal(hard.interval, 1);
+  assert.equal(hard.ease, 2.36);
+
+  const miss = reviewCard({ ...r3, due: T }, 'again', T);
+  assert.equal(miss.reps, 0);
+  assert.equal(miss.interval, 1);
+  assert.equal(miss.lapses, 1);
+  assert.equal(miss.ease, 2.3);
+  assert.equal(miss.due, '2026-12-16');
+
+  let low = base;
+  for (let i = 0; i < 12; i += 1) low = reviewCard(low, 'again', T);
+  assert.equal(low.ease, 1.3);
+  assert.equal(GRADE_QUALITY.good, 4);
+});
+
+test('SM-2: due queue and next interval labels', () => {
+  const cards = [
+    { id: 'a', due: '2026-12-14', ease: 2.5, interval: 0, reps: 0 },
+    { id: 'b', due: T, ease: 2.5, interval: 0, reps: 0 },
+    { id: 'c', due: '2026-12-20', ease: 2.5, interval: 0, reps: 0 },
+    { id: 'd', due: '', ease: 2.5, interval: 0, reps: 0 },
+  ];
+  assert.deepEqual(dueCards(cards, T).map((c) => c.id), ['a', 'b']);
+  assert.equal(nextIntervalLabel({ ease: 2.5, interval: 0, reps: 0 }, 'again', T), '1 day');
+  assert.equal(nextIntervalLabel({ ease: 2.5, interval: 0, reps: 0 }, 'good', T), '1 day');
+  assert.equal(nextIntervalLabel({ ease: 2.5, interval: 3, reps: 2 }, 'good', T), '8 days');
+});
+
+test('grades: weight management, current mark and projection', () => {
+  const simple = {
+    assessments: [
+      { weight: 50, mark: 80 },
+      { weight: 50, mark: null },
+      { weight: 0, mark: '' },
+    ],
+  };
+  const s = moduleStats(simple, 80);
+  assert.equal(s.totalWeight, 100);
+  assert.equal(s.gradedWeight, 50);
+  assert.equal(s.remaining, 50);
+  assert.equal(s.current, 80);
+  assert.equal(s.projected, 80);
+
+  const s60 = moduleStats(simple, 60);
+  assert.equal(s60.current, 80);
+  assert.equal(s60.projected, 70);
+
+  const unmarked = moduleStats({ assessments: [{ weight: 100, mark: null }] }, 80);
+  assert.equal(unmarked.current, null);
+  assert.equal(unmarked.projected, 80);
+
+  const empty = moduleStats({ assessments: [] }, 80);
+  assert.equal(empty.current, null);
+  assert.equal(empty.projected, null);
+});
+
+test('grades: letter boundaries and credit-weighted average', () => {
+  assert.equal(letterGrade(93), 'A');
+  assert.equal(letterGrade(92.9), 'A-');
+  assert.equal(letterGrade(90), 'A-');
+  assert.equal(letterGrade(89.9), 'B+');
+  assert.equal(letterGrade(83), 'B');
+  assert.equal(letterGrade(80), 'B-');
+  assert.equal(letterGrade(77), 'C+');
+  assert.equal(letterGrade(73), 'C');
+  assert.equal(letterGrade(70), 'C-');
+  assert.equal(letterGrade(67), 'D+');
+  assert.equal(letterGrade(63), 'D');
+  assert.equal(letterGrade(60), 'D-');
+  assert.equal(letterGrade(59.9), 'F');
+  assert.equal(letterGrade(null), '—');
+
+  const modules = [
+    { credits: 30, assessments: [{ weight: 100, mark: 90 }] },
+    { credits: 10, assessments: [{ weight: 100, mark: 50 }] },
+    { credits: 10, assessments: [{ weight: 100, mark: null }] },
+  ];
+  assert.equal(overallAverage(modules, 80, false), 80);
+  assert.equal(overallAverage(modules, 100, true), 84);
+  assert.equal(overallAverage([], 80), null);
+});
+
+test('tasks: sorting, filtering, next up and completion rate', () => {
+  const tasks = [
+    { id: 'done1', title: 'Done', done: true, due: '2026-12-10', priority: 'high' },
+    { id: 'late-low', title: 'A', done: false, due: '2026-12-10', priority: 'low' },
+    { id: 'today-high', title: 'Z', done: false, due: T, priority: 'high' },
+    { id: 'today-med', title: 'B', done: false, due: T, priority: 'medium' },
+    { id: 'nodate', title: 'N', done: false, due: '', priority: 'high' },
+  ];
+  assert.equal(openTasks(tasks).length, 4);
+  assert.deepEqual(tasksDueOn(tasks, T).map((t) => t.id), ['today-high', 'today-med']);
+
+  const sorted = sortTasks(tasks).map((t) => t.id);
+  assert.deepEqual(sorted, ['late-low', 'today-high', 'today-med', 'nodate', 'done1']);
+  assert.deepEqual(nextOpenTasks(tasks, 2).map((t) => t.id), ['late-low', 'today-high']);
+  assert.equal(completionRate(tasks), 20);
+  assert.equal(completionRate([]), 0);
+});
+
+test('study: minutes, streaks and subject totals', () => {
+  const seed = makeSeed(T);
+  assert.equal(minutesOn(seed.sessions, T), 55);
+  assert.equal(studyStreak(seed.sessions, T), 6);
+  assert.equal(studyStreak(seed.sessions, '2026-12-16'), 6);
+  assert.equal(bestStreak(seed.sessions), 6);
+
+  const week = weekDates(T);
+  assert.equal(minutesInRange(seed.sessions, week), 120);
+
+  const bySubject = minutesBySubject(seed.sessions, [T]);
+  assert.equal(bySubject.get('math'), 25);
+  assert.equal(bySubject.get('bio'), 30);
+  assert.equal(bySubject.size, 2);
+
+  const all = minutesBySubject(seed.sessions, null);
+  assert.ok(all.get('math') > 25);
+});
+
+test('goals: measured from the right window and metric', () => {
+  const state = {
+    sessions: [
+      { subject: 'bio', minutes: 25, at: new Date(2026, 11, 15, 9, 0).toISOString() },
+      { subject: 'math', minutes: 40, at: new Date(2026, 11, 14, 9, 0).toISOString() },
+      { subject: 'bio', minutes: 30, at: new Date(2026, 11, 10, 9, 0).toISOString() },
+    ],
+    tasks: [
+      { done: true, doneAt: new Date(2026, 11, 15, 12, 0).toISOString() },
+      { done: true, doneAt: new Date(2026, 11, 14, 12, 0).toISOString() },
+      { done: true, doneAt: new Date(2026, 11, 10, 12, 0).toISOString() },
+      { done: false, doneAt: null },
+    ],
+    reviews: [
+      { at: new Date(2026, 11, 15, 18, 0).toISOString() },
+      { at: new Date(2026, 11, 10, 18, 0).toISOString() },
+    ],
+  };
+  assert.equal(goalValue({ metric: 'minutesToday' }, state, T), 25);
+  assert.equal(goalValue({ metric: 'minutesWeek' }, state, T), 65);
+  assert.equal(goalValue({ metric: 'tasksWeek' }, state, T), 2);
+  assert.equal(goalValue({ metric: 'sessionsWeek' }, state, T), 2);
+  assert.equal(goalValue({ metric: 'cardsWeek' }, state, T), 1);
+  assert.equal(goalValue({ metric: 'unknown' }, state, T), 0);
+  assert.ok(GOAL_METRICS.minutesToday.label.includes('today'));
+});
+
+test('seed: sample data is complete and alive around today', () => {
+  const seed = makeSeed(T);
+  assert.equal(seed.subjects.length, 5);
+  assert.equal(seed.tasks.length, 14);
+  assert.equal(seed.notes.length, 5);
+  assert.equal(seed.decks.length, 3);
+  assert.equal(seed.modules.length, 3);
+  assert.equal(seed.videos.length, 6);
+  assert.equal(seed.rooms.length, 3);
+  assert.equal(seed.goals.length, 3);
+  assert.equal(seed.history.length, 18);
+  assert.equal(seed.profile.name, 'Maya Chen');
+  assert.equal(seed.profile.cover, 'floral');
+  assert.equal(seed.timer.focusMin, 25);
+  assert.equal(seed.planner.days[T].priorities.length, 3);
+  assert.equal(seed.planner.weeks[startOfWeek(T)].priorities.length, 5);
+  assert.equal(seed.productivity.routines.morning.length, 3);
+  assert.equal(seed.health.measurements.length, 4);
+  assert.equal(seed.health.workouts.length, 7);
+  assert.equal(seed.health.habits.length, 4);
+  assert.equal(seed.health.checkins[T].water, 6);
+  assert.equal(seed.health.vitamins.length, 4);
+  assert.equal(seed.health.runs.length, 3);
+  assert.ok(seed.health.period.lastStart);
+  assert.equal(seed.projects.length, 3);
+  assert.equal(seed.projects[0].phases.length, 3);
+  assert.equal(seed.life.goals.length, 4);
+  assert.equal(seed.life.visions.length, 4);
+  assert.equal(seed.life.journal.length, 2);
+  assert.equal(seed.life.trips.length, 2);
+  assert.equal(seed.life.learning.length, 2);
+  assert.equal(seed.life.finance.expenses.length, 5);
+  assert.equal(seed.life.goals[0].steps.length, 3);
+  assert.equal(seed.life.goals[0].support.length, 3);
+  assert.equal(seed.life.visions[0].area, 'health');
+  assert.equal(seed.planner.events.length, 3);
+  assert.equal(seed.health.habits[0].category, 'Health');
+  assert.equal(seed.ideas.length, 4);
+  assert.equal(seed.ideas.filter((i) => i.noteId).length, 1);
+  assert.equal(seed.ideas[0].where, 'Library, 2nd floor');
+  assert.equal(taskStage(seed.tasks[0], T), 'todo');
+
+  assert.equal(tasksDueOn(seed.tasks, T).length, 5);
+  assert.equal(tasksDueOn(seed.tasks, T).filter((t) => t.done).length, 2);
+  assert.equal(dueCards(seed.decks[0].cards, T).length, 4);
+  assert.equal(dueCards(seed.decks[1].cards, T).length, 2);
+  assert.equal(dueCards(seed.decks[2].cards, T).length, 1);
+  assert.equal(seed.history.filter((h) => dateKey(new Date(h.at)) === T).length, 4);
+  assert.equal(new Set(seed.tasks.map((t) => t.id)).size, seed.tasks.length);
+  assert.equal(new Set(seed.rooms.flatMap((r) => r.chat.map((m) => m.id))).size, 7);
+});
+
+test('planner pages: month week links, hour slots and blank plans', () => {
+  const decWeeks = monthWeeks('2026-12-01');
+  assert.equal(decWeeks.length, 5);
+  assert.equal(decWeeks[0], '2026-11-30');
+  assert.equal(decWeeks[4], '2026-12-28');
+  assert.equal(decWeeks.every((k) => k === startOfWeek(k)), true);
+  assert.ok(decWeeks.includes(startOfWeek(T)));
+
+  const augWeeks = monthWeeks('2026-08-01');
+  assert.equal(augWeeks.length, 6);
+  assert.equal(augWeeks[0], '2026-07-27');
+  assert.equal(augWeeks[5], '2026-08-31');
+
+  const hours = dayHours();
+  assert.equal(hours.length, 18);
+  assert.equal(hours[0], '06:00');
+  assert.equal(hours[17], '23:00');
+
+  const day = blankDayPlan();
+  const week = blankWeekPlan();
+  assert.equal(day.priorities.length, 3);
+  assert.equal(week.priorities.length, 5);
+  day.priorities[0].text = 'One';
+  week.priorities[0].text = 'Two';
+  assert.equal(blankDayPlan().priorities[0].text, '');
+  assert.equal(blankWeekPlan().priorities[0].text, '');
+});
+
+test('task tracker: kanban stage, decision matrix and project progress', () => {
+  assert.equal(KANBAN_STAGES.length, 5);
+  assert.equal(taskStage({ done: true }, T), 'done');
+  assert.equal(taskStage({ done: false, due: T, stage: 'review' }, T), 'review');
+  assert.equal(taskStage({ done: false, due: T }, T), 'todo');
+  assert.equal(taskStage({ done: false, due: addDays(T, 5) }, T), 'backlog');
+
+  const urgentImportant = { priority: 'high', due: T, done: false };
+  const laterImportant = { priority: 'medium', due: addDays(T, 6), done: false };
+  const urgentLow = { priority: 'low', due: addDays(T, 1), done: false };
+  const laterLow = { priority: 'low', due: addDays(T, 9), done: false };
+  assert.equal(decisionQuadrant(urgentImportant, T), 'do');
+  assert.equal(decisionQuadrant(laterImportant, T), 'decide');
+  assert.equal(decisionQuadrant(urgentLow, T), 'delegate');
+  assert.equal(decisionQuadrant(laterLow, T), 'delete');
+  assert.equal(decisionQuadrant({ ...urgentImportant, done: true }, T), 'done');
+
+  assert.equal(projectProgress([{ progress: 100 }, { progress: 50 }]), 75);
+  assert.equal(projectProgress([]), 0);
+  assert.equal(phaseStatus({ progress: 100, end: T }, T), 'done');
+  assert.equal(phaseStatus({ progress: 40, end: addDays(T, -1) }, T), 'late');
+  assert.equal(phaseStatus({ progress: 40, start: addDays(T, -1), end: addDays(T, 2) }, T), 'active');
+  assert.equal(phaseStatus({ progress: 0, start: addDays(T, 2), end: addDays(T, 5) }, T), 'upcoming');
+});
+
+test('life planner: goal progress from milestones and completion', () => {
+  assert.equal(goalProgressPct({ milestones: [{ done: true }, { done: false }, { done: true }] }), 67);
+  assert.equal(goalProgressPct({ milestones: [] }), 0);
+  assert.equal(goalProgressPct(null), 0);
+  assert.equal(lifeGoalCompleted({ milestones: [{ done: true }, { done: true }] }), true);
+  assert.equal(lifeGoalCompleted({ milestones: [{ done: true }, { done: false }] }), false);
+  assert.equal(lifeGoalCompleted({ milestones: [] }), false);
+});
+
+test('life planner: action step cycle and habit streaks', () => {
+  assert.equal(nextStepStatus('todo'), 'doing');
+  assert.equal(nextStepStatus('doing'), 'done');
+  assert.equal(nextStepStatus('done'), 'todo');
+  assert.equal(nextStepStatus(undefined), 'doing');
+
+  const log = {
+    [addDays(T, -3)]: { water: true },
+    [addDays(T, -2)]: { water: true },
+    [addDays(T, -1)]: { water: true },
+    [T]: { water: false },
+  };
+  assert.equal(habitStreak('water', log, T), 3);
+  assert.equal(habitStreak('move', log, T), 0);
+  log[T].water = true;
+  assert.equal(habitStreak('water', log, T), 4);
+  assert.equal(habitStreak('water', null, T), 0);
+
+  assert.equal(habitConsistency(['water'], log, [addDays(T, -3), addDays(T, -2), addDays(T, -1), T]), 100);
+  assert.equal(habitConsistency(['water', 'move'], log, [T]), 50);
+  assert.equal(habitConsistency([], log, [T]), 0);
+  assert.equal(habitConsistency(['water'], log, []), 0);
+});
+
+test('thought inbox: note title from a thought and time label', () => {
+  assert.equal(noteTitleFromIdea('  Ask   about the lab report '), 'Ask about the lab report');
+  assert.equal(noteTitleFromIdea(''), 'Staged thought');
+  const long = noteTitleFromIdea('a'.repeat(80));
+  assert.ok(long.endsWith('…') && long.length <= 64);
+
+  const iso = new Date(2026, 11, 15, 9, 40).toISOString();
+  assert.ok(ideaWhen({ createdAt: iso }, '2026-12-15').startsWith('Today '));
+  assert.ok(ideaWhen({ createdAt: iso }, '2026-12-16').includes('Dec'));
+  assert.equal(ideaWhen({}, '2026-12-15'), '');
+  assert.equal(ideaWhen({ createdAt: 'not a date' }, '2026-12-15'), '');
+});
+
+test('thought inbox: normalization filters bad entries and keeps a safe id', () => {
+  const list = normalizeIdeas([
+    null,
+    'not an object',
+    { id: '<bad>', text: '  Keep   this  ', createdAt: 'not a date', noteId: 'missing', taskId: 'missing' },
+    { text: '   ' },
+  ]);
+  assert.equal(list.length, 1);
+  assert.notEqual(list[0].id, '<bad>');
+  assert.match(list[0].id, /^[A-Za-z0-9_-]+$/);
+  assert.equal(list[0].text, 'Keep this');
+  assert.ok(!Number.isNaN(new Date(list[0].createdAt).getTime()));
+  assert.match(list[0].date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(list[0].where, '');
+  assert.equal(list[0].noteId, 'missing');
+
+  pruneIdeaLinks(list, [{ id: 'n1' }], []);
+  assert.equal(list[0].noteId, null);
+  assert.equal(list[0].taskId, null);
+
+  const kept = normalizeIdeas([{ id: 'id1', text: 'A', createdAt: '2026-12-15T09:00:00.000Z' }, { id: 'id1', text: 'B', createdAt: '2026-12-15T10:00:00.000Z' }]);
+  assert.equal(kept.length, 2);
+  assert.notEqual(kept[0].id, kept[1].id);
+
+  const norm = normalizeState({ ideas: [null, { text: 'bare' }] });
+  assert.equal(norm.ideas.length, 1);
+  assert.ok(norm.ideas[0].id);
+});
+
+test('thought inbox: facts and note block stay in sync', () => {
+  const idea = {
+    id: 'idea-1', text: 'Check <this> & that', where: 'Library', how: '', why: 'It matters', next: 'Ask Sam',
+    createdAt: '2026-12-15T09:40:00.000Z', date: '2026-12-15',
+  };
+  assert.deepEqual(ideaFacts(idea).map(([label]) => label), ['Where', 'Why', 'Next']);
+  assert.ok(ideaFactsHtml({ where: 'A < B' }).includes('A &lt; B'));
+  assert.ok(ideaFactsHtml(idea).includes('Library'));
+  assert.equal(ideaFactsHtml({ text: 'Only a thought' }), '');
+
+  const block = ideaBlockHtml(idea);
+  assert.ok(block.startsWith('<!--idea:idea-1-->'));
+  assert.ok(block.endsWith('<!--/idea:idea-1-->'));
+  assert.ok(block.includes('Check &lt;this&gt; &amp; that'));
+  assert.ok(block.includes('Where:</strong> Library'));
+  assert.ok(block.includes('Next step:</strong> Ask Sam'));
+
+  const body = `<p>Old notes</p><hr>${block}`;
+  const updated = syncIdeaBlock(body, { ...idea, text: 'New words', where: 'Bus' });
+  assert.equal(updated.changed, true);
+  assert.ok(updated.body.includes('New words'));
+  assert.ok(updated.body.includes('Where:</strong> Bus'));
+  assert.ok(!updated.body.includes('Check &lt;this&gt;'));
+  assert.ok(updated.body.startsWith('<p>Old notes</p><hr>'));
+
+  const unchanged = syncIdeaBlock('<p>No block here</p>', idea);
+  assert.equal(unchanged.changed, false);
+  assert.equal(unchanged.body, '<p>No block here</p>');
+
+  const other = `<p>Other</p><hr>${ideaBlockHtml({ ...idea, id: 'idea-2', text: 'Stay' })}`;
+  const removed = removeIdeaBlock(`${body}<hr>${other}`, 'idea-1');
+  assert.equal(removed.changed, true);
+  assert.ok(!removed.body.includes('idea-1'));
+  assert.ok(removed.body.includes('Old notes'));
+  assert.ok(removed.body.includes('Other'));
+  assert.ok(removed.body.includes('Stay'));
+  assert.ok(!removed.body.startsWith('<hr>'));
+  assert.equal(removeIdeaBlock(removed.body, 'idea-2').body, '<p>Old notes</p><hr><p>Other</p>');
+});

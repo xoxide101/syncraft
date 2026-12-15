@@ -1,0 +1,373 @@
+// Shared view pieces for the Student planner mockup: navigation, topbar,
+// rows, dialog bodies and global search. No state changes happen here.
+
+import { icon } from './icons.js';
+import {
+  esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
+  relativeDue, weekdayShort, parseKey,
+} from './logic.js';
+
+export const VIEW_META = {
+  today: { title: 'At a glance day planner', icon: 'glance', group: 'Plan' },
+  daily: { title: 'Daily page', icon: 'sun', group: 'Plan' },
+  weekly: { title: 'Weekly page', icon: 'calendar', group: 'Plan' },
+  calendar: { title: 'Calendar', icon: 'calendar', group: 'Plan' },
+  tasks: { title: 'Tasks', icon: 'tasks', group: 'Plan' },
+  track: { title: 'Task tracker', icon: 'board', group: 'Plan' },
+  timer: { title: 'Focus timer', icon: 'timer', group: 'Study' },
+  progress: { title: 'Progress', icon: 'progress', group: 'Study' },
+  flashcards: { title: 'Flashcards', icon: 'cards', group: 'Study' },
+  notes: { title: 'Notes', icon: 'notes', group: 'Know' },
+  grades: { title: 'Grade calculator', icon: 'grades', group: 'Know' },
+  videos: { title: 'Video learning', icon: 'video', group: 'Know' },
+  ai: { title: 'AI helper', icon: 'ai', group: 'Connect' },
+  rooms: { title: 'Shared rooms', icon: 'rooms', group: 'Connect' },
+  productivity: { title: 'Productivity', icon: 'target', group: 'More' },
+  health: { title: 'Health & fitness', icon: 'heart', group: 'More' },
+  covers: { title: 'Covers', icon: 'book', group: 'More' },
+  life: { title: 'Life planner', icon: 'star', group: 'Life' },
+  habits: { title: 'Habit tracker', icon: 'flame', group: 'Life' },
+  backup: { title: 'Settings & backup', icon: 'download', group: 'Life' },
+};
+
+export const NAV_GROUPS = [
+  { label: 'Plan', items: ['today', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
+  { label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
+  { label: 'Know', items: ['notes', 'grades', 'videos'] },
+  { label: 'Connect', items: ['ai', 'rooms'] },
+  { label: 'Life', items: ['life', 'habits', 'backup'] },
+  { label: 'More', items: ['productivity', 'health', 'covers'] },
+];
+
+export const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
+export const TYPE_LABEL = { assignment: 'Assignment', reading: 'Reading', revision: 'Revision', test: 'Test', lecture: 'Lecture', other: 'Task' };
+export const ASSESS_TYPES = { assignment: 'Assignment', quiz: 'Quiz', test: 'Test', exam: 'Exam', project: 'Project', participation: 'Participation' };
+
+export function pl(n, word) {
+  return `${n} ${word}${Number(n) === 1 ? '' : 's'}`;
+}
+
+export function cut(text, n) {
+  const s = String(text || '');
+  return s.length > n ? `${s.slice(0, Math.max(1, n - 1))}…` : s;
+}
+
+export function subjectOf(state, id) {
+  return (state.subjects || []).find((s) => s.id === id) || { id: id || 'other', name: 'General', code: '', color: '#8b8171' };
+}
+
+export function subjChip(state, id) {
+  const s = subjectOf(state, id);
+  return `<span class="subj"><span class="dot" style="--dot-color:${esc(s.color)}"></span>${esc(s.name)}</span>`;
+}
+
+export function optionsSubjects(state, selected) {
+  const subjects = state.subjects || [];
+  const known = subjects.some((s) => s.id === selected);
+  const general = known ? '' : '<option value="" selected>General</option>';
+  return `${general}${subjects
+    .map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`)
+    .join('')}`;
+}
+
+export function optionsPriority(selected = 'medium') {
+  return ['high', 'medium', 'low']
+    .map((p) => `<option value="${p}"${p === selected ? ' selected' : ''}>${PRIORITY_LABEL[p]}</option>`)
+    .join('');
+}
+
+export function optionsTaskType(selected = 'assignment') {
+  return Object.entries(TYPE_LABEL)
+    .map(([k, label]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${label}</option>`)
+    .join('');
+}
+
+export function optionsAssessType(selected = 'assignment') {
+  return Object.entries(ASSESS_TYPES)
+    .map(([k, label]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${label}</option>`)
+    .join('');
+}
+
+export function trailItem(h) {
+  return `<div class="trail-item">
+    <span class="trail-time">${esc(formatTime(h.at))}</span>
+    <span class="trail-dot k-${esc(h.kind)}"></span>
+    <span class="trail-text">${esc(h.text)}</span>
+  </div>`;
+}
+
+export function taskRow(task, ctx, opts = {}) {
+  const { state, todayKey } = ctx;
+  const subj = subjectOf(state, task.subject);
+  const dueRel = task.due ? relativeDue(task.due, todayKey) : '';
+  const overdue = !task.done && task.due && task.due < todayKey;
+  const dueClass = task.done ? 'done' : overdue ? 'overdue' : task.due === todayKey ? 'today' : '';
+  const flash = opts.flash === task.id ? ' flash' : '';
+  const priority = task.priority || 'medium';
+  return `<div class="task-row${task.done ? ' done' : ''}${flash}" id="task-${esc(task.id)}">
+    <button type="button" class="task-check${task.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(task.id)}" aria-pressed="${Boolean(task.done)}" aria-label="${task.done ? 'Mark as not done' : 'Mark as done'}: ${esc(task.title)}">${icon('check', 12)}</button>
+    <div class="task-main">
+      <div class="task-title">${esc(task.title)}</div>
+      <div class="task-meta">
+        <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
+        <span class="type-chip">${esc(TYPE_LABEL[task.type] || 'Task')}</span>
+        ${task.due ? `<span class="due-chip ${dueClass}">${icon('clock', 12)} ${esc(dueRel)}${task.time && !task.done ? ` · ${esc(task.time)}` : ''}</span>` : ''}
+        ${task.done && task.doneAt ? `<span class="due-chip done">${icon('check', 11)} ${esc(relativeDue(task.doneAt ? task.doneAt.slice(0, 10) : '', todayKey))}</span>` : ''}
+        ${opts.noPriority ? '' : `<span class="prio ${esc(priority)}">${esc(PRIORITY_LABEL[priority] || 'Medium')}</span>`}
+      </div>
+    </div>
+    ${opts.noDelete ? '' : `<button type="button" class="icon-btn tiny task-x" data-act="del-task" data-id="${esc(task.id)}" title="Delete task" aria-label="Delete task: ${esc(task.title)}">${icon('trash', 14)}</button>`}
+  </div>`;
+}
+
+/* ------------------------------------------------------------- chrome */
+
+export function sidebarHtml(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const dueTaskCount = openTasks(state.tasks).filter((t) => t.due && t.due <= todayKey).length;
+  const dueCardCount = (state.decks || []).reduce((n, d) => n + dueCardsOf(d.cards, todayKey).length, 0);
+  const badges = {
+    tasks: dueTaskCount ? { n: dueTaskCount, cls: 'hot' } : null,
+    flashcards: dueCardCount ? { n: dueCardCount, cls: 'warm' } : null,
+  };
+  const groups = NAV_GROUPS.map((g) => `<div class="nav-group">
+      <div class="nav-label">${esc(g.label)}</div>
+      ${g.items.map((id) => {
+        const meta = VIEW_META[id];
+        const b = badges[id];
+        const active = ui.view === id;
+        return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''}>
+          ${icon(meta.icon, 17)}<span>${esc(meta.title)}</span>${b ? `<span class="nav-badge ${b.cls}">${b.n}</span>` : ''}
+        </button>`;
+      }).join('')}
+    </div>`).join('');
+  return `<div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div class="brand-text">
+        <div class="brand-name">Dayplanner</div>
+        <span class="brand-sub">Notes, to-dos and thoughts</span>
+      </div>
+      <span class="mock-pill" title="This is a mockup. Data stays in this browser.">Mock</span>
+    </div>
+    ${groups}
+    <div class="side-foot">
+      <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Capture it once with where, how and why.</div></div>
+      <button type="button" class="reset-btn" data-act="reset-demo">${icon('reset', 14)}<span>Reset demo data</span>${icon('right', 13)}</button>
+    </div>`;
+}
+
+export function topbarHtml(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const meta = VIEW_META[ui.view] || VIEW_META.today;
+  const streak = studyStreak(state.sessions, todayKey);
+  return `<button type="button" class="icon-btn tb-nav-toggle" data-act="toggle-nav" aria-label="Open sections">${icon('menu', 18)}</button>
+    <div class="tb-title-wrap">
+      <span class="tb-title">${esc(meta.title)}</span>
+      <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>
+    </div>
+    <div class="tb-right">
+      <button type="button" class="tb-search" data-act="open-search" aria-label="Search everything">
+        ${icon('search', 15)}<span class="tb-search-text">Search everything…</span><kbd>Ctrl K</kbd>
+      </button>
+      <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
+      <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
+      <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task">${icon('plus', 15)}<span class="tb-capture-text">Capture</span></button>
+    </div>`;
+}
+
+/* ------------------------------------------------------------ dialogs */
+
+const CAPTURE_HINT = {
+  task: 'Something to do. It lands on today’s plan, the calendar and your history.',
+  note: 'Something to remember. It waits in Notes, tagged and searchable.',
+  card: 'Something to learn. It joins a deck and returns on the SM-2 schedule.',
+  log: 'Time you focused or worked. It counts toward today’s focus, goals and streak.',
+};
+
+const CAPTURE_TABS = [
+  ['task', 'Task', 'tasks', 'tone-green'],
+  ['note', 'Note', 'notes', 'tone-yellow'],
+  ['card', 'Flashcard', 'cards', 'tone-violet'],
+  ['log', 'Focus log', 'timer', 'tone-blue'],
+];
+
+export function captureDialogHtml(ctx) {
+  const { state, ui, todayKey } = ctx;
+  const type = ui.captureType || 'task';
+  const defaultSubject = (state.subjects[0] && state.subjects[0].id) || '';
+  let fields = '';
+  if (type === 'note') {
+    fields = `<div class="field full"><label for="cap-title">Title</label><input class="input" id="cap-title" name="title" placeholder="e.g. Osmosis in one minute" maxlength="120" required></div>
+      <div class="field full"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+      <div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. unit 2, revision"></div>
+      <div class="field full"><label for="cap-body">Note</label><textarea class="input" id="cap-body" name="body" rows="5" placeholder="Write what you want to remember. Keep it short." required></textarea></div>`;
+  } else if (type === 'card') {
+    const decks = state.decks || [];
+    const deckField = decks.length
+      ? `<select class="input" id="cap-deck" name="deck" required>${decks.map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select>`
+      : '<select class="input" id="cap-deck" name="deck" disabled><option value="">No decks yet</option></select>';
+    fields = `<div class="field full"><label for="cap-deck">Deck</label>${deckField}${decks.length ? '' : '<span class="hint">Make a deck in Flashcards first.</span>'}</div>
+      <div class="field full"><label for="cap-front">Front (question)</label><input class="input" id="cap-front" name="front" placeholder="e.g. What happens during anaphase?" maxlength="200" required></div>
+      <div class="field full"><label for="cap-back">Back (answer)</label><textarea class="input" id="cap-back" name="back" rows="3" placeholder="The answer, in your own words" required></textarea></div>
+      <div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. mitosis, unit 2"></div>`;
+  } else if (type === 'log') {
+    fields = `<div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+      <div class="field"><label for="cap-minutes">Minutes</label><input class="input" id="cap-minutes" name="minutes" type="number" min="1" max="600" step="1" value="25" required></div>
+      <div class="field full"><label for="cap-note">What did you work on? (optional)</label><input class="input" id="cap-note" name="note" placeholder="e.g. Reading and practice questions" maxlength="120"></div>`;
+  } else {
+    fields = `<div class="field full"><label for="cap-title">Task</label><input class="input" id="cap-title" name="title" placeholder="e.g. Revise osmosis for Friday" maxlength="160" required></div>
+      <div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+      <div class="field"><label for="cap-priority">Priority</label><select class="input" id="cap-priority" name="priority">${optionsPriority('medium')}</select></div>
+      <div class="field"><label for="cap-due">Due date</label><input class="input" id="cap-due" name="due" type="date" value="${esc(todayKey)}"></div>
+      <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>`;
+  }
+  const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : 'Add task';
+  return `<div class="dialog-inner">
+    <div class="dialog-head">
+      <div><h3>Capture something</h3><p>${esc(CAPTURE_HINT[type] || CAPTURE_HINT.task)}</p></div>
+      <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="capture-dialog" aria-label="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="dialog-body">
+      <div class="cap-tabs" role="tablist" aria-label="What do you want to capture?">
+        ${CAPTURE_TABS.map(([key, label, ic, tone]) => `<button type="button" class="cap-tab${key === type ? ' on' : ''}" data-act="capture-tab" data-type="${key}" role="tab" aria-selected="${key === type}"><span class="ico-wrap ${tone}">${icon(ic, 15)}</span>${esc(label)}</button>`).join('')}
+      </div>
+      <form class="form-grid" data-form="capture">
+        <input type="hidden" name="kind" value="${esc(type)}" />
+        ${fields}
+        <div class="form-foot full">
+          <button type="button" class="btn" data-act="close-dialog" data-dialog="capture-dialog">Cancel</button>
+          <button type="submit" class="btn primary">${esc(submitLabel)}</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+
+export function historyDialogHtml(ctx) {
+  const { state } = ctx;
+  const sorted = [...(state.history || [])].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const months = new Map();
+  for (const h of sorted) {
+    const d = new Date(h.at);
+    if (!Number.isFinite(d.getTime())) continue;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const dayKey = `${key}-${String(d.getDate()).padStart(2, '0')}`;
+    if (!months.has(key)) months.set(key, { label: `${new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(d)}`, days: new Map() });
+    const m = months.get(key);
+    if (!m.days.has(dayKey)) m.days.set(dayKey, []);
+    m.days.get(dayKey).push(h);
+  }
+  let body = '';
+  if (!sorted.length) body = '<div class="empty">No history yet. Complete a task or run a focus session.</div>';
+  for (const m of months.values()) {
+    body += `<div class="hist-month">${esc(m.label)}</div>`;
+    for (const [dayKey, items] of m.days) {
+      body += `<div class="hist-day">${esc(formatDayLong(dayKey))}</div><div class="trail">${items.map(trailItem).join('')}</div>`;
+    }
+  }
+  return `<div class="dialog-inner">
+    <div class="dialog-head">
+      <div><h3>Full history</h3><p>Each capture, completed task, note, card review and focus session, newest first.</p></div>
+      <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="history-dialog" aria-label="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="dialog-body">${body}</div>
+  </div>`;
+}
+
+/* -------------------------------------------------------------- search */
+
+export function searchDialogHtml() {
+  return `<div class="dialog-inner">
+    <div class="search-input-row">
+      ${icon('search', 16)}
+      <input id="search-input" type="search" placeholder="Search tasks, notes, cards, videos, rooms…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
+      <button type="button" class="icon-btn tiny" data-act="close-dialog" data-dialog="search-dialog" aria-label="Close search">${icon('close', 15)}</button>
+    </div>
+    <div class="search-results" id="search-results"></div>
+  </div>`;
+}
+
+export function searchEverything(state, rawQuery, todayKey) {
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if (!q) return [];
+  const hit = (...vals) => vals.join(' ').toLowerCase().includes(q);
+  const groups = [];
+  const push = (label, items) => { if (items.length) groups.push({ label, items }); };
+
+  push('Sections', Object.entries(VIEW_META)
+    .filter(([, m]) => hit(m.title, m.group))
+    .map(([id, m]) => ({ type: 'view', id, title: m.title, sub: `Section · ${m.group}`, icon: m.icon, tone: 'neutral' })));
+
+  push('Tasks', (state.tasks || [])
+    .filter((t) => hit(t.title, subjectOf(state, t.subject).name, TYPE_LABEL[t.type] || ''))
+    .slice(0, 6)
+    .map((t) => ({
+      type: 'task', id: t.id, title: t.title, icon: 'tasks',
+      sub: `${subjectOf(state, t.subject).name} · ${t.done ? 'Done' : (t.due ? relativeDue(t.due, todayKey) : 'No date')}`,
+      tone: t.priority === 'high' ? 'red' : t.priority === 'low' ? 'green' : 'yellow',
+    })));
+
+  push('Notes', (state.notes || [])
+    .filter((n) => hit(n.title || '', (n.tags || []).join(' '), String(n.body || '').replace(/<[^>]+>/g, ' ')))
+    .slice(0, 6)
+    .map((n) => ({
+      type: 'note', id: n.id, title: n.title || 'Untitled note', icon: 'notes', tone: 'yellow',
+      sub: `${subjectOf(state, n.subject).name} · ${(n.tags || []).join(', ') || 'note'}`,
+    })));
+
+  push('Flashcards', (state.decks || [])
+    .filter((d) => hit(d.name || '', (d.tags || []).join(' '), ...(d.cards || []).map((c) => `${c.front} ${c.back}`)))
+    .slice(0, 5)
+    .map((d) => ({
+      type: 'deck', id: d.id, title: d.name, icon: 'cards', tone: 'violet',
+      sub: `${pl((d.cards || []).length, 'card')} · ${subjectOf(state, d.subject).name}`,
+    })));
+
+  push('Videos', (state.videos || [])
+    .filter((v) => hit(v.title || '', v.channel || '', v.playlist || '', subjectOf(state, v.subject).name))
+    .slice(0, 5)
+    .map((v) => ({
+      type: 'video', id: v.id, title: v.title, icon: 'video', tone: 'pink',
+      sub: `${v.channel || 'No channel'} · ${v.playlist || 'No playlist'}`,
+    })));
+
+  push('Shared rooms', (state.rooms || [])
+    .filter((r) => hit(r.name || '', r.desc || '', subjectOf(state, r.subject).name))
+    .slice(0, 5)
+    .map((r) => ({
+      type: 'room', id: r.id, title: r.name, icon: 'rooms', tone: 'teal',
+      sub: `${r.isPublic ? 'Public' : 'Private'} · ${subjectOf(state, r.subject).name}`,
+    })));
+
+  push('Grade modules', (state.modules || [])
+    .filter((m) => hit(m.name || '', m.code || ''))
+    .slice(0, 4)
+    .map((m) => ({
+      type: 'grades', id: m.id, title: m.name, icon: 'grades', tone: 'blue',
+      sub: `Grade module · ${m.code || 'no code'}`,
+    })));
+
+  return groups;
+}
+
+export function searchResultsHtml(ctx, query) {
+  const q = String(query || '').trim();
+  if (!q) {
+    return `<div class="empty">Type to search tasks, notes, flashcards, videos, rooms and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
+  }
+  const groups = searchEverything(ctx.state, q, ctx.todayKey);
+  if (!groups.length) return `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
+  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}">
+      <span class="ico-wrap tone-${esc(it.tone)}">${icon(it.icon, 16)}</span>
+      <span><div class="sr-title">${esc(it.title)}</div><div class="sr-sub">${esc(it.sub)}</div></span>
+    </button>`).join('')}`).join('');
+}
+
+// Small date helpers the views use for calendar headers.
+export function dayNum(key) {
+  return parseKey(key).getDate();
+}
+
+export function weekdayName(key) {
+  return weekdayShort(key);
+}

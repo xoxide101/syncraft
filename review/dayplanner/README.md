@@ -1,0 +1,116 @@
+# Dayplanner — at a glance day planner mockup
+
+A mockup of an at-a-glance day planner for everyone. It is not just for students.
+It is for anyone who has thoughts to organize and things to track day to day.
+The day planner is the minimum: a familiar place for notes, to-dos and
+information, so thoughts do not stay lost in your head. Catch a thought during
+the day with where, how and why. Turn it into a task or join it to a larger
+note. The planner keeps it on the calendar, in the history, in the goals and in
+the charts.
+
+This folder is a mockup under `mockups/`, not an app under `apps/`. The ship
+script does not package it. Open it with a local static server from this folder,
+so `/` is the mockup itself:
+
+```
+cd mockups/student-planner
+python3 -m http.server 3000 --bind 0.0.0.0
+# then open http://localhost:3000/
+```
+
+There is no build step, no login and no server call. All data stays in
+`localStorage` under `studyplanner.mock.v1`.
+
+Live review copy (inside the Syncraft GitHub Pages site, normal HTTPS):
+https://xoxide101.github.io/syncraft/review/dayplanner/
+
+The deployed copy lives at `apps/syncraft/review/dayplanner/`. Copy changes
+there again when this mockup changes.
+
+## What the mockup covers
+
+| Section | What you can do |
+| --- | --- |
+| At a glance day planner | The day planner minimum and home screen. Thought inbox for staging ideas during the day (text, subject, when, where, how, why and next step), plus today's plan, cover banner, quick capture tiles, history, focus timer, next deadlines, due flashcards and subject pulse. Staged thoughts can be edited, turned into tasks, or joined to a new or existing note. |
+| Daily page | A mini month calendar with Wk quick links and month tabs, hourly lines from 06:00 to 23:00, top 3 priorities, reminder, affirmation, for tomorrow, notes and a form to add a task to the day. |
+| Weekly page | Monday–Sunday task lists with inline add forms, five priorities, reminder, next week and a notes grid. |
+| Calendar | Month, week and day views. Colour-coded priority tasks on each day. Pick a day to add a task. Deadlines list and a reminders toggle. |
+| Tasks | Add, complete, reopen and delete tasks. Filter by open, today, overdue, upcoming, done or all, and by subject. |
+| Task tracker | Three tabs: Overview (today's priorities, what's coming up, progress ring, status donut, decision matrix and mini calendar), Kanban board (drag and drop across Backlog, To do, In progress, Review and Done, plus arrow buttons and add-card forms) and Timeline (Gantt chart of project phases with progress arrows, late badges and an add-phase form). |
+| Focus timer | Focus, short break and long break modes. Editable lengths. Skip, pause and reset. Finished focus sessions log to the subject, history and progress. |
+| Progress | Seven-day bar chart, subject totals, donut of task completion, five-week streak heatmap, goals with add and delete. |
+| Flashcards | Decks with tags. SM-2 review with Again, Hard, Good and Easy. Keyboard keys 1–4 and Space. Add cards. Export and import a deck as JSON. |
+| Notes | Rich text editor with a small toolbar, subject and tags, search, tag filter and auto-save. Shows the staged thoughts joined to each note with their time, where, how and why. Editing a joined thought updates its block in the note. Deleting a note moves its thoughts back to Waiting. "Send to Syncraft" copies the note text to the clipboard. |
+| Grade calculator | Modules with weighted assessments (assignment, quiz, test, exam, project). Enter marks out of 100. A what-if slider projects the remaining work. |
+| Video learning | Saved videos by playlist, watched state, bookmark timestamps and notes. YouTube search links and a "Save video" form. |
+| AI helper | A chat panel with suggested prompts and saved history. Answers come from local rules over the planner data. |
+| Shared rooms | Public and private rooms. Local chat, draggable sticky-note whiteboard (double-click to remove), shared docs you can edit, shared calendar events and a create-room form. |
+| Productivity | Top priorities, today's to-do list, morning/afternoon/evening routines with add and delete, motivation and note fields, and a goal tracker summary. |
+| Health & fitness | Daily mood, energy, water and sleep check-in, weekly body measurements table, weekly workout plan and habit tracker grid. More trackers: fitness journey reflections, vitamins and supplements, intermittent fasting window and days, period tracker with a simple prediction, and a running log. |
+| Life planner | Six tabs: Goals (life areas, start and target dates, priority, motivation, milestones with due dates, action steps with To do / Doing / Done status, habit support, obstacles and notes, plus goal templates), Vision board (filter by life area, add image uploads, affirmations, notes, target year and priority), Journal (entries, moods and a daily quote), Travel (trip cards with dates and status), Learning (skill checklists) and Finances (monthly income, expenses and category bars). |
+| Habit tracker | Monthly grid for every habit with month navigation, streaks, weekly and monthly consistency, perfect-day count and peak streak. Add or delete habits. Habits and ticks are shared with Health & fitness. |
+| Calendar events | Calendar shows events and tasks together. Add an event or task with date, start and end time, subject, priority, location, reminder and notes. Optionally add the title to the weekly plan notes. |
+| Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup, import a backup file, and reset demo data. |
+| Covers | Ten patterned planner covers drawn with pure CSS. Pick a cover and see it on your day planner. |
+
+Global pieces:
+
+- **Capture** in the topbar opens a dialog with four entry points: task, note,
+  flashcard and focus log. Each save adds a line to the history.
+- **Search** in the topbar (or `Ctrl/Cmd + K`) searches sections, tasks, notes,
+  cards, videos, rooms and grade modules, and jumps to the result.
+- **Full history** groups every capture, completed task, note, card review,
+  focus session and mark edit by month and day.
+- **Reset demo data** in the sidebar restores the sample state.
+
+## Mock and real build
+
+| Area | In this mockup | In a real build |
+| --- | --- | --- |
+| Storage | `localStorage` in one browser | An account and synced storage |
+| AI assistant | Local rule-based replies, labelled "Demo replies" | Google Gemini with a saved API key and chat history |
+| Videos | Saved cards, bookmarks and YouTube search links | Embedded YouTube player and real progress |
+| Collaboration | Rooms, chat, whiteboard, docs and events on one device | Live shared rooms with real-time sync, permissions and public/private joins |
+| Deadlines | A reminders toggle that marks due tasks in the calendar | Browser or push notifications |
+| Notes → Syncraft | Copy the note text to the clipboard | A direct hand-off to a Syncraft board |
+| Charts | Inline SVG and CSS bars | Chart.js or another chart library if needed |
+
+The "Fabric.js" whiteboard in the brief is replaced here by a small vanilla
+drag layer. The mockup has no external dependencies.
+
+## Files
+
+```
+index.html            page shell and dialogs
+app.css               one stylesheet (dark chrome, warm paper, yellow accent)
+js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
+js/ideas.js           thought inbox helpers: normalize, link cleanup, note blocks
+js/icons.js           inline SVG icon set
+js/seed.js            sample data with dates relative to today
+js/store.js           localStorage load, save and reset
+js/views-core.js      sidebar, topbar, rows, capture/history/search dialogs
+js/covers.js          patterned cover list and small cover art helper
+js/views-plan.js      At a glance day planner, Daily page, Weekly page, Calendar, Tasks
+js/views-more.js      Productivity, Health & fitness, Covers
+js/views-track.js     Task tracker: Overview, Kanban board, Project timeline
+js/views-life.js      Life planner (Goals, Vision, Journal, Travel, Learning, Finances), Settings & backup
+js/views-habits.js    Habit tracker: monthly grid, streaks and consistency
+js/views-study.js     Focus timer, Progress, Flashcards (Learn group)
+js/views-know.js      Notes, Grade calculator, Videos
+js/views-connect.js   AI helper, Shared rooms
+js/views.js           view index and renderView(ctx)
+js/actions.js         click, submit, input, change handlers and buddy replies
+js/app.js             boot, render loop, dialogs, timer, routing
+test/logic.test.js    pure-logic tests
+```
+
+## Tests
+
+```
+cd mockups/student-planner
+npm test
+npm run check
+```
+
+`npm test` runs the Node test runner on the pure logic. `npm run check` runs
+`node --check` on every script.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review — Syncraft</title>
+    <meta name="description" content="Review pages for mockups and experiments, served next to Syncraft." />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#1a1c21" />
+    <style>
+      :root { --bg: #12141a; --panel: #1a1d24; --line: #2b2f3a; --ink: #e8e9ee; --dim: #9aa0ae; --accent: #ffd166; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 32px 20px 48px; background: var(--bg); color: var(--ink); font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      header, main { max-width: 760px; margin: 0 auto; }
+      header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 28px; }
+      .mark { display: grid; grid-template-columns: repeat(2, 10px); grid-template-rows: repeat(2, 10px); gap: 3px; padding: 6px; background: #0e1013; border: 1px solid var(--line); border-radius: 9px; }
+      .mark i:nth-child(1) { background: #ffd166; }
+      .mark i:nth-child(2) { background: #ef6f6c; }
+      .mark i:nth-child(3) { background: #6fb3ff; }
+      .mark i:nth-child(4) { background: #8ad07a; }
+      h1 { margin: 0; font-size: 19px; letter-spacing: 0.05em; text-transform: uppercase; }
+      header p { margin: 2px 0 0; color: var(--dim); font-size: 12px; }
+      h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; }
+      h3 { margin: 0; font-size: 15px; }
+      .meta { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+      .btn { display: inline-block; margin-top: 12px; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: #1a1c21; font-weight: 600; font-size: 12px; text-decoration: none; }
+      .btn:hover { filter: brightness(1.08); }
+      a { color: var(--accent); }
+      footer { max-width: 760px; margin: 34px auto 0; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div>
+        <h1>Review</h1>
+        <p>Small mockups and experiments kept next to Syncraft for review.</p>
+      </div>
+    </header>
+    <main>
+      <h2>Mockups</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Day planner</h3>
+          <p class="meta">At a glance day planner for notes, to-dos and thoughts. Stage a thought, add where, how and why, then join it to a note.</p>
+          <a class="btn" href="./dayplanner/">Open the day planner</a>
+        </article>
+      </div>
+    </main>
+    <footer>
+      <a href="../">Back to Syncraft</a> · Static review pages. Demo data stays in this browser.
+    </footer>
+  </body>
+</html>

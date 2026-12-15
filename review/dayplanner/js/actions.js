@@ -1,0 +1,2446 @@
+// Event handlers for the Student planner mockup. app.js builds an `app`
+// control object and passes it in. All state changes go through here so save
+// and render stay in one place.
+
+import {
+  uid, esc, clamp, dateKey, addDays, addMonths, openTasks, sortTasks, tasksDueOn, nextOpenTasks, dueCards,
+  reviewCard, GRADE_QUALITY, minutesOn, minutesInRange, weekDates, studyStreak, moduleStats, letterGrade,
+  overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
+  startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
+  noteTitleFromIdea,
+} from './logic.js';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock } from './ideas.js';
+import { subjectOf } from './views-core.js';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
+import { coverById } from './covers.js';
+import { normalizeState } from './store.js';
+import { GOAL_TEMPLATES } from './views-life.js';
+
+let aiTimer = null;
+
+export function ctx(app) {
+  return { state: app.state, ui: app.ui, todayKey: app.todayKey, timer: app.timer, review: app.review };
+}
+
+function addHistory(state, kind, text) {
+  state.history = state.history || [];
+  state.history.unshift({ id: uid('h'), at: new Date().toISOString(), kind, text });
+  if (state.history.length > 300) state.history.length = 300;
+}
+
+function defaultSubject(state) {
+  return (state.subjects[0] && state.subjects[0].id) || '';
+}
+
+function parseTags(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const part of String(raw || '').split(',')) {
+    const t = part.trim();
+    if (!t) continue;
+    const k = t.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+function val(form, name) {
+  const fd = new FormData(form);
+  const v = fd.get(name);
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+function currentNote(state, ui) {
+  const notes = state.notes || [];
+  return notes.find((n) => n.id === ui.noteId) || notes[0] || null;
+}
+
+function activeRoom(state, ui) {
+  return (state.rooms || []).find((r) => r.id === ui.roomId) || null;
+}
+
+function ensurePlanner(state) {
+  state.planner = state.planner && typeof state.planner === 'object' ? state.planner : {};
+  if (!state.planner.days || typeof state.planner.days !== 'object') state.planner.days = {};
+  if (!state.planner.weeks || typeof state.planner.weeks !== 'object') state.planner.weeks = {};
+  return state.planner;
+}
+
+function ensureDayPlan(state, key) {
+  const planner = ensurePlanner(state);
+  if (!planner.days[key] || typeof planner.days[key] !== 'object') planner.days[key] = blankDayPlan();
+  const day = planner.days[key];
+  if (!Array.isArray(day.priorities)) day.priorities = blankDayPlan().priorities;
+  if (!day.blocks || typeof day.blocks !== 'object') day.blocks = {};
+  return day;
+}
+
+function ensureWeekPlan(state, key) {
+  const planner = ensurePlanner(state);
+  if (!planner.weeks[key] || typeof planner.weeks[key] !== 'object') planner.weeks[key] = blankWeekPlan();
+  const week = planner.weeks[key];
+  if (!Array.isArray(week.priorities)) week.priorities = blankWeekPlan().priorities;
+  return week;
+}
+
+function ensureProductivity(state) {
+  const prod = state.productivity && typeof state.productivity === 'object' ? state.productivity : {};
+  if (!Array.isArray(prod.priorities)) prod.priorities = Array(7).fill('');
+  if (!Array.isArray(prod.toDo)) prod.toDo = [];
+  const routines = prod.routines && typeof prod.routines === 'object' ? prod.routines : {};
+  for (const period of ['morning', 'afternoon', 'evening']) {
+    if (!Array.isArray(routines[period])) routines[period] = [];
+  }
+  prod.routines = routines;
+  state.productivity = prod;
+  return prod;
+}
+
+function ensureHealth(state) {
+  const h = state.health && typeof state.health === 'object' ? state.health : {};
+  if (!Array.isArray(h.measurements)) h.measurements = [];
+  if (!Array.isArray(h.workouts)) h.workouts = [];
+  if (!Array.isArray(h.habits)) h.habits = [];
+  if (!Array.isArray(h.vitamins)) h.vitamins = [];
+  if (!Array.isArray(h.runs)) h.runs = [];
+  if (!h.habitLog || typeof h.habitLog !== 'object') h.habitLog = {};
+  if (!h.checkins || typeof h.checkins !== 'object') h.checkins = {};
+  if (!h.journey || typeof h.journey !== 'object') h.journey = {};
+  if (!h.fasting || typeof h.fasting !== 'object') h.fasting = { goal: 16, start: '20:00', end: '12:00', log: {} };
+  if (!h.fasting.log || typeof h.fasting.log !== 'object') h.fasting.log = {};
+  if (!h.period || typeof h.period !== 'object') h.period = { lastStart: '', cycleLength: '28', notes: '' };
+  state.health = h;
+  return h;
+}
+
+function ensureProjects(state) {
+  if (!Array.isArray(state.projects)) state.projects = [];
+  for (const project of state.projects) {
+    if (project && !Array.isArray(project.phases)) project.phases = [];
+  }
+  return state.projects;
+}
+
+function ensureLife(state) {
+  state.life = state.life && typeof state.life === 'object' ? state.life : {};
+  const life = state.life;
+  for (const key of ['goals', 'visions', 'journal', 'trips', 'learning']) {
+    if (!Array.isArray(life[key])) life[key] = [];
+  }
+  for (const goal of life.goals) {
+    if (!goal || typeof goal !== 'object') continue;
+    for (const key of ['milestones', 'steps', 'support']) {
+      if (!Array.isArray(goal[key])) goal[key] = [];
+    }
+  }
+  for (const skill of life.learning) {
+    if (skill && !Array.isArray(skill.items)) skill.items = [];
+  }
+  life.finance = life.finance && typeof life.finance === 'object' ? life.finance : { income: 0, expenses: [] };
+  if (!Array.isArray(life.finance.expenses)) life.finance.expenses = [];
+  return life;
+}
+
+function ensureEvents(state) {
+  state.planner = state.planner && typeof state.planner === 'object' ? state.planner : {};
+  if (!Array.isArray(state.planner.events)) state.planner.events = [];
+  return state.planner.events;
+}
+
+function ensureIdeas(state) {
+  state.ideas = pruneIdeaLinks(normalizeIdeas(state.ideas), state.notes, state.tasks);
+  return state.ideas;
+}
+
+function goalPeriod(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
+  const year = date.slice(0, 4);
+  if (year === '2027' || year === '2028') return year;
+  return `Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
+}
+
+function habitMonthKey(ui, todayKey) {
+  return /^\d{4}-\d{2}-01$/.test(ui.habitMonth || '') ? ui.habitMonth : `${todayKey.slice(0, 7)}-01`;
+}
+
+async function readImageAsDataUrl(file) {
+  if (!file || !file.size) return '';
+  if (!/^image\//.test(file.type || '')) throw new Error('Not an image');
+  if (file.size > 6 * 1024 * 1024) throw new Error('Image too large');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(new Error('Read failed'));
+    fr.readAsDataURL(file);
+  });
+  if (typeof Image === 'undefined' || typeof document === 'undefined' || !document.createElement) return dataUrl;
+  return await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(1, img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+        const cx = canvas.getContext('2d');
+        cx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      } catch (err) {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function setTaskStage(task, stage) {
+  task.stage = stage;
+  const nowDone = stage === 'done';
+  task.done = nowDone;
+  task.doneAt = nowDone ? (task.doneAt || new Date().toISOString()) : null;
+}
+
+function findProjectPhase(state, phaseId) {
+  for (const project of ensureProjects(state)) {
+    const phase = (project.phases || []).find((x) => x.id === phaseId);
+    if (phase) return { project, phase };
+  }
+  return null;
+}
+
+function todayCheckin(state, todayKey) {
+  const h = ensureHealth(state);
+  if (!h.checkins[todayKey] || typeof h.checkins[todayKey] !== 'object') {
+    h.checkins[todayKey] = { mood: 0, energy: 0, water: 0, sleep: '' };
+  }
+  return h.checkins[todayKey];
+}
+
+function shiftSelectedMonth(app, dir) {
+  const cur = /^\d{4}-\d{2}-\d{2}$/.test(app.ui.daySelected || '') ? app.ui.daySelected : app.todayKey;
+  const d = parseKey(cur);
+  const moved = new Date(d.getFullYear(), d.getMonth() + dir, 1, 12);
+  const last = new Date(moved.getFullYear(), moved.getMonth() + 1, 0, 12).getDate();
+  moved.setDate(Math.min(d.getDate(), last));
+  app.ui.daySelected = dateKey(moved);
+  app.ui.dayMonth = `${app.ui.daySelected.slice(0, 7)}-01`;
+}
+
+function selectedDayKey(ui, todayKey) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(ui.daySelected || '') ? ui.daySelected : todayKey;
+}
+
+function selectedWeekKey(ui, todayKey) {
+  return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(ui.weekSelected || '') ? ui.weekSelected : todayKey);
+}
+
+function makeTask(state, fields) {
+  return {
+    id: uid('t'),
+    title: fields.title,
+    subject: fields.subject || defaultSubject(state),
+    priority: fields.priority || 'medium',
+    due: fields.due || '',
+    time: fields.time || '',
+    type: fields.type || 'assignment',
+    done: false,
+    doneAt: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function makeCard(fields, todayKey) {
+  return {
+    id: uid('c'),
+    front: fields.front,
+    back: fields.back,
+    tags: parseTags(fields.tags),
+    ease: 2.5,
+    interval: 0,
+    reps: 0,
+    lapses: 0,
+    last: null,
+    due: todayKey,
+  };
+}
+
+function textToHtml(text) {
+  const blocks = String(text || '').split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  if (!blocks.length) return '<p></p>';
+  return blocks.map((b) => `<p>${esc(b).replace(/\n/g, '<br>')}</p>`).join('');
+}
+
+function noteToText(note) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = note.body || '';
+  return `${note.title || 'Untitled note'}\n\n${(tmp.innerText || '').trim()}`;
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (err) {
+    // fall through to the legacy path
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (err) {
+    return false;
+  }
+}
+
+/* ------------------------------------------------------------- flashcards */
+
+function startReview(app, deckId) {
+  const deck = (app.state.decks || []).find((d) => d.id === deckId);
+  if (!deck) {
+    app.toast('That deck no longer exists.');
+    return false;
+  }
+  const queue = dueCards(deck.cards, app.todayKey).map((c) => c.id);
+  if (!queue.length) {
+    app.toast('No cards are due in this deck.');
+    return false;
+  }
+  app.review = { deckId: deck.id, queue, total: queue.length, done: 0, again: 0, flipped: false, logged: false };
+  app.ui.deckId = deck.id;
+  return true;
+}
+
+function logReviewSession(app, review) {
+  if (review.logged) return;
+  review.logged = true;
+  const deck = (app.state.decks || []).find((d) => d.id === review.deckId);
+  const count = review.done;
+  addHistory(app.state, 'card', `Reviewed ${count} ${count === 1 ? 'flashcard' : 'flashcards'} · ${deck ? deck.name : 'deck'}`);
+  app.toast(`Review complete · ${count} ${count === 1 ? 'card' : 'cards'} reviewed`);
+}
+
+/* -------------------------------------------------------------------- AI */
+
+export function buddyReply(state, todayKey, rawQuestion) {
+  const q = String(rawQuestion || '').toLowerCase();
+  const name = String((state.profile && state.profile.name) || 'there').split(/\s+/)[0];
+  const open = openTasks(state.tasks);
+  const todaysOpen = sortTasks(tasksDueOn(state.tasks, todayKey)).filter((t) => !t.done);
+  const next = nextOpenTasks(state.tasks, 6);
+  const decks = state.decks || [];
+  const dueList = decks.map((d) => ({ deck: d, due: dueCards(d.cards, todayKey).length })).filter((x) => x.due > 0);
+  const dueTotal = dueList.reduce((n, x) => n + x.due, 0);
+  const focusToday = minutesOn(state.sessions, todayKey);
+
+  const modHit = (state.modules || []).find((m) => q.includes(String(m.name || '').toLowerCase()) || (m.code && q.includes(String(m.code).toLowerCase())));
+  if (modHit && (q.includes('grade') || q.includes('mark') || q.includes('average') || q.includes('score') || q.includes('need'))) {
+    const s = moduleStats(modHit, 80);
+    const cur = s.current === null ? 'no marks yet' : `${s.current.toFixed(1)}% (${letterGrade(s.current)})`;
+    const proj = s.projected === null ? '—' : `${s.projected.toFixed(1)}% (${letterGrade(s.projected)})`;
+    const left = (modHit.assessments || []).filter((a) => a.mark === null || a.mark === undefined || a.mark === '').map((a) => `${a.name} (${a.weight}%)`);
+    return `${modHit.name}: current average ${cur}.\nWith the remaining work at 80%, the projection is ${proj}.\n${left.length ? `Still to come: ${left.join(', ')}.` : 'Every assessment has a mark.'}\nOpen Grade calculator and move the what-if slider to test other marks.`;
+  }
+  const subjHit = (state.subjects || []).find((s) => q.includes(String(s.name || '').toLowerCase()) || (s.code && q.includes(String(s.code).toLowerCase())));
+  if (q.includes('quiz me') || q.includes('test me') || (q.includes('quiz') && subjHit)) {
+    const deck = (subjHit && decks.find((d) => d.subject === subjHit.id)) || decks.find((d) => q.includes(String(d.name || '').toLowerCase()));
+    if (!deck) return `I need a deck to quiz you from, ${name}. Open Flashcards and add cards for that subject first.`;
+    const cards = [...(deck.cards || [])].sort((a, b) => String(a.due || '').localeCompare(String(b.due || ''))).slice(0, 3);
+    if (!cards.length) return `The deck ${deck.name} is empty. Add a few cards in Flashcards first.`;
+    return `Quiz time — ${deck.name}. Answer out loud, then check:\n${cards.map((c, i) => `${i + 1}. ${c.front}`).join('\n')}\n\nAnswers: ${cards.map((c, i) => `${i + 1}) ${c.back}`).join(' | ')}\nThen review the deck so SM-2 can schedule your cards.`;
+  }
+  if (q.includes('evening') || q.includes('tonight') || q.includes('plan my day') || q.includes('plan today') || q.includes('what should i do')) {
+    const lines = [];
+    if (todaysOpen.length) {
+      lines.push(`Here is a plan for tonight, ${name}:`);
+      const timed = [...todaysOpen].sort((a, b) => String(a.time || '23:59').localeCompare(String(b.time || '23:59')));
+      timed.slice(0, 4).forEach((t, i) => lines.push(`${i + 1}. ${t.title} (${subjectOf(state, t.subject).name})${t.time ? ` — due ${t.time}` : ''}${t.priority === 'high' ? ', high priority' : ''}.`));
+    } else {
+      lines.push(`Nothing else is due today, ${name}. Good time to get ahead.`);
+    }
+    if (dueTotal) lines.push(`Then review ${dueTotal} due flashcard${dueTotal === 1 ? '' : 's'} (${dueList.map((x) => `${x.deck.name.split(' — ')[0]}: ${x.due}`).join(', ')}).`);
+    const tomorrowTask = next.find((t) => t.due === addDays(todayKey, 1));
+    if (tomorrowTask) lines.push(`If you still have energy, start ${tomorrowTask.title} — it is due tomorrow.`);
+    lines.push(`You have ${focusToday} focus min today. One 25-minute timer session is a good next step.`);
+    return lines.join('\n');
+  }
+  if (q.includes('3-day') || q.includes('three-day') || q.includes('three day') || q.includes('revision plan') || q.includes('study plan')) {
+    const upcoming = next.filter((t) => t.due).slice(0, 5);
+    if (!upcoming.length) return `No dated tasks are open, ${name}. Add a few tasks with due dates and I can turn them into a 3-day plan.`;
+    const d1 = todaysOpen.slice(0, 2).map((t) => t.title).join('; ') || 'review due cards and notes';
+    const d2 = upcoming.filter((t) => t.due === addDays(todayKey, 1)).map((t) => t.title).join('; ') || 'practice questions on your weakest subject';
+    const d3 = upcoming.filter((t) => t.due >= addDays(todayKey, 2)).slice(0, 2).map((t) => t.title).join('; ') || 'past papers and a flashcard review';
+    return `A simple 3-day plan:\nDay 1 (${formatDayMonth(todayKey)}): ${d1}.\nDay 2 (${formatDayMonth(addDays(todayKey, 1))}): ${d2}.\nDay 3 (${formatDayMonth(addDays(todayKey, 2))}): ${d3}.\nKeep each block to 25 minutes, then take a 5-minute break.`;
+  }
+  if (q.includes('due') || q.includes('deadline') || q.includes('week') || q.includes('tomorrow')) {
+    if (!next.length) return `No open tasks with dates, ${name}. You are all clear.`;
+    return `Next up, soonest first:\n${next.map((t) => `• ${t.title} — ${subjectOf(state, t.subject).name}${t.due ? `, ${relativeDue(t.due, todayKey)}` : ''}${t.time ? ` at ${t.time}` : ''}`).join('\n')}\nOverdue: ${open.filter((t) => t.due && t.due < todayKey).length}.`;
+  }
+  if (q.includes('streak') || q.includes('progress') || q.includes('how am i doing') || q.includes('how is my week')) {
+    const weekMins = minutesInRange(state.sessions, weekDates(todayKey));
+    const done = (state.tasks || []).filter((t) => t.done).length;
+    return `Your week so far, ${name}:\n• Focus time: ${weekMins} min this week (${focusToday} min today)\n• Streak: ${studyStreak(state.sessions, todayKey)} days\n• Tasks: ${done} of ${(state.tasks || []).length} done\n• Cards due now: ${dueTotal}\nOpen Progress for charts and goals.`;
+  }
+  if (q.includes('flashcard') || q.includes('cards') || q.includes('deck')) {
+    if (!dueTotal) return `No cards are due right now, ${name}. Come back after the next SM-2 date, or add new cards in Flashcards.`;
+    return `${dueTotal} flashcard${dueTotal === 1 ? '' : 's'} due now:\n${dueList.map((x) => `• ${x.deck.name}: ${x.due}`).join('\n')}\nA quick review takes about ${Math.max(1, Math.round(dueTotal * 0.4))} minutes.`;
+  }
+  if (q.includes('note')) {
+    const notes = state.notes || [];
+    return notes.length ? `You have ${notes.length} notes in Notes. The most recent is “${notes[0].title}” (${subjectOf(state, notes[0].subject).name}). You can search them by word or tag.` : 'You have no notes yet. Use Capture or open Notes to write your first one.';
+  }
+  return `Here is your snapshot, ${name}: ${open.length} open task${open.length === 1 ? '' : 's'}, ${dueTotal} card${dueTotal === 1 ? '' : 's'} due and ${focusToday} focus min today.\nAsk me to plan your evening, list deadlines, quiz you from a deck or check a grade.`;
+}
+
+function sendAi(app, text) {
+  const msg = String(text || '').trim();
+  if (!msg) return;
+  const state = app.state;
+  if (!Array.isArray(state.chat)) state.chat = [];
+  state.chat.push({ role: 'user', text: msg, at: new Date().toISOString() });
+  app.ui.aiPending = true;
+  app.save();
+  app.render();
+  const inp = document.getElementById('ai-input');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+  if (aiTimer) clearTimeout(aiTimer);
+  aiTimer = setTimeout(() => {
+    if (!Array.isArray(state.chat) || !state.chat.length) {
+      app.ui.aiPending = false;
+      return;
+    }
+    const reply = buddyReply(state, app.todayKey, msg);
+    state.chat.push({ role: 'assistant', text: reply, at: new Date().toISOString() });
+    app.ui.aiPending = false;
+    app.save();
+    app.render();
+    const box = document.getElementById('ai-input');
+    if (box && app.ui.view === 'ai') box.focus();
+  }, 420);
+}
+
+/* ------------------------------------------------------------------ clicks */
+
+export function handleClick(app, el) {
+  const { state, ui, todayKey } = app;
+  const act = el.dataset.act;
+
+  switch (act) {
+    case 'open-capture': app.openCapture(el.dataset.type || 'task'); break;
+    case 'capture-tab': {
+      ui.captureType = el.dataset.type || 'task';
+      const dlg = document.getElementById('capture-dialog');
+      if (dlg) dlg.innerHTML = captureDialogHtml(ctx(app));
+      const first = dlg && dlg.querySelector('input:not([type="hidden"]):not([disabled]), textarea, select');
+      if (first) first.focus();
+      break;
+    }
+    case 'close-dialog': app.closeDialog(el.dataset.dialog); break;
+    case 'open-history': app.openHistory(); break;
+    case 'open-search': app.openSearch(); break;
+    case 'toggle-nav': ui.navOpen = !ui.navOpen; app.render(); break;
+    case 'close-nav': ui.navOpen = false; app.render(); break;
+    case 'reset-demo': {
+      if (!window.confirm('Reset demo data? This clears every task, note, deck, mark and message you added in this mockup.')) return;
+      app.resetDemo();
+      break;
+    }
+
+    case 'toggle-task': {
+      const task = (state.tasks || []).find((t) => t.id === el.dataset.id);
+      if (!task) return;
+      task.done = !task.done;
+      task.doneAt = task.done ? new Date().toISOString() : null;
+      if (task.done) addHistory(state, 'task', `Completed task · ${task.title}`);
+      app.toast(task.done ? `Task done · ${task.title}` : `Task reopened · ${task.title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'del-task': {
+      const task = (state.tasks || []).find((t) => t.id === el.dataset.id);
+      if (!task) return;
+      if (!window.confirm(`Delete task “${task.title}”?`)) return;
+      state.tasks = state.tasks.filter((t) => t.id !== task.id);
+      app.toast('Task deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'task-filter': ui.taskFilter = el.dataset.filter || 'open'; app.render(); break;
+
+    case 'cal-prev':
+    case 'cal-next':
+    case 'cal-today': {
+      const mode = ui.calMode || 'month';
+      if (act === 'cal-today') {
+        ui.calSelected = todayKey;
+        ui.calMonth = `${todayKey.slice(0, 7)}-01`;
+      } else {
+        const dir = act === 'cal-next' ? 1 : -1;
+        if (mode === 'month') {
+          ui.calMonth = addMonths(ui.calMonth || `${todayKey.slice(0, 7)}-01`, dir);
+          ui.calSelected = ui.calMonth;
+        } else {
+          ui.calSelected = addDays(ui.calSelected || todayKey, mode === 'week' ? dir * 7 : dir);
+          ui.calMonth = `${ui.calSelected.slice(0, 7)}-01`;
+        }
+      }
+      app.render();
+      break;
+    }
+    case 'cal-mode': ui.calMode = el.dataset.mode || 'month'; app.render(); break;
+    case 'cal-remind': {
+      ui.reminders = ui.reminders === false;
+      app.toast(ui.reminders ? 'Deadline reminders on' : 'Deadline reminders off');
+      app.render();
+      break;
+    }
+    case 'cal-day': {
+      const key = el.dataset.key;
+      if (!key) return;
+      ui.calSelected = key;
+      ui.calMonth = `${key.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+
+    /* ------------------------------------------------ daily & weekly pages */
+    case 'day-prev': {
+      ui.daySelected = addDays(selectedDayKey(ui, todayKey), -1);
+      ui.dayMonth = `${ui.daySelected.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'day-next': {
+      ui.daySelected = addDays(selectedDayKey(ui, todayKey), 1);
+      ui.dayMonth = `${ui.daySelected.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'day-today':
+      ui.daySelected = todayKey;
+      ui.dayMonth = `${todayKey.slice(0, 7)}-01`;
+      app.render();
+      break;
+    case 'day-pick': {
+      const key = el.dataset.key;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return;
+      ui.daySelected = key;
+      ui.dayMonth = `${key.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'day-month-prev': shiftSelectedMonth(app, -1); app.render(); break;
+    case 'day-month-next': shiftSelectedMonth(app, 1); app.render(); break;
+    case 'day-month': {
+      const mi = Number(el.dataset.month);
+      if (!Number.isInteger(mi) || mi < 0 || mi > 11) return;
+      const cur = parseKey(selectedDayKey(ui, todayKey));
+      const last = new Date(cur.getFullYear(), mi + 1, 0, 12).getDate();
+      const next = new Date(cur.getFullYear(), mi, Math.min(cur.getDate(), last), 12);
+      ui.daySelected = dateKey(next);
+      ui.dayMonth = `${ui.daySelected.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'day-week': {
+      const key = el.dataset.key;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return;
+      ui.weekSelected = startOfWeek(key);
+      app.go('weekly');
+      break;
+    }
+    case 'day-open-week':
+      ui.weekSelected = startOfWeek(selectedDayKey(ui, todayKey));
+      app.go('weekly');
+      break;
+    case 'day-priority-done': {
+      const plan = ensureDayPlan(state, selectedDayKey(ui, todayKey));
+      const i = Number(el.dataset.index);
+      if (!plan.priorities[i]) return;
+      plan.priorities[i].done = !plan.priorities[i].done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'week-prev': {
+      ui.weekSelected = addDays(selectedWeekKey(ui, todayKey), -7);
+      app.render();
+      break;
+    }
+    case 'week-next': {
+      ui.weekSelected = addDays(selectedWeekKey(ui, todayKey), 7);
+      app.render();
+      break;
+    }
+    case 'week-today':
+      ui.weekSelected = startOfWeek(todayKey);
+      app.render();
+      break;
+    case 'week-open-day': {
+      const key = el.dataset.key;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return;
+      ui.daySelected = key;
+      ui.dayMonth = `${key.slice(0, 7)}-01`;
+      app.go('daily');
+      break;
+    }
+    case 'week-priority-done': {
+      const plan = ensureWeekPlan(state, selectedWeekKey(ui, todayKey));
+      const i = Number(el.dataset.index);
+      if (!plan.priorities[i]) return;
+      plan.priorities[i].done = !plan.priorities[i].done;
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* -------------------------------------------------------- task tracker */
+    case 'track-tab': {
+      const tab = el.dataset.tab;
+      ui.trackTab = ['overview', 'kanban', 'timeline'].includes(tab) ? tab : 'overview';
+      app.render();
+      break;
+    }
+    case 'track-day': {
+      const key = el.dataset.key;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return;
+      ui.daySelected = key;
+      ui.dayMonth = `${key.slice(0, 7)}-01`;
+      app.go('daily');
+      break;
+    }
+    case 'track-priority-done': {
+      const plan = ensureDayPlan(state, todayKey);
+      const i = Number(el.dataset.index);
+      if (!plan.priorities[i]) return;
+      plan.priorities[i].done = !plan.priorities[i].done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'board-move': {
+      const task = (state.tasks || []).find((t) => t.id === el.dataset.id);
+      if (!task) return;
+      const current = taskStage(task, todayKey);
+      const idx = KANBAN_STAGES.findIndex((s) => s.id === current);
+      const dir = Number(el.dataset.dir) > 0 ? 1 : -1;
+      const next = KANBAN_STAGES[clamp(idx + dir, 0, KANBAN_STAGES.length - 1)];
+      if (!next || next.id === current) return;
+      setTaskStage(task, next.id);
+      if (next.id === 'done') addHistory(state, 'task', `Completed task · ${task.title}`);
+      app.toast(`Moved to ${next.label} · ${task.title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'phase-progress': {
+      const found = findProjectPhase(state, el.dataset.id);
+      if (!found) return;
+      const { project, phase } = found;
+      const before = clamp(Number(phase.progress) || 0, 0, 100);
+      const next = clamp(before + (Number(el.dataset.delta) || 0), 0, 100);
+      if (next === before) return;
+      phase.progress = next;
+      if (before < 100 && next >= 100) addHistory(state, 'task', `Completed phase · ${phase.title} (${project.title})`);
+      app.toast(`${phase.title} · ${next}%`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'phase-del': {
+      const found = findProjectPhase(state, el.dataset.id);
+      if (!found) return;
+      const { project, phase } = found;
+      if (!window.confirm(`Delete phase “${phase.title}”?`)) return;
+      project.phases = project.phases.filter((x) => x.id !== phase.id);
+      app.toast('Phase deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-vitamin': {
+      const h = ensureHealth(state);
+      const v = h.vitamins.find((x) => x.id === el.dataset.id);
+      if (!v) return;
+      v.done = !v.done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-fast-day': {
+      const h = ensureHealth(state);
+      const key = el.dataset.key;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '')) return;
+      h.fasting.log[key] = !h.fasting.log[key];
+      app.save();
+      app.render();
+      break;
+    }
+    case 'run-del': {
+      const h = ensureHealth(state);
+      if (!window.confirm('Delete this run?')) return;
+      h.runs = h.runs.filter((r) => r.id !== el.dataset.id);
+      app.toast('Run deleted');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* -------------------------------------------------------- life planner */
+    case 'life-tab': {
+      const tab = el.dataset.tab;
+      ui.lifeTab = ['goals', 'vision', 'journal', 'travel', 'learning', 'finance'].includes(tab) ? tab : 'goals';
+      app.render();
+      break;
+    }
+    case 'life-goal-toggle': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === el.dataset.goal);
+      const m = goal && goal.milestones.find((x) => x.id === el.dataset.id);
+      if (!m) return;
+      m.done = !m.done;
+      if (m.done && lifeGoalCompleted(goal)) {
+        addHistory(state, 'task', `Completed goal · ${goal.title}`);
+        app.toast(`Goal complete · ${goal.title}`);
+      }
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-goal-del': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === el.dataset.id);
+      if (!goal) return;
+      if (!window.confirm(`Delete goal “${goal.title}” and its milestones?`)) return;
+      life.goals = life.goals.filter((g) => g.id !== goal.id);
+      app.toast('Goal deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'goal-template': {
+      const tpl = GOAL_TEMPLATES.find((t) => t.id === el.dataset.template);
+      if (!tpl) return;
+      const life = ensureLife(state);
+      const due = addDays(todayKey, tpl.dueDays);
+      life.goals.unshift({
+        id: uid('lg'), area: tpl.area, title: tpl.title, target: tpl.target,
+        period: goalPeriod(due), priority: tpl.priority, start: todayKey, due, motivation: tpl.motivation,
+        milestones: tpl.milestones.map((m) => ({ id: uid('lm'), text: m.text, done: false, due: '' })),
+        steps: tpl.steps.map((s) => ({ id: uid('ls'), text: s.text, status: 'todo', due: '' })),
+        support: tpl.support.map((s) => ({ id: uid('lsu'), text: s.text, done: false })),
+        notes: '',
+      });
+      addHistory(state, 'capture', `Added goal template · ${tpl.title}`);
+      app.toast(`Template added · ${tpl.title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-step-toggle': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === el.dataset.goal);
+      const step = goal && goal.steps.find((s) => s.id === el.dataset.id);
+      if (!step) return;
+      step.status = nextStepStatus(step.status || 'todo');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-step-del': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === el.dataset.goal);
+      if (!goal) return;
+      goal.steps = goal.steps.filter((s) => s.id !== el.dataset.id);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-support-toggle': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === el.dataset.goal);
+      const item = goal && goal.support.find((s) => s.id === el.dataset.id);
+      if (!item) return;
+      item.done = !item.done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'vision-filter': {
+      ui.visionFilter = el.dataset.area || 'all';
+      app.render();
+      break;
+    }
+    case 'life-vision-del': {
+      const life = ensureLife(state);
+      const vision = life.visions.find((v) => v.id === el.dataset.id);
+      if (!vision) return;
+      if (!window.confirm(`Remove “${vision.title}” from the vision board?`)) return;
+      life.visions = life.visions.filter((v) => v.id !== vision.id);
+      app.toast('Vision card removed');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-journal-del': {
+      const life = ensureLife(state);
+      const entry = life.journal.find((e) => e.id === el.dataset.id);
+      if (!entry) return;
+      if (!window.confirm(`Delete journal entry “${entry.title || 'Journal entry'}”?`)) return;
+      life.journal = life.journal.filter((e) => e.id !== entry.id);
+      app.toast('Journal entry deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-trip-toggle': {
+      const life = ensureLife(state);
+      const trip = life.trips.find((t) => t.id === el.dataset.id);
+      if (!trip) return;
+      const order = ['planning', 'booked', 'done'];
+      const idx = order.indexOf(trip.status);
+      trip.status = order[(idx + 1) % order.length];
+      const label = trip.status === 'booked' ? 'Booked' : trip.status === 'done' ? 'Done' : 'Planning';
+      app.toast(`${trip.place} · ${label}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-trip-del': {
+      const life = ensureLife(state);
+      const trip = life.trips.find((t) => t.id === el.dataset.id);
+      if (!trip) return;
+      if (!window.confirm(`Delete trip “${trip.place}”?`)) return;
+      life.trips = life.trips.filter((t) => t.id !== trip.id);
+      app.toast('Trip deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-skill-toggle': {
+      const life = ensureLife(state);
+      const skill = life.learning.find((s) => s.id === el.dataset.skill);
+      const item = skill && skill.items.find((x) => x.id === el.dataset.id);
+      if (!item) return;
+      item.done = !item.done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-skill-del': {
+      const life = ensureLife(state);
+      const skill = life.learning.find((s) => s.id === el.dataset.id);
+      if (!skill) return;
+      if (!window.confirm(`Delete skill “${skill.title}” and its steps?`)) return;
+      life.learning = life.learning.filter((s) => s.id !== skill.id);
+      app.toast('Skill deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-expense-del': {
+      const life = ensureLife(state);
+      const expense = life.finance.expenses.find((e) => e.id === el.dataset.id);
+      if (!expense) return;
+      if (!window.confirm(`Delete expense “${expense.label}”?`)) return;
+      life.finance.expenses = life.finance.expenses.filter((e) => e.id !== expense.id);
+      app.toast('Expense deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'habit-prev':
+    case 'habit-next': {
+      const cur = habitMonthKey(ui, todayKey);
+      const d = parseKey(cur);
+      const moved = new Date(d.getFullYear(), d.getMonth() + (act === 'habit-next' ? 1 : -1), 1, 12);
+      ui.habitMonth = dateKey(moved);
+      app.render();
+      break;
+    }
+    case 'habit-today': {
+      ui.habitMonth = `${todayKey.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'habit-toggle': {
+      const key = el.dataset.key;
+      const hid = el.dataset.habit;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key || '') || !hid || key > todayKey) return;
+      const h = ensureHealth(state);
+      if (!h.habitLog[key] || typeof h.habitLog[key] !== 'object') h.habitLog[key] = {};
+      h.habitLog[key][hid] = !h.habitLog[key][hid];
+      app.save();
+      app.render();
+      break;
+    }
+    case 'habit-del': {
+      const h = ensureHealth(state);
+      const habit = h.habits.find((x) => x.id === el.dataset.id);
+      if (!habit) return;
+      if (!window.confirm(`Delete habit “${habit.name}”?`)) return;
+      h.habits = h.habits.filter((x) => x.id !== habit.id);
+      for (const k of Object.keys(h.habitLog)) {
+        if (h.habitLog[k] && typeof h.habitLog[k] === 'object') delete h.habitLog[k][habit.id];
+      }
+      addHistory(state, 'capture', `Deleted habit · ${habit.name}`);
+      app.toast('Habit deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'planner-event-del': {
+      const events = ensureEvents(state);
+      const ev = events.find((e) => e.id === el.dataset.id);
+      if (!ev) return;
+      if (!window.confirm(`Delete event “${ev.title}”?`)) return;
+      state.planner.events = events.filter((e) => e.id !== ev.id);
+      app.toast('Event deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'export-backup': {
+      try {
+        const payload = JSON.stringify(state, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `day-planner-backup-${todayKey}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        addHistory(state, 'capture', 'Exported a planner backup');
+        app.save();
+        app.toast('Backup file downloaded');
+        app.render();
+      } catch (err) {
+        app.toast('Could not export the backup.');
+      }
+      break;
+    }
+
+    /* ----------------------------------------------------- covers & more */
+    case 'pick-cover': {
+      const cover = coverById(el.dataset.cover);
+      if (!cover || cover.id !== el.dataset.cover) return;
+      state.profile = state.profile && typeof state.profile === 'object' ? state.profile : {};
+      state.profile.cover = cover.id;
+      addHistory(state, 'capture', `Changed planner cover · ${cover.name}`);
+      app.toast(`Cover set · ${cover.name}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'prod-toggle': {
+      const prod = ensureProductivity(state);
+      const list = el.dataset.list;
+      const item = list === 'todo'
+        ? prod.toDo.find((x) => x.id === el.dataset.id)
+        : (prod.routines[list] || []).find((x) => x.id === el.dataset.id);
+      if (!item) return;
+      item.done = !item.done;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'prod-del': {
+      const prod = ensureProductivity(state);
+      const list = el.dataset.list;
+      if (list === 'todo') prod.toDo = prod.toDo.filter((x) => x.id !== el.dataset.id);
+      else if (prod.routines[list]) prod.routines[list] = prod.routines[list].filter((x) => x.id !== el.dataset.id);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-mood':
+    case 'health-energy': {
+      const check = todayCheckin(state, todayKey);
+      const field = act === 'health-mood' ? 'mood' : 'energy';
+      const n = clamp(Math.round(Number(el.dataset.value) || 0), 1, 5);
+      check[field] = check[field] === n ? 0 : n;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-water': {
+      const check = todayCheckin(state, todayKey);
+      check.water = clamp((Number(check.water) || 0) + (Number(el.dataset.delta) || 0), 0, 20);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-habit': {
+      const h = ensureHealth(state);
+      const key = el.dataset.key;
+      const hid = el.dataset.habit;
+      if (!key || !hid) return;
+      if (!h.habitLog[key] || typeof h.habitLog[key] !== 'object') h.habitLog[key] = {};
+      h.habitLog[key][hid] = !h.habitLog[key][hid];
+      app.save();
+      app.render();
+      break;
+    }
+    case 'health-workout-done': {
+      const h = ensureHealth(state);
+      const w = h.workouts.find((x) => x.id === el.dataset.id);
+      if (!w) return;
+      w.done = !w.done;
+      if (w.done) addHistory(state, 'task', `Completed workout · ${w.plan || w.label || 'Workout'}`);
+      app.toast(w.done ? `Workout done · ${w.label || w.day || ''}`.trim() : 'Workout reopened');
+      app.save();
+      app.render();
+      break;
+    }
+
+    case 'timer-start': app.startTimer(); break;
+    case 'timer-reset': app.resetTimer(); break;
+    case 'timer-skip': app.skipTimer(); break;
+    case 'timer-mode': {
+      const mode = el.dataset.mode === 'short' || el.dataset.mode === 'long' ? el.dataset.mode : 'focus';
+      app.setTimerMode(mode);
+      app.render();
+      break;
+    }
+
+    /* ---------------------------------------------------- thought inbox */
+    case 'idea-view': {
+      ui.ideaView = el.dataset.view === 'joined' ? 'joined' : 'waiting';
+      ui.ideaJoinId = null;
+      ui.ideaEditId = null;
+      app.render();
+      break;
+    }
+    case 'idea-join-toggle': {
+      const id = el.dataset.id;
+      ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
+      ui.ideaEditId = null;
+      app.render();
+      break;
+    }
+    case 'idea-edit-toggle': {
+      const id = el.dataset.id;
+      ui.ideaEditId = ui.ideaEditId === id ? null : id;
+      ui.ideaJoinId = null;
+      app.render();
+      break;
+    }
+    case 'idea-open-note': {
+      const note = (state.notes || []).find((n) => n.id === el.dataset.note);
+      if (!note) return;
+      ui.noteId = note.id;
+      ui.noteTag = '__all';
+      ui.noteQuery = '';
+      app.go('notes');
+      break;
+    }
+    case 'idea-task': {
+      const idea = ensureIdeas(state).find((i) => i.id === el.dataset.id);
+      if (!idea) return;
+      const title = String(idea.next || idea.text || '').trim().slice(0, 160);
+      if (!title) return;
+      const hasSubject = Boolean(idea.subject && (state.subjects || []).some((s) => s.id === idea.subject));
+      const task = makeTask(state, {
+        title, subject: hasSubject ? idea.subject : defaultSubject(state), priority: 'medium', due: todayKey, type: 'other',
+      });
+      if (!hasSubject) task.subject = '';
+      if (idea.text && idea.text !== title) task.notes = idea.text;
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      idea.taskId = task.id;
+      addHistory(state, 'capture', `Added task from thought · ${title}`);
+      app.toast(`Task added · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-del': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      if (!idea) return;
+      const joined = Boolean(idea.noteId);
+      const question = joined
+        ? 'Delete this thought? It is joined to a note, so it will be removed from that note too.'
+        : 'Delete this staged thought?';
+      if (!window.confirm(question)) return;
+      if (joined) {
+        const note = (state.notes || []).find((n) => n.id === idea.noteId);
+        if (note) {
+          const res = removeIdeaBlock(note.body, idea.id);
+          if (res.changed) {
+            note.body = res.body;
+            note.updatedAt = new Date().toISOString();
+          }
+        }
+      }
+      state.ideas = ideas.filter((i) => i.id !== idea.id);
+      if (ui.ideaJoinId === idea.id) ui.ideaJoinId = null;
+      if (ui.ideaEditId === idea.id) ui.ideaEditId = null;
+      app.toast(joined ? 'Thought deleted from its note and inbox' : 'Thought deleted');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* ---------------------------------------------------------- notes */
+    case 'note-new': {
+      const now = new Date().toISOString();
+      const note = { id: uid('n'), title: '', subject: defaultSubject(state), tags: [], createdAt: now, updatedAt: now, body: '' };
+      state.notes = state.notes || [];
+      state.notes.unshift(note);
+      ui.noteId = note.id;
+      ui.noteTag = '__all';
+      ui.noteQuery = '';
+      app.save();
+      app.render();
+      setTimeout(() => { const t = document.getElementById('note-title'); if (t) t.focus(); }, 40);
+      break;
+    }
+    case 'note-select': ui.noteId = el.dataset.id; app.render(); break;
+    case 'note-tag': ui.noteTag = el.dataset.tag || '__all'; app.render(); break;
+    case 'note-tag-del': {
+      const note = currentNote(state, ui);
+      if (!note) return;
+      note.tags = (note.tags || []).filter((t) => t !== el.dataset.tag);
+      note.updatedAt = new Date().toISOString();
+      app.save();
+      app.render();
+      break;
+    }
+    case 'note-del': {
+      const note = (state.notes || []).find((n) => n.id === el.dataset.id);
+      if (!note) return;
+      if (!window.confirm(`Delete note “${note.title || 'Untitled note'}”?`)) return;
+      const ideas = ensureIdeas(state);
+      let detached = 0;
+      for (const idea of ideas) {
+        if (idea.noteId === note.id) {
+          idea.noteId = null;
+          detached += 1;
+        }
+      }
+      state.notes = state.notes.filter((n) => n.id !== note.id);
+      if (ui.noteId === note.id) ui.noteId = (state.notes[0] && state.notes[0].id) || null;
+      app.toast(detached ? `Note deleted · ${detached} thought${detached === 1 ? '' : 's'} moved back to Waiting` : 'Note deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'note-syncraft': {
+      const note = currentNote(state, ui);
+      if (!note) return;
+      copyText(noteToText(note)).then((ok) => {
+        app.toast(ok ? 'Note copied. Paste it onto a Syncraft board.' : 'Copy failed. Select the text and copy it by hand.');
+      });
+      break;
+    }
+
+    /* ----------------------------------------------------- flashcards */
+    case 'review-due': {
+      const deck = (state.decks || []).find((d) => dueCards(d.cards, todayKey).length);
+      if (!deck) { app.toast('No flashcards are due right now.'); break; }
+      if (startReview(app, deck.id)) app.go('flashcards');
+      break;
+    }
+    case 'deck-open': {
+      ui.deckId = el.dataset.id || null;
+      app.review = null;
+      app.go('flashcards');
+      break;
+    }
+    case 'deck-back': ui.deckId = null; app.review = null; app.go('flashcards'); break;
+    case 'deck-tag': ui.deckTag = el.dataset.tag || '__all'; app.render(); break;
+    case 'deck-review': {
+      ui.deckId = el.dataset.id || ui.deckId;
+      if (startReview(app, ui.deckId)) app.go('flashcards');
+      break;
+    }
+    case 'deck-finish': app.review = null; ui.reviewing = false; app.render(); break;
+    case 'deck-del': {
+      const deck = (state.decks || []).find((d) => d.id === el.dataset.id);
+      if (!deck) return;
+      if (!window.confirm(`Delete deck “${deck.name}” and its ${(deck.cards || []).length} cards?`)) return;
+      state.decks = state.decks.filter((d) => d.id !== deck.id);
+      ui.deckId = null;
+      app.review = null;
+      app.toast('Deck deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'deck-export': {
+      const deck = (state.decks || []).find((d) => d.id === el.dataset.id);
+      if (!deck) return;
+      const data = {
+        app: 'studyplanner-mock',
+        exportedAt: new Date().toISOString(),
+        name: deck.name,
+        subject: deck.subject,
+        tags: deck.tags || [],
+        cards: (deck.cards || []).map((c) => ({ front: c.front, back: c.back, tags: c.tags || [], ease: c.ease, interval: c.interval, reps: c.reps, lapses: c.lapses, last: c.last, due: c.due })),
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${String(deck.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'deck'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      app.toast(`Exported ${deck.name}`);
+      break;
+    }
+    case 'card-flip': {
+      const review = app.review;
+      if (!review || !review.queue.length || review.flipped) return;
+      review.flipped = true;
+      app.render();
+      break;
+    }
+    case 'card-grade': {
+      const review = app.review;
+      if (!review || !review.queue.length || !review.flipped) return;
+      const deck = (state.decks || []).find((d) => d.id === review.deckId);
+      const cardId = review.queue[0];
+      const idx = deck ? (deck.cards || []).findIndex((c) => c.id === cardId) : -1;
+      const grade = el.dataset.grade;
+      if (idx < 0 || !GRADE_QUALITY[grade]) return;
+      const card = deck.cards[idx];
+      deck.cards[idx] = reviewCard(card, grade, todayKey);
+      state.reviews = state.reviews || [];
+      state.reviews.push({ id: uid('rev'), at: new Date().toISOString(), deckId: deck.id, cardId, quality: GRADE_QUALITY[grade] });
+      review.done += 1;
+      review.flipped = false;
+      if (grade === 'again') {
+        review.again += 1;
+        review.queue = [...review.queue.slice(1), cardId];
+      } else {
+        review.queue = review.queue.slice(1);
+      }
+      if (!review.queue.length) logReviewSession(app, review);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'del-card': {
+      const deck = (state.decks || []).find((d) => d.id === ui.deckId);
+      const card = deck && (deck.cards || []).find((c) => c.id === el.dataset.id);
+      if (!deck || !card) return;
+      if (!window.confirm(`Delete this card?\n“${card.front}”`)) return;
+      deck.cards = deck.cards.filter((c) => c.id !== card.id);
+      if (app.review && app.review.deckId === deck.id) {
+        app.review.queue = app.review.queue.filter((id) => id !== card.id);
+        if (!app.review.queue.length) app.review = null;
+      }
+      app.toast('Card deleted');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* -------------------------------------------------------- progress */
+    case 'del-goal': {
+      state.goals = (state.goals || []).filter((g) => g.id !== el.dataset.id);
+      app.toast('Goal deleted');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* ---------------------------------------------------------- grades */
+    case 'del-module': {
+      const mod = (state.modules || []).find((m) => m.id === el.dataset.id);
+      if (!mod) return;
+      if (!window.confirm(`Delete module “${mod.name}” and its marks?`)) return;
+      state.modules = state.modules.filter((m) => m.id !== mod.id);
+      app.toast('Module deleted');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'del-assess': {
+      const mod = (state.modules || []).find((m) => m.id === el.dataset.module);
+      if (!mod) return;
+      mod.assessments = (mod.assessments || []).filter((a) => a.id !== el.dataset.id);
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* ---------------------------------------------------------- videos */
+    case 'video-playlist': ui.videoPlaylist = el.dataset.p || 'All'; app.render(); break;
+    case 'video-watched': {
+      const v = (state.videos || []).find((x) => x.id === el.dataset.id);
+      if (!v) return;
+      v.watched = !v.watched;
+      v.progress = v.watched ? 1 : 0;
+      app.toast(v.watched ? `Watched · ${v.title}` : `Marked unwatched · ${v.title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'del-bookmark': {
+      const v = (state.videos || []).find((x) => x.id === el.dataset.video);
+      if (!v) return;
+      v.bookmarks = (v.bookmarks || []).filter((b) => b.id !== el.dataset.id);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'del-video': {
+      const v = (state.videos || []).find((x) => x.id === el.dataset.id);
+      if (!v) return;
+      if (!window.confirm(`Remove “${v.title}” from your saved videos?`)) return;
+      state.videos = state.videos.filter((x) => x.id !== v.id);
+      app.toast('Video removed');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* -------------------------------------------------------------- AI */
+    case 'ai-chip': sendAi(app, el.dataset.text || ''); break;
+    case 'ai-clear': {
+      if (!(state.chat || []).length) { app.toast('Chat is already empty.'); break; }
+      if (!window.confirm('Clear the chat history?')) return;
+      if (aiTimer) clearTimeout(aiTimer);
+      ui.aiPending = false;
+      state.chat = [];
+      app.toast('Chat cleared');
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* ----------------------------------------------------------- rooms */
+    case 'room-open': {
+      ui.roomId = el.dataset.id || null;
+      ui.roomTab = 'chat';
+      ui.docId = null;
+      app.go('rooms');
+      break;
+    }
+    case 'room-back': ui.roomId = null; ui.docId = null; ui.roomTab = 'chat'; app.render(); break;
+    case 'room-tab': ui.roomTab = el.dataset.tab || 'chat'; app.render(); break;
+    case 'room-doc': ui.docId = el.dataset.id || null; app.render(); break;
+    case 'room-event-del': {
+      const room = activeRoom(state, ui);
+      if (!room) return;
+      room.events = (room.events || []).filter((e) => e.id !== el.dataset.id);
+      app.save();
+      app.render();
+      break;
+    }
+
+    /* ---------------------------------------------------------- search */
+    case 'search-go': {
+      const type = el.dataset.type;
+      const id = el.dataset.id;
+      app.closeDialog('search-dialog');
+      if (type === 'view') app.go(id);
+      else if (type === 'task') { ui.taskFilter = 'all'; ui.taskSubject = 'all'; app.go('tasks'); focusLater('task-' + id); }
+      else if (type === 'note') { ui.noteId = id; ui.noteTag = '__all'; ui.noteQuery = ''; app.go('notes'); }
+      else if (type === 'deck') { ui.deckId = id; app.review = null; app.go('flashcards'); }
+      else if (type === 'video') { ui.videoPlaylist = 'All'; ui.videoQuery = ''; app.go('videos'); focusLater('video-' + id); }
+      else if (type === 'room') { ui.roomId = id; ui.roomTab = 'chat'; ui.docId = null; app.go('rooms'); }
+      else if (type === 'grades') { app.go('grades'); focusLater('module-' + id); }
+      break;
+    }
+    default: break;
+  }
+}
+
+function focusLater(id, delay = 80) {
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.classList.contains('task-row')) {
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1900);
+    }
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, delay);
+}
+
+/* ----------------------------------------------------------------- submits */
+
+export function handleSubmit(app, form) {
+  const { state, ui, todayKey } = app;
+  const kind = form.dataset.form;
+  if (!kind) return;
+
+  switch (kind) {
+    case 'quick-task': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: todayKey, type: 'assignment' });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title}`);
+      app.toast(`Added to today · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-task': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type') });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title}`);
+      app.toast(`Task added${task.due ? ` · ${relativeDue(task.due, todayKey)}` : ''}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'cal-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const day = ui.calSelected || todayKey;
+      const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: day, type: val(form, 'type') });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title} (${formatDayMonth(day)})`);
+      app.toast(`Added to ${formatDayMonth(day)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'day-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const key = selectedDayKey(ui, todayKey);
+      const task = makeTask(state, {
+        title,
+        subject: val(form, 'subject'),
+        priority: val(form, 'priority'),
+        due: key,
+        time: val(form, 'time'),
+        type: 'assignment',
+      });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title}`);
+      app.toast(`Added to ${formatDayMonth(key)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'week-add': {
+      const title = val(form, 'title');
+      const day = val(form, 'day');
+      if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const task = makeTask(state, {
+        title,
+        subject: val(form, 'subject') || defaultSubject(state),
+        priority: 'medium',
+        due: day,
+        time: val(form, 'time'),
+        type: 'assignment',
+      });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title}`);
+      app.toast(`Added to ${formatDayMonth(day)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'prod-todo-add': {
+      const text = val(form, 'text');
+      if (!text) return;
+      const prod = ensureProductivity(state);
+      prod.toDo.push({ id: uid('td'), text, done: false });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'prod-routine-add': {
+      const text = val(form, 'text');
+      const period = ['morning', 'afternoon', 'evening'].includes(val(form, 'period')) ? val(form, 'period') : 'morning';
+      if (!text) return;
+      const prod = ensureProductivity(state);
+      prod.routines[period].push({ id: uid('rt'), text, done: false });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'board-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const stage = KANBAN_STAGES.find((s) => s.id === val(form, 'stage')) || KANBAN_STAGES[0];
+      const task = makeTask(state, {
+        title,
+        subject: val(form, 'subject') || defaultSubject(state),
+        priority: 'medium',
+        due: '',
+        type: 'assignment',
+      });
+      setTaskStage(task, stage.id);
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      addHistory(state, 'capture', `Captured task · ${title}`);
+      app.toast(`Added to ${stage.label} · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'phase-add': {
+      const projectId = val(form, 'project');
+      const title = val(form, 'title');
+      const start = val(form, 'start');
+      const end = val(form, 'end');
+      const project = ensureProjects(state).find((p) => p.id === projectId);
+      if (!project || !title) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return;
+      if (end < start) {
+        app.toast('End date must be on or after the start date.');
+        return;
+      }
+      project.phases.push({ id: uid('ph'), title, start, end, progress: 0 });
+      if (!project.start || start < project.start) project.start = start;
+      if (!project.end || end > project.end) project.end = end;
+      addHistory(state, 'capture', `Added phase · ${title} (${project.title})`);
+      app.toast(`Phase added · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'vitamin-add': {
+      const name = val(form, 'name');
+      if (!name) return;
+      const h = ensureHealth(state);
+      h.vitamins.push({ id: uid('vit'), name, done: false });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'run-add': {
+      const rawDate = val(form, 'date');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayKey;
+      const km = Number(val(form, 'km'));
+      const minutes = Number(val(form, 'minutes'));
+      if (!Number.isFinite(km) || km <= 0 || !Number.isFinite(minutes) || minutes <= 0) {
+        app.toast('Add a distance and a time for the run.');
+        return;
+      }
+      const h = ensureHealth(state);
+      const safeKm = clamp(km, 0.1, 200);
+      const safeMin = Math.round(clamp(minutes, 1, 600));
+      h.runs.push({ id: uid('run'), date, km: safeKm.toFixed(1), minutes: String(safeMin), note: val(form, 'note') });
+      addHistory(state, 'capture', `Logged run · ${safeKm.toFixed(1)} km`);
+      app.toast(`Run logged · ${safeKm.toFixed(1)} km`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-goal-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const life = ensureLife(state);
+      const area = ['health', 'study', 'personal', 'money', 'people'].includes(val(form, 'area')) ? val(form, 'area') : 'personal';
+      const rawStart = val(form, 'start');
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(rawStart) ? rawStart : todayKey;
+      const rawDue = val(form, 'due');
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(rawDue) ? rawDue : '';
+      if (due && due < start) {
+        app.toast('Target date must be on or after the start date.');
+        return;
+      }
+      const priority = ['high', 'medium', 'low'].includes(val(form, 'priority')) ? val(form, 'priority') : 'medium';
+      life.goals.unshift({
+        id: uid('lg'), area, title, target: val(form, 'target'), period: goalPeriod(due), priority,
+        start, due, motivation: val(form, 'motivation'), milestones: [], steps: [], support: [], notes: '',
+      });
+      addHistory(state, 'capture', `Added goal · ${title}`);
+      app.toast(`Goal added · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-milestone-add': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === val(form, 'goal'));
+      const text = val(form, 'text');
+      if (!goal || !text) return;
+      const rawDue = val(form, 'due');
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(rawDue) ? rawDue : '';
+      goal.milestones.push({ id: uid('lm'), text, done: false, due });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-step-add': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === val(form, 'goal'));
+      const text = val(form, 'text');
+      if (!goal || !text) return;
+      const rawDue = val(form, 'due');
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(rawDue) ? rawDue : '';
+      goal.steps.push({ id: uid('ls'), text, status: 'todo', due });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-support-add': {
+      const life = ensureLife(state);
+      const goal = life.goals.find((g) => g.id === val(form, 'goal'));
+      const text = val(form, 'text');
+      if (!goal || !text) return;
+      goal.support.push({ id: uid('lsu'), text, done: false });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-vision-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const life = ensureLife(state);
+      const area = ['health', 'study', 'personal', 'money', 'people'].includes(val(form, 'area')) ? val(form, 'area') : 'personal';
+      const year = ['2026', '2027', '2028'].includes(val(form, 'year')) ? val(form, 'year') : '2027';
+      const priority = ['high', 'medium', 'low'].includes(val(form, 'priority')) ? val(form, 'priority') : 'medium';
+      const themeMap = { health: 'dawn', study: 'study', personal: 'calm', money: 'focus', people: 'travel' };
+      const base = {
+        title, area, year, priority, caption: val(form, 'caption'), note: val(form, 'note'),
+        theme: themeMap[area] || 'dawn', image: '',
+      };
+      const fileInput = typeof form.querySelector === 'function' ? form.querySelector('input[name="image"]') : null;
+      const rawFile = fileInput && fileInput.files && fileInput.files[0];
+      const commit = (image) => {
+        life.visions.unshift({ id: uid('v'), ...base, image: image || '' });
+        addHistory(state, 'capture', `Added vision card · ${title}`);
+        app.toast('Vision card added');
+        app.save();
+        app.render();
+      };
+      if (rawFile) {
+        readImageAsDataUrl(rawFile).then(commit).catch(() => {
+          app.toast('Could not use that image. Pick a JPG or PNG under 6 MB.');
+        });
+      } else {
+        commit('');
+      }
+      break;
+    }
+    case 'habit-add': {
+      const name = val(form, 'name');
+      if (!name) return;
+      const h = ensureHealth(state);
+      const category = ['Health', 'Sleep', 'Mind', 'Study', 'Life'].includes(val(form, 'category')) ? val(form, 'category') : 'Health';
+      h.habits.push({ id: uid('h'), name, category, target: val(form, 'target') });
+      addHistory(state, 'capture', `Added habit · ${name}`);
+      app.toast(`Habit added · ${name}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'planner-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const kind = val(form, 'kind') === 'task' ? 'task' : 'event';
+      const rawDate = val(form, 'date');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : (ui.calSelected || todayKey);
+      const start = val(form, 'start');
+      const end = val(form, 'end');
+      const subjectRaw = val(form, 'subject');
+      const subject = (state.subjects || []).some((s) => s.id === subjectRaw) ? subjectRaw : '';
+      const priority = ['high', 'medium', 'low'].includes(val(form, 'priority')) ? val(form, 'priority') : 'medium';
+      const location = val(form, 'location');
+      const reminder = val(form, 'reminder');
+      const notes = val(form, 'notes');
+      if (kind === 'event' && start && end && end < start) {
+        app.toast('End time must be after the start time.');
+        return;
+      }
+      if (kind === 'task') {
+        const task = makeTask(state, { title, subject: subject || defaultSubject(state), priority, due: date, time: start, type: 'other' });
+        if (location || notes) task.notes = [location, notes].filter(Boolean).join(' · ');
+        state.tasks = state.tasks || [];
+        state.tasks.unshift(task);
+        addHistory(state, 'capture', `Added task · ${title} (${formatDayMonth(date)})`);
+        app.toast(`Task added · ${formatDayMonth(date)}`);
+      } else {
+        ensureEvents(state).unshift({ id: uid('ev'), title, date, start, end, subject, priority, location, reminder, notes });
+        addHistory(state, 'capture', `Added event · ${title} (${formatDayMonth(date)})`);
+        app.toast(`Event added · ${formatDayMonth(date)}`);
+      }
+      const addWeek = val(form, 'weekPlan');
+      if (addWeek && addWeek !== 'false') {
+        const wk = ensureWeekPlan(state, startOfWeek(date));
+        wk.notes = `${(wk.notes || '').trim()}${wk.notes ? '\n' : ''}${title}`;
+      }
+      ui.calSelected = date;
+      ui.calMonth = `${date.slice(0, 7)}-01`;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-journal-add': {
+      const body = val(form, 'body');
+      if (!body) return;
+      const life = ensureLife(state);
+      const rawDate = val(form, 'date');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayKey;
+      const title = val(form, 'title') || 'Journal entry';
+      const mood = ['great', 'good', 'calm', 'low', 'tired'].includes(val(form, 'mood')) ? val(form, 'mood') : 'good';
+      life.journal.unshift({ id: uid('j'), date, title, mood, body });
+      addHistory(state, 'note', `Saved journal entry · ${title}`);
+      app.toast('Journal entry saved');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-trip-add': {
+      const place = val(form, 'place');
+      const start = val(form, 'start');
+      const end = val(form, 'end');
+      if (!place || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return;
+      if (end < start) {
+        app.toast('End date must be on or after the start date.');
+        return;
+      }
+      const life = ensureLife(state);
+      const status = ['planning', 'booked', 'done'].includes(val(form, 'status')) ? val(form, 'status') : 'planning';
+      life.trips.unshift({ id: uid('tr'), place, start, end, status, note: val(form, 'note') });
+      addHistory(state, 'capture', `Added trip · ${place}`);
+      app.toast(`Trip added · ${place}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-skill-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const life = ensureLife(state);
+      life.learning.unshift({ id: uid('le'), title, items: [] });
+      app.toast(`Skill added · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-skill-item-add': {
+      const life = ensureLife(state);
+      const skill = life.learning.find((s) => s.id === val(form, 'skill'));
+      const text = val(form, 'text');
+      if (!skill || !text) return;
+      skill.items.push({ id: uid('li'), text, done: false });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'life-expense-add': {
+      const label = val(form, 'label');
+      const amount = Number(val(form, 'amount'));
+      if (!label || !Number.isFinite(amount) || amount <= 0) {
+        app.toast('Add a label and an amount.');
+        return;
+      }
+      const life = ensureLife(state);
+      const category = ['Housing', 'Food', 'Books', 'Transport', 'Fun', 'Other'].includes(val(form, 'category')) ? val(form, 'category') : 'Other';
+      life.finance.expenses.push({ id: uid('ex'), label, category, amount: Math.round(clamp(amount, 0.01, 100000) * 100) / 100 });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'profile-save': {
+      const name = val(form, 'name');
+      if (!name) return;
+      state.profile = state.profile && typeof state.profile === 'object' ? state.profile : {};
+      state.profile.name = name.slice(0, 60);
+      addHistory(state, 'capture', `Updated profile name · ${state.profile.name}`);
+      app.toast('Name saved');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-add': {
+      const text = val(form, 'text').slice(0, 240);
+      if (!text) return;
+      const ideas = ensureIdeas(state);
+      const now = new Date();
+      const rawSubj = val(form, 'subject');
+      const subject = (state.subjects || []).some((s) => s.id === rawSubj) ? rawSubj : '';
+      ideas.unshift({
+        id: uid('idea'), text, subject,
+        where: val(form, 'where').slice(0, 60), how: val(form, 'how').slice(0, 120),
+        why: val(form, 'why').slice(0, 160), next: val(form, 'next').slice(0, 140),
+        createdAt: now.toISOString(), date: dateKey(now), noteId: null, taskId: null,
+      });
+      addHistory(state, 'capture', `Staged thought · ${text}`);
+      app.toast('Thought staged in your inbox');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-update': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      const text = val(form, 'text').slice(0, 240);
+      if (!idea || !text) return;
+      const rawSubj = val(form, 'subject');
+      idea.text = text;
+      idea.where = val(form, 'where').slice(0, 60);
+      idea.how = val(form, 'how').slice(0, 120);
+      idea.why = val(form, 'why').slice(0, 160);
+      idea.next = val(form, 'next').slice(0, 140);
+      idea.subject = (state.subjects || []).some((s) => s.id === rawSubj) ? rawSubj : '';
+      let changedNote = false;
+      if (idea.noteId) {
+        const note = (state.notes || []).find((n) => n.id === idea.noteId);
+        if (!note) {
+          idea.noteId = null;
+        } else {
+          const res = syncIdeaBlock(note.body, idea);
+          if (res.changed) {
+            note.body = res.body;
+            note.updatedAt = new Date().toISOString();
+            changedNote = true;
+          }
+        }
+      }
+      ui.ideaEditId = null;
+      app.toast(changedNote ? 'Thought and joined note updated' : 'Thought details saved');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-join': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      if (!idea || idea.noteId) return;
+      const choice = val(form, 'note') || '__new';
+      state.notes = state.notes || [];
+      let note = choice !== '__new' ? state.notes.find((n) => n.id === choice) : null;
+      const nowIso = new Date().toISOString();
+      const block = ideaBlockHtml(idea);
+      if (!note) {
+        const title = noteTitleFromIdea(idea.text);
+        note = {
+          id: uid('n'), title, subject: idea.subject || '', tags: ['staged thought'],
+          createdAt: nowIso, updatedAt: nowIso, body: block,
+        };
+        state.notes.unshift(note);
+      } else {
+        note.body = `${note.body || ''}${note.body ? '<hr>' : ''}${block}`;
+        note.updatedAt = nowIso;
+      }
+      idea.noteId = note.id;
+      ui.ideaJoinId = null;
+      ui.ideaEditId = null;
+      ui.ideaView = 'waiting';
+      ui.noteId = note.id;
+      ui.noteTag = '__all';
+      ui.noteQuery = '';
+      addHistory(state, 'note', `Joined thought to note · ${note.title || 'Untitled note'}`);
+      app.toast(`Joined to note · ${note.title || 'Untitled note'}`);
+      app.save();
+      app.go('notes');
+      break;
+    }
+    case 'capture': {
+      const ctype = val(form, 'kind');
+      const now = new Date().toISOString();
+      if (ctype === 'task') {
+        const title = val(form, 'title');
+        if (!title) return;
+        const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type') });
+        state.tasks = state.tasks || [];
+        state.tasks.unshift(task);
+        addHistory(state, 'capture', `Captured task · ${title}`);
+        app.toast(`Task captured · ${relativeDue(task.due, todayKey)}`);
+      } else if (ctype === 'note') {
+        const title = val(form, 'title');
+        if (!title) return;
+        const note = { id: uid('n'), title, subject: val(form, 'subject') || defaultSubject(state), tags: parseTags(val(form, 'tags')), createdAt: now, updatedAt: now, body: textToHtml(val(form, 'body')) };
+        state.notes = state.notes || [];
+        state.notes.unshift(note);
+        ui.noteId = note.id;
+        addHistory(state, 'note', `Saved note · ${title}`);
+        app.toast(`Note saved · ${title}`);
+      } else if (ctype === 'card') {
+        const deck = (state.decks || []).find((d) => d.id === val(form, 'deck'));
+        const front = val(form, 'front');
+        const back = val(form, 'back');
+        if (!deck) { app.toast('Make a deck in Flashcards first.'); return; }
+        if (!front || !back) return;
+        deck.cards = deck.cards || [];
+        deck.cards.push(makeCard({ front, back, tags: val(form, 'tags') }, todayKey));
+        addHistory(state, 'capture', `Added flashcard · ${front}`);
+        app.toast(`Flashcard added to ${deck.name}`);
+      } else if (ctype === 'log') {
+        const minutes = clamp(Math.round(Number(val(form, 'minutes')) || 0), 1, 600);
+        const subject = val(form, 'subject') || defaultSubject(state);
+        const note = val(form, 'note');
+        const subj = subjectOf(state, subject);
+        state.sessions = state.sessions || [];
+        state.sessions.push({ id: uid('s'), subject, minutes, at: now });
+        addHistory(state, 'focus', `Focus session · ${minutes} min ${subj.name}${note ? ` · ${note}` : ''}`);
+        app.toast(`Logged ${minutes} min of ${subj.name}`);
+      } else {
+        return;
+      }
+      app.closeDialog('capture-dialog');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-goal': {
+      const label = val(form, 'label');
+      const metric = val(form, 'metric');
+      const target = clamp(Math.round(Number(val(form, 'target')) || 0), 1, 10000);
+      if (!label || !metric) return;
+      state.goals = state.goals || [];
+      state.goals.push({ id: uid('g'), label, metric, target });
+      app.toast('Goal added');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'new-deck': {
+      const name = val(form, 'name');
+      if (!name) return;
+      state.decks = state.decks || [];
+      const deck = { id: uid('deck'), name, subject: val(form, 'subject') || defaultSubject(state), tags: parseTags(val(form, 'tags')), createdAt: new Date().toISOString(), cards: [] };
+      state.decks.push(deck);
+      ui.deckId = deck.id;
+      ui.deckTag = '__all';
+      addHistory(state, 'capture', `Created deck · ${name}`);
+      app.toast(`Deck created · ${name}`);
+      app.save();
+      app.go('flashcards');
+      break;
+    }
+    case 'add-card': {
+      const deck = (state.decks || []).find((d) => d.id === ui.deckId);
+      if (!deck) return;
+      const front = val(form, 'front');
+      const back = val(form, 'back');
+      if (!front || !back) return;
+      deck.cards = deck.cards || [];
+      deck.cards.push(makeCard({ front, back, tags: val(form, 'tags') }, todayKey));
+      addHistory(state, 'capture', `Added flashcard · ${front}`);
+      app.toast('Card added to the deck');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-assess': {
+      const mod = (state.modules || []).find((m) => m.id === form.dataset.module);
+      const name = val(form, 'name');
+      if (!mod || !name) return;
+      const weight = clamp(Math.round(Number(val(form, 'weight')) || 0), 1, 100);
+      const rawMark = val(form, 'mark');
+      const mark = rawMark === '' || !Number.isFinite(Number(rawMark)) ? null : clamp(Number(rawMark), 0, 100);
+      mod.assessments = mod.assessments || [];
+      mod.assessments.push({ id: uid('a'), name, type: val(form, 'type') || 'assignment', weight, mark });
+      app.toast('Assessment added');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-module': {
+      const name = val(form, 'name');
+      if (!name) return;
+      state.modules = state.modules || [];
+      state.modules.push({ id: uid('mod'), name, code: val(form, 'code'), credits: clamp(Math.round(Number(val(form, 'credits')) || 0), 0, 120), assessments: [] });
+      app.toast(`Module added · ${name}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-bookmark': {
+      const video = (state.videos || []).find((v) => v.id === form.dataset.video);
+      if (!video) return;
+      const time = val(form, 'time') || '0:00';
+      const label = val(form, 'label') || 'Bookmark';
+      video.bookmarks = video.bookmarks || [];
+      video.bookmarks.push({ id: uid('bm'), time, label });
+      app.save();
+      app.render();
+      break;
+    }
+    case 'add-video': {
+      const title = val(form, 'title');
+      if (!title) return;
+      const channel = val(form, 'channel');
+      const duration = val(form, 'duration') || '0:00';
+      const parts = duration.split(':').map(Number);
+      const secs = parts.length === 2 ? parts[0] * 60 + parts[1] : parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : 0;
+      const minutes = Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.ceil(secs / 60)) : 0;
+      const query = `${title} ${channel}`.trim();
+      state.videos = state.videos || [];
+      const video = {
+        id: uid('v'), title, channel: channel || 'Unknown channel', duration, minutes,
+        subject: val(form, 'subject') || defaultSubject(state),
+        playlist: val(form, 'playlist') || 'Watch later',
+        progress: 0, watched: false,
+        url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query),
+        createdAt: new Date().toISOString(), bookmarks: [],
+      };
+      state.videos.unshift(video);
+      ui.videoPlaylist = 'All';
+      ui.videoQuery = '';
+      app.toast(`Video saved · ${title}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'ai-send': {
+      const text = val(form, 'text');
+      if (!text) return;
+      form.reset();
+      sendAi(app, text);
+      break;
+    }
+    case 'create-room': {
+      const name = val(form, 'name');
+      if (!name) return;
+      const me = (state.profile && state.profile.name) || 'You';
+      const room = {
+        id: uid('room'), name, subject: val(form, 'subject') || defaultSubject(state),
+        isPublic: val(form, 'visibility') !== 'private', desc: val(form, 'desc'),
+        members: [me], online: 1, createdAt: new Date().toISOString(),
+        chat: [], board: [], docs: [], events: [],
+      };
+      state.rooms = state.rooms || [];
+      state.rooms.push(room);
+      ui.roomId = room.id;
+      ui.roomTab = 'chat';
+      ui.docId = null;
+      app.toast(`Room created · ${name}`);
+      app.save();
+      app.go('rooms');
+      break;
+    }
+    case 'room-chat': {
+      const room = activeRoom(state, ui);
+      const text = val(form, 'text');
+      if (!room || !text) return;
+      room.chat = room.chat || [];
+      room.chat.push({ id: uid('rc'), who: (state.profile && state.profile.name) || 'You', at: new Date().toISOString(), text });
+      app.save();
+      app.render();
+      setTimeout(() => { const inp = document.querySelector('[data-form="room-chat"] input[name="text"]'); if (inp) inp.focus(); }, 40);
+      break;
+    }
+    case 'room-sticky': {
+      const room = activeRoom(state, ui);
+      const text = val(form, 'text');
+      if (!room || !text) return;
+      room.board = room.board || [];
+      const n = room.board.length;
+      const colors = ['yellow', 'blue', 'pink', 'green', 'orange', 'violet'];
+      room.board.push({
+        id: uid('st'), x: 6 + ((n * 23) % 56), y: 8 + ((n * 17) % 56), text,
+        author: (state.profile && state.profile.name) || 'You', color: colors[n % colors.length],
+      });
+      addHistory(state, 'capture', `Sticky note in ${room.name} · ${text}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'room-doc-add': {
+      const room = activeRoom(state, ui);
+      const title = val(form, 'title');
+      if (!room || !title) return;
+      room.docs = room.docs || [];
+      const doc = { id: uid('rd'), title, author: (state.profile && state.profile.name) || 'You', updatedAt: new Date().toISOString(), body: '' };
+      room.docs.unshift(doc);
+      ui.docId = doc.id;
+      ui.roomTab = 'docs';
+      app.save();
+      app.render();
+      setTimeout(() => { const ta = document.querySelector('[data-room-doc-body]'); if (ta) ta.focus(); }, 40);
+      break;
+    }
+    case 'room-event-add': {
+      const room = activeRoom(state, ui);
+      const title = val(form, 'title');
+      const date = val(form, 'date');
+      if (!room || !title || !date) return;
+      room.events = room.events || [];
+      room.events.push({ id: uid('re'), date, title, by: (state.profile && state.profile.name) || 'You' });
+      app.toast(`Added to the shared calendar · ${formatDayMonth(date)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'note-tag-add': {
+      const note = currentNote(state, ui);
+      const tag = val(form, 'tag');
+      if (!note || !tag) return;
+      note.tags = note.tags || [];
+      if (!note.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) note.tags.push(tag.slice(0, 24));
+      note.updatedAt = new Date().toISOString();
+      app.save();
+      app.render();
+      break;
+    }
+    default: break;
+  }
+}
+
+/* ------------------------------------------------------------ live inputs */
+
+function markSaved() {
+  const el = document.getElementById('note-saved');
+  if (el) el.textContent = 'Saved just now';
+}
+
+export function handleInput(app, target) {
+  const { state, ui, todayKey } = app;
+  const id = target.id;
+
+  if (target.matches('[data-day-field]')) {
+    const plan = ensureDayPlan(state, selectedDayKey(ui, todayKey));
+    const field = target.dataset.dayField;
+    if (field === 'priority') {
+      const i = Number(target.dataset.index);
+      if (plan.priorities[i]) plan.priorities[i].text = target.value;
+    } else if (['reminder', 'affirmation', 'tomorrow', 'notes'].includes(field)) {
+      plan[field] = target.value;
+    }
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-day-block]')) {
+    const plan = ensureDayPlan(state, selectedDayKey(ui, todayKey));
+    const hour = target.dataset.dayBlock;
+    if (hour) plan.blocks[hour] = target.value;
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-week-field]')) {
+    const plan = ensureWeekPlan(state, selectedWeekKey(ui, todayKey));
+    const field = target.dataset.weekField;
+    if (field === 'priority') {
+      const i = Number(target.dataset.index);
+      if (plan.priorities[i]) plan.priorities[i].text = target.value;
+    } else if (['reminder', 'nextWeek', 'notes'].includes(field)) {
+      plan[field] = target.value;
+    }
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-prod-field]')) {
+    const prod = ensureProductivity(state);
+    const field = target.dataset.prodField;
+    if (field === 'priority') {
+      prod.priorities[Number(target.dataset.index)] = target.value;
+    } else if (['motivation', 'note'].includes(field)) {
+      prod[field] = target.value;
+    }
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-life-goal-notes]')) {
+    const life = ensureLife(state);
+    const goal = life.goals.find((g) => g.id === target.dataset.lifeGoalNotes);
+    if (!goal) return;
+    goal.notes = target.value.slice(0, 500);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-health-journey]')) {
+    const h = ensureHealth(state);
+    const field = target.dataset.healthJourney;
+    if (['monthlyGoal', 'wentWell', 'changeNext', 'win'].includes(field)) {
+      h.journey[field] = target.value;
+      app.save();
+      markSaved();
+    }
+    return;
+  }
+
+  if (id === 'note-search') {
+    ui.noteQuery = target.value;
+    const list = document.getElementById('note-list');
+    if (list) list.innerHTML = notesListHtml(ctx(app));
+    return;
+  }
+  if (id === 'video-search') {
+    ui.videoQuery = target.value;
+    const box = document.getElementById('video-results');
+    if (box) box.innerHTML = videoGridHtml(ctx(app));
+    return;
+  }
+  if (id === 'search-input') {
+    ui.searchQuery = target.value;
+    const box = document.getElementById('search-results');
+    if (box) box.innerHTML = searchResultsHtml(ctx(app), target.value);
+    return;
+  }
+  if (id === 'note-title') {
+    const note = currentNote(state, ui);
+    if (!note) return;
+    note.title = target.value;
+    note.updatedAt = new Date().toISOString();
+    app.save();
+    markSaved();
+    return;
+  }
+  if (id === 'note-body') {
+    const note = currentNote(state, ui);
+    if (!note) return;
+    note.body = target.innerHTML;
+    note.updatedAt = new Date().toISOString();
+    app.save();
+    markSaved();
+    return;
+  }
+  if (id === 'grade-assume') {
+    ui.assumed = clamp(Number(target.value) || 0, 0, 100);
+    const out = document.getElementById('assume-out');
+    if (out) out.textContent = `${ui.assumed}%`;
+    return;
+  }
+  if (target.matches('[data-room-doc-body]')) {
+    const room = activeRoom(state, ui);
+    const doc = room && (room.docs || []).find((d) => d.id === target.dataset.roomDocBody);
+    if (!doc) return;
+    doc.body = target.value;
+    doc.updatedAt = new Date().toISOString();
+    app.save();
+  }
+}
+
+export function handleDrop(app, taskId, stage) {
+  const { state, todayKey } = app;
+  const meta = KANBAN_STAGES.find((s) => s.id === stage);
+  if (!meta) return;
+  const task = (state.tasks || []).find((t) => t.id === taskId);
+  if (!task) return;
+  if (taskStage(task, todayKey) === stage) return;
+  setTaskStage(task, stage);
+  if (stage === 'done') addHistory(state, 'task', `Completed task · ${task.title}`);
+  app.toast(`Moved to ${meta.label} · ${task.title}`);
+  app.save();
+  app.render();
+}
+
+export function handleCmd(app, btn) {
+  const body = document.getElementById('note-body');
+  if (!body) return;
+  const cmd = btn.dataset.cmd;
+  const value = btn.dataset.value || '';
+  body.focus();
+  try {
+    if (cmd === 'formatBlock' && value) document.execCommand('formatBlock', false, `<${value}>`);
+    else document.execCommand(cmd, false, value || null);
+  } catch (err) {
+    // execCommand is best effort; the note stays as it was.
+  }
+  const note = currentNote(app.state, app.ui);
+  if (note) {
+    note.body = body.innerHTML;
+    note.updatedAt = new Date().toISOString();
+    app.save();
+    markSaved();
+  }
+}
+
+/* ----------------------------------------------------------------- changes */
+
+export async function handleChange(app, target) {
+  const { state, ui, todayKey } = app;
+  const id = target.id;
+
+  if (id === 'task-subject-filter') {
+    ui.taskSubject = target.value || 'all';
+    app.render();
+    return;
+  }
+  if (id === 'note-subject') {
+    const note = currentNote(state, ui);
+    if (!note) return;
+    note.subject = target.value;
+    note.updatedAt = new Date().toISOString();
+    app.save();
+    app.render();
+    return;
+  }
+  if (id === 'deck-import') {
+    const file = target.files && target.files[0];
+    target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const rawCards = Array.isArray(data && data.cards) ? data.cards : [];
+      const cards = rawCards.map((c) => ({
+        id: uid('c'),
+        front: String((c && c.front) || '').trim(),
+        back: String((c && c.back) || '').trim(),
+        tags: Array.isArray(c && c.tags) ? c.tags.map(String).filter(Boolean).slice(0, 6) : [],
+        ease: Number(c && c.ease) > 1 ? Number(c.ease) : 2.5,
+        interval: Math.max(0, Number(c && c.interval) || 0),
+        reps: Math.max(0, Number(c && c.reps) || 0),
+        lapses: Math.max(0, Number(c && c.lapses) || 0),
+        last: c && typeof c.last === 'string' ? c.last : null,
+        due: c && typeof c.due === 'string' && c.due ? c.due : todayKey,
+      })).filter((c) => c.front && c.back);
+      if (!cards.length) throw new Error('No cards in file');
+      const subjectOk = (state.subjects || []).some((s) => s.id === data.subject);
+      const deck = {
+        id: uid('deck'),
+        name: String((data && data.name) || 'Imported deck').trim().slice(0, 80) || 'Imported deck',
+        subject: subjectOk ? data.subject : defaultSubject(state),
+        tags: Array.isArray(data && data.tags) ? data.tags.map(String).filter(Boolean).slice(0, 6) : [],
+        createdAt: new Date().toISOString(),
+        cards,
+      };
+      state.decks = state.decks || [];
+      state.decks.push(deck);
+      addHistory(state, 'capture', `Imported deck · ${deck.name}`);
+      app.toast(`Imported ${cards.length} ${cards.length === 1 ? 'card' : 'cards'} · ${deck.name}`);
+      app.save();
+      app.render();
+    } catch (err) {
+      app.toast('Import failed. Pick a JSON file exported from a deck.');
+    }
+    return;
+  }
+  if (id === 'timer-subject') {
+    app.setTimerSubject(target.value);
+    return;
+  }
+  if (target.matches('[data-timer-setting]')) {
+    app.setTimerSetting(target.dataset.timerSetting, target.value);
+    return;
+  }
+  if (id === 'grade-assume') {
+    app.render();
+    return;
+  }
+  if (target.matches('[data-assess-mark]')) {
+    const mod = (state.modules || []).find((m) => m.id === target.dataset.module);
+    const a = mod && (mod.assessments || []).find((x) => x.id === target.dataset.assessMark);
+    if (!mod || !a) return;
+    const raw = target.value.trim();
+    const mark = raw === '' || !Number.isFinite(Number(raw)) ? null : clamp(Number(raw), 0, 100);
+    a.mark = mark;
+    if (mark !== null) addHistory(state, 'grade', `Saved mark · ${a.name} (${mod.name}) ${mark}%`);
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-health-checkin]')) {
+    if (target.dataset.healthCheckin === 'sleep') {
+      const check = todayCheckin(state, todayKey);
+      const raw = target.value.trim();
+      check.sleep = raw === '' || !Number.isFinite(Number(raw)) ? '' : clamp(Number(raw), 0, 24);
+      app.save();
+      app.render();
+    }
+    return;
+  }
+  if (target.matches('[data-health-measure]')) {
+    const h = ensureHealth(state);
+    const [rowId, metric] = String(target.dataset.healthMeasure || '').split(':');
+    const row = h.measurements.find((m) => m.id === rowId);
+    if (!row || !metric) return;
+    row[metric] = target.value.trim().slice(0, 12);
+    app.save();
+    return;
+  }
+  if (target.matches('[data-health-workout]')) {
+    const h = ensureHealth(state);
+    const w = h.workouts.find((x) => x.id === target.dataset.healthWorkout);
+    if (!w) return;
+    w.plan = target.value.trim().slice(0, 80);
+    app.save();
+    return;
+  }
+  if (id === 'backup-import') {
+    const file = target.files && target.files[0];
+    target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || typeof data !== 'object' || !Array.isArray(data.tasks) || !Array.isArray(data.subjects) || !Array.isArray(data.decks)) {
+        throw new Error('Not a planner backup');
+      }
+      const next = normalizeState(data);
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, next);
+      addHistory(state, 'capture', 'Restored planner from a backup');
+      app.save();
+      app.toast('Backup restored');
+      app.render();
+    } catch (err) {
+      app.toast('Import failed. Pick a JSON backup from this planner.');
+    }
+    return;
+  }
+  if (id === 'board-subject') {
+    ui.boardSubject = target.value || 'all';
+    app.render();
+    return;
+  }
+  if (target.matches('[data-health-fast]')) {
+    const h = ensureHealth(state);
+    const field = target.dataset.healthFast;
+    if (field === 'goal') {
+      const n = Number(target.value);
+      h.fasting.goal = Number.isFinite(n) ? clamp(Math.round(n), 8, 24) : 16;
+    } else if (field === 'start' || field === 'end') {
+      h.fasting[field] = target.value || '';
+    } else {
+      return;
+    }
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-health-period]')) {
+    const h = ensureHealth(state);
+    const field = target.dataset.healthPeriod;
+    if (field === 'lastStart') {
+      h.period.lastStart = /^\d{4}-\d{2}-\d{2}$/.test(target.value) ? target.value : '';
+    } else if (field === 'cycleLength') {
+      const n = Number(target.value);
+      h.period.cycleLength = Number.isFinite(n) ? String(clamp(Math.round(n), 15, 60)) : '28';
+    } else if (field === 'notes') {
+      h.period.notes = target.value.slice(0, 400);
+    } else {
+      return;
+    }
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-life-field]')) {
+    const life = ensureLife(state);
+    if (target.dataset.lifeField === 'income') {
+      const n = Number(target.value);
+      life.finance.income = Number.isFinite(n) ? clamp(Math.round(n * 100) / 100, 0, 100000) : 0;
+      app.save();
+      app.render();
+    }
+  }
+}
