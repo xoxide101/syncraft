@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import {
   esc, clamp, dateKey, timeAgo, formatDayMonth, formatTime, moduleStats, letterGrade, overallAverage, ideaWhen,
 } from './logic.js';
-import { ideaFactsHtml } from './ideas.js';
+import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js';
 import {
   subjectOf, optionsSubjects, optionsAssessType, ASSESS_TYPES, pl, cut, subjChip,
 } from './views-core.js';
@@ -105,6 +105,7 @@ export function noteEditorHtml(ctx) {
             </div>
             <b>${esc(idea.text)}</b>
             ${ideaFactsHtml(idea)}
+            ${ideaChecklistReadHtml(idea)}
           </div>`;
       }).join('')}
     </div>` : '';

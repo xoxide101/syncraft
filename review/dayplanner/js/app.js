@@ -35,6 +35,7 @@ const ui = {
   ideaView: 'waiting',
   ideaJoinId: null,
   ideaEditId: null,
+  ideaMoveId: null,
   libFilter: 'all',
   reminders: true,
   taskFilter: 'open',
@@ -68,16 +69,61 @@ const timer = {
 let intervalId = null;
 let toastTimer = null;
 let dragTaskId = null;
+const undoStack = [];
 
 /* ------------------------------------------------------------------ toast */
 
-function toast(msg) {
+function setToastTimer(el, ms) {
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function addUndoButton(el) {
+  if (el.querySelector('.toast-undo')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'toast-undo';
+  btn.textContent = 'Undo';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    undoDelete();
+  });
+  el.appendChild(btn);
+  el.classList.add('has-undo');
+}
+
+function toast(msg, opts) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = String(msg || '');
+  el.textContent = '';
+  el.classList.remove('has-undo');
+  el.appendChild(document.createTextNode(String(msg || '')));
+  if (opts && opts.undo) addUndoButton(el);
   el.classList.add('show');
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  setToastTimer(el, opts && opts.undo ? 8000 : 2600);
+}
+
+function offerUndo(label, snapshot) {
+  undoStack.push({ label: String(label || 'item'), snapshot });
+  if (undoStack.length > 10) undoStack.shift();
+  const el = document.getElementById('toast');
+  if (el && el.classList.contains('show')) {
+    addUndoButton(el);
+    setToastTimer(el, 8000);
+  } else {
+    toast(label, { undo: true });
+  }
+}
+
+function undoDelete() {
+  const slot = undoStack.pop();
+  if (!slot) return;
+  state = slot.snapshot;
+  saveState(state);
+  render();
+  const restored = slot.label.replace(/ (deleted|removed|cleared)$/i, ' restored');
+  toast(restored === slot.label ? `Undone · ${slot.label}` : restored);
 }
 
 /* ------------------------------------------------------------------ timer */
@@ -380,6 +426,7 @@ function resetDemo() {
     ideaView: 'waiting',
     ideaJoinId: null,
     ideaEditId: null,
+    ideaMoveId: null,
     libFilter: 'all',
     reminders: true,
     taskFilter: 'open',
@@ -400,6 +447,7 @@ function resetDemo() {
     docId: null,
   });
   app.review = null;
+  undoStack.length = 0;
   timer.subject = (state.subjects[0] && state.subjects[0].id) || '';
   setTimerMode('focus');
   toast('Demo data reset');
@@ -429,6 +477,8 @@ const app = {
   setTimerSubject,
   setTimerSetting,
   resetDemo,
+  offerUndo,
+  undoDelete,
 };
 
 /* ---------------------------------------------------------------- events */

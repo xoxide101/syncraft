@@ -31,7 +31,7 @@ there again when this mockup changes.
 
 | Section | What you can do |
 | --- | --- |
-| At a glance day planner | A compressed, detailed home screen. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. A unified Syncraft library block shows the same store shape as Syncraft: shelves, binders, folders and boards with counts; recent cards with type, form, subcategory, tags, to-dos, strings, resting state and next task; and filters for All, To-do, Resting and Inbox. Thought inbox stages ideas during the day (text, subject, when, where, how, why and next step) and can be edited, turned into tasks, or joined to a note. Also includes today's plan, quick capture tiles, history, focus timer, due next, due flashcards, subject pulse and a compact cover button. |
+| At a glance day planner | A compressed, detailed home screen. Eight compact stats cover focus, tasks, streak, thoughts, Syncraft cards, open to-dos, due flashcards and the next deadline. A unified Syncraft library block shows the same store shape as Syncraft: shelves, binders, folders and boards with counts; recent cards with type, form, subcategory, tags, to-dos, strings, resting state and next task; and filters for All, To-do, Resting and Inbox. Thought inbox stages ideas during the day (text, subject, when, where, how, why and next step) with per-thought checklists, carry-to-tomorrow and bring-back actions, and join, unjoin or move-to-another-note actions. A staged thought can be edited or turned into a task (the first open checklist item becomes the task title when no next step is set). Also includes today's plan, quick capture tiles, history, focus timer, due next, due flashcards, subject pulse and a compact cover button. |
 | Daily page | A mini month calendar with Wk quick links and month tabs, hourly lines from 06:00 to 23:00, top 3 priorities, reminder, affirmation, for tomorrow, notes and a form to add a task to the day. |
 | Weekly page | Monday–Sunday task lists with inline add forms, five priorities, reminder, next week and a notes grid. |
 | Calendar | Month, week and day views. Colour-coded priority tasks on each day. Pick a day to add a task. Deadlines list and a reminders toggle. |
@@ -61,6 +61,7 @@ Global pieces:
   cards, videos, rooms and grade modules, and jumps to the result.
 - **Full history** groups every capture, completed task, note, card review,
   focus session and mark edit by month and day.
+- **Undo for deletes** appears as an Undo button on the delete toast. It restores the item and any linked data, such as a note with its joined thoughts or a thought removed from a note.
 - **Reset demo data** in the sidebar restores the sample state.
 
 ## Mock and real build

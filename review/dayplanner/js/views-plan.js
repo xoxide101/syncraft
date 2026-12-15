@@ -7,7 +7,7 @@ import {
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
 } from './logic.js';
-import { ideaFactsHtml } from './ideas.js';
+import { ideaFactsHtml, ideaCarryState } from './ideas.js';
 import { librarySummary, libraryStructure, libraryCards } from './library.js';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
@@ -200,18 +200,36 @@ export function viewToday(ctx) {
     const taskDone = idea.taskId && (state.tasks || []).some((t) => t.id === idea.taskId);
     const joinOpen = ui.ideaJoinId === idea.id && !idea.noteId;
     const editOpen = ui.ideaEditId === idea.id;
-    return `<article class="idea-card${idea.noteId ? ' joined' : ''}">
+    const moveOpen = ui.ideaMoveId === idea.id && Boolean(idea.noteId);
+    const carry = ideaCarryState(idea, todayKey);
+    const checklist = Array.isArray(idea.checklist) ? idea.checklist : [];
+    const checklistHtml = checklist.map((item) => `<li class="${item.done ? 'done' : ''}">
+        <button type="button" class="idea-check${item.done ? ' on' : ''}" data-act="idea-check-toggle" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Reopen' : 'Complete'} checklist item: ${esc(item.text)}">${icon('check', 10)}</button>
+        <span class="idea-check-text">${esc(item.text)}</span>
+        <button type="button" class="idea-check-x" data-act="idea-check-del" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" title="Remove checklist item" aria-label="Remove checklist item: ${esc(item.text)}">${icon('close', 10)}</button>
+      </li>`).join('');
+    return `<article class="idea-card${idea.noteId ? ' joined' : ''}${carry.state ? ` carried-${carry.state}` : ''}">
         <div class="idea-top">
           <span class="idea-when">${icon('clock', 12)} ${esc(ideaWhen(idea, todayKey) || 'No time')}</span>
+          ${carry.label ? `<span class="chip idea-carry ${carry.state}">${icon('calendar', 11)} ${esc(carry.label)}</span>` : ''}
           ${idea.where ? `<span class="chip idea-where">${icon('globe', 11)} ${esc(idea.where)}</span>` : ''}
           ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
         </div>
         <p class="idea-text">${esc(idea.text)}</p>
         ${ideaFactsHtml(idea)}
+        ${checklist.length ? `<ul class="idea-checklist">${checklistHtml}</ul>` : ''}
+        <form class="idea-check-add" data-form="idea-check-add">
+          <input type="hidden" name="idea" value="${esc(idea.id)}" />
+          <input class="input small" name="item" placeholder="Add checklist item…" aria-label="Add checklist item" maxlength="140" autocomplete="off" required />
+          <button type="submit" class="btn small" title="Add checklist item" aria-label="Add checklist item">${icon('plus', 11)}</button>
+        </form>
         ${idea.noteId ? `<div class="idea-joined">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>` : ''}
         ${taskDone ? `<div class="idea-joined">${icon('tasks', 12)} <span>Added to today’s tasks</span></div>` : ''}
         <div class="idea-actions">
           ${!idea.noteId ? `<button type="button" class="btn small primary" data-act="idea-join-toggle" data-id="${esc(idea.id)}">${icon('link', 12)} ${joinOpen ? 'Close join' : 'Add to note'}</button>` : ''}
+          ${idea.noteId ? `<button type="button" class="btn small" data-act="idea-move-toggle" data-id="${esc(idea.id)}">${icon('right', 12)} ${moveOpen ? 'Close move' : 'Move'}</button>
+          <button type="button" class="btn small" data-act="idea-unjoin" data-id="${esc(idea.id)}">${icon('close', 12)} Unjoin</button>` : ''}
+          ${!idea.noteId ? `<button type="button" class="btn small" data-act="idea-carry" data-id="${esc(idea.id)}" title="${carry.state === 'future' ? 'Bring this thought back to today' : 'Move this thought to tomorrow'}">${icon('calendar', 12)} ${carry.state === 'future' ? 'Bring to today' : 'Carry to tomorrow'}</button>` : ''}
           <button type="button" class="btn small" data-act="idea-edit-toggle" data-id="${esc(idea.id)}">${icon('edit', 12)} ${editOpen ? 'Close details' : 'More info'}</button>
           ${!taskDone ? `<button type="button" class="btn small" data-act="idea-task" data-id="${esc(idea.id)}">${icon('plus', 12)} Add task</button>` : ''}
           <button type="button" class="icon-btn tiny idea-del" data-act="idea-del" data-id="${esc(idea.id)}" title="Delete thought" aria-label="Delete thought: ${esc(idea.text)}">${icon('trash', 12)}</button>
@@ -225,6 +243,16 @@ export function viewToday(ctx) {
               </select>
             </label>
             <button type="submit" class="btn small primary">${icon('link', 12)} Join thought</button>
+          </form>` : ''}
+        ${moveOpen ? `<form class="idea-join-form" data-form="idea-move">
+            <input type="hidden" name="idea" value="${esc(idea.id)}" />
+            <label class="field"><span class="field-label">Move this thought to</span>
+              <select class="input small" name="note" aria-label="Choose a note">
+                <option value="__new">New note: ${esc(noteTitleFromIdea(idea.text))}</option>
+                ${(state.notes || []).filter((n) => n.id !== idea.noteId).map((n) => `<option value="${esc(n.id)}">${esc(n.title || 'Untitled note')}</option>`).join('')}
+              </select>
+            </label>
+            <button type="submit" class="btn small primary">${icon('right', 12)} Move thought</button>
           </form>` : ''}
         ${editOpen ? `<form class="idea-edit-form" data-form="idea-update">
             <input type="hidden" name="idea" value="${esc(idea.id)}" />

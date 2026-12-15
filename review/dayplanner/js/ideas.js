@@ -9,6 +9,33 @@ function cleanText(value, max) {
   return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+function normalizeChecklist(rawList) {
+  const list = Array.isArray(rawList) ? rawList : [];
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    if (!item) continue;
+    const label = cleanText(typeof item === 'string' ? item : item.text, 140);
+    if (!label) continue;
+    let id = typeof item === 'object' && typeof item.id === 'string' ? item.id.trim() : '';
+    if (!SAFE_ID.test(id) || seen.has(id)) id = `chk-${out.length + 1}`;
+    const base = id;
+    let n = out.length + 2;
+    while (seen.has(id)) {
+      id = `${base}-${n}`;
+      n += 1;
+    }
+    seen.add(id);
+    out.push({
+      id,
+      text: label,
+      done: Boolean(item && typeof item === 'object' && item.done),
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 export function normalizeIdeas(rawIdeas) {
   const list = Array.isArray(rawIdeas) ? rawIdeas : [];
   const out = [];
@@ -39,6 +66,9 @@ export function normalizeIdeas(rawIdeas) {
       date,
       noteId: typeof raw.noteId === 'string' && raw.noteId ? raw.noteId : null,
       taskId: typeof raw.taskId === 'string' && raw.taskId ? raw.taskId : null,
+      checklist: normalizeChecklist(raw.checklist),
+      carriedFrom: /^\d{4}-\d{2}-\d{2}$/.test(raw.carriedFrom || '') ? raw.carriedFrom : '',
+      carryCount: Number.isFinite(Number(raw.carryCount)) && Number(raw.carryCount) > 0 ? Math.floor(Number(raw.carryCount)) : 0,
     });
   }
   return out;
@@ -71,6 +101,27 @@ export function ideaFactsHtml(idea) {
   return `<dl class="idea-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
 }
 
+export function openChecklistItem(idea) {
+  const list = idea && Array.isArray(idea.checklist) ? idea.checklist : [];
+  const open = list.find((item) => item && !item.done && String(item.text || '').trim());
+  return open ? String(open.text).trim() : '';
+}
+
+export function ideaChecklistReadHtml(idea) {
+  const list = idea && Array.isArray(idea.checklist) ? idea.checklist : [];
+  if (!list.length) return '';
+  return `<ul class="idea-checklist-read">${list.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="idea-check-mark" aria-hidden="true">${item.done ? '✓' : '○'}</span> ${esc(item.text)}</li>`).join('')}</ul>`;
+}
+
+export function ideaCarryState(idea, todayKey) {
+  const date = idea && /^\d{4}-\d{2}-\d{2}$/.test(idea.date || '') ? idea.date : '';
+  if (!date || !todayKey) return { state: '', label: '' };
+  if (date > todayKey) return { state: 'future', label: `Carried to ${formatDayMonth(date, true)}` };
+  if (date < todayKey && !idea.noteId) return { state: 'past', label: `From ${formatDayMonth(date, true)}` };
+  if (Number(idea.carryCount) > 0 && !idea.noteId) return { state: 'today', label: 'Carried forward' };
+  return { state: '', label: '' };
+}
+
 function ideaMarker(id) {
   return String(id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -87,7 +138,11 @@ export function ideaBlockHtml(idea) {
     idea.how ? `<strong>How:</strong> ${esc(idea.how)}` : '',
     idea.why ? `<strong>Why:</strong> ${esc(idea.why)}` : '',
   ].filter(Boolean);
-  const block = `<h3>Staged thought${when ? ` · ${esc(when)}` : ''}</h3>\n<p>${esc(idea.text || '')}</p>${facts.length ? `\n<blockquote>${facts.join('<br>')}</blockquote>` : ''}${idea.next ? `\n<p><strong>Next step:</strong> ${esc(idea.next)}</p>` : ''}`;
+  const checklist = Array.isArray(idea && idea.checklist) ? idea.checklist.filter((item) => item && String(item.text || '').trim()) : [];
+  const checkBlock = checklist.length
+    ? `\n<h4>Checklist</h4>\n<ul>${checklist.map((item) => `<li>${item.done ? '☑' : '☐'} ${esc(item.text)}</li>`).join('')}</ul>`
+    : '';
+  const block = `<h3>Staged thought${when ? ` · ${esc(when)}` : ''}</h3>\n<p>${esc(idea.text || '')}</p>${facts.length ? `\n<blockquote>${facts.join('<br>')}</blockquote>` : ''}${idea.next ? `\n<p><strong>Next step:</strong> ${esc(idea.next)}</p>` : ''}${checkBlock}`;
   return `<!--idea:${esc(idea.id)}-->${block}<!--/idea:${esc(idea.id)}-->`;
 }
 

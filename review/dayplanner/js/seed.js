@@ -527,25 +527,43 @@ export function makeSeed(today = dateKey()) {
       id: 'id1', text: 'Ask Priya whether the checkpoint diagram should go in the conclusion',
       subject: 'bio', where: 'Library, 2nd floor', how: 'While re-reading my lab report draft',
       why: 'The conclusion feels thin without it', next: 'Message Priya before Thursday',
+      checklist: [
+        { id: 'chk-1', text: 'Open the lab report conclusion', done: true },
+        { id: 'chk-2', text: 'Ask Priya about the checkpoint diagram', done: false },
+      ],
+      carriedFrom: '', carryCount: 0,
       createdAt: at(t, 9, 40), date: t, noteId: null, taskId: null,
     },
     {
       id: 'id2', text: 'Try the tabular method for integration by parts',
       subject: 'math', where: 'Math lecture', how: 'The lecturer used a table on the board',
       why: 'It could make the long problems faster', next: 'Do one practice problem with a table',
+      checklist: [
+        { id: 'chk-3', text: 'Write the row for x·eˣ', done: false },
+        { id: 'chk-4', text: 'Check the answer by differentiating', done: false },
+      ],
+      carriedFrom: '', carryCount: 0,
       createdAt: at(t, 11, 15), date: t, noteId: null, taskId: null,
     },
     {
       id: 'id3', text: 'Compare the alliance system to a row of dominoes',
       subject: 'hist', where: 'On the bus home', how: 'A poster at the station reminded me of the essay',
       why: 'A strong hook for the essay intro', next: '',
+      checklist: [
+        { id: 'chk-5', text: 'Find one quote for the dominoes hook', done: false },
+      ],
+      carriedFrom: '', carryCount: 0,
       createdAt: at(addDays(t, -1), 17, 50), date: addDays(t, -1), noteId: 'n3', taskId: null,
     },
     {
       id: 'id4', text: 'Check if the recursion quiz covers tree traversal',
       subject: 'cs', where: 'Study room', how: 'Sam mentioned the quiz after class',
       why: 'I need to know what to revise tonight', next: 'Ask Sam for the topic list',
-      createdAt: at(addDays(t, -1), 15, 10), date: addDays(t, -1), noteId: null, taskId: null,
+      checklist: [
+        { id: 'chk-6', text: 'Ask Sam for the topic list', done: false },
+      ],
+      carriedFrom: addDays(t, -1), carryCount: 1,
+      createdAt: at(addDays(t, -1), 15, 10), date: t, noteId: null, taskId: null,
     },
   ];
 

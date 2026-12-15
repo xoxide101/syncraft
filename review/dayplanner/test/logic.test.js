@@ -17,7 +17,7 @@ import {
   noteTitleFromIdea, ideaWhen,
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
-import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock } from '../js/ideas.js';
+import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState } from '../js/ideas.js';
 import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards } from '../js/library.js';
 import { normalizeState } from '../js/store.js';
 
@@ -472,6 +472,62 @@ test('thought inbox: facts and note block stay in sync', () => {
   assert.ok(removed.body.includes('Stay'));
   assert.ok(!removed.body.startsWith('<hr>'));
   assert.equal(removeIdeaBlock(removed.body, 'idea-2').body, '<p>Old notes</p><hr><p>Other</p>');
+});
+
+test('thought inbox: checklists, carry state and checklist note blocks', () => {
+  const list = normalizeIdeas([{
+    id: 'a', text: 'A', carriedFrom: '2026-12-14', carryCount: '2',
+    checklist: [
+      null, '  First step  ', { id: 'c1', text: 'Second', done: true },
+      { id: 'c1', text: 'Dup' }, { id: '<bad>', text: 'Bad id' }, { text: '   ' },
+    ],
+  }]);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].checklist.map((item) => item.text), ['First step', 'Second', 'Dup', 'Bad id']);
+  assert.equal(list[0].checklist[0].done, false);
+  assert.equal(list[0].checklist[1].done, true);
+  assert.equal(list[0].checklist[1].id, 'c1');
+  assert.equal(list[0].checklist[2].id, 'chk-3');
+  assert.match(list[0].checklist[3].id, /^chk-/);
+  assert.equal(new Set(list[0].checklist.map((item) => item.id)).size, 4);
+  assert.equal(list[0].carriedFrom, '2026-12-14');
+  assert.equal(list[0].carryCount, 2);
+  assert.equal(openChecklistItem(list[0]), 'First step');
+  assert.equal(openChecklistItem({ checklist: [{ text: 'Done', done: true }] }), '');
+
+  const many = normalizeIdeas([{ text: 'Big', checklist: Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, text: `Item ${i}` })) }]);
+  assert.equal(many[0].checklist.length, 20);
+
+  assert.deepEqual(ideaCarryState({ date: '2026-12-15', noteId: null }, '2026-12-15'), { state: '', label: '' });
+  assert.equal(ideaCarryState({ date: '2026-12-16', noteId: null }, '2026-12-15').state, 'future');
+  assert.ok(ideaCarryState({ date: '2026-12-16', noteId: null }, '2026-12-15').label.includes('16 Dec'));
+  const past = ideaCarryState({ date: '2026-12-14', noteId: null }, '2026-12-15');
+  assert.equal(past.state, 'past');
+  assert.ok(past.label.includes('14 Dec'));
+  assert.equal(ideaCarryState({ date: '2026-12-14', noteId: 'n1' }, '2026-12-15').label, '');
+  assert.equal(ideaCarryState({ date: '2026-12-15', carryCount: 1, noteId: null }, '2026-12-15').state, 'today');
+
+  const idea = {
+    id: 'idea-9', text: 'With checks', createdAt: '2026-12-15T09:40:00.000Z', date: '2026-12-15',
+    checklist: [{ id: 'c1', text: 'One', done: false }, { id: 'c2', text: 'Two <x>', done: true }],
+  };
+  const block = ideaBlockHtml(idea);
+  assert.ok(block.includes('<h4>Checklist</h4>'));
+  assert.ok(block.includes('☐ One'));
+  assert.ok(block.includes('☑ Two &lt;x&gt;'));
+  const body = `<p>Notes</p><hr>${block}`;
+  const synced = syncIdeaBlock(body, { ...idea, checklist: [{ id: 'c1', text: 'One', done: true }, { id: 'c2', text: 'Two <x>', done: true }] });
+  assert.equal(synced.changed, true);
+  assert.ok(synced.body.includes('☑ One'));
+  assert.ok(!synced.body.includes('☐ One'));
+  const read = ideaChecklistReadHtml(idea);
+  assert.ok(read.includes('idea-checklist-read'));
+  assert.ok(read.includes('Two &lt;x&gt;'));
+  assert.equal(ideaChecklistReadHtml({}), '');
+
+  const seed = makeSeed(T);
+  assert.equal(seed.ideas[0].checklist.length, 2);
+  assert.equal(ideaCarryState(seed.ideas[3], T).state, 'today');
 });
 
 test('syncraft library: normalization handles malformed data and safe ids', () => {

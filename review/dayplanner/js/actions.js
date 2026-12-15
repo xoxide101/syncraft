@@ -9,7 +9,7 @@ import {
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
 } from './logic.js';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock } from './ideas.js';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem } from './ideas.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
 import { coverById } from './covers.js';
@@ -17,6 +17,35 @@ import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
 
 let aiTimer = null;
+
+const UNDO_LABELS = {
+  'del-task': 'Task deleted',
+  'phase-del': 'Phase deleted',
+  'run-del': 'Run deleted',
+  'life-goal-del': 'Goal deleted',
+  'life-step-del': 'Action step deleted',
+  'life-vision-del': 'Vision item removed',
+  'life-journal-del': 'Journal entry deleted',
+  'life-trip-del': 'Trip deleted',
+  'life-skill-del': 'Skill deleted',
+  'life-expense-del': 'Expense deleted',
+  'habit-del': 'Habit deleted',
+  'planner-event-del': 'Event deleted',
+  'prod-del': 'To-do removed',
+  'idea-del': 'Thought deleted',
+  'idea-check-del': 'Checklist item removed',
+  'note-tag-del': 'Tag removed',
+  'note-del': 'Note deleted',
+  'deck-del': 'Deck deleted',
+  'del-card': 'Card deleted',
+  'del-goal': 'Goal deleted',
+  'del-module': 'Module deleted',
+  'del-assess': 'Assessment removed',
+  'del-bookmark': 'Bookmark removed',
+  'del-video': 'Video removed',
+  'ai-clear': 'Chat cleared',
+  'room-event-del': 'Room event deleted',
+};
 
 export function ctx(app) {
   return { state: app.state, ui: app.ui, todayKey: app.todayKey, timer: app.timer, review: app.review };
@@ -153,6 +182,20 @@ function ensureEvents(state) {
 function ensureIdeas(state) {
   state.ideas = pruneIdeaLinks(normalizeIdeas(state.ideas), state.notes, state.tasks);
   return state.ideas;
+}
+
+function syncIdeaNote(state, idea) {
+  if (!idea || !idea.noteId) return false;
+  const note = (state.notes || []).find((n) => n.id === idea.noteId);
+  if (!note) {
+    idea.noteId = null;
+    return false;
+  }
+  const res = syncIdeaBlock(note.body, idea);
+  if (!res.changed) return false;
+  note.body = res.body;
+  note.updatedAt = new Date().toISOString();
+  return true;
 }
 
 function goalPeriod(date) {
@@ -439,8 +482,12 @@ function sendAi(app, text) {
 export function handleClick(app, el) {
   const { state, ui, todayKey } = app;
   const act = el.dataset.act;
+  const undoLabel = UNDO_LABELS[act] || '';
+  const beforeJson = undoLabel ? JSON.stringify(state) : '';
+  const beforeState = undoLabel ? JSON.parse(beforeJson) : null;
 
-  switch (act) {
+  try {
+    switch (act) {
     case 'open-capture': app.openCapture(el.dataset.type || 'task'); break;
     case 'capture-tab': {
       ui.captureType = el.dataset.type || 'task';
@@ -1027,6 +1074,7 @@ export function handleClick(app, el) {
       ui.ideaView = el.dataset.view === 'joined' ? 'joined' : 'waiting';
       ui.ideaJoinId = null;
       ui.ideaEditId = null;
+      ui.ideaMoveId = null;
       app.render();
       break;
     }
@@ -1040,12 +1088,24 @@ export function handleClick(app, el) {
       const id = el.dataset.id;
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
       ui.ideaEditId = null;
+      ui.ideaMoveId = null;
       app.render();
       break;
     }
     case 'idea-edit-toggle': {
       const id = el.dataset.id;
       ui.ideaEditId = ui.ideaEditId === id ? null : id;
+      ui.ideaJoinId = null;
+      ui.ideaMoveId = null;
+      app.render();
+      break;
+    }
+    case 'idea-move-toggle': {
+      const id = el.dataset.id;
+      const idea = ensureIdeas(state).find((i) => i.id === id);
+      if (!idea || !idea.noteId) return;
+      ui.ideaMoveId = ui.ideaMoveId === id ? null : id;
+      ui.ideaEditId = null;
       ui.ideaJoinId = null;
       app.render();
       break;
@@ -1059,10 +1119,81 @@ export function handleClick(app, el) {
       app.go('notes');
       break;
     }
+    case 'idea-unjoin': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      if (!idea || !idea.noteId) return;
+      const note = (state.notes || []).find((n) => n.id === idea.noteId);
+      if (note) {
+        const res = removeIdeaBlock(note.body, idea.id);
+        if (res.changed) {
+          note.body = res.body;
+          note.updatedAt = new Date().toISOString();
+        }
+      }
+      const title = note ? (note.title || 'Untitled note') : 'a note';
+      idea.noteId = null;
+      ui.ideaMoveId = null;
+      ui.ideaJoinId = null;
+      ui.ideaEditId = null;
+      ui.ideaView = 'waiting';
+      addHistory(state, 'note', `Moved thought back to Waiting · ${idea.text}`);
+      app.toast(`Unjoined from ${title} · back in Waiting`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-carry': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      if (!idea || idea.noteId) return;
+      const tomorrow = addDays(todayKey, 1);
+      if (idea.date && idea.date > todayKey) {
+        idea.date = todayKey;
+        idea.carriedFrom = '';
+        idea.carryCount = 0;
+        app.toast('Thought brought back to today');
+      } else {
+        idea.carriedFrom = idea.date || todayKey;
+        idea.date = tomorrow;
+        idea.carryCount = (Number(idea.carryCount) || 0) + 1;
+        addHistory(state, 'capture', `Carried thought to next day · ${idea.text}`);
+        app.toast(`Carried to ${formatDayMonth(tomorrow, true)}`);
+      }
+      ui.ideaEditId = null;
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-check-toggle': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      const item = idea && Array.isArray(idea.checklist) ? idea.checklist.find((c) => c.id === el.dataset.check) : null;
+      if (!idea || !item) return;
+      item.done = !item.done;
+      const synced = syncIdeaNote(state, idea);
+      app.toast(`${item.done ? 'Step done' : 'Step reopened'}${synced ? ' · note updated' : ''}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-check-del': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      if (!idea || !Array.isArray(idea.checklist)) return;
+      const item = idea.checklist.find((c) => c.id === el.dataset.check);
+      if (!item) return;
+      idea.checklist = idea.checklist.filter((c) => c.id !== item.id);
+      syncIdeaNote(state, idea);
+      app.toast('Checklist item removed');
+      app.save();
+      app.render();
+      break;
+    }
     case 'idea-task': {
       const idea = ensureIdeas(state).find((i) => i.id === el.dataset.id);
       if (!idea) return;
-      const title = String(idea.next || idea.text || '').trim().slice(0, 160);
+      const title = String(idea.next || openChecklistItem(idea) || idea.text || '').trim().slice(0, 160);
       if (!title) return;
       const hasSubject = Boolean(idea.subject && (state.subjects || []).some((s) => s.id === idea.subject));
       const task = makeTask(state, {
@@ -1101,6 +1232,7 @@ export function handleClick(app, el) {
       state.ideas = ideas.filter((i) => i.id !== idea.id);
       if (ui.ideaJoinId === idea.id) ui.ideaJoinId = null;
       if (ui.ideaEditId === idea.id) ui.ideaEditId = null;
+      if (ui.ideaMoveId === idea.id) ui.ideaMoveId = null;
       app.toast(joined ? 'Thought deleted from its note and inbox' : 'Thought deleted');
       app.save();
       app.render();
@@ -1372,7 +1504,12 @@ export function handleClick(app, el) {
       else if (type === 'grades') { app.go('grades'); focusLater('module-' + id); }
       break;
     }
-    default: break;
+      default: break;
+    }
+  } finally {
+    if (undoLabel && beforeState && JSON.stringify(state) !== beforeJson) {
+      app.offerUndo(undoLabel, beforeState);
+    }
   }
 }
 
@@ -1791,6 +1928,7 @@ export function handleSubmit(app, form) {
         id: uid('idea'), text, subject,
         where: val(form, 'where').slice(0, 60), how: val(form, 'how').slice(0, 120),
         why: val(form, 'why').slice(0, 160), next: val(form, 'next').slice(0, 140),
+        checklist: [], carriedFrom: '', carryCount: 0,
         createdAt: now.toISOString(), date: dateKey(now), noteId: null, taskId: null,
       });
       addHistory(state, 'capture', `Staged thought · ${text}`);
@@ -1811,21 +1949,9 @@ export function handleSubmit(app, form) {
       idea.why = val(form, 'why').slice(0, 160);
       idea.next = val(form, 'next').slice(0, 140);
       idea.subject = (state.subjects || []).some((s) => s.id === rawSubj) ? rawSubj : '';
-      let changedNote = false;
-      if (idea.noteId) {
-        const note = (state.notes || []).find((n) => n.id === idea.noteId);
-        if (!note) {
-          idea.noteId = null;
-        } else {
-          const res = syncIdeaBlock(note.body, idea);
-          if (res.changed) {
-            note.body = res.body;
-            note.updatedAt = new Date().toISOString();
-            changedNote = true;
-          }
-        }
-      }
+      const changedNote = syncIdeaNote(state, idea);
       ui.ideaEditId = null;
+      ui.ideaMoveId = null;
       app.toast(changedNote ? 'Thought and joined note updated' : 'Thought details saved');
       app.save();
       app.render();
@@ -1854,6 +1980,7 @@ export function handleSubmit(app, form) {
       idea.noteId = note.id;
       ui.ideaJoinId = null;
       ui.ideaEditId = null;
+      ui.ideaMoveId = null;
       ui.ideaView = 'waiting';
       ui.noteId = note.id;
       ui.noteTag = '__all';
@@ -1862,6 +1989,62 @@ export function handleSubmit(app, form) {
       app.toast(`Joined to note · ${note.title || 'Untitled note'}`);
       app.save();
       app.go('notes');
+      break;
+    }
+    case 'idea-check-add': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      const item = val(form, 'item').slice(0, 140);
+      if (!idea || !item) return;
+      if (!Array.isArray(idea.checklist)) idea.checklist = [];
+      if (idea.checklist.length >= 20) { app.toast('Checklist is full · 20 items max'); return; }
+      idea.checklist.push({ id: uid('chk'), text: item, done: false });
+      syncIdeaNote(state, idea);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'idea-move': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      if (!idea || !idea.noteId) return;
+      const choice = val(form, 'note') || '__new';
+      state.notes = state.notes || [];
+      let target = null;
+      if (choice !== '__new') {
+        target = state.notes.find((n) => n.id === choice && n.id !== idea.noteId);
+        if (!target) { app.toast('Pick another note to move this thought.'); return; }
+      }
+      const oldNote = state.notes.find((n) => n.id === idea.noteId);
+      if (oldNote) {
+        const res = removeIdeaBlock(oldNote.body, idea.id);
+        if (res.changed) {
+          oldNote.body = res.body;
+          oldNote.updatedAt = new Date().toISOString();
+        }
+      }
+      const nowIso = new Date().toISOString();
+      const block = ideaBlockHtml(idea);
+      if (!target) {
+        target = {
+          id: uid('n'), title: noteTitleFromIdea(idea.text), subject: idea.subject || '', tags: ['staged thought'],
+          createdAt: nowIso, updatedAt: nowIso, body: block,
+        };
+        state.notes.unshift(target);
+      } else {
+        target.body = `${target.body || ''}${target.body ? '<hr>' : ''}${block}`;
+        target.updatedAt = nowIso;
+      }
+      idea.noteId = target.id;
+      ui.ideaMoveId = null;
+      ui.ideaEditId = null;
+      ui.ideaJoinId = null;
+      ui.ideaView = 'joined';
+      ui.noteId = target.id;
+      addHistory(state, 'note', `Moved thought to note · ${target.title || 'Untitled note'}`);
+      app.toast(`Moved to note · ${target.title || 'Untitled note'}`);
+      app.save();
+      app.render();
       break;
     }
     case 'capture': {
