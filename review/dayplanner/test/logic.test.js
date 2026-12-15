@@ -21,7 +21,7 @@ import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml
 import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards } from '../js/library.js';
 import {
   DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
-  setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout,
+  setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
 } from '../js/dashboard.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
@@ -764,4 +764,15 @@ test('themes: six palettes, normalization and persistence', () => {
   assert.equal(applyTheme('nonsense', root), 'light');
   assert.equal(attrs['data-theme'], 'light');
   assert.equal(loadTheme({ getItem: () => { throw new Error('blocked'); } }), 'light');
+});
+
+test('dashboard pager: distance, flick speed and edge resistance targets', () => {
+  assert.equal(pagerTarget({ index: 0, slides: 2, dx: -90, vx: 0, width: 390 }), 1);
+  assert.equal(pagerTarget({ index: 0, slides: 2, dx: -30, vx: 0, width: 390 }), 0);
+  assert.equal(pagerTarget({ index: 0, slides: 2, dx: -30, vx: -0.8, width: 390 }), 1);
+  assert.equal(pagerTarget({ index: 1, slides: 2, dx: 30, vx: 0.8, width: 390 }), 0);
+  assert.equal(pagerTarget({ index: 0, slides: 3, dx: 140, vx: 1.2, width: 390 }), 0);
+  assert.equal(pagerTarget({ index: 2, slides: 3, dx: -140, vx: -1.2, width: 390 }), 2);
+  assert.equal(pagerTarget({ index: 1, slides: 3, dx: 16, vx: 0.9, width: 390 }), 0);
+  assert.equal(pagerTarget({ index: 1, slides: 3, dx: -16, vx: -0.9, width: 390 }), 2);
 });

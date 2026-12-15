@@ -65,6 +65,17 @@ export function missingWidgets(layout) {
   return DASH_WIDGETS.filter((w) => !placed.has(w.id));
 }
 
+// Pick the screen a swipe should settle on from drag distance and velocity.
+export function pagerTarget({ index, slides, dx = 0, vx = 0, width = 360 }) {
+  const count = Math.max(1, Math.floor(Number(slides) || 1));
+  const current = Math.min(count - 1, Math.max(0, Math.floor(Number(index) || 0)));
+  const threshold = Math.min(110, Math.max(36, (Number(width) || 360) * 0.22));
+  let next = current;
+  if (dx <= -threshold || (dx < -12 && vx < -0.45)) next = Math.min(count - 1, current + 1);
+  else if (dx >= threshold || (dx > 12 && vx > 0.45)) next = Math.max(0, current - 1);
+  return next;
+}
+
 export function setSlideCount(layout, count) {
   const norm = normalizeDashLayout(layout);
   const slides = Math.min(3, Math.max(1, Math.floor(Number(count) || 1)));

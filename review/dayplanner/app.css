@@ -2961,3 +2961,75 @@ html[data-theme="ruby-red-dark"] {
   .lib-tree::-webkit-scrollbar-track, .lib-cards::-webkit-scrollbar-track, .trail::-webkit-scrollbar-track,
   .dash-edit-panel::-webkit-scrollbar-track { background: var(--scroll-track); }
 }
+
+/* ------------------------------------------------ fluid dashboard pager */
+
+.dash-bar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 34px; margin-bottom: 8px; }
+.dash-pager { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+.dash-dots { display: flex; align-items: center; justify-content: center; gap: 1px; }
+.dash-dot {
+  width: 30px; height: 30px; padding: 0; border: 0; background: none; border-radius: 99px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.dash-dot-mark {
+  display: block; width: 7px; height: 7px; border-radius: 99px; background: var(--ink); opacity: 0.26;
+  transition: width 0.28s cubic-bezier(0.22, 0.8, 0.25, 1), opacity 0.2s ease, background-color 0.2s ease;
+}
+.dash-dot:hover .dash-dot-mark { opacity: 0.5; }
+.dash-dot.on .dash-dot-mark { width: 20px; opacity: 0.88; }
+.dash-dot:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: -2px; }
+.dash-arrow { width: 28px; height: 28px; border: 1px solid var(--card-line); background: var(--card); color: var(--ink-soft); }
+.dash-arrow:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
+.dash-nav { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
+.dash-count {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.dash-viewport { position: relative; overflow: hidden; min-width: 0; touch-action: pan-y; }
+.dash-track {
+  display: flex; align-items: flex-start; width: 100%;
+  transform: translate3d(calc(var(--dash-index, 0) * -100%), 0, 0);
+  transition: transform 0.38s cubic-bezier(0.2, 0.85, 0.25, 1);
+  will-change: transform;
+}
+.dash-track.dragging { transition: none; user-select: none; -webkit-user-select: none; cursor: grabbing; }
+.dash-track.no-anim { transition: none !important; }
+.dash-viewport.is-dragging { cursor: grabbing; }
+.dash-pane { flex: 0 0 100%; width: 100%; min-width: 0; }
+.dash-pane .dash-grid { width: 100%; }
+
+@media (max-width: 1040px), (pointer: coarse) {
+  .dash-arrow { display: none; }
+}
+@media (max-width: 560px) {
+  .dash-bar { margin-bottom: 9px; min-height: 38px; }
+  .dash-dot { width: 36px; height: 36px; }
+  .dash-dot-mark { width: 8px; height: 8px; }
+  .dash-dot.on .dash-dot-mark { width: 22px; height: 8px; }
+}
+@media (min-width: 1041px) {
+  .dash-page .dash-bar { margin-bottom: 6px; min-height: 30px; flex-wrap: nowrap; }
+  .dash-pager { gap: 3px; }
+  .dash-dot { width: 24px; height: 24px; }
+  .dash-dot-mark { width: 6px; height: 6px; }
+  .dash-dot.on .dash-dot-mark { width: 18px; height: 6px; }
+  .dash-arrow { width: 27px; height: 27px; }
+  .dash-nav .dash-edit-btn { min-height: 27px; }
+  .dash-viewport { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; padding-right: 0; scrollbar-gutter: auto; }
+  .dash-track { height: 100%; align-items: stretch; }
+  .dash-pane {
+    height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; scroll-behavior: smooth;
+    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    padding-right: 2px; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  }
+  .dash-pane .dash-grid { height: 100%; min-height: 100%; }
+  .dash-pane::-webkit-scrollbar { width: 6px; height: 6px; }
+  .dash-pane::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; }
+  .dash-pane::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+  .dash-pane::-webkit-scrollbar-track { background: var(--scroll-track); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-track, .dash-dot-mark { transition: none !important; }
+}

@@ -8,7 +8,7 @@ import {
 } from './views.js';
 import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop } from './actions.js';
-import { loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout } from './dashboard.js';
+import { loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget } from './dashboard.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -371,9 +371,12 @@ function render() {
   const ctx = { state, ui, todayKey, timer, review: app.review };
   const main = document.getElementById('main');
   const scroll = main ? main.scrollTop : 0;
+  const activePane = document.querySelector('.dash-page .dash-pane.on');
+  const paneScroll = activePane ? activePane.scrollTop : 0;
   const sidebar = document.getElementById('sidebar');
   const topbar = document.getElementById('topbar');
   const viewEl = document.getElementById('view');
+  if (ui.view === 'today' && dashSettleCancel) dashSettleCancel();
   if (sidebar) sidebar.innerHTML = sidebarHtml(ctx);
   if (topbar) topbar.innerHTML = topbarHtml(ctx);
   if (viewEl) {
@@ -384,6 +387,16 @@ function render() {
   const scrim = document.getElementById('sidebar-scrim');
   if (scrim) scrim.hidden = !ui.navOpen;
   if (main && main.scrollTop !== scroll) main.scrollTop = scroll;
+  if (ui.view === 'today') {
+    syncDashChrome(ui.dashSlide, { moveTrack: true });
+    const pane = document.querySelector('.dash-page .dash-pane.on');
+    if (pane && paneScroll) pane.scrollTop = paneScroll;
+    sizeDashViewport();
+    observeDashPanes();
+  } else if (dashResizeObserver) {
+    dashResizeObserver.disconnect();
+    dashResizeObserver = null;
+  }
   syncTimerDom();
   if (ui.view === 'ai') {
     const box = document.getElementById('chat-scroll');
@@ -426,13 +439,148 @@ function saveDash() {
   saveDashLayout(ui.dashLayout);
 }
 
+let dashSettleCancel = null;
+let dashSuppressClickUntil = 0;
+let dashResizeObserver = null;
+
+function dashReduceMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function sizeDashViewport() {
+  const vp = document.querySelector('.dash-page [data-dash-viewport]');
+  if (!vp) return;
+  if (window.innerWidth >= 1041) {
+    vp.style.height = '';
+    return;
+  }
+  const pane = vp.querySelector('.dash-pane.on') || vp.querySelector('.dash-pane');
+  if (!pane) {
+    vp.style.height = '';
+    return;
+  }
+  const h = Math.ceil(pane.getBoundingClientRect().height);
+  if (h > 0) vp.style.height = `${h}px`;
+}
+
+function observeDashPanes() {
+  if (typeof ResizeObserver === 'undefined') return;
+  const vp = document.querySelector('.dash-page [data-dash-viewport]');
+  if (!vp) return;
+  if (dashResizeObserver) dashResizeObserver.disconnect();
+  dashResizeObserver = new ResizeObserver(() => sizeDashViewport());
+  vp.querySelectorAll('.dash-pane').forEach((pane) => dashResizeObserver.observe(pane));
+}
+
+function syncDashChrome(index, opts = {}) {
+  const layout = normalizeDashLayout(ui.dashLayout);
+  const slides = layout.slides;
+  const current = clamp(Math.floor(Number(index) || 0), 0, slides - 1);
+  const page = document.querySelector('.dash-page');
+  if (!page) return { slides, current, vp: null, track: null };
+  const vp = page.querySelector('[data-dash-viewport]');
+  const track = vp ? vp.querySelector('.dash-track') : null;
+  if (track && opts.moveTrack) {
+    track.style.setProperty('--dash-index', String(current));
+    track.style.transform = '';
+    if (opts.instant) {
+      track.classList.add('no-anim');
+      void track.offsetWidth;
+      track.classList.remove('no-anim');
+    }
+  }
+  if (vp) {
+    vp.dataset.slide = String(current);
+    vp.setAttribute('aria-label', `Dashboard screen ${current + 1} of ${slides}`);
+  }
+  page.querySelectorAll('.dash-dot').forEach((dot, i) => {
+    const on = i === current;
+    dot.classList.toggle('on', on);
+    dot.setAttribute('aria-selected', on ? 'true' : 'false');
+    dot.tabIndex = on ? 0 : -1;
+  });
+  page.querySelectorAll('.dash-pane').forEach((pane, i) => {
+    const on = i === current;
+    pane.classList.toggle('on', on);
+    if (on) {
+      pane.removeAttribute('aria-hidden');
+      pane.removeAttribute('inert');
+    } else {
+      pane.setAttribute('aria-hidden', 'true');
+      pane.setAttribute('inert', '');
+    }
+  });
+  const prev = page.querySelector('[data-act="dash-prev"]');
+  const next = page.querySelector('[data-act="dash-next"]');
+  if (prev) prev.disabled = current <= 0;
+  if (next) next.disabled = current >= slides - 1;
+  const count = page.querySelector('.dash-count');
+  if (count) count.textContent = `Screen ${current + 1} of ${slides}`;
+  return { slides, current, vp, track };
+}
+
+function afterDashMotion(track, done) {
+  if (dashSettleCancel) dashSettleCancel();
+  if (!track || dashReduceMotion()) {
+    done();
+    return;
+  }
+  let finished = false;
+  let timer = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    track.removeEventListener('transitionend', onEnd);
+    clearTimeout(timer);
+    if (dashSettleCancel === cancel) dashSettleCancel = null;
+    done();
+  };
+  const onEnd = (ev) => {
+    if (ev.target === track && ev.propertyName === 'transform') finish();
+  };
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    track.removeEventListener('transitionend', onEnd);
+    clearTimeout(timer);
+    if (dashSettleCancel === cancel) dashSettleCancel = null;
+  };
+  dashSettleCancel = cancel;
+  track.addEventListener('transitionend', onEnd);
+  timer = setTimeout(finish, 520);
+}
+
+function applyDashSlide(index, opts = {}) {
+  const layout = normalizeDashLayout(ui.dashLayout);
+  ui.dashLayout = layout;
+  const target = clamp(Math.floor(Number(index) || 0), 0, layout.slides - 1);
+  const vp = ui.view === 'today' ? document.querySelector('.dash-page [data-dash-viewport]') : null;
+  const track = vp ? vp.querySelector('.dash-track') : null;
+  if (!vp || !track) {
+    ui.dashSlide = target;
+    if (ui.view === 'today') render();
+    return;
+  }
+  const reduce = dashReduceMotion();
+  if (dashSettleCancel) dashSettleCancel();
+  track.classList.remove('dragging');
+  vp.classList.remove('is-dragging');
+  if (opts.lockStart && track.style.transform) void track.offsetWidth;
+  ui.dashSlide = target;
+  syncDashChrome(target, { moveTrack: true, instant: reduce });
+  if (reduce) {
+    sizeDashViewport();
+    return;
+  }
+  afterDashMotion(track, () => sizeDashViewport());
+}
+
 function setDashSlide(index) {
   const layout = normalizeDashLayout(ui.dashLayout);
   ui.dashLayout = layout;
   const next = clamp(Math.floor(Number(index) || 0), 0, layout.slides - 1);
   if (next === ui.dashSlide) return;
-  ui.dashSlide = next;
-  render();
+  applyDashSlide(next);
 }
 
 function setView(view) {
@@ -622,6 +770,14 @@ function bindEvents() {
     if (id && stage) handleDrop(app, id, stage);
   });
 
+  document.addEventListener('click', (e) => {
+    if (performance.now() < dashSuppressClickUntil) {
+      dashSuppressClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
@@ -631,6 +787,21 @@ function bindEvents() {
     if (document.querySelector('dialog[open]')) return;
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    if (ui.view === 'today' && !typing && !app.review && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const slides = normalizeDashLayout(ui.dashLayout).slides;
+      if (slides > 1) {
+        e.preventDefault();
+        const cur = clamp(Number(ui.dashSlide) || 0, 0, slides - 1);
+        const next = clamp(cur + (e.key === 'ArrowRight' ? 1 : -1), 0, slides - 1);
+        const fromDot = t && t.closest && t.closest('.dash-dot');
+        app.setDashSlide(next);
+        if (fromDot) {
+          const dot = document.querySelector(`.dash-dot[data-slide="${next}"]`);
+          if (dot) dot.focus();
+        }
+        return;
+      }
+    }
     if (e.key === 'Enter' && !typing && t && t.matches && t.matches('.deck-card[data-act], .flashcard[data-act]')) {
       e.preventDefault();
       t.click();
@@ -665,27 +836,161 @@ function bindEvents() {
     }
   });
 
-  // Dashboard: swipe left or right between screens.
-  let dashSwipe = null;
+  // Dashboard: fluid swipe pager. The track follows the pointer, resists at
+  // the ends and settles on the nearest screen by distance or flick speed.
+  let dashDrag = null;
+  let dashWheel = null;
+  let dashWheelTimer = null;
+
+  function endDashMotion(track, vp, index, slides, dx, vx, width, cancelled) {
+    const target = cancelled ? index : pagerTarget({ index, slides, dx, vx, width });
+    track.classList.remove('dragging');
+    vp.classList.remove('is-dragging');
+    if (target !== index) {
+      if (track.style.transform) void track.offsetWidth;
+      applyDashSlide(target, { lockStart: true });
+    } else if (track.style.transform) {
+      void track.offsetWidth;
+      track.style.transform = '';
+    }
+  }
+
   document.addEventListener('pointerdown', (e) => {
     if (ui.view !== 'today' || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const t = e.target;
     const vp = t && t.closest ? t.closest('[data-dash-viewport]') : null;
     if (!vp) return;
-    if (t.closest('button, a, input, select, textarea, label, summary, [data-dash-noswipe]')) return;
-    dashSwipe = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    if (t.closest('input, select, textarea, option, [contenteditable="true"], [data-dash-noswipe]')) return;
+    const layout = normalizeDashLayout(ui.dashLayout);
+    if (layout.slides < 2) return;
+    const track = vp.querySelector('.dash-track');
+    if (!track) return;
+    if (dashSettleCancel) {
+      dashSettleCancel();
+      track.style.transform = '';
+      sizeDashViewport();
+    }
+    if (dashWheel) {
+      clearTimeout(dashWheelTimer);
+      dashWheel = null;
+      track.classList.remove('dragging');
+      vp.classList.remove('is-dragging');
+      track.style.transform = '';
+    }
+    dashDrag = {
+      id: e.pointerId,
+      vp,
+      track,
+      slides: layout.slides,
+      width: vp.clientWidth || 1,
+      index: clamp(Number(ui.dashSlide) || 0, 0, layout.slides - 1),
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastT: performance.now(),
+      vx: 0,
+      mode: 'pending',
+    };
   });
-  document.addEventListener('pointerup', (e) => {
-    if (!dashSwipe || e.pointerId !== dashSwipe.id) return;
-    const dx = e.clientX - dashSwipe.x;
-    const dy = e.clientY - dashSwipe.y;
-    dashSwipe = null;
-    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-    const slides = normalizeDashLayout(ui.dashLayout).slides;
-    const next = clamp((Number(ui.dashSlide) || 0) + (dx < 0 ? 1 : -1), 0, slides - 1);
-    if (next !== ui.dashSlide) setDashSlide(next);
+
+  document.addEventListener('pointermove', (e) => {
+    if (!dashDrag || e.pointerId !== dashDrag.id) return;
+    const d = dashDrag;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (d.mode === 'pending') {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        d.mode = 'ignore';
+        return;
+      }
+      d.mode = 'drag';
+      d.track.classList.add('dragging');
+      d.vp.classList.add('is-dragging');
+      d.lastX = e.clientX;
+      d.lastT = performance.now();
+    }
+    if (d.mode !== 'drag') return;
+    if (e.cancelable) e.preventDefault();
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    const inst = (e.clientX - d.lastX) / dt;
+    d.vx = d.vx * 0.4 + inst * 0.6;
+    d.lastX = e.clientX;
+    d.lastT = now;
+    const edge = (d.index === 0 && dx > 0) || (d.index === d.slides - 1 && dx < 0);
+    const offset = edge ? dx * 0.28 : dx;
+    d.track.style.transform = `translate3d(${(-d.index * d.width + offset).toFixed(2)}px, 0, 0)`;
   });
-  document.addEventListener('pointercancel', () => { dashSwipe = null; });
+
+  function finishPointerDrag(e, cancelled) {
+    if (!dashDrag || e.pointerId !== dashDrag.id) return;
+    const d = dashDrag;
+    dashDrag = null;
+    if (d.mode !== 'drag') return;
+    dashSuppressClickUntil = performance.now() + 80;
+    const idle = performance.now() - d.lastT > 90;
+    const vx = cancelled || idle ? 0 : d.vx;
+    const dx = cancelled ? 0 : e.clientX - d.startX;
+    endDashMotion(d.track, d.vp, d.index, d.slides, dx, vx, d.width, cancelled);
+  }
+  document.addEventListener('pointerup', (e) => finishPointerDrag(e, false));
+  document.addEventListener('pointercancel', (e) => finishPointerDrag(e, true));
+
+  // Trackpad or mouse horizontal swipe: follows the gesture and settles.
+  function finishDashWheel() {
+    if (!dashWheel) return;
+    const w = dashWheel;
+    dashWheel = null;
+    const vx = performance.now() - w.lastT > 160 ? 0 : w.vx;
+    endDashMotion(w.track, w.vp, w.index, w.slides, -w.acc, vx, w.width, false);
+  }
+
+  document.addEventListener('wheel', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    const vp = t && t.closest ? t.closest('[data-dash-viewport]') : null;
+    if (!vp) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) < 2) return;
+    const layout = normalizeDashLayout(ui.dashLayout);
+    if (layout.slides < 2) return;
+    const track = vp.querySelector('.dash-track');
+    if (!track) return;
+    e.preventDefault();
+    if (!dashWheel || dashWheel.vp !== vp) {
+      if (dashSettleCancel) dashSettleCancel();
+      dashDrag = null;
+      if (dashWheelTimer) clearTimeout(dashWheelTimer);
+      track.classList.remove('dragging');
+      vp.classList.remove('is-dragging');
+      dashWheel = {
+        vp,
+        track,
+        slides: layout.slides,
+        width: vp.clientWidth || 1,
+        index: clamp(Number(ui.dashSlide) || 0, 0, layout.slides - 1),
+        acc: 0,
+        lastT: performance.now(),
+        vx: 0,
+      };
+      track.classList.add('dragging');
+      vp.classList.add('is-dragging');
+    }
+    const w = dashWheel;
+    const now = performance.now();
+    const dt = Math.max(1, now - w.lastT);
+    w.vx = w.vx * 0.4 + (-e.deltaX / dt) * 0.6;
+    w.lastT = now;
+    w.acc += e.deltaX;
+    const rawDx = -w.acc;
+    const edge = (w.index === 0 && rawDx > 0) || (w.index === w.slides - 1 && rawDx < 0);
+    const dx = edge ? rawDx * 0.28 : rawDx;
+    w.track.style.transform = `translate3d(${(-w.index * w.width + dx).toFixed(2)}px, 0, 0)`;
+    if (dashWheelTimer) clearTimeout(dashWheelTimer);
+    dashWheelTimer = setTimeout(finishDashWheel, 120);
+  }, { passive: false });
+
+  window.addEventListener('resize', () => sizeDashViewport());
 
   // Whiteboard: drag a sticky note, double-click to remove it. Positions are
   // kept as percentages of the board so they survive a render.

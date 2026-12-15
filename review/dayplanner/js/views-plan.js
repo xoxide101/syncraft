@@ -593,33 +593,44 @@ export function viewToday(ctx) {
   const layout = normalizeDashLayout(ui.dashLayout);
   const slideCount = layout.slides;
   const slideIndex = clamp(Number(ui.dashSlide) || 0, 0, slideCount - 1);
-  const activeIds = layout.pages[slideIndex] || [];
-  const activeWidgets = activeIds.map((id) => ({ def: widgetDef(id), html: widgetMap[id] })).filter((w) => w.def && w.html);
   const hidden = missingWidgets(layout);
-  const slideHtml = activeWidgets.length
-    ? activeWidgets.map(({ def, html }, idx) => `<div class="dash-widget w-${def.span}" data-widget="${def.id}">
+  const paneHtml = (pageIndex) => {
+    const ids = layout.pages[pageIndex] || [];
+    const widgets = ids.map((id) => ({ def: widgetDef(id), html: widgetMap[id] })).filter((w) => w.def && w.html);
+    const gridHtml = widgets.length
+      ? widgets.map(({ def, html }, idx) => `<div class="dash-widget w-${def.span}" data-widget="${def.id}">
         ${ui.dashEdit ? `<div class="dash-wedit">
           <span class="dash-wedit-name">${esc(def.title)}</span>
-          <span class="hint">Screen ${slideIndex + 1} · ${idx + 1} of ${activeWidgets.length}</span>
+          <span class="hint">Screen ${pageIndex + 1} · ${idx + 1} of ${widgets.length}</span>
           <div class="dash-wedit-btns">
             <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="up" aria-label="Move ${esc(def.title)} earlier"${idx === 0 ? ' disabled' : ''}>↑ Earlier</button>
-            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === activeWidgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
-            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${slideIndex === 0 ? ' disabled' : ''}>← Screen</button>
-            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${slideIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
+            <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === widgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
+            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${pageIndex === 0 ? ' disabled' : ''}>← Screen</button>
+            <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${pageIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
             <button type="button" class="btn small danger" data-act="dash-remove" data-widget="${def.id}">Remove</button>
           </div>
         </div>` : ''}
         ${html}
       </div>`).join('')
-    : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
-
-  const dashTabs = Array.from({ length: slideCount }, (_, i) => `<button type="button" role="tab" aria-selected="${i === slideIndex ? 'true' : 'false'}" aria-label="Screen ${i + 1}" class="dash-tab${i === slideIndex ? ' on' : ''}" data-act="dash-slide" data-slide="${i}"><span class="dash-tab-num">${i + 1}</span><span class="dash-tab-label">Screen ${i + 1}</span></button>`).join('');
+      : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
+    const on = pageIndex === slideIndex;
+    return `<div class="dash-pane${on ? ' on' : ''}" id="dash-pane-${pageIndex}" data-pane="${pageIndex}" role="tabpanel" aria-labelledby="dash-dot-${pageIndex}"${on ? '' : ' aria-hidden="true" inert'}>
+      <div class="dash-grid">${gridHtml}</div>
+    </div>`;
+  };
+  const panesHtml = Array.from({ length: slideCount }, (_, i) => paneHtml(i)).join('');
+  const dashDots = slideCount > 1 ? Array.from({ length: slideCount }, (_, i) => {
+    const on = i === slideIndex;
+    return `<button type="button" role="tab" id="dash-dot-${i}" aria-controls="dash-pane-${i}" aria-selected="${on ? 'true' : 'false'}" aria-label="Screen ${i + 1} of ${slideCount}" class="dash-dot${on ? ' on' : ''}" data-act="dash-slide" data-slide="${i}" tabindex="${on ? '0' : '-1'}"><span class="dash-dot-mark"></span></button>`;
+  }).join('') : '';
   const dashBar = `<div class="dash-bar">
-    <div class="dash-tabs" role="tablist" aria-label="Dashboard screens">${dashTabs}</div>
+    <div class="dash-pager">
+      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow" data-act="dash-prev" aria-label="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>` : ''}
+      ${slideCount > 1 ? `<div class="dash-dots" role="tablist" aria-label="Dashboard screens">${dashDots}</div>` : ''}
+      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow" data-act="dash-next" aria-label="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>` : ''}
+      <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
+    </div>
     <div class="dash-nav">
-      <button type="button" class="icon-btn tiny" data-act="dash-prev" aria-label="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>
-      <span class="dash-count">${slideIndex + 1} / ${slideCount}</span>
-      <button type="button" class="icon-btn tiny" data-act="dash-next" aria-label="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>
       <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
     </div>
   </div>`;
@@ -630,7 +641,7 @@ export function viewToday(ctx) {
       <div class="seg dash-slide-count" role="group" aria-label="Number of dashboard screens">
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
-      <span class="hint">Swipe or use the tabs to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <span class="hint">Swipe or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">
@@ -650,7 +661,7 @@ export function viewToday(ctx) {
           <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
           <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
         </div>
-        <p class="page-sub">Your dashboard · swipe or use the screen tabs · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
+        <p class="page-sub">Your dashboard · swipe or tap the page dots · ${esc(subBits.join(' · '))} · ${focusToday} focus min today</p>
       </div>
       <div class="page-actions">
         ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
@@ -662,9 +673,9 @@ export function viewToday(ctx) {
     ${dashBar}
     ${editPanel}
     <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
-      <div class="dash-grid">${slideHtml}</div>
+      <div class="dash-track" style="--dash-index:${slideIndex}">${panesHtml}</div>
     </div>
-    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, or use the screen tabs, to move between screens.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, or tap the page dots, to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
   </div>`;
 }
 
