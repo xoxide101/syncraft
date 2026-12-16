@@ -27,8 +27,12 @@ import {
   DASH_KEY, DASH_VERSION, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
-  DASH_EMAIL_COUNTS, setDashEmailCount,
+  DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
 } from '../js/dashboard.js';
+import {
+  clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
+} from '../js/clocktile.js';
+import { makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES } from '../js/weather.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
 import { updateLibraryCard } from '../js/library.js';
 import { makeEmailcraftSeed, normalizeEmailcraft, emailcraftInbox } from '../js/emailcraft.js';
@@ -572,8 +576,8 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
   assert.equal(widgetDef('calendarMonth').span, 8);
   assert.equal(widgetDef('missing'), null);
-  assert.deepEqual(base.pages[0].slice(-3), ['todos', 'loose', 'checklists']);
-  assert.equal(base.pages[0].length, 9);
+  assert.deepEqual(base.pages[0].slice(-5), ['todos', 'loose', 'checklists', 'timeDate', 'weather']);
+  assert.equal(base.pages[0].length, 11);
   assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
   assert.equal(widgetDef('todos').span, 4);
   assert.deepEqual(base.sizes.todos, { w: 4, h: 0 });
@@ -584,11 +588,35 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.deepEqual(base.sizes.emails, { w: 12, h: 0 });
   assert.equal(base.emailCount, 10);
   assert.deepEqual(DASH_EMAIL_COUNTS, [5, 10, 15, 20, 30]);
+  assert.equal(widgetDef('timeDate').title, 'Time & date');
+  assert.equal(widgetDef('timeDate').span, 4);
+  assert.equal(widgetDef('weather').title, 'Weather');
+  assert.equal(widgetDef('weather').span, 8);
+  assert.deepEqual(base.sizes.timeDate, { w: 4, h: 0 });
+  assert.deepEqual(base.sizes.weather, { w: 8, h: 0 });
+  assert.equal(base.clockStyle, 'ios');
+  assert.equal(base.clockTime, '12h');
+  assert.equal(base.clockDate, 'long');
+  assert.equal(base.clockSeconds, false);
+  assert.equal(base.weatherMode, 'todayTomorrow');
+  assert.deepEqual(DASH_WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
+  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow' });
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
   const norm = normalizeDashLayout({ slides: 3, pages: [['ideas', 'ideas', 'bogus'], ['plan'], null] });
-  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes, calMode: 'month', emailCount: 10 });
+  assert.deepEqual(norm, {
+    slides: 3,
+    pages: [['ideas'], ['plan'], []],
+    sizes: base.sizes,
+    calMode: 'month',
+    emailCount: 10,
+    clockStyle: 'ios',
+    clockTime: '12h',
+    clockDate: 'long',
+    clockSeconds: false,
+    weatherMode: 'todayTomorrow',
+  });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
 
@@ -684,6 +712,38 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setSlideCount(withEmails, 1).emailCount, 30);
   assert.equal(resizeWidget(withEmails, 'plan', 'w', 1).emailCount, 30);
   assert.equal(setDashCalMode(withEmails, 'week').emailCount, 30);
+
+  // Clock and weather settings validate, persist and survive other layout edits.
+  const rawSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'android', clockTime: '24h', clockDate: 'dmy', clockSeconds: true, weatherMode: '14day' });
+  assert.equal(rawSettings.clockStyle, 'android');
+  assert.equal(rawSettings.clockTime, '24h');
+  assert.equal(rawSettings.clockDate, 'dmy');
+  assert.equal(rawSettings.clockSeconds, true);
+  assert.equal(rawSettings.weatherMode, '14day');
+  const badSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'bad', clockTime: 'bad', clockDate: 'bad', clockSeconds: 'yes', weatherMode: 'bad' });
+  assert.equal(badSettings.clockStyle, 'ios');
+  assert.equal(badSettings.clockTime, '12h');
+  assert.equal(badSettings.clockDate, 'long');
+  assert.equal(badSettings.clockSeconds, false);
+  assert.equal(badSettings.weatherMode, 'todayTomorrow');
+  const withClock = setDashClock(withEmails, { style: 'analog', time: '24h', date: 'mdy', seconds: true });
+  assert.equal(withClock.clockStyle, 'analog');
+  assert.equal(withClock.clockTime, '24h');
+  assert.equal(withClock.clockDate, 'mdy');
+  assert.equal(withClock.clockSeconds, true);
+  assert.equal(withClock.emailCount, 30);
+  assert.equal(withClock.weatherMode, 'todayTomorrow');
+  assert.equal(setDashClock(withClock, { style: 'bogus', time: 'bogus', date: 'bogus' }).clockStyle, 'analog');
+  assert.equal(setDashClock(withClock, { seconds: false }).clockSeconds, false);
+  const withWeather = setDashWeatherMode(withClock, '14day');
+  assert.equal(withWeather.weatherMode, '14day');
+  assert.equal(withWeather.clockStyle, 'analog');
+  assert.equal(setDashWeatherMode(withWeather, 'bogus').weatherMode, 'todayTomorrow');
+  assert.equal(setSlideCount(withWeather, 1).weatherMode, '14day');
+  assert.equal(setSlideCount(withWeather, 1).clockStyle, 'analog');
+  assert.equal(setSlideCount(withWeather, 1).clockSeconds, true);
+  assert.equal(resizeWidget(withWeather, 'plan', 'w', 1).clockDate, 'mdy');
+  assert.equal(setDashCalMode(withWeather, 'week').weatherMode, '14day');
   assert.deepEqual(loadDashLayout(store), base);
   saveDashLayout(withEmails, store);
   assert.deepEqual(loadDashLayout(store), withEmails);
@@ -720,17 +780,19 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1 } }, calMode: 'day' });
   const migrated = loadDashLayout(oldStore);
-  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists']);
+  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
   assert.deepEqual(migrated.sizes.plan, { w: 8, h: 1 });
   assert.equal(migrated.calMode, 'day');
+  assert.equal(migrated.clockStyle, 'ios');
+  assert.equal(migrated.weatherMode, 'todayTomorrow');
   assert.equal(JSON.parse(oldStore.data[DASH_KEY]).v, DASH_VERSION);
   assert.deepEqual(loadDashLayout(oldStore), migrated);
 
   // A save that already has one new tile keeps it in place and gains the rest.
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
-  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'emails']);
+  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'timeDate', 'weather', 'emails']);
 
   // A save at the current version is never changed.
   const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], v: DASH_VERSION });
@@ -1348,6 +1410,97 @@ test('objects: note html body keeps formatting and saves changed HTML', () => {
   res = applyObjectField(state, 'note', 'n1', 'body', '');
   assert.equal(res.ok, true);
   assert.equal(note().body, '');
+});
+
+test('clock tile: 12h/24h time, date formats, analog angles and ISO week', () => {
+  const d = new Date(2026, 11, 16, 21, 5, 9);
+  assert.deepEqual(CLOCK_STYLES, ['ios', 'android', 'minimal', 'analog']);
+  assert.deepEqual(CLOCK_TIME_FORMATS, ['12h', '24h']);
+  assert.deepEqual(CLOCK_DATE_FORMATS, ['long', 'medium', 'dmy', 'mdy']);
+  assert.deepEqual(clockTimeParts(d, '12h', false), { main: '9:05', seconds: '', period: 'PM', text: '9:05 PM' });
+  assert.deepEqual(clockTimeParts(d, '12h', true), { main: '9:05', seconds: '09', period: 'PM', text: '9:05:09 PM' });
+  assert.deepEqual(clockTimeParts(d, '24h', true), { main: '21:05', seconds: '09', period: '', text: '21:05:09' });
+  const midnight = new Date(2026, 11, 16, 0, 7, 3);
+  assert.equal(clockTimeParts(midnight, '12h', false).main, '12:07');
+  assert.equal(clockTimeParts(midnight, '12h', false).period, 'AM');
+  assert.equal(clockTimeParts(midnight, '24h', false).main, '00:07');
+  assert.equal(clockTimeParts(null, '12h', false).main, '');
+  assert.equal(clockTimeParts(new Date('bad'), '12h', false).main, '');
+  assert.equal(formatClockDate(d, 'long'), 'Wednesday, 16 December');
+  assert.equal(formatClockDate(d, 'medium'), 'Wed 16 Dec');
+  assert.equal(formatClockDate(d, 'dmy'), '16/12/2026');
+  assert.equal(formatClockDate(d, 'mdy'), '12/16/2026');
+  assert.equal(formatClockDate(d, 'unknown'), 'Wednesday, 16 December');
+  assert.equal(clockWeek(d), 51);
+  const angles = clockAngles(new Date(2026, 11, 16, 3, 30, 15));
+  assert.ok(Math.abs(angles.hour - 105.125) < 1e-6);
+  assert.ok(Math.abs(angles.minute - 181.5) < 1e-6);
+  assert.equal(angles.second, 90);
+  assert.deepEqual(clockAngles('bad'), { hour: 0, minute: 0, second: 0 });
+});
+
+test('weather tile: PluginsCraft-shaped seed, outlook modes and normalization', () => {
+  const seed = makeWeatherSeed(T);
+  const place = seed.places['castle-rock-co'];
+  assert.equal(place.place.name, 'Castle Rock, CO');
+  assert.equal(place.place.lat, 39.3722);
+  assert.equal(place.days.length, 30);
+  assert.equal(place.days[0].date, T);
+  assert.equal(place.days[29].date, addDays(T, 29));
+  assert.equal(place.alerts.length, 1);
+  assert.equal(place.alerts[0].event, 'Winter Weather Advisory');
+  assert.equal(place.sources.nws, true);
+  assert.equal(place.days[0].normal.hi, 45);
+  assert.ok(Array.isArray(place.days[0].hiR) && place.days[0].hiR.length === 2);
+  assert.ok(place.days.some((d) => d.snow > 0));
+  assert.ok(place.days.some((d) => d.conf === 'outlook'));
+  assert.ok(place.days[0].flags.length > 0);
+  assert.deepEqual(WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
+  for (const [mode, limit] of [['today', 1], ['todayTomorrow', 2], ['5day', 5], ['7day', 7], ['14day', 14]]) {
+    const o = weatherOutlook(seed, mode);
+    assert.equal(o.mode, mode);
+    assert.equal(o.limit, limit);
+    assert.equal(o.days.length, limit);
+    assert.equal(o.days[0].date, T);
+    assert.equal(o.place.id, 'castle-rock-co');
+    assert.equal(o.alerts.length, 1);
+    assert.equal(o.sources.models, true);
+  }
+  const bogus = weatherOutlook(seed, 'bogus');
+  assert.equal(bogus.mode, 'todayTomorrow');
+  assert.equal(bogus.days.length, 2);
+  assert.equal(normalizeWeather(null, seed).places['castle-rock-co'].days.length, 30);
+  const fallback = normalizeWeather({ places: {} }, seed);
+  assert.equal(Object.keys(fallback.places).length, 1);
+  const norm = normalizeWeather({
+    at: 123,
+    places: {
+      x: {
+        place: { name: 'Test' },
+        days: [
+          { date: T, hi: '50', lo: 20, hiR: [40, 60], conf: 'weird', flags: ['a'] },
+          { date: 'bad' },
+        ],
+        alerts: [{ event: 'Wind' }],
+        sources: { nws: 1 },
+      },
+    },
+  }, seed);
+  assert.equal(norm.places.x.place.id, 'x');
+  assert.equal(norm.places.x.place.name, 'Test');
+  assert.equal(norm.places.x.at, 123);
+  assert.equal(norm.places.x.days.length, 1);
+  assert.equal(norm.places.x.days[0].hi, 50);
+  assert.equal(norm.places.x.days[0].lo, 20);
+  assert.deepEqual(norm.places.x.days[0].hiR, [40, 60]);
+  assert.equal(norm.places.x.days[0].conf, 'fair');
+  assert.deepEqual(norm.places.x.days[0].loR, [17, 23]);
+  assert.deepEqual(norm.places.x.days[0].flags, ['a']);
+  assert.equal(norm.places.x.alerts[0].event, 'Wind');
+  assert.equal(norm.places.x.sources.nws, true);
+  const empty = weatherOutlook({ places: { e: { place: { id: 'e', name: 'Empty' }, days: [] } } }, '5day');
+  assert.equal(empty.place.name, 'Empty');
+  assert.equal(empty.days.length, 0);
 });
 
 test('dashboard pager: distance, flick speed and edge resistance targets', () => {

@@ -15,6 +15,7 @@ import {
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
 } from './stat-links.js';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -59,6 +60,7 @@ const ui = {
   statGroup: 'dash',
   dashSlide: 0,
   dashEdit: false,
+  clockSetup: false,
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
   dashCalDay: todayKey,
   dashCalMode: normalizeDashLayout(bootDashLayout).calMode,
@@ -188,6 +190,29 @@ function syncTimerDom() {
   document.querySelectorAll('[data-timer-ring]').forEach((el) => { el.setAttribute('stroke-dashoffset', (TIMER_RING_C * (1 - frac)).toFixed(2)); });
   document.querySelectorAll('[data-timer-state]').forEach((el) => { el.textContent = timerStateLabel(); });
   document.querySelectorAll('[data-timer-start]').forEach((el) => { el.textContent = timerStartLabel(); });
+}
+
+// Live clock tile: update the time, date, week and analog hands each second.
+function syncClockDom() {
+  const now = new Date();
+  document.querySelectorAll('[data-clock-display]').forEach((wrap) => {
+    const parts = clockTimeParts(now, wrap.dataset.clockFormat || '12h', wrap.dataset.clockShowSeconds === '1');
+    const main = wrap.querySelector('[data-clock-main]');
+    if (main) main.textContent = parts.main;
+    const sec = wrap.querySelector('[data-clock-sec]');
+    if (sec) sec.textContent = `:${parts.seconds || '00'}`;
+    const per = wrap.querySelector('[data-clock-period]');
+    if (per) per.textContent = parts.period;
+  });
+  document.querySelectorAll('[data-clock-date-display]').forEach((el) => {
+    el.textContent = formatClockDate(now, el.dataset.clockDateFormat || 'long');
+  });
+  const angles = clockAngles(now);
+  document.querySelectorAll('[data-clock-hand]').forEach((el) => {
+    const key = el.dataset.clockHand;
+    if (angles[key] != null) el.setAttribute('transform', `rotate(${angles[key]} 50 50)`);
+  });
+  document.querySelectorAll('[data-clock-week]').forEach((el) => { el.textContent = `Week ${clockWeek(now)}`; });
 }
 
 function stopTicker() {
@@ -596,6 +621,7 @@ function render() {
     dashResizeObserver = null;
   }
   syncTimerDom();
+  syncClockDom();
   if (ui.view === 'ai') {
     const box = document.getElementById('chat-scroll');
     if (box) box.scrollTop = box.scrollHeight;
@@ -986,6 +1012,7 @@ function resetDemo() {
     statGroup: 'dash',
     dashSlide: 0,
     dashEdit: false,
+    clockSetup: false,
     dashCalMonth: `${todayKey.slice(0, 7)}-01`,
     dashCalDay: todayKey,
     dashCalMode: 'month',
@@ -1645,6 +1672,7 @@ function boot() {
   bindEvents();
   render();
   startDashAutoScroll();
+  setInterval(syncClockDom, 1000);
   const main = document.getElementById('main');
   if (main) main.scrollTop = 0;
 }

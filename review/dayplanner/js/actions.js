@@ -10,7 +10,7 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashEmailCount, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
 import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
@@ -1284,6 +1284,11 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'clock-setup': {
+      ui.clockSetup = !ui.clockSetup;
+      app.render();
+      break;
+    }
     case 'dash-slides': {
       const count = clamp(Math.round(Number(el.dataset.count) || 1), 1, 3);
       ui.dashLayout = setSlideCount(ui.dashLayout, count);
@@ -1336,6 +1341,7 @@ export function handleClick(app, el) {
       ui.dashCalMode = 'month';
       ui.dashSlide = 0;
       ui.dashEdit = true;
+      ui.clockSetup = false;
       app.saveDash();
       app.toast('Dashboard layout reset and saved');
       app.render();
@@ -3230,6 +3236,23 @@ export async function handleChange(app, target) {
   }
   if (target.matches('[data-email-count]')) {
     ui.dashLayout = setDashEmailCount(ui.dashLayout, target.value);
+    app.saveDash();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-clock-style],[data-clock-time],[data-clock-date],[data-clock-seconds]')) {
+    const patch = {};
+    if (target.matches('[data-clock-style]')) patch.style = target.value;
+    if (target.matches('[data-clock-time]')) patch.time = target.value;
+    if (target.matches('[data-clock-date]')) patch.date = target.value;
+    if (target.matches('[data-clock-seconds]')) patch.seconds = target.checked;
+    ui.dashLayout = setDashClock(ui.dashLayout, patch);
+    app.saveDash();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-weather-mode]')) {
+    ui.dashLayout = setDashWeatherMode(ui.dashLayout, target.value);
     app.saveDash();
     app.render();
     return;

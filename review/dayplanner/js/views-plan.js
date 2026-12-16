@@ -25,6 +25,11 @@ import {
 } from './calendar.js';
 import { coverArtHtml, coverById } from './covers.js';
 import { emailcraftInbox } from './emailcraft.js';
+import {
+  clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
+  CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS,
+} from './clocktile.js';
+import { weatherOutlook, WEATHER_MODES } from './weather.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -902,6 +907,155 @@ export function viewToday(ctx) {
     <div class="dash-scroll email-list">${emailRowsHtml || '<div class="empty">No emails from Emailcraft yet.</div>'}</div>
   </section>`;
 
+  /* Time & date tile */
+  const clockNow = new Date();
+  const clockParts = clockTimeParts(clockNow, layout.clockTime, layout.clockSeconds);
+  const clockDateText = formatClockDate(clockNow, layout.clockDate);
+  const clockZone = localZoneName();
+  const clockStyleSelect = () => `<select class="input small dash-clock-select" data-clock-style aria-label="Clock style">${CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('')}</select>`;
+  const clockTimeSelect = () => `<select class="input small dash-clock-select" data-clock-time aria-label="Time format">${CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('')}</select>`;
+  const clockDateSelect = () => `<select class="input small dash-clock-select" data-clock-date aria-label="Date format">${CLOCK_DATE_FORMATS.map((f) => `<option value="${f}"${layout.clockDate === f ? ' selected' : ''}>${esc(CLOCK_DATE_LABELS[f])}</option>`).join('')}</select>`;
+  const clockSecondsInput = () => `<label class="dash-clock-check"><input type="checkbox" data-clock-seconds${layout.clockSeconds ? ' checked' : ''} /> Seconds</label>`;
+  const clockOptionsHtml = `<div class="dash-clock-options" aria-label="Time and date setup">
+    <label>Style ${clockStyleSelect()}</label>
+    <label>Time ${clockTimeSelect()}</label>
+    <label>Date ${clockDateSelect()}</label>
+    ${clockSecondsInput()}
+  </div>`;
+  const clockDateHtml = `<span class="dash-clock-date" data-clock-date-display data-clock-date-format="${esc(layout.clockDate)}">${esc(clockDateText)}</span>`;
+  const clockTimeHtml = `<div class="dash-clock-time" data-clock-display data-clock-format="${esc(layout.clockTime)}" data-clock-show-seconds="${layout.clockSeconds ? '1' : '0'}">
+      <span class="dash-clock-main" data-clock-main>${esc(clockParts.main)}</span>${layout.clockSeconds ? `<span class="dash-clock-sec" data-clock-sec>:${esc(clockParts.seconds)}</span>` : ''}${clockParts.period ? `<span class="dash-clock-period" data-clock-period>${esc(clockParts.period)}</span>` : ''}
+    </div>`;
+  const clockSubHtml = `<span class="dash-clock-sub"><span data-clock-week>Week ${clockWeek(clockNow)}</span> · ${esc(clockZone)}</span>`;
+  const analogAngles = clockAngles(clockNow);
+  const analogTicks = Array.from({ length: 12 }, (_, i) => `<line x1="50" y1="6.5" x2="50" y2="${i % 3 === 0 ? '13' : '10.5'}" transform="rotate(${i * 30} 50 50)"/>`).join('');
+  const analogFaceHtml = `<svg class="dash-clock-face" viewBox="0 0 100 100" role="img" aria-label="Analog clock">
+      <circle class="clock-face-bg" cx="50" cy="50" r="47"/>
+      <g class="clock-ticks">${analogTicks}</g>
+      <line class="clock-hand clock-hour" data-clock-hand="hour" x1="50" y1="50" x2="50" y2="29" transform="rotate(${analogAngles.hour} 50 50)"/>
+      <line class="clock-hand clock-minute" data-clock-hand="minute" x1="50" y1="50" x2="50" y2="21" transform="rotate(${analogAngles.minute} 50 50)"/>
+      ${layout.clockSeconds ? `<line class="clock-hand clock-second" data-clock-hand="second" x1="50" y1="55" x2="50" y2="17" transform="rotate(${analogAngles.second} 50 50)"/>` : ''}
+      <circle class="clock-pin" cx="50" cy="50" r="2.6"/>
+    </svg>`;
+  const clockDisplayHtml = layout.clockStyle === 'analog'
+    ? `${analogFaceHtml}<div class="dash-clock-digital">${clockDateHtml}${clockTimeHtml}${clockSubHtml}</div>`
+    : `<div class="dash-clock-digital">${layout.clockStyle === 'android' ? `${clockTimeHtml}${clockDateHtml}${clockSubHtml}` : `${clockDateHtml}${clockTimeHtml}${clockSubHtml}`}</div>`;
+  const clockCard = `<section class="card dash-clock-card">
+    <div class="card-head">
+      <span class="card-title">${icon('clock', 15)} Time &amp; date</span>
+      <button type="button" class="btn small dash-clock-setup-btn${ui.clockSetup ? ' is-open' : ''}" data-act="clock-setup" aria-expanded="${ui.clockSetup ? 'true' : 'false'}">${icon('edit', 11)} Setup</button>
+    </div>
+    ${ui.clockSetup ? clockOptionsHtml : ''}
+    <div class="dash-clock-body style-${esc(layout.clockStyle)}" aria-live="off">${clockDisplayHtml}</div>
+  </section>`;
+
+  /* Weather tile */
+  const outlook = weatherOutlook(state.weather, layout.weatherMode);
+  const wModeLabels = { today: 'Today', todayTomorrow: 'Today + tomorrow', '5day': '5 day', '7day': '7 day', '14day': '14 day' };
+  const wConfLabel = { high: 'High', good: 'Good', fair: 'Fair', low: 'Low', outlook: 'Outlook' };
+  const weatherSelect = () => `<select class="input small dash-weather-select" data-weather-mode aria-label="Weather outlook range">${WEATHER_MODES.map((m) => `<option value="${m}"${outlook.mode === m ? ' selected' : ''}>${wModeLabels[m]}</option>`).join('')}</select>`;
+  const wTemp = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Math.round(Number(v))}°`);
+  const wDays = outlook.days || [];
+  const wScaleVals = [];
+  for (const d of wDays) {
+    if (d.lo != null) wScaleVals.push(d.lo);
+    if (d.hi != null) wScaleVals.push(d.hi);
+    if (d.loR) wScaleVals.push(d.loR[0]);
+    if (d.hiR) wScaleVals.push(d.hiR[1]);
+  }
+  const wScaleMin = wScaleVals.length ? Math.min(...wScaleVals) - 2 : 0;
+  const wScaleMax = wScaleVals.length ? Math.max(...wScaleVals) + 2 : 1;
+  const wPct = (v) => Math.max(0, Math.min(100, ((Number(v) - wScaleMin) / Math.max(1, wScaleMax - wScaleMin)) * 100));
+  const wRangeHtml = (d, cls = '') => {
+    if (d.hi == null && d.lo == null) return '<span class="w-range" aria-hidden="true"></span>';
+    const hi = d.hi != null ? d.hi : (d.hiR ? d.hiR[1] : wScaleMin);
+    const lo = d.lo != null ? d.lo : (d.loR ? d.loR[0] : hi);
+    const outerLo = d.loR ? d.loR[0] : lo;
+    const outerHi = d.hiR ? d.hiR[1] : hi;
+    const left = wPct(outerLo);
+    const width = Math.max(5, wPct(outerHi) - left);
+    const innerLeft = wPct(lo);
+    const innerWidth = Math.max(3, wPct(hi) - innerLeft);
+    return `<span class="w-range ${cls}" aria-hidden="true"><i class="w-range-outer" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></i><i class="w-range-inner" style="left:${innerLeft.toFixed(1)}%;width:${innerWidth.toFixed(1)}%"></i></span>`;
+  };
+  const wChipsHtml = (d) => {
+    const chips = [];
+    if (d.pop != null) chips.push(`<span class="w-chip" title="Chance of precipitation">💧 ${Math.round(d.pop)}%${d.precip > 0 ? ` · ${d.precip}″` : ''}</span>`);
+    if (d.snow > 0) chips.push(`<span class="w-chip" title="Snowfall">❄️ ${d.snow}″</span>`);
+    if (d.wind != null) chips.push(`<span class="w-chip" title="Wind${d.gust != null ? `, gusts ${Math.round(d.gust)} mph` : ''}">💨 ${Math.round(d.wind)}${d.gust != null ? `–${Math.round(d.gust)}` : ''} mph</span>`);
+    if (d.normal && d.normal.hi != null && d.normal.lo != null) chips.push(`<span class="w-chip" title="Usual high and low for this date">Usual ${wTemp(d.normal.hi)}/${wTemp(d.normal.lo)}</span>`);
+    if (d.hiR && d.loR) chips.push(`<span class="w-chip" title="Likely temperature range">Range ${wTemp(d.loR[0])}–${wTemp(d.hiR[1])}</span>`);
+    return chips.join('');
+  };
+  const wFlagsHtml = (d) => (d.flags && d.flags.length ? `<div class="w-flags">${d.flags.map((f) => `<span class="w-flag">${esc(f)}</span>`).join('')}</div>` : '');
+  const wDayCardHtml = (d, idx) => `<div class="w-day-card${idx === 0 ? ' is-today' : ''}">
+      <div class="w-day-head">
+        <b>${idx === 0 ? 'Today' : 'Tomorrow'}</b>
+        <span class="w-day-date">${esc(`${weekdayName(d.date)} ${formatDayMonth(d.date)}`)}</span>
+        <span class="w-conf w-conf-${esc(d.conf)}" title="Forecast confidence">${esc(wConfLabel[d.conf] || d.conf)}</span>
+      </div>
+      <div class="w-day-main">
+        <span class="w-icon" aria-hidden="true">${esc(d.icon)}</span>
+        <span class="w-day-temp"><b>${wTemp(d.hi)}</b><span>${wTemp(d.lo)}</span></span>
+        <span class="w-day-text">${esc(d.text)}</span>
+      </div>
+      ${wRangeHtml(d, 'w-day-range')}
+      <div class="w-chips">${wChipsHtml(d)}</div>
+      ${wFlagsHtml(d)}
+    </div>`;
+  const wHeroHtml = (d, full) => `<div class="w-hero${full ? '' : ' compact'}">
+      <div class="w-hero-main">
+        <span class="w-hero-icon" aria-hidden="true">${esc(d.icon)}</span>
+        <span class="w-hero-temp"><b>${wTemp(d.hi)}</b><span>${wTemp(d.lo)}</span></span>
+        <div class="w-hero-copy">
+          <b>${esc(d.text)}</b>
+          <span class="hint">Today · ${esc(formatDayMonth(d.date))}</span>
+        </div>
+        <span class="w-conf w-conf-${esc(d.conf)}" title="Forecast confidence">${esc(wConfLabel[d.conf] || d.conf)}</span>
+      </div>
+      ${wRangeHtml(d, 'w-hero-range')}
+      <div class="w-chips">${wChipsHtml(d)}</div>
+      ${wFlagsHtml(d)}
+      ${full && d.detail ? `<p class="w-detail">${esc(d.detail)}</p>` : ''}
+    </div>`;
+  const wRowHtml = (d, idx) => {
+    const rowTitle = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    return `<div class="w-row${idx === 0 ? ' is-today' : ''}" title="${esc(rowTitle)}">
+      <span class="w-row-day"><b>${idx === 0 ? 'Today' : esc(weekdayName(d.date))}</b><small>${esc(formatDayMonth(d.date))}</small></span>
+      <span class="w-row-icon" aria-hidden="true">${esc(d.icon)}</span>
+      <span class="w-row-text">${esc(d.text)}</span>
+      <span class="w-row-temp"><b>${wTemp(d.hi)}</b><small>${wTemp(d.lo)}</small></span>
+      ${wRangeHtml(d, 'w-row-range')}
+      <span class="w-row-pop">${d.pop != null ? `💧 ${Math.round(d.pop)}%` : ''}</span>
+      <span class="w-row-wind">${d.wind != null ? `💨 ${Math.round(d.wind)}` : ''}${d.gust != null ? `<small> gust ${Math.round(d.gust)}</small>` : ''}</span>
+      <span class="w-conf w-conf-${esc(d.conf)}">${esc((wConfLabel[d.conf] || d.conf).slice(0, 3))}</span>
+      <span class="w-row-flag" title="${esc((d.flags || []).join('; '))}">${d.flags && d.flags.length ? '⚠' : ''}</span>
+    </div>`;
+  };
+  const wHero = wDays[0] || null;
+  let weatherBodyHtml = '<div class="empty">No weather from PluginsCraft yet.</div>';
+  if (outlook.place && wHero) {
+    if (outlook.mode === 'today') weatherBodyHtml = wHeroHtml(wHero, true);
+    else if (outlook.mode === 'todayTomorrow') weatherBodyHtml = `<div class="w-duo">${wDays.slice(0, 2).map(wDayCardHtml).join('')}</div>`;
+    else weatherBodyHtml = `${wHeroHtml(wHero, false)}<div class="dash-scroll weather-list"><div class="w-list">${wDays.map(wRowHtml).join('')}</div></div>`;
+  }
+  const wSourceBits = [outlook.sources && outlook.sources.nws ? 'NWS' : '', outlook.sources && outlook.sources.models ? 'models' : '', outlook.sources && outlook.sources.ensemble ? 'ensemble' : '', outlook.sources && outlook.sources.history ? 'history' : ''].filter(Boolean);
+  const wUpdated = outlook.at ? timeAgo(new Date(outlook.at * 1000).toISOString()) : '';
+  const wUpdatedLine = [wUpdated ? `Updated ${wUpdated}` : '', wSourceBits.length ? wSourceBits.join(' · ') : 'PluginsCraft'].filter(Boolean).join(' · ');
+  const wAlertHtml = outlook.alerts && outlook.alerts.length
+    ? `<div class="w-alert" title="${esc(outlook.alerts.map((a) => a.headline).join(' | '))}">⚠ <b>${esc(outlook.alerts[0].event)}</b><span>${esc(cut(outlook.alerts[0].headline, 110))}</span></div>`
+    : '';
+  const weatherCard = `<section class="card dash-weather-card">
+    <div class="card-head">
+      <span class="card-title">${icon('cloud', 15)} Weather</span>
+      <span class="dash-weather-src" title="Weather comes from the PluginsCraft weather plugin">${icon('send', 10)} PluginsCraft</span>
+      <label class="dash-weather-pick">Show ${weatherSelect()}</label>
+    </div>
+    ${outlook.place ? `<div class="dash-weather-sub"><b>${esc(outlook.place.name)}</b><span class="hint">${esc(wUpdatedLine)}</span></div>` : ''}
+    ${wAlertHtml}
+    ${weatherBodyHtml}
+  </section>`;
+
   const widgetMap = {
     library: libraryCard,
     ideas: ideasCard,
@@ -918,6 +1072,8 @@ export function viewToday(ctx) {
     loose: looseCard,
     checklists: checklistsCard,
     emails: emailsCard,
+    timeDate: clockCard,
+    weather: weatherCard,
   };
   const slideCount = layout.slides;
   const slideIndex = clamp(Number(ui.dashSlide) || 0, 0, slideCount - 1);
@@ -951,6 +1107,14 @@ export function viewToday(ctx) {
           ${def.id === 'emails' ? `<div class="dash-wedit-size">
             <span class="dash-wedit-size-label">Emails shown</span>
             <label class="dash-email-pick">Show ${emailSelect()}</label>
+          </div>` : ''}
+          ${def.id === 'timeDate' ? `<div class="dash-wedit-size">
+            <span class="dash-wedit-size-label">Clock setup</span>
+            <div class="dash-edit-inline"><label>Style ${clockStyleSelect()}</label><label>Time ${clockTimeSelect()}</label><label>Date ${clockDateSelect()}</label>${clockSecondsInput()}</div>
+          </div>` : ''}
+          ${def.id === 'weather' ? `<div class="dash-wedit-size">
+            <span class="dash-wedit-size-label">Weather outlook</span>
+            <label class="dash-weather-pick">Show ${weatherSelect()}</label>
           </div>` : ''}
         </div>` : ''}
         ${html}

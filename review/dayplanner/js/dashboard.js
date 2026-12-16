@@ -1,11 +1,15 @@
 // Dashboard layout helpers for the day planner mockup.
-// The layout lives in localStorage so screen count, widget order, tile sizes
-// and Mini calendar mode stay between browser visits.
+// The layout lives in localStorage so screen count, widget order, tile sizes,
+// clock settings, weather range and Mini calendar mode stay between visits.
+
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktile.js';
+import { WEATHER_MODES } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 3;
+export const DASH_VERSION = 4;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
+export const DASH_WEATHER_MODES = WEATHER_MODES;
 export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
 export const HEIGHT_MIN = -4;
 export const HEIGHT_MAX = 12;
@@ -28,14 +32,25 @@ export const DASH_WIDGETS = [
   { id: 'loose', title: 'Loose notes & scraps', span: 4 },
   { id: 'checklists', title: 'Checklists', span: 4 },
   { id: 'emails', title: 'Emails', span: 12 },
+  { id: 'timeDate', title: 'Time & date', span: 4 },
+  { id: 'weather', title: 'Weather', span: 8 },
 ];
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'todos', 'loose', 'checklists'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'todos', 'loose', 'checklists', 'timeDate', 'weather'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
+const CLOCK_WEATHER_WIDGETS = ['timeDate', 'weather'];
+
+export const CLOCK_WEATHER_DEFAULTS = {
+  clockStyle: 'ios',
+  clockTime: '12h',
+  clockDate: 'long',
+  clockSeconds: false,
+  weatherMode: 'todayTomorrow',
+};
 
 function clonePages(pages) {
   return pages.map((page) => page.slice());
@@ -48,7 +63,14 @@ function defaultSizes() {
 }
 
 export function defaultDashLayout() {
-  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes(), calMode: 'month', emailCount: 10 };
+  return {
+    slides: DEFAULT_PAGES.length,
+    pages: clonePages(DEFAULT_PAGES),
+    sizes: defaultSizes(),
+    calMode: 'month',
+    emailCount: 10,
+    ...CLOCK_WEATHER_DEFAULTS,
+  };
 }
 
 export function widthLabel(span) {
@@ -126,7 +148,12 @@ export function normalizeDashLayout(raw) {
   const calMode = DASH_CAL_MODES.includes(raw.calMode) ? raw.calMode : 'month';
   const emailRaw = Math.round(Number(raw.emailCount));
   const emailCount = DASH_EMAIL_COUNTS.includes(emailRaw) ? emailRaw : 10;
-  return { slides, pages, sizes, calMode, emailCount };
+  const clockStyle = CLOCK_STYLES.includes(raw.clockStyle) ? raw.clockStyle : CLOCK_WEATHER_DEFAULTS.clockStyle;
+  const clockTime = CLOCK_TIME_FORMATS.includes(raw.clockTime) ? raw.clockTime : CLOCK_WEATHER_DEFAULTS.clockTime;
+  const clockDate = CLOCK_DATE_FORMATS.includes(raw.clockDate) ? raw.clockDate : CLOCK_WEATHER_DEFAULTS.clockDate;
+  const clockSeconds = raw.clockSeconds === true || raw.clockSeconds === 'true' || raw.clockSeconds === 1;
+  const weatherMode = WEATHER_MODES.includes(raw.weatherMode) ? raw.weatherMode : CLOCK_WEATHER_DEFAULTS.weatherMode;
+  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode };
 }
 
 export function setDashCalMode(layout, mode) {
@@ -139,6 +166,23 @@ export function setDashEmailCount(layout, count) {
   const norm = normalizeDashLayout(layout);
   const n = Math.round(Number(count));
   norm.emailCount = DASH_EMAIL_COUNTS.includes(n) ? n : 10;
+  return norm;
+}
+
+export function setDashClock(layout, patch = {}) {
+  const norm = normalizeDashLayout(layout);
+  if (CLOCK_STYLES.includes(patch.style)) norm.clockStyle = patch.style;
+  if (CLOCK_TIME_FORMATS.includes(patch.time)) norm.clockTime = patch.time;
+  if (CLOCK_DATE_FORMATS.includes(patch.date)) norm.clockDate = patch.date;
+  if (patch.seconds !== undefined) {
+    norm.clockSeconds = patch.seconds === true || patch.seconds === 'true' || patch.seconds === 1 || patch.seconds === '1';
+  }
+  return norm;
+}
+
+export function setDashWeatherMode(layout, mode) {
+  const norm = normalizeDashLayout(layout);
+  norm.weatherMode = WEATHER_MODES.includes(mode) ? mode : CLOCK_WEATHER_DEFAULTS.weatherMode;
   return norm;
 }
 
@@ -171,7 +215,18 @@ export function setSlideCount(layout, count) {
   for (let i = slides; i < norm.pages.length; i += 1) {
     pages[slides - 1].push(...(norm.pages[i] || []));
   }
-  return { slides, pages, sizes: norm.sizes, calMode: norm.calMode, emailCount: norm.emailCount };
+  return {
+    slides,
+    pages,
+    sizes: norm.sizes,
+    calMode: norm.calMode,
+    emailCount: norm.emailCount,
+    clockStyle: norm.clockStyle,
+    clockTime: norm.clockTime,
+    clockDate: norm.clockDate,
+    clockSeconds: norm.clockSeconds,
+    weatherMode: norm.weatherMode,
+  };
 }
 
 function locate(layout, widgetId) {
@@ -218,15 +273,17 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
   return norm;
 }
 
-// Older saved layouts did not have the to-do, loose note, checklist or email
-// tiles. Add the note tiles to screen 1 and the email tile to screen 2 once,
-// and keep every other choice the user made.
+// Older saved layouts did not have the to-do, loose note, checklist, email,
+// time and weather tiles. Add the missing tiles once and keep every other
+// choice the user made.
 function migrateDashLayout(raw) {
   const layout = normalizeDashLayout(raw);
   if (!raw || typeof raw !== 'object' || raw.v === DASH_VERSION) return layout;
   const placed = new Set(placedWidgets(layout));
   const add = LATER_WIDGETS.filter((id) => !placed.has(id));
   if (add.length) layout.pages[0].push(...add);
+  const addClockWeather = CLOCK_WEATHER_WIDGETS.filter((id) => !placed.has(id));
+  if (addClockWeather.length) layout.pages[0].push(...addClockWeather);
   if (!placed.has('emails')) {
     const target = Math.min(1, layout.pages.length - 1);
     layout.pages[target].push('emails');

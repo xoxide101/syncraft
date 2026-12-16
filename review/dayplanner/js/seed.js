@@ -3,6 +3,7 @@
 
 import { addDays, dateKey, startOfWeek } from './logic.js';
 import { makeEmailcraftSeed } from './emailcraft.js';
+import { makeWeatherSeed } from './weather.js';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -1129,6 +1130,7 @@ export function makeSeed(today = dateKey()) {
     life,
     syncraft,
     emailcraft: makeEmailcraftSeed(t),
+    weather: makeWeatherSeed(t),
     timer: { focusMin: 25, shortMin: 5, longMin: 15, cycle: 0 },
   };
 }
