@@ -4,10 +4,10 @@ import { dateKey, clamp, uid, startOfWeek } from './logic.js';
 import { loadState, saveState, resetState } from './store.js';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml, searchDialogHtml,
-  searchResultsHtml, formatClock, subjectOf, themeDialogHtml,
+  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml,
 } from './views.js';
 import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop } from './actions.js';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, TILE_MIN_H,
 } from './dashboard.js';
@@ -25,6 +25,7 @@ let state = loadState();
 const todayKey = dateKey();
 const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
 const initialTheme = applyTheme(loadTheme());
+const bootDashLayout = loadDashLayout();
 const NAV_PREF_KEY = 'studyplanner.mock.nav.v1';
 function loadNavCollapsed() {
   try { return window.localStorage.getItem(NAV_PREF_KEY) === '1'; } catch (err) { return false; }
@@ -52,14 +53,14 @@ const ui = {
   ideaMoveId: null,
   ideaBoardId: null,
   ideaFocusId: null,
-  dashLayout: loadDashLayout(),
+  dashLayout: bootDashLayout,
   statLinks: loadStatLinks(),
   statGroup: 'dash',
   dashSlide: 0,
   dashEdit: false,
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
   dashCalDay: todayKey,
-  dashCalMode: 'month',
+  dashCalMode: normalizeDashLayout(bootDashLayout).calMode,
   dashCalThoughtId: null,
   libFilter: 'all',
   libLadder: 'workbench',
@@ -80,6 +81,8 @@ const ui = {
   roomId: null,
   roomTab: 'chat',
   docId: null,
+  itemId: null,
+  tlNotice: '',
 };
 
 const focusMin = Math.max(1, Number(state.timer.focusMin) || 25);
@@ -354,6 +357,28 @@ function openStatEditor() {
   openDialog('stat-dialog');
 }
 
+function openItem(itemId) {
+  const dlg = document.getElementById('item-dialog');
+  if (!dlg || !itemId) return;
+  const html = itemDialogHtml({ state, ui, todayKey, timer, review: app.review }, itemId);
+  if (!html) return;
+  ui.itemId = itemId;
+  dlg.innerHTML = html;
+  openDialog('item-dialog');
+}
+
+function openNewItem(day, hour) {
+  const dlg = document.getElementById('item-dialog');
+  if (!dlg) return;
+  ui.itemId = null;
+  dlg.innerHTML = itemDialogHtml({ state, ui, todayKey, timer, review: app.review }, null, { day, hour });
+  openDialog('item-dialog');
+  setTimeout(() => {
+    const first = dlg.querySelector('input[name="title"]');
+    if (first) first.focus();
+  }, 30);
+}
+
 function flashDashSpot(widgetId, slide) {
   const widget = document.querySelector(`.dash-pane[data-pane="${slide}"] .dash-widget[data-widget="${widgetId}"]`);
   if (!widget) return;
@@ -551,6 +576,7 @@ function saveDash() {
 
 let dashSettleCancel = null;
 let dashSuppressClickUntil = 0;
+let tlSuppressClickUntil = 0;
 let dashResizeObserver = null;
 const dashAutoScrollState = new WeakMap();
 let dashAutoScrollRaf = 0;
@@ -882,7 +908,10 @@ function resetDemo() {
     dashEdit: false,
     dashCalMonth: `${todayKey.slice(0, 7)}-01`,
     dashCalDay: todayKey,
+    dashCalMode: 'month',
     dashCalThoughtId: null,
+    itemId: null,
+    tlNotice: '',
     libFilter: 'all',
     libLadder: 'workbench',
     reminders: true,
@@ -929,6 +958,8 @@ const app = {
   openSearch,
   openTheme,
   setTheme,
+  openItem,
+  openNewItem,
   openStatEditor,
   saveStats,
   followStat,
@@ -1038,6 +1069,10 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     if (performance.now() < dashSuppressClickUntil) {
       dashSuppressClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (performance.now() < tlSuppressClickUntil) {
+      tlSuppressClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
     }
@@ -1324,6 +1359,103 @@ function bindEvents() {
     sizeDashViewport();
   }, true);
 
+  // Week/day timeline: drag a timed block to move it or drag its bottom edge
+  // to resize. Times snap to 15 minutes; drops save through actions.js.
+  let tlDrag = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const t = e.target;
+    const block = t && t.closest ? t.closest('.tl-main-wrap .tl:not(.tl-mini) .tl-block') : null;
+    if (!block || block.closest('dialog')) return;
+    const col = block.closest('.tl-col');
+    const tl = block.closest('.tl');
+    if (!col || !tl) return;
+    const startMin = Number(block.dataset.start);
+    const endMin = Number(block.dataset.end);
+    if (!Number.isFinite(startMin) || !Number.isFinite(endMin)) return;
+    const hourPx = parseFloat(getComputedStyle(tl).getPropertyValue('--tl-hour')) || 38;
+    tlDrag = {
+      id: e.pointerId,
+      block,
+      originCol: col,
+      cols: Array.from(tl.querySelectorAll('.tl-col')),
+      resize: Boolean(t.closest('.tl-resize')),
+      startX: e.clientX,
+      startY: e.clientY,
+      startMin,
+      endMin,
+      initTop: parseFloat(block.style.top) || 0,
+      initHeight: parseFloat(block.style.height) || 0,
+      hourPx,
+      moved: false,
+      day: block.dataset.day || col.dataset.day || '',
+      previewDay: block.dataset.day || col.dataset.day || '',
+      newStart: startMin,
+      newEnd: endMin,
+    };
+    if (tlDrag.resize) block.classList.add('resizing');
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!tlDrag || e.pointerId !== tlDrag.id) return;
+    const d = tlDrag;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      d.block.classList.add('dragging');
+    }
+    if (e.cancelable) e.preventDefault();
+    const deltaMin = Math.round((dy / d.hourPx) * 4) * 15;
+    if (d.resize) {
+      const newEnd = Math.min(23 * 60 + 59, Math.max(d.startMin + 15, d.endMin + deltaMin));
+      const dh = ((newEnd - d.endMin) / 60) * d.hourPx;
+      d.block.style.height = `${Math.max(20, d.initHeight + dh).toFixed(1)}px`;
+      d.newStart = d.startMin;
+      d.newEnd = newEnd;
+      d.previewDay = d.day;
+      return;
+    }
+    const dur = Math.min(d.endMin - d.startMin, 23 * 60 + 59);
+    const newStart = Math.max(0, Math.min(23 * 60 + 59 - dur, d.startMin + deltaMin));
+    d.newStart = newStart;
+    d.newEnd = newStart + dur;
+    let target = d.originCol;
+    for (const c of d.cols) {
+      const r = c.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right) { target = c; break; }
+    }
+    d.previewDay = target.dataset.day || d.day;
+    const dt = ((newStart - d.startMin) / 60) * d.hourPx;
+    d.block.style.top = `${(d.initTop + dt).toFixed(1)}px`;
+    const shiftX = target === d.originCol ? 0 : target.getBoundingClientRect().left - d.originCol.getBoundingClientRect().left;
+    d.block.style.transform = shiftX ? `translateX(${shiftX.toFixed(1)}px)` : '';
+  });
+  function finishTlDrag(e) {
+    if (!tlDrag || (e && e.pointerId !== tlDrag.id)) return;
+    const d = tlDrag;
+    tlDrag = null;
+    d.block.classList.remove('dragging', 'resizing');
+    if (!d.moved) return;
+    tlSuppressClickUntil = performance.now() + 120;
+    applyTimelineEdit(app, d.block.dataset.id || '', {
+      day: d.previewDay || d.day,
+      startMin: d.newStart,
+      endMin: d.newEnd,
+      resize: d.resize,
+    });
+  }
+  document.addEventListener('pointerup', finishTlDrag);
+  document.addEventListener('pointercancel', (e) => {
+    if (!tlDrag || (e && e.pointerId !== tlDrag.id)) return;
+    const d = tlDrag;
+    tlDrag = null;
+    d.block.classList.remove('dragging', 'resizing');
+    d.block.style.top = `${d.initTop.toFixed(1)}px`;
+    d.block.style.height = `${d.initHeight.toFixed(1)}px`;
+    d.block.style.transform = '';
+  });
+
   // Whiteboard: drag a sticky note, double-click to remove it. Positions are
   // kept as percentages of the board so they survive a render.
   document.addEventListener('pointerdown', (e) => {
@@ -1388,13 +1520,14 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog']) {
+  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) dlg.close();
     });
     if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
+    if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
   }
 
   window.addEventListener('hashchange', () => {

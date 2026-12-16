@@ -22,8 +22,10 @@ import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, libraryS
 import {
   DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
-  resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX,
+  resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
 } from '../js/dashboard.js';
+import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
+import { updateLibraryCard } from '../js/library.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
 import {
@@ -556,7 +558,7 @@ test('thought inbox: updatedAt, touchIdea and calendar day', () => {
   assert.equal(ideaCalendarDay(null), '');
 });
 
-test('dashboard layout: screens, widget moves, removal and session storage', () => {
+test('dashboard layout: screens, widget moves, removal and local storage', () => {
   const base = defaultDashLayout();
   assert.equal(base.slides, 2);
   assert.deepEqual(base.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
@@ -567,7 +569,7 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
   const norm = normalizeDashLayout({ slides: 3, pages: [['ideas', 'ideas', 'bogus'], ['plan'], null] });
-  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes });
+  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes, calMode: 'month' });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
 
@@ -645,13 +647,91 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
   assert.deepEqual(widgetSize(addWidget(removed, 'due', 0), 'due'), { w: 6, h: 1 });
   assert.deepEqual(widgetSize(normalizeDashLayout({ pages: base.pages, sizes: { timer: { w: 4, h: 2 } } }), 'timer'), { w: 4, h: 2 });
 
-  const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
+  const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+  assert.equal(base.calMode, 'month');
+  assert.deepEqual(DASH_CAL_MODES, ['month', 'week', 'day']);
+  const withMode = setDashCalMode(three, 'week');
+  assert.equal(withMode.calMode, 'week');
+  assert.equal(setSlideCount(withMode, 1).calMode, 'week');
+  assert.equal(resizeWidget(withMode, 'plan', 'w', 1).calMode, 'week');
+  assert.equal(normalizeDashLayout({ pages: base.pages, calMode: 'day' }).calMode, 'day');
+  assert.equal(normalizeDashLayout({ pages: base.pages, calMode: 'bad' }).calMode, 'month');
   assert.deepEqual(loadDashLayout(store), base);
-  saveDashLayout(three, store);
-  assert.equal(store.data[DASH_KEY], JSON.stringify(three));
-  assert.deepEqual(loadDashLayout(store), three);
+  saveDashLayout(withMode, store);
+  assert.equal(store.data[DASH_KEY], JSON.stringify(withMode));
+  assert.deepEqual(loadDashLayout(store), withMode);
   store.data[DASH_KEY] = '{bad json';
   assert.deepEqual(loadDashLayout(store), base);
+
+  // An old sessionStorage layout moves to localStorage on the next load.
+  const local = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+  const oldSession = { data: { [DASH_KEY]: JSON.stringify(three) }, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+  const oldLocal = globalThis.localStorage;
+  const oldSessionStorage = globalThis.sessionStorage;
+  try {
+    globalThis.localStorage = local;
+    globalThis.sessionStorage = oldSession;
+    assert.deepEqual(loadDashLayout(), three);
+    assert.deepEqual(JSON.parse(local.data[DASH_KEY]), three);
+    assert.equal(oldSession.data[DASH_KEY], undefined);
+  } finally {
+    globalThis.localStorage = oldLocal;
+    globalThis.sessionStorage = oldSessionStorage;
+  }
+});
+
+test('touch planning: snap, timeline patch and overlap warning', () => {
+  assert.equal(snapMinutes(67), 60);
+  assert.equal(snapMinutes(68), 75);
+  assert.equal(snapMinutes(-5), 0);
+  assert.equal(snapMinutes(2000), 1440);
+  assert.equal(timeFromMinutes(9 * 60 + 15), '09:15');
+  assert.equal(timeFromMinutes(24 * 60), '23:59');
+
+  const evItem = {
+    id: 'event:ev1', refType: 'event', refId: 'ev1', title: 'Study group', start: '2026-12-15', end: '2026-12-16', time: '16:00',
+    item: { id: 'ev1', title: 'Study group', date: '2026-12-15', endDate: '2026-12-16', start: '16:00', end: '17:30' },
+  };
+  assert.deepEqual(itemTimeRange(evItem), { start: 960, end: 1050 });
+  assert.deepEqual(timelinePatch(evItem, { day: '2026-12-15', startMin: 16 * 60 + 15, endMin: 17 * 60 + 45 }), {
+    date: '2026-12-15', endDate: '2026-12-16', start: '16:15', end: '17:45',
+  });
+  assert.deepEqual(timelinePatch(evItem, { day: '2026-12-16', startMin: 16 * 60, endMin: 17 * 60 + 30 }), {
+    date: '2026-12-16', endDate: '2026-12-17', start: '16:00', end: '17:30',
+  });
+
+  const taskItem = {
+    id: 'task:t1', refType: 'task', refId: 't1', title: 'Lab report', start: '2026-12-15', end: '2026-12-15', time: '17:00',
+    item: { id: 't1', title: 'Lab report', due: '2026-12-15', time: '17:00' },
+  };
+  assert.deepEqual(timelinePatch(taskItem, { day: '2026-12-18', startMin: 17 * 60 + 30, endMin: 19 * 60 }), {
+    start: '', due: '2026-12-18', time: '17:30', end: '19:00',
+  });
+  assert.deepEqual(timelinePatch({ ...taskItem, start: '2026-12-14', end: '2026-12-15' }, { day: '2026-12-15' }), {
+    start: '2026-12-14', due: '2026-12-15', time: '17:00', end: '17:30',
+  });
+
+  const moved = { ...taskItem, time: '16:00', item: { ...taskItem.item, time: '16:00', end: '17:00' } };
+  const items = [moved, evItem, { id: 'task:t2', refType: 'task', title: 'Later', start: '2026-12-15', end: '2026-12-15', time: '20:00', item: { id: 't2', title: 'Later', due: '2026-12-15', time: '20:00' } }];
+  const hits = timelineOverlaps(items, moved.id);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].title, 'Study group');
+  assert.equal(timelineOverlaps(items, 'task:t2').length, 0);
+});
+
+test('loose item edit: title and day update in a normalized library', () => {
+  const seed = makeSeed();
+  const loose = libraryLadder(seed.syncraft).lists.loose[0];
+  assert.ok(loose);
+  const before = calendarItems(seed).find((it) => it.id === `loose:${loose.id}`);
+  assert.ok(before);
+  const next = updateLibraryCard(seed.syncraft, loose.id, { title: 'Renamed loose item', createdAt: '2026-12-18T12:00:00.000Z' });
+  assert.ok(next);
+  const state = { ...seed, syncraft: next };
+  const after = calendarItems(state).find((it) => it.id === `loose:${loose.id}`);
+  assert.equal(after.title, 'Renamed loose item');
+  assert.equal(after.start, '2026-12-18');
+  assert.equal(updateLibraryCard(seed.syncraft, 'missing', { title: 'Nope' }), null);
 });
 
 test('stat tiles: clickable targets, edits, add and remove, and saved connections', () => {

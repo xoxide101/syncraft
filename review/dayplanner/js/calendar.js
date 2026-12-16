@@ -187,9 +187,77 @@ export function itemTimeRange(item) {
   if (!item || !item.time) return null;
   const start = timeToMinutes(item.time);
   if (start == null) return null;
-  let end = item.refType === 'event' && item.item ? timeToMinutes(item.item.end) : null;
+  let end = item.item ? timeToMinutes(item.item.end) : null;
   if (end == null || end <= start) end = Math.min(24 * 60, start + (item.refType === 'task' ? 30 : 60));
   return { start, end };
+}
+
+export function snapMinutes(value, step = 15) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  const size = Math.max(1, Math.round(Number(step) || 15));
+  return Math.max(0, Math.min(24 * 60, Math.round(n / size) * size));
+}
+
+export function timeFromMinutes(value) {
+  const total = Math.max(0, Math.min(23 * 60 + 59, Math.round(Number(value) || 0)));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function shiftDateKey(key, days) {
+  const [y, m, d] = String(key || '').split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + (Number(days) || 0)));
+  return dt.toISOString().slice(0, 10);
+}
+
+function spanDays(a, b) {
+  const [ay, am, ad] = String(a || '').split('-').map(Number);
+  const [by, bm, bd] = String(b || '').split('-').map(Number);
+  if (![ay, am, ad, by, bm, bd].every(Number.isFinite)) return 0;
+  return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+}
+
+// Fields to save after a drag or resize on the week/day timeline.
+export function timelinePatch(calItem, opts = {}) {
+  if (!calItem || !calItem.item || !['task', 'event'].includes(calItem.refType)) return null;
+  const cur = itemTimeRange(calItem) || { start: 9 * 60, end: 10 * 60 };
+  const hasStart = opts.startMin != null && opts.startMin !== '' && Number.isFinite(Number(opts.startMin));
+  const hasEnd = opts.endMin != null && opts.endMin !== '' && Number.isFinite(Number(opts.endMin));
+  let start = hasStart ? snapMinutes(opts.startMin) : cur.start;
+  let end = hasEnd ? snapMinutes(opts.endMin) : cur.end;
+  start = Math.min(23 * 60 + 30, Math.max(0, start));
+  end = Math.min(23 * 60 + 59, Math.max(start + 15, end));
+  const targetDay = /^\d{4}-\d{2}-\d{2}$/.test(String(opts.day || '')) ? opts.day : '';
+  const offset = targetDay
+    ? (calItem.refType === 'event' ? spanDays(calItem.start, targetDay) : spanDays(calItem.end, targetDay))
+    : Math.round(Number(opts.dayOffset) || 0);
+  const time = timeFromMinutes(start);
+  const endTime = timeFromMinutes(end);
+  if (calItem.refType === 'event') {
+    const span = Math.max(0, spanDays(calItem.start, calItem.end));
+    const date = shiftDateKey(calItem.start, offset);
+    return { date, endDate: span > 0 ? shiftDateKey(date, span) : '', start: time, end: endTime };
+  }
+  const span = Math.max(0, spanDays(calItem.start, calItem.end));
+  const due = shiftDateKey(calItem.end, offset);
+  return { start: span > 0 ? shiftDateKey(due, -span) : '', due, time, end: endTime };
+}
+
+// Other timed items that overlap the target item on the same day.
+export function timelineOverlaps(items, targetId) {
+  const list = Array.isArray(items) ? items : [];
+  const target = list.find((it) => it && it.id === targetId);
+  const range = target ? itemTimeRange(target) : null;
+  if (!target || !range) return [];
+  return list.filter((it) => {
+    if (!it || it.id === target.id || it.refType === 'loose') return false;
+    if (it.start > target.end || it.end < target.start) return false;
+    const other = itemTimeRange(it);
+    if (!other) return false;
+    return range.start < other.end && other.start < range.end;
+  });
 }
 
 // Visible hour range for a set of days. Always at least 08:00 to 22:00.

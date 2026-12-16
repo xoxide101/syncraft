@@ -1,8 +1,9 @@
 // Dashboard layout helpers for the day planner mockup.
-// The layout lives in sessionStorage so each browser session can arrange
-// 1, 2 or 3 screens of widgets without changing saved planner data.
+// The layout lives in localStorage so screen count, widget order, tile sizes
+// and Mini calendar mode stay between browser visits.
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
+export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
 export const HEIGHT_MIN = -4;
 export const HEIGHT_MAX = 12;
@@ -40,7 +41,7 @@ function defaultSizes() {
 }
 
 export function defaultDashLayout() {
-  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes() };
+  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes(), calMode: 'month' };
 }
 
 export function widthLabel(span) {
@@ -115,7 +116,14 @@ export function normalizeDashLayout(raw) {
       h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : 0,
     };
   }
-  return { slides, pages, sizes };
+  const calMode = DASH_CAL_MODES.includes(raw.calMode) ? raw.calMode : 'month';
+  return { slides, pages, sizes, calMode };
+}
+
+export function setDashCalMode(layout, mode) {
+  const norm = normalizeDashLayout(layout);
+  norm.calMode = DASH_CAL_MODES.includes(mode) ? mode : 'month';
+  return norm;
 }
 
 export function placedWidgets(layout) {
@@ -147,7 +155,7 @@ export function setSlideCount(layout, count) {
   for (let i = slides; i < norm.pages.length; i += 1) {
     pages[slides - 1].push(...(norm.pages[i] || []));
   }
-  return { slides, pages, sizes: norm.sizes };
+  return { slides, pages, sizes: norm.sizes, calMode: norm.calMode };
 }
 
 function locate(layout, widgetId) {
@@ -196,11 +204,22 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
 
 export function loadDashLayout(storage) {
   try {
-    const store = storage || globalThis.sessionStorage;
-    if (!store) return defaultDashLayout();
-    const raw = store.getItem(DASH_KEY);
-    if (!raw) return defaultDashLayout();
-    return normalizeDashLayout(JSON.parse(raw));
+    const local = storage || globalThis.localStorage;
+    const session = storage ? null : globalThis.sessionStorage;
+    const raw = local ? local.getItem(DASH_KEY) : null;
+    if (raw) return normalizeDashLayout(JSON.parse(raw));
+    if (session) {
+      const old = session.getItem(DASH_KEY);
+      if (old) {
+        const layout = normalizeDashLayout(JSON.parse(old));
+        try {
+          if (local) local.setItem(DASH_KEY, JSON.stringify(layout));
+          if (session.removeItem) session.removeItem(DASH_KEY);
+        } catch (err) { /* keep the migrated layout in memory */ }
+        return layout;
+      }
+    }
+    return defaultDashLayout();
   } catch (err) {
     return defaultDashLayout();
   }
@@ -208,7 +227,7 @@ export function loadDashLayout(storage) {
 
 export function saveDashLayout(layout, storage) {
   try {
-    const store = storage || globalThis.sessionStorage;
+    const store = storage || globalThis.localStorage;
     if (!store) return false;
     store.setItem(DASH_KEY, JSON.stringify(normalizeDashLayout(layout)));
     return true;

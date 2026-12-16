@@ -10,14 +10,15 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
 import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
 import { coverById } from './covers.js';
 import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
-import { calendarItems, calCatLabel } from './calendar.js';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js';
+import { updateLibraryCard } from './library.js';
 
 let aiTimer = null;
 
@@ -530,6 +531,37 @@ function sendAi(app, text) {
 
 /* ------------------------------------------------------------------ clicks */
 
+// Save a drag or resize from the week/day timeline. Shows a clear overlap
+// warning in the timeline and as a toast when the new slot clashes.
+export function applyTimelineEdit(app, itemId, opts = {}) {
+  const { state, ui } = app;
+  const item = calendarItems(state).find((it) => it.id === itemId);
+  if (!item || !['task', 'event'].includes(item.refType)) return null;
+  const patch = timelinePatch(item, opts);
+  if (!patch) return null;
+  const title = item.title;
+  Object.assign(item.item, patch);
+  const dayKey = item.refType === 'event' ? patch.date : patch.due;
+  const overlaps = timelineOverlaps(calendarItems(state), itemId);
+  const verb = opts.resize ? 'Resized' : 'Moved';
+  addHistory(state, 'calendar', `${verb} ${item.refType} · ${title} (${formatDayMonth(dayKey)})`);
+  ui.calSelected = dayKey;
+  ui.calMonth = `${dayKey.slice(0, 7)}-01`;
+  ui.tlNotice = overlaps.length
+    ? `Overlap warning: “${title}” overlaps “${overlaps[0].title}”${overlaps[0].time ? ` at ${overlaps[0].time}` : ''}. Move one to a free time, or drag the bottom edge to shorten it.`
+    : '';
+  app.save();
+  app.render();
+  if (overlaps.length) {
+    app.toast(`Overlap warning · ${overlaps[0].title}${overlaps[0].time ? ` at ${overlaps[0].time}` : ''}`);
+    const warn = document.querySelector('.tl-warn');
+    if (warn && warn.scrollIntoView) warn.scrollIntoView({ block: 'nearest' });
+  } else {
+    app.toast(`${item.refType === 'event' ? 'Event' : 'Task'} ${opts.resize ? 'resized' : 'moved'} · ${formatDayMonth(dayKey)} ${patch.start || patch.time}`);
+  }
+  return { patch, overlaps };
+}
+
 export function handleClick(app, el) {
   const { state, ui, todayKey } = app;
   const act = el.dataset.act;
@@ -625,6 +657,7 @@ export function handleClick(app, el) {
     case 'cal-next':
     case 'cal-today': {
       const mode = ui.calMode || 'month';
+      ui.tlNotice = '';
       if (act === 'cal-today') {
         ui.calSelected = todayKey;
         ui.calMonth = `${todayKey.slice(0, 7)}-01`;
@@ -641,7 +674,26 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
-    case 'cal-mode': ui.calMode = el.dataset.mode || 'month'; app.render(); break;
+    case 'item-open': {
+      const id = el.dataset.id || '';
+      if (id) app.openItem(id);
+      break;
+    }
+    case 'item-open-library': {
+      app.closeDialog('item-dialog');
+      ui.itemId = null;
+      ui.libLadder = 'loose';
+      app.go('library');
+      break;
+    }
+    case 'tl-add': {
+      const day = el.dataset.day || '';
+      const hour = Number(el.dataset.hour);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(hour)) return;
+      app.openNewItem(day, hour);
+      break;
+    }
+    case 'cal-mode': ui.calMode = el.dataset.mode || 'month'; ui.tlNotice = ''; app.render(); break;
     case 'cal-remind': {
       ui.reminders = ui.reminders === false;
       app.toast(ui.reminders ? 'Deadline reminders on' : 'Deadline reminders off');
@@ -653,6 +705,7 @@ export function handleClick(app, el) {
       if (!key) return;
       ui.calSelected = key;
       ui.calMonth = `${key.slice(0, 7)}-01`;
+      ui.tlNotice = '';
       app.render();
       break;
     }
@@ -1088,7 +1141,8 @@ export function handleClick(app, el) {
     }
     case 'export-backup': {
       try {
-        const payload = JSON.stringify(state, null, 2);
+        const layout = setDashCalMode(ui.dashLayout, ui.dashCalMode);
+        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode } }, null, 2);
         const blob = new Blob([payload], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1265,15 +1319,18 @@ export function handleClick(app, el) {
     }
     case 'dash-reset': {
       ui.dashLayout = defaultDashLayout();
+      ui.dashCalMode = 'month';
       ui.dashSlide = 0;
       ui.dashEdit = true;
       app.saveDash();
-      app.toast('Dashboard layout reset for this session');
+      app.toast('Dashboard layout reset and saved');
       app.render();
       break;
     }
     case 'dash-cal-mode': {
       ui.dashCalMode = ['month', 'week', 'day'].includes(el.dataset.mode) ? el.dataset.mode : 'month';
+      ui.dashLayout = setDashCalMode(ui.dashLayout, ui.dashCalMode);
+      app.saveDash();
       app.render();
       break;
     }
@@ -2135,6 +2192,99 @@ export function handleSubmit(app, form) {
       app.render();
       break;
     }
+    case 'item-edit': {
+      const kind = val(form, 'kind');
+      const id = val(form, 'id');
+      const title = val(form, 'title');
+      if (!id || !title) {
+        app.toast('Add a title first.');
+        return;
+      }
+      const rawDate = val(form, 'date');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        app.toast('Pick a valid date.');
+        return;
+      }
+      let message = '';
+      if (kind === 'task') {
+        const task = (state.tasks || []).find((t) => t.id === id);
+        if (!task) { app.toast('Task not found.'); return; }
+        const startRaw = val(form, 'startDate');
+        const timeRaw = val(form, 'time');
+        const endRaw = val(form, 'end');
+        const time = timeToMinutes(timeRaw) != null ? timeRaw : '';
+        const endTime = endRaw && time && timeToMinutes(endRaw) != null && timeToMinutes(endRaw) > timeToMinutes(time) ? endRaw : '';
+        const subjectRaw = val(form, 'subject');
+        const subject = (state.subjects || []).some((s) => s.id === subjectRaw) ? subjectRaw : defaultSubject(state);
+        const priorityRaw = val(form, 'priority');
+        const priority = ['high', 'medium', 'low'].includes(priorityRaw) ? priorityRaw : 'medium';
+        const catRaw = val(form, 'cat');
+        const cat = ['work', 'lecture', 'test', 'quiz', 'deadline'].includes(catRaw) ? catRaw : '';
+        const done = val(form, 'done') === '1';
+        const wasDone = Boolean(task.done);
+        task.title = title.slice(0, 160);
+        task.due = rawDate;
+        task.start = /^\d{4}-\d{2}-\d{2}$/.test(startRaw) && startRaw <= rawDate ? startRaw : '';
+        task.time = time;
+        if (endTime) task.end = endTime;
+        else delete task.end;
+        task.subject = subject;
+        task.priority = priority;
+        task.cat = cat;
+        task.notes = val(form, 'notes').slice(0, 300);
+        task.done = done;
+        task.doneAt = done ? (wasDone && task.doneAt ? task.doneAt : new Date().toISOString()) : null;
+        if (done !== wasDone) {
+          for (const room of state.rooms || []) {
+            for (const b of room.board || []) if (b.kind === 'todo' && b.taskId === task.id) b.done = done;
+          }
+        }
+        addHistory(state, 'task', `Edited task · ${task.title}`);
+        message = `Task saved · ${task.title}`;
+      } else if (kind === 'event') {
+        const ev = ensureEvents(state).find((e) => e.id === id);
+        if (!ev) { app.toast('Event not found.'); return; }
+        const endDateRaw = val(form, 'endDate');
+        const endDate = /^\d{4}-\d{2}-\d{2}$/.test(endDateRaw) && endDateRaw > rawDate ? endDateRaw : '';
+        const startRaw = val(form, 'start');
+        const endRaw = val(form, 'end');
+        const start = timeToMinutes(startRaw) != null ? startRaw : '';
+        const end = timeToMinutes(endRaw) != null ? endRaw : '';
+        if (start && end && timeToMinutes(end) <= timeToMinutes(start)) {
+          app.toast('End time must be after the start time.');
+          return;
+        }
+        const subjectRaw = val(form, 'subject');
+        ev.title = title.slice(0, 160);
+        ev.date = rawDate;
+        ev.endDate = endDate;
+        ev.start = start;
+        ev.end = start ? end : '';
+        ev.subject = (state.subjects || []).some((s) => s.id === subjectRaw) ? subjectRaw : '';
+        ev.priority = ['high', 'medium', 'low'].includes(val(form, 'priority')) ? val(form, 'priority') : 'medium';
+        ev.cat = ['work', 'lecture', 'test', 'quiz', 'deadline'].includes(val(form, 'cat')) ? val(form, 'cat') : '';
+        ev.location = val(form, 'location').slice(0, 80);
+        ev.reminder = val(form, 'reminder');
+        ev.notes = val(form, 'notes').slice(0, 300);
+        addHistory(state, 'calendar', `Edited event · ${ev.title}`);
+        message = `Event saved · ${ev.title}`;
+      } else if (kind === 'loose') {
+        const stamp = new Date(`${rawDate}T12:00:00`).toISOString();
+        const nextLib = updateLibraryCard(state.syncraft, id, { title, createdAt: stamp });
+        if (!nextLib) { app.toast('Loose item not found.'); return; }
+        state.syncraft = nextLib;
+        addHistory(state, 'note', `Edited loose item · ${title}`);
+        message = `Loose item saved · ${title}`;
+      } else {
+        return;
+      }
+      if (form.closest('dialog')) app.closeDialog('item-dialog');
+      ui.itemId = null;
+      app.save();
+      app.render();
+      app.toast(message);
+      break;
+    }
     case 'planner-add': {
       const title = val(form, 'title');
       if (!title) return;
@@ -2176,6 +2326,8 @@ export function handleSubmit(app, form) {
       }
       ui.calSelected = date;
       ui.calMonth = `${date.slice(0, 7)}-01`;
+      ui.tlNotice = '';
+      if (form.closest('dialog')) app.closeDialog('item-dialog');
       app.save();
       app.render();
       break;
@@ -3030,6 +3182,16 @@ export async function handleChange(app, target) {
       const next = normalizeState(data);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
+      const savedDash = data.settings && data.settings.dashLayout;
+      if (savedDash && Array.isArray(savedDash.pages)) {
+        const layout = normalizeDashLayout(savedDash);
+        ui.dashLayout = layout;
+        ui.dashCalMode = layout.calMode;
+        ui.dashSlide = 0;
+        app.saveDash();
+      }
+      ui.itemId = null;
+      ui.tlNotice = '';
       addHistory(state, 'capture', 'Restored planner from a backup');
       app.save();
       app.toast('Backup restored');

@@ -298,6 +298,34 @@ export function cardFormLabel(card) {
   return 'Idea';
 }
 
+// Edit the title or creation day of a card. Returns a normalized library copy,
+// or null when the card does not exist.
+export function updateLibraryCard(rawLib, cardId, patch = {}) {
+  if (!cardId) return null;
+  const data = normalizeLibrary(rawLib);
+  let found = false;
+  const apply = (card) => {
+    if (!card || card.id !== cardId) return false;
+    if (typeof patch.title === 'string' && patch.title.trim()) card.title = text(patch.title, 160);
+    const created = timeOf(patch.createdAt);
+    if (created) card.createdAt = created;
+    card.updatedAt = new Date().toISOString();
+    found = true;
+    return true;
+  };
+  for (const book of data.notebooks) {
+    for (const section of book.sections) {
+      for (const page of section.pages) {
+        for (const card of page.notes) {
+          if (apply(card)) page.updatedAt = card.updatedAt;
+        }
+      }
+    }
+  }
+  for (const card of data.inbox.notes) apply(card);
+  return found ? data : null;
+}
+
 export function cardSnippet(card, max = 150) {
   if (!card) return '';
   let source = card.info || card.text || '';

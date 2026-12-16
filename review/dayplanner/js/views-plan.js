@@ -71,27 +71,34 @@ function timelineHtml(items, days, opts = {}) {
   }).join('');
   const heads = days.map((day) => `<button type="button" class="tl-day-head${day === todayKey ? ' today' : ''}${day === selected ? ' sel' : ''}" data-act="${opts.dayAct || 'cal-day'}" data-key="${day}" aria-label="Select ${esc(formatDayLong(day))}"><b>${esc(dayLabel(day))}</b></button>`).join('');
   const barsHtml = opts.bars && opts.bars.length
-    ? `<div class="tl-bars-row"><span class="tl-bars-gutter" aria-hidden="true"></span><div class="tl-bars">${opts.bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="cal-span tl-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="cal-open-day" data-key="${item.start}" title="${esc(item.title)} · ${esc(calCatLabel(item.cat))} · ${esc(rangeLabel(item))}">${esc(cut(item.title, mini ? 14 : 46))}</button>`).join('')}</div></div>`
+    ? `<div class="tl-bars-row"><span class="tl-bars-gutter" aria-hidden="true"></span><div class="tl-bars">${opts.bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="cal-span tl-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="item-open" data-id="${esc(item.id)}" title="Edit ${esc(item.title)} · ${esc(calCatLabel(item.cat))} · ${esc(rangeLabel(item))}">${esc(cut(item.title, mini ? 14 : 46))}</button>`).join('')}</div></div>`
     : '';
   const allDayCells = columns.map((col) => {
     const untimed = items.filter((it) => !it.time && it.start <= col.day && col.day <= it.end && (opts.includeSpans || !isSpan(it)));
     const maxChips = mini ? 2 : 6;
-    const chips = untimed.slice(0, maxChips).map((it) => `<button type="button" class="tl-allday-chip${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" data-act="${opts.itemAct || 'cal-open-day'}" data-key="${it.start}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}">${esc(cut(it.title, mini ? 13 : 24))}${isSpan(it) ? ' ↔' : ''}</button>`).join('');
+    const chips = untimed.slice(0, maxChips).map((it) => `<button type="button" class="tl-allday-chip${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" data-act="item-open" data-id="${esc(it.id)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}">${esc(cut(it.title, mini ? 13 : 24))}${isSpan(it) ? ' ↔' : ''}</button>`).join('');
     return `<div class="tl-allday-cell">${chips || (mini ? '' : '<span class="hint">—</span>')}${untimed.length > maxChips ? `<span class="hint">+${untimed.length - maxChips}</span>` : ''}</div>`;
   }).join('');
   const colHtml = columns.map((col) => {
     const lines = Array.from({ length: range.hours }, (_, i) => `<span class="tl-line" style="top:${i * hourH}px"></span>`).join('');
+    const slots = !mini && opts.planning
+      ? Array.from({ length: range.hours }, (_, i) => {
+        const h = range.startHour + i;
+        const label = `Add item on ${formatDayLong(col.day)} at ${String(h).padStart(2, '0')}:00`;
+        return `<button type="button" class="tl-slot" style="top:${i * hourH}px;height:${hourH}px" data-act="tl-add" data-day="${col.day}" data-hour="${h}" aria-label="${esc(label)}"></button>`;
+      }).join('')
+      : '';
     const blocks = col.blocks.map((b) => {
       const top = ((b.start - range.startHour * 60) / 60) * hourH;
       const height = Math.max(mini ? 17 : 24, ((b.end - b.start) / 60) * hourH - 2);
       const widthPct = 100 / b.lanes;
       const leftPct = b.lane * widthPct;
-      const endLabel = b.item.refType === 'event' && b.item.item && b.item.item.end ? `–${b.item.item.end}` : '';
+      const endLabel = b.item.item && b.item.item.end ? `–${b.item.item.end}` : '';
       const label = `${b.item.title} · ${b.item.time}${endLabel} · ${calCatLabel(b.item.cat)}${b.conflict ? ' · overlaps another item' : ''}`;
       const maxTitle = b.lanes > 1 ? (mini ? 8 : 15) : (mini ? 16 : 28);
-      return `<button type="button" class="tl-block${b.item.done ? ' done' : ''}${b.conflict ? ' conflict' : ''}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px;left:calc(${leftPct.toFixed(2)}% + ${b.lane ? 1 : 0}px);width:calc(${widthPct.toFixed(2)}% - ${b.lanes > 1 ? 2 : 0}px);${calCatStyle(b.item.cat)}" data-act="${opts.itemAct || 'cal-open-day'}" data-key="${b.item.start}" title="${esc(label)}" aria-label="${esc(label)}">${b.conflict ? '<i class="tl-flag" aria-hidden="true">!</i>' : ''}<span class="tl-block-title">${esc(cut(b.item.title, maxTitle))}</span>${mini ? '' : `<small>${esc(b.item.time)}${esc(endLabel)}</small>`}</button>`;
+      return `<button type="button" class="tl-block${b.item.done ? ' done' : ''}${b.conflict ? ' conflict' : ''}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px;left:calc(${leftPct.toFixed(2)}% + ${b.lane ? 1 : 0}px);width:calc(${widthPct.toFixed(2)}% - ${b.lanes > 1 ? 2 : 0}px);${calCatStyle(b.item.cat)}" data-act="item-open" data-id="${esc(b.item.id)}" data-day="${col.day}" data-start="${b.start}" data-end="${b.end}" title="${esc(label)}" aria-label="${esc(label)}">${b.conflict ? '<i class="tl-flag" aria-hidden="true">!</i>' : ''}<span class="tl-block-title">${esc(cut(b.item.title, maxTitle))}</span>${mini ? '' : `<small>${esc(b.item.time)}${esc(endLabel)}</small><span class="tl-resize" aria-hidden="true"></span>`}</button>`;
     }).join('');
-    return `<div class="tl-col" data-day="${col.day}">${lines}${blocks}</div>`;
+    return `<div class="tl-col" data-day="${col.day}">${lines}${slots}${blocks}</div>`;
   }).join('');
   const conflictNote = conflictDays.length
     ? `<div class="tl-conflicts">${icon('bell', 11)} ${pl(conflictDays.length, 'day')} with overlapping items — shown side by side with a red outline</div>`
@@ -246,7 +253,7 @@ export function viewToday(ctx) {
       <button type="button" class="card-link" style="margin-left:auto" data-nav="calendar" title="Open the calendar">Calendar ${icon('right', 13)}</button>
       <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
     </div>
-    <div class="dash-scroll plan-list">${(planEvents.length || todaysPlan.length) ? `${planEvents.map((it) => `<button type="button" class="plan-event" data-act="cal-open-day" data-key="${it.start}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">
+    <div class="dash-scroll plan-list">${(planEvents.length || todaysPlan.length) ? `${planEvents.map((it) => `<button type="button" class="plan-event" data-act="item-open" data-id="${esc(it.id)}" style="${calCatStyle(it.cat)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}">
         <span class="plan-ev-time">${it.time ? esc(it.time) : 'All day'}</span>
         <span class="plan-ev-main"><b>${esc(cut(it.title, 40))}</b><small>${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}${it.item.location ? ` · ${esc(it.item.location)}` : ''}</small></span>
       </button>`).join('')}${todaysPlan.map((t) => taskRow(t, ctx, { showCat: true })).join('')}` : '<div class="empty">Nothing on today’s plan yet. Add a task or an event in the Calendar.</div>'}</div>
@@ -682,7 +689,7 @@ export function viewToday(ctx) {
       <div class="dash-cal-grid mini">${miniCells}</div>
       <div class="dash-cal-mineday">
         <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayCal.length || miniDayIdeas.length ? [pl(miniDayCal.length, 'item'), pl(miniDayIdeas.length, 'thought')].join(' · ') : 'No items or thoughts'}</span></div>
-        ${miniDayCal.slice(0, 2).map((it) => `<button type="button" class="dash-cal-mini-item cal-mini-item" data-act="cal-open-day" data-key="${calDay}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 46))}</button>`).join('')}
+        ${miniDayCal.slice(0, 2).map((it) => `<button type="button" class="dash-cal-mini-item cal-mini-item" data-act="item-open" data-id="${esc(it.id)}" style="${calCatStyle(it.cat)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 46))}</button>`).join('')}
         ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
         ${miniDayCal.length + miniDayIdeas.length > 4 ? `<span class="hint">+${miniDayCal.length + miniDayIdeas.length - 4} more in the month calendar</span>` : ''}
         ${miniDayCal.length === 0 && miniDayIdeas.length === 0 ? '<span class="hint">Pick a day to see its items and thoughts.</span>' : ''}
@@ -702,7 +709,7 @@ export function viewToday(ctx) {
       return `<div class="dash-cal-cell${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
       <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${daySingles.length ? `, ${daySingles.length} calendar items` : ''}${list.length ? `, ${list.length} thoughts` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}><span>${dayNum(key)}</span></button>
       <div class="dash-cal-items">
-        ${shownCal.map((it) => `<span class="dash-cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 16))}</span>`).join('')}
+        ${shownCal.map((it) => `<button type="button" class="dash-cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" data-act="item-open" data-id="${esc(it.id)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 16))}</button>`).join('')}
         ${shown.map((idea) => `<button type="button" class="dash-cal-pill${idea.noteId ? ' joined' : ''}${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 20))}</button>`).join('')}
         ${totalMore > 0 ? `<button type="button" class="dash-cal-more" data-act="dash-cal-day" data-key="${key}">+${totalMore} more</button>` : ''}
       </div>
@@ -711,14 +718,14 @@ export function viewToday(ctx) {
     const bars = weekBars(monthCalItems, days);
     return `<div class="dash-cal-week">
       <div class="dash-cal-grid month">${cells}</div>
-      ${bars.length ? `<div class="dash-cal-spans">${bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="dash-cal-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="dash-cal-day" data-key="${item.start}" title="${esc(item.title)} · ${esc(rangeLabel(item))}">${esc(cut(item.title, 24))}</button>`).join('')}</div>` : ''}
+      ${bars.length ? `<div class="dash-cal-spans">${bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="dash-cal-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="item-open" data-id="${esc(item.id)}" title="Edit ${esc(item.title)} · ${esc(rangeLabel(item))}">${esc(cut(item.title, 24))}</button>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
   const calDayCal = itemsOnDay(calItems, calDay);
   const calDayItems = calDayList.slice(0, 5).map((idea) => `<button type="button" class="dash-cal-dayitem${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}">
       <span>${esc(cut(idea.text, 58))}</span><small>${esc(ideaWhen(idea, todayKey))}${idea.updatedAt && idea.updatedAt !== idea.createdAt ? ` · edited ${esc(timeAgo(idea.updatedAt))}` : ''}</small>
     </button>`).join('');
-  const calDayCalHtml = calDayCal.slice(0, 4).map((it) => `<div class="dash-cal-calitem" style="${calCatStyle(it.cat)}"><i></i><span>${esc(cut(it.title, 46))}</span><small>${it.time ? `${esc(it.time)}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}` : esc(isSpan(it) ? rangeLabel(it) : calCatShort(it.cat))}</small></div>`).join('');
+  const calDayCalHtml = calDayCal.slice(0, 4).map((it) => `<button type="button" class="dash-cal-calitem" style="${calCatStyle(it.cat)}" data-act="item-open" data-id="${esc(it.id)}" title="Edit ${esc(it.title)}"><i></i><span>${esc(cut(it.title, 46))}</span><small>${it.time ? `${esc(it.time)}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}` : esc(isSpan(it) ? rangeLabel(it) : calCatShort(it.cat))}</small></button>`).join('');
   const calDayListHtml = (calDayList.length || calDayCal.length)
     ? `<div class="dash-cal-daylist">
         <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${[pl(calDayCal.length, 'calendar item'), pl(calDayList.length, 'thought')].join(' · ')}${calDayList.length ? ' · click a thought for details' : ''}</span></div>
@@ -945,7 +952,7 @@ export function viewDaily(ctx) {
     const list = taskHours.get(hour) || [];
     const taskHtml = list.map((t) => `<div class="day-task day-task-cat${t.done ? ' done' : ''}" style="${calCatStyle(taskCategory(t))}" title="${esc(calCatLabel(taskCategory(t)))}">
       <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
-      <span class="day-task-main">${esc(t.title)}</span>
+      <button type="button" class="day-task-main item-open-btn" data-act="item-open" data-id="task:${esc(t.id)}" title="Edit task">${esc(t.title)}</button>
       ${t.time ? `<span class="day-task-time">${esc(t.time)}</span>` : ''}
     </div>`).join('');
     return `<div class="day-hour">
@@ -961,7 +968,7 @@ export function viewDaily(ctx) {
     <div class="day-anytime-title">No set time</div>
     ${anytime.map((t) => `<div class="day-task day-task-cat${t.done ? ' done' : ''}" style="${calCatStyle(taskCategory(t))}" title="${esc(calCatLabel(taskCategory(t)))}">
       <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
-      <span class="day-task-main">${esc(t.title)}</span>
+      <button type="button" class="day-task-main item-open-btn" data-act="item-open" data-id="task:${esc(t.id)}" title="Edit task">${esc(t.title)}</button>
       <span class="subj"><span class="dot" style="--dot-color:${esc(subjectOf(state, t.subject).color)}"></span>${esc(subjectOf(state, t.subject).name)}</span>
     </div>`).join('')}
   </div>` : '';
@@ -1181,11 +1188,14 @@ export function viewCalendar(ctx) {
   if (mode === 'day') label = formatDayLong(selected);
 
   const dow = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const itemChip = (it, max = 24) => `<span class="cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" title="${esc(it.title)}${it.time ? ` · ${esc(it.time)}` : ''}">${it.time ? `<b>${esc(it.time)}</b>` : ''}${esc(cut(it.title, max))}</span>`;
+  const itemChip = (it, max = 24) => `<button type="button" class="cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" data-act="item-open" data-id="${esc(it.id)}" title="Edit ${esc(it.title)}${it.time ? ` · ${esc(it.time)}` : ''}">${it.time ? `<b>${esc(it.time)}</b>` : ''}${esc(cut(it.title, max))}</button>`;
   const spanBar = (bar, cls) => {
     const it = bar.item;
-    return `<button type="button" class="${cls}${it.done ? ' done' : ''}${bar.clipStart ? ' clip-start' : ''}${bar.clipEnd ? ' clip-end' : ''}" style="grid-column:${bar.startCol + 1} / span ${bar.endCol - bar.startCol + 1};${calCatStyle(it.cat)}" data-act="cal-open-day" data-key="${it.start}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))} · ${esc(rangeLabel(it))}">${esc(cut(it.title, 46))}</button>`;
+    return `<button type="button" class="${cls}${it.done ? ' done' : ''}${bar.clipStart ? ' clip-start' : ''}${bar.clipEnd ? ' clip-end' : ''}" style="grid-column:${bar.startCol + 1} / span ${bar.endCol - bar.startCol + 1};${calCatStyle(it.cat)}" data-act="item-open" data-id="${esc(it.id)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))} · ${esc(rangeLabel(it))}">${esc(cut(it.title, 46))}</button>`;
   };
+  const tlNoticeHtml = ui.tlNotice
+    ? `<div class="tl-warn" role="status">${icon('bell', 13)} <span>${esc(ui.tlNotice)}</span></div>`
+    : '';
   let gridHtml = '';
   if (mode === 'month') {
     const weeksHtml = monthWeekRows(grid).map((days) => {
@@ -1195,11 +1205,13 @@ export function viewCalendar(ctx) {
         const shown = singles.slice(0, 2);
         const total = singles.length;
         const isToday = key === todayKey;
-        return `<button type="button" class="cal-cell${out ? ' out' : ''}${key === selected ? ' sel' : ''}" data-act="cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}, ${pl(total, 'item')}">
-        <span class="cal-num"><span class="${isToday ? 'today-mark' : ''}">${dayNum(key)}</span></span>
+        return `<div class="cal-cell${out ? ' out' : ''}${key === selected ? ' sel' : ''}" data-act="cal-day" data-key="${key}">
+        <button type="button" class="cal-cell-day" data-act="cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}, ${pl(total, 'item')}">
+          <span class="cal-num"><span class="${isToday ? 'today-mark' : ''}">${dayNum(key)}</span></span>
+        </button>
         ${shown.map((it) => itemChip(it, 24)).join('')}
         ${total > shown.length ? `<span class="cal-more">+${total - shown.length} more</span>` : ''}
-      </button>`;
+      </div>`;
       }).join('');
       const bars = weekBars(monthItems, days);
       return `<div class="cal-week-block">
@@ -1215,15 +1227,15 @@ export function viewCalendar(ctx) {
     const week = weekDates(selected);
     const weekItems = allItems.filter((it) => it.start <= week[6] && it.end >= week[0]);
     const bars = weekBars(weekItems, week);
-    gridHtml = `<div class="cal-scroll"><div class="tl-main-wrap">${timelineHtml(weekItems, week, {
-      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => `${weekdayName(d)} ${dayNum(d)}`, bars,
+    gridHtml = `${tlNoticeHtml}<div class="cal-scroll"><div class="tl-main-wrap">${timelineHtml(weekItems, week, {
+      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => `${weekdayName(d)} ${dayNum(d)}`, bars, planning: true,
     })}</div></div>
-      <p class="hint" style="margin-top:10px">Bars line up with the day columns above the hour scale. Timed items show in their hour row. Overlapping items sit side by side with a red outline.</p>`;
+      <p class="hint" style="margin-top:10px">Bars line up with the day columns above the hour scale. Timed items show in their hour row. Tap an empty hour to add an item, drag a block to move it, or drag its bottom edge to resize. Overlapping items sit side by side with a red outline.</p>`;
   } else {
-    gridHtml = `<div class="tl-main-wrap">${timelineHtml(allItems, [selected], {
-      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => formatDayLong(d), includeSpans: true,
+    gridHtml = `${tlNoticeHtml}<div class="tl-main-wrap">${timelineHtml(allItems, [selected], {
+      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => formatDayLong(d), includeSpans: true, planning: true,
     })}</div>
-      <p class="hint" style="margin-top:10px">Hour scale for ${esc(formatDayLong(selected))}. Untimed items sit in the All day row. Overlapping items sit side by side with a red outline.</p>`;
+      <p class="hint" style="margin-top:10px">Hour scale for ${esc(formatDayLong(selected))}. Tap an empty hour to add an item, drag a block to move it, or drag its bottom edge to resize. Overlapping items sit side by side with a red outline.</p>`;
   }
 
   const remindersHint = reminders
@@ -1234,10 +1246,10 @@ export function viewCalendar(ctx) {
     const subj = ev.subject ? subjectOf(state, ev.subject) : { name: 'Personal', color: '#8b8171' };
     const cat = eventCategory(ev);
     const evSpan = isSpan({ start: ev.date, end: ev.endDate || ev.date });
-    return `<div class="cal-event-row cal-row-cat" style="${calCatStyle(cat)}">
+    return `<div class="cal-event-row cal-row-cat" data-act="item-open" data-id="event:${esc(ev.id)}" style="${calCatStyle(cat)}">
         <span class="cal-event-time">${ev.start ? esc(ev.start) : 'All day'}${ev.end ? `–${esc(ev.end)}` : ''}</span>
         <div class="task-main">
-          <div class="task-title" style="font-size:12.5px">${esc(ev.title)}</div>
+          <button type="button" class="task-title item-open-btn" style="font-size:12.5px" data-act="item-open" data-id="event:${esc(ev.id)}" title="Edit event">${esc(ev.title)}</button>
           <div class="task-meta" style="margin-top:2px">
             <span class="cat-chip" style="${calCatStyle(cat)}">${esc(calCatLabel(cat))}</span>
             <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
@@ -1287,9 +1299,9 @@ export function viewCalendar(ctx) {
           <span class="hint" style="margin-left:auto">${pl(dayEvents.length, 'event')} · ${pl(dayTasks.length, 'task')}${dayLoose.length ? ` · ${pl(dayLoose.length, 'loose item')}` : ''}</span>
         </div>
         ${dayEventRows}
-        ${dayLoose.length ? `<div class="day-loose"><div class="day-loose-head">${icon('spark', 12)} Loose items created this day</div>${dayLoose.map((it) => `<div class="cal-event-row loose-row" style="${calCatStyle('loose')}">
+        ${dayLoose.length ? `<div class="day-loose"><div class="day-loose-head">${icon('spark', 12)} Loose items created this day</div>${dayLoose.map((it) => `<div class="cal-event-row loose-row" data-act="item-open" data-id="${esc(it.id)}" style="${calCatStyle('loose')}">
           <span class="cal-event-time">${icon('spark', 12)}</span>
-          <div class="task-main"><div class="task-title" style="font-size:12.5px">${esc(it.title)}</div><div class="task-meta" style="margin-top:2px"><span class="cat-chip" style="${calCatStyle('loose')}">Loose item</span>${it.subtitle ? `<span class="hint">${esc(it.subtitle)}</span>` : ''}</div></div>
+          <div class="task-main"><button type="button" class="task-title item-open-btn" style="font-size:12.5px" data-act="item-open" data-id="${esc(it.id)}" title="Edit loose item">${esc(it.title)}</button><div class="task-meta" style="margin-top:2px"><span class="cat-chip" style="${calCatStyle('loose')}">Loose item</span>${it.subtitle ? `<span class="hint">${esc(it.subtitle)}</span>` : ''}</div></div>
           <button type="button" class="btn small" data-act="cal-open-loose">Open in library</button>
         </div>`).join('')}</div>` : ''}
         ${dayTasks.map((t) => taskRow(t, ctx, { showCat: true, rowCat: true })).join('')}
@@ -1335,7 +1347,7 @@ export function viewCalendar(ctx) {
           return `<div class="event-row">
             <span class="prio ${esc(priority)}">${esc({ high: 'High', medium: 'Medium', low: 'Low' }[priority] || 'Medium')}</span>
             <div class="task-main">
-              <div class="task-title" style="font-size:12.5px">${esc(t.title)}</div>
+              <button type="button" class="task-title item-open-btn" style="font-size:12.5px" data-act="item-open" data-id="task:${esc(t.id)}" title="Edit task">${esc(t.title)}</button>
               <div class="task-meta" style="margin-top:2px">
                 <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
                 <span class="due-chip ${cls}">${icon('clock', 12)} ${esc(t.due ? relativeDue(t.due, todayKey) : 'No date')}${t.time ? ` · ${esc(t.time)}` : ''}</span>
@@ -1354,7 +1366,7 @@ export function viewCalendar(ctx) {
         <div class="cal-loose-list">
           ${looseRows.length ? looseRows.slice(0, 10).map((c) => `<div class="cal-loose-row">
             <div class="cal-loose-main">
-              <b>${esc(c.title || 'Untitled')}</b>
+              <button type="button" class="cal-loose-title item-open-btn" data-act="item-open" data-id="loose:${esc(c.id)}" title="Edit loose item"><b>${esc(c.title || 'Untitled')}</b></button>
               <small>${esc(c.meta || 'Loose item')} · created ${esc(c.createdAt ? formatDayMonth(dateKey(new Date(c.createdAt)), true) : '—')}${c.updatedAt && c.updatedAt !== c.createdAt ? ` · updated ${esc(timeAgo(c.updatedAt))}` : ''}</small>
             </div>
             ${c.detail ? `<p class="hint">${esc(cut(c.detail, 110))}</p>` : ''}

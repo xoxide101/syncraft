@@ -4,11 +4,13 @@
 import { icon } from './icons.js';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
-  relativeDue, weekdayShort, parseKey,
+  relativeDue, weekdayShort, parseKey, dateKey,
 } from './logic.js';
 import { THEMES, themeDef, normalizeTheme } from './theme.js';
 import { coverArtHtml, coverById } from './covers.js';
-import { CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory } from './calendar.js';
+import {
+  CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
+} from './calendar.js';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -118,7 +120,7 @@ export function taskRow(task, ctx, opts = {}) {
   return `<div class="task-row${task.done ? ' done' : ''}${flash}${rowCat}"${rowStyle} id="task-${esc(task.id)}">
     <button type="button" class="task-check${task.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(task.id)}" aria-pressed="${Boolean(task.done)}" aria-label="${task.done ? 'Mark as not done' : 'Mark as done'}: ${esc(task.title)}">${icon('check', 12)}</button>
     <div class="task-main">
-      <div class="task-title">${esc(task.title)}</div>
+      <button type="button" class="task-title item-open-btn" data-act="item-open" data-id="task:${esc(task.id)}" title="Edit task">${esc(task.title)}</button>
       <div class="task-meta">
         <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
         <span class="type-chip">${esc(TYPE_LABEL[task.type] || 'Task')}</span>
@@ -273,6 +275,115 @@ export function captureDialogHtml(ctx) {
         </div>
       </form>
     </div>
+  </div>`;
+}
+
+function optionsReminders(selected = '') {
+  const base = ['10 min before', '15 min before', '30 min before', '1 hour before'];
+  const list = selected && !base.includes(selected) ? [selected, ...base] : base;
+  return `<option value="">None</option>${list.map((r) => `<option value="${esc(r)}"${r === selected ? ' selected' : ''}>${esc(r)}</option>`).join('')}`;
+}
+
+// One shared detail sheet for tasks, events and loose items. Pass no itemId to
+// show the quick add form for an empty calendar slot.
+export function itemDialogHtml(ctx, itemId, opts = {}) {
+  const { state, todayKey } = ctx;
+  if (!itemId) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(opts.day || '') ? opts.day : todayKey;
+    const hourRaw = Number(opts.hour);
+    const hour = Number.isFinite(hourRaw) ? Math.min(23, Math.max(0, Math.round(hourRaw))) : 9;
+    const start = `${String(hour).padStart(2, '0')}:00`;
+    const end = hour >= 23 ? '23:59' : `${String(hour + 1).padStart(2, '0')}:00`;
+    const subject = (state.subjects[0] && state.subjects[0].id) || '';
+    return `<div class="dialog-inner">
+      <div class="dialog-head">
+        <div><h3>Add to calendar</h3><p>${esc(formatDayLong(day))} · ${esc(start)}–${esc(end)}</p></div>
+        <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="item-dialog" aria-label="Close">${icon('close', 16)}</button>
+      </div>
+      <div class="dialog-body">
+        <form class="form-grid item-form" data-form="planner-add">
+          <label class="field"><span class="field-label">Type</span><select class="input" name="kind" aria-label="Event or task"><option value="event">Event</option><option value="task">Task</option></select></label>
+          <label class="field"><span class="field-label">Calendar class</span><select class="input" name="cat" aria-label="Calendar class">${optionsCalCats('', 'Auto (lecture / deadline)')}</select></label>
+          <label class="field full"><span class="field-label">Title</span><input class="input" name="title" placeholder="e.g. Study block, quiz, team meeting…" aria-label="Title" autocomplete="off" required maxlength="120" /></label>
+          <label class="field"><span class="field-label">Date</span><input class="input" type="date" name="date" value="${esc(day)}" aria-label="Date" required /></label>
+          <label class="field"><span class="field-label">End date (optional span)</span><input class="input" type="date" name="endDate" aria-label="End date for multi-day span" /></label>
+          <label class="field"><span class="field-label">Start time</span><input class="input" type="time" name="start" value="${esc(start)}" aria-label="Start time" /></label>
+          <label class="field"><span class="field-label">End time</span><input class="input" type="time" name="end" value="${esc(end)}" aria-label="End time" /></label>
+          <label class="field"><span class="field-label">Priority</span><select class="input" name="priority" aria-label="Priority">${optionsPriority('medium')}</select></label>
+          <label class="field"><span class="field-label">Subject / area</span><select class="input" name="subject" aria-label="Subject">${optionsSubjects(state, subject)}</select></label>
+          <label class="field"><span class="field-label">Location (optional)</span><input class="input" name="location" placeholder="Room, library, online…" aria-label="Location" maxlength="80" autocomplete="off" /></label>
+          <label class="field"><span class="field-label">Reminder</span><select class="input" name="reminder" aria-label="Reminder">${optionsReminders('')}</select></label>
+          <label class="field full"><span class="field-label">Notes (optional)</span><textarea class="input" name="notes" rows="2" maxlength="300" placeholder="Details, links or things to bring…" aria-label="Notes"></textarea></label>
+          <div class="form-foot full">
+            <button type="button" class="btn" data-act="close-dialog" data-dialog="item-dialog">Cancel</button>
+            <button type="submit" class="btn primary">Add to calendar</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+  }
+  const calItem = calendarItems(state).find((it) => it.id === itemId);
+  if (!calItem) return '';
+  const raw = calItem.item || {};
+  const heading = calItem.refType === 'task' ? 'Edit task' : calItem.refType === 'event' ? 'Edit event' : 'Edit loose item';
+  const sub = calItem.refType === 'loose'
+    ? 'Loose item from Syncraft. Change its title or the day it sits on.'
+    : `${calCatLabel(calItem.cat)}${calItem.time ? ` · ${calItem.time}` : ''}`;
+  const closeBtn = `<button type="button" class="icon-btn" data-act="close-dialog" data-dialog="item-dialog" aria-label="Close">${icon('close', 16)}</button>`;
+  const foot = (extra = '') => `<div class="form-foot full">${extra}<button type="button" class="btn" data-act="close-dialog" data-dialog="item-dialog">Cancel</button><button type="submit" class="btn primary">Save changes</button></div>`;
+  let form = '';
+  if (calItem.refType === 'task') {
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(raw.due || '') ? raw.due : calItem.start;
+    const spanStart = raw.start && raw.due && raw.start <= raw.due ? raw.start : '';
+    const subject = (state.subjects || []).some((s) => s.id === raw.subject) ? raw.subject : '';
+    form = `<form class="form-grid item-form" data-form="item-edit">
+      <input type="hidden" name="kind" value="task" /><input type="hidden" name="id" value="${esc(raw.id || '')}" />
+      <label class="field full"><span class="field-label">Title</span><input class="input" name="title" value="${esc(raw.title || '')}" required maxlength="160" autocomplete="off" /></label>
+      <label class="field"><span class="field-label">Due date</span><input class="input" type="date" name="date" value="${esc(due)}" required /></label>
+      <label class="field"><span class="field-label">Start date (optional span)</span><input class="input" type="date" name="startDate" value="${esc(spanStart)}" /></label>
+      <label class="field"><span class="field-label">Start time</span><input class="input" type="time" name="time" value="${esc(raw.time || '')}" /></label>
+      <label class="field"><span class="field-label">End time (optional)</span><input class="input" type="time" name="end" value="${esc(raw.end || '')}" /></label>
+      <label class="field"><span class="field-label">Calendar class</span><select class="input" name="cat">${optionsCalCats(raw.cat || '', 'Auto from type')}</select></label>
+      <label class="field"><span class="field-label">Priority</span><select class="input" name="priority">${optionsPriority(raw.priority || 'medium')}</select></label>
+      <label class="field"><span class="field-label">Subject</span><select class="input" name="subject">${optionsSubjects(state, subject)}</select></label>
+      <label class="check-line full"><input type="checkbox" name="done" value="1"${raw.done ? ' checked' : ''} /> Done</label>
+      <label class="field full"><span class="field-label">Notes (optional)</span><textarea class="input" name="notes" rows="2" maxlength="300">${esc(raw.notes || '')}</textarea></label>
+      ${foot()}
+    </form>`;
+  } else if (calItem.refType === 'event') {
+    const subject = (state.subjects || []).some((s) => s.id === raw.subject) ? raw.subject : '';
+    form = `<form class="form-grid item-form" data-form="item-edit">
+      <input type="hidden" name="kind" value="event" /><input type="hidden" name="id" value="${esc(raw.id || '')}" />
+      <label class="field full"><span class="field-label">Title</span><input class="input" name="title" value="${esc(raw.title || '')}" required maxlength="160" autocomplete="off" /></label>
+      <label class="field"><span class="field-label">Date</span><input class="input" type="date" name="date" value="${esc(raw.date || calItem.start)}" required /></label>
+      <label class="field"><span class="field-label">End date (optional span)</span><input class="input" type="date" name="endDate" value="${esc(raw.endDate || '')}" /></label>
+      <label class="field"><span class="field-label">Start time</span><input class="input" type="time" name="start" value="${esc(raw.start || '')}" /></label>
+      <label class="field"><span class="field-label">End time</span><input class="input" type="time" name="end" value="${esc(raw.end || '')}" /></label>
+      <label class="field"><span class="field-label">Calendar class</span><select class="input" name="cat">${optionsCalCats(raw.cat || '', 'Auto (lecture)')}</select></label>
+      <label class="field"><span class="field-label">Priority</span><select class="input" name="priority">${optionsPriority(raw.priority || 'medium')}</select></label>
+      <label class="field"><span class="field-label">Subject</span><select class="input" name="subject">${optionsSubjects(state, subject)}</select></label>
+      <label class="field"><span class="field-label">Location (optional)</span><input class="input" name="location" value="${esc(raw.location || '')}" maxlength="80" autocomplete="off" /></label>
+      <label class="field"><span class="field-label">Reminder</span><select class="input" name="reminder">${optionsReminders(raw.reminder || '')}</select></label>
+      <label class="field full"><span class="field-label">Notes (optional)</span><textarea class="input" name="notes" rows="2" maxlength="300">${esc(raw.notes || '')}</textarea></label>
+      ${foot()}
+    </form>`;
+  } else {
+    const created = raw.createdAt ? new Date(raw.createdAt) : null;
+    const createdDay = created && Number.isFinite(created.getTime()) ? dateKey(created) : todayKey;
+    form = `<form class="form-grid item-form" data-form="item-edit">
+      <input type="hidden" name="kind" value="loose" /><input type="hidden" name="id" value="${esc(raw.id || '')}" />
+      <label class="field full"><span class="field-label">Title</span><input class="input" name="title" value="${esc(raw.title || '')}" required maxlength="160" autocomplete="off" /></label>
+      <label class="field"><span class="field-label">Day on the calendar</span><input class="input" type="date" name="date" value="${esc(createdDay)}" required /></label>
+      <p class="hint full">Other details, to-dos and tags stay in the Syncraft library.</p>
+      ${foot(`<button type="button" class="btn" data-act="item-open-library" data-id="${esc(itemId)}">Open in library</button>`)}
+    </form>`;
+  }
+  return `<div class="dialog-inner">
+    <div class="dialog-head">
+      <div><h3>${esc(heading)}</h3><p>${esc(sub)}</p></div>
+      ${closeBtn}
+    </div>
+    <div class="dialog-body">${form}</div>
   </div>`;
 }
 
