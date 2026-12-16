@@ -3618,3 +3618,44 @@ html[data-theme="ruby-red-dark"] {
   .dash-stats-view .ag-stat-side { max-width: 56px; }
 }
 
+
+/* ---------------------------------------------- fixed sidebar hamburger */
+.nav-toggle {
+  position: fixed;
+  top: 11px;
+  left: 12px;
+  z-index: 45;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(23, 26, 33, 0.92);
+  color: #f3eee2;
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.45);
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.nav-toggle:hover { background: #28303d; color: #fff; border-color: rgba(255, 255, 255, 0.24); }
+.nav-toggle:active { transform: translateY(1px); }
+.nav-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sidebar { padding: 11px 10px 14px; }
+.sidebar .brand { padding: 0 0 12px 44px; min-height: 36px; gap: 6px; }
+.sidebar .brand-text { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.sidebar .brand-name { font-size: 12.5px; letter-spacing: 0.04em; white-space: nowrap; }
+.sidebar .brand-sub { font-size: 8.8px; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar .mock-pill { flex: 0 0 auto; }
+@media (min-width: 1041px) {
+  .sidebar { transition: margin-left 0.2s ease, visibility 0.2s; }
+  body.nav-collapsed .sidebar { margin-left: -236px; visibility: hidden; }
+  body.nav-collapsed .topbar { padding-left: 60px; }
+}
+@media (max-width: 1040px) {
+  .topbar { padding-left: 60px; }
+}
+@media (max-width: 560px) {
+  .nav-toggle { top: 8px; width: 38px; height: 38px; }
+  .sidebar { padding-top: 8px; }
+  .topbar { padding-left: 60px; }
+}

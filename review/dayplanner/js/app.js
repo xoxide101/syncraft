@@ -25,11 +25,16 @@ let state = loadState();
 const todayKey = dateKey();
 const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
 const initialTheme = applyTheme(loadTheme());
+const NAV_PREF_KEY = 'studyplanner.mock.nav.v1';
+function loadNavCollapsed() {
+  try { return window.localStorage.getItem(NAV_PREF_KEY) === '1'; } catch (err) { return false; }
+}
 
 const ui = {
   theme: initialTheme,
   view: 'today',
   navOpen: false,
+  navCollapsed: loadNavCollapsed(),
   calMonth: `${todayKey.slice(0, 7)}-01`,
   calSelected: todayKey,
   calMode: 'month',
@@ -474,8 +479,18 @@ function render() {
     viewEl.innerHTML = renderView(ctx);
   }
   document.body.classList.toggle('nav-open', Boolean(ui.navOpen));
+  document.body.classList.toggle('nav-collapsed', Boolean(ui.navCollapsed));
+  const desktopNav = window.innerWidth > 1040;
+  const navShown = desktopNav ? !ui.navCollapsed : Boolean(ui.navOpen);
+  if (sidebar) sidebar.inert = !navShown;
+  const navToggle = document.getElementById('nav-toggle');
+  if (navToggle) {
+    navToggle.setAttribute('aria-expanded', String(navShown));
+    navToggle.setAttribute('aria-label', navShown ? 'Hide sections' : 'Open sections');
+    navToggle.title = navShown ? 'Hide sections' : 'Open sections';
+  }
   const scrim = document.getElementById('sidebar-scrim');
-  if (scrim) scrim.hidden = !ui.navOpen;
+  if (scrim) scrim.hidden = !ui.navOpen || desktopNav;
   if (main && main.scrollTop !== scroll) main.scrollTop = scroll;
   if (ui.view === 'today') {
     syncDashChrome(ui.dashSlide, { moveTrack: true });
@@ -526,6 +541,16 @@ function go(view) {
     const main = document.getElementById('main');
     if (main) main.scrollTop = 0;
   }
+}
+
+function toggleNav() {
+  if (window.innerWidth > 1040) {
+    ui.navCollapsed = !ui.navCollapsed;
+    try { window.localStorage.setItem(NAV_PREF_KEY, ui.navCollapsed ? '1' : '0'); } catch (err) { /* ignore */ }
+  } else {
+    ui.navOpen = !ui.navOpen;
+  }
+  render();
 }
 
 function saveDash() {
@@ -846,6 +871,7 @@ const app = {
   offerUndo,
   undoDelete,
   saveDash,
+  toggleNav,
   setDashSlide,
   scrollDashStats,
   syncDashStatsScroll,
@@ -951,6 +977,12 @@ function bindEvents() {
       return;
     }
     if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && ui.navOpen && window.innerWidth <= 1040) {
+      e.preventDefault();
+      ui.navOpen = false;
+      render();
+      return;
+    }
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (ui.view === 'today' && !typing && !app.review && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -1233,7 +1265,14 @@ function bindEvents() {
     dashWheelTimer = setTimeout(finishDashWheel, 120);
   }, { passive: false });
 
+  let wasDesktopNav = window.innerWidth > 1040;
   window.addEventListener('resize', () => {
+    const isDesktopNav = window.innerWidth > 1040;
+    if (isDesktopNav !== wasDesktopNav) {
+      wasDesktopNav = isDesktopNav;
+      if (isDesktopNav) ui.navOpen = false;
+      render();
+    }
     if (ui.view === 'today') {
       applyDashSizes();
       syncDashStatsScroll();

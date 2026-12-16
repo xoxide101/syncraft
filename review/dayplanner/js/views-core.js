@@ -144,7 +144,6 @@ export function sidebarHtml(ctx) {
       }).join('')}
     </div>`).join('');
   return `<div class="brand">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <div class="brand-text">
         <div class="brand-name">Dayplanner</div>
         <span class="brand-sub">Notes, to-dos and thoughts</span>
@@ -170,8 +169,7 @@ export function topbarHtml(ctx) {
       <button type="button" class="ag-cover-btn tb-cover-btn" data-nav="covers" title="Change planner cover: ${esc(cover.name)}"><span class="ag-cover-swatch" aria-hidden="true">${coverArtHtml(cover.id)}</span><span class="ag-cover-label tb-cover-label">${esc(cover.name)}</span></button>
       <button type="button" class="btn small" data-act="open-history" title="Full history">${icon('clock', 13)} <span class="tb-act-label">Full history</span></button>
     </div>` : '';
-  return `<button type="button" class="icon-btn tb-nav-toggle" data-act="toggle-nav" aria-label="Open sections">${icon('menu', 18)}</button>
-    ${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
+  return `${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
     <div class="tb-title-wrap">
       <span class="tb-title">${esc(meta.title)}</span>
       <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>

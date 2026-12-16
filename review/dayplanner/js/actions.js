@@ -537,7 +537,7 @@ export function handleClick(app, el) {
     case 'close-dialog': app.closeDialog(el.dataset.dialog); break;
     case 'open-history': app.openHistory(); break;
     case 'open-search': app.openSearch(); break;
-    case 'toggle-nav': ui.navOpen = !ui.navOpen; app.render(); break;
+    case 'toggle-nav': app.toggleNav(); break;
     case 'close-nav': ui.navOpen = false; app.render(); break;
     case 'reset-demo': {
       if (!window.confirm('Reset demo data? This clears every task, note, deck, mark and message you added in this mockup.')) return;
