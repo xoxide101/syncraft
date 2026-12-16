@@ -1178,7 +1178,7 @@ export function viewToday(ctx) {
       <span class="dash-edit-label">Add widgets</span>
       <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
     </div>
-    <p class="hint dash-edit-note">Hold and drag any tile to place it. Drag the bottom-right corner to resize it. Hold a tile over a screen dot to move it to that screen. The gear on each tile opens its settings. Layout is saved for this browser.</p>
+    <p class="hint dash-edit-note">Drag any tile or its grip to place it. Drag the bottom-right corner to resize it. Drop a tile on a screen dot to move it to that screen. The gear on each tile opens its settings. Layout is saved for this browser.</p>
   </div>` : '';
 
   return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">

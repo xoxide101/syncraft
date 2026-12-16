@@ -1420,7 +1420,7 @@ function bindEvents() {
     tileHold = null;
   }
 
-  function beginTileDrag(ev, widget) {
+  function beginTileDrag(ev, widget, startX = ev.clientX, startY = ev.clientY) {
     if (!widget || !widget.closest('.dash-pane')) return;
     const rect = widget.getBoundingClientRect();
     const ghost = widget.cloneNode(true);
@@ -1435,8 +1435,8 @@ function bindEvents() {
     widget.classList.add('tile-drag-source');
     tileDrag = {
       id: ev.pointerId, widget, ghost,
-      offX: ev.clientX - rect.left, offY: ev.clientY - rect.top,
-      startX: ev.clientX, startY: ev.clientY, moved: false,
+      offX: startX - rect.left, offY: startY - rect.top,
+      startX, startY, moved: false,
       targetWidget: null, beforeId: null, targetPage: null, dot: null,
     };
   }
@@ -1555,31 +1555,38 @@ function bindEvents() {
     }
     const widget = t.closest('.dash-widget');
     if (!widget) return;
-    if (t.closest('button, input, select, textarea, a, .tile-setup')) return;
     const grip = t.closest('.tile-drag');
     if (grip) {
       if (e.cancelable) e.preventDefault();
       beginTileDrag(e, widget);
       return;
     }
+    if (t.closest('button, input, select, textarea, a, .tile-setup')) return;
     clearTileHold();
     const startX = e.clientX;
     const startY = e.clientY;
     const pointerId = e.pointerId;
+    const touch = e.pointerType === 'touch';
     tileHold = {
-      pointerId,
-      startX,
-      startY,
-      timer: setTimeout(() => {
+      pointerId, widget, startX, startY, touch,
+      timer: touch ? setTimeout(() => {
+        if (!tileHold || tileHold.pointerId !== pointerId) return;
         tileHold = null;
         if (ui.view === 'today' && ui.dashEdit) beginTileDrag({ pointerId, clientX: startX, clientY: startY }, widget);
-      }, 220),
+      }, 200) : null,
     };
   });
 
   document.addEventListener('pointermove', (e) => {
     if (tileHold && e.pointerId === tileHold.pointerId) {
-      if (Math.hypot(e.clientX - tileHold.startX, e.clientY - tileHold.startY) > 7) clearTileHold();
+      const moved = Math.hypot(e.clientX - tileHold.startX, e.clientY - tileHold.startY);
+      if (!tileHold.touch && moved > 4) {
+        const pending = tileHold;
+        clearTileHold();
+        if (ui.view === 'today' && ui.dashEdit) beginTileDrag(e, pending.widget, pending.startX, pending.startY);
+      } else if (tileHold.touch && moved > 8) {
+        clearTileHold();
+      }
     }
     if (tileResize && e.pointerId === tileResize.id) {
       updateTileResize(e);
@@ -1617,6 +1624,10 @@ function bindEvents() {
       d.beforeId = next ? next.dataset.widget : null;
     }
   });
+  // Keep a touch drag from scrolling the page once a tile has been picked up.
+  document.addEventListener('touchmove', (e) => {
+    if (tileDrag && e.cancelable) e.preventDefault();
+  }, { passive: false });
   document.addEventListener('pointerup', (e) => {
     clearTileHold();
     if (tileResize) finishTileResize(e, false);
