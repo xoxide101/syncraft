@@ -2,6 +2,7 @@
 // calendar, deadlines, charts and history always look alive.
 
 import { addDays, dateKey, startOfWeek } from './logic.js';
+import { makeEmailcraftSeed } from './emailcraft.js';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -1127,6 +1128,7 @@ export function makeSeed(today = dateKey()) {
     projects,
     life,
     syncraft,
+    emailcraft: makeEmailcraftSeed(t),
     timer: { focusMin: 25, shortMin: 5, longMin: 15, cycle: 0 },
   };
 }

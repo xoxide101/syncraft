@@ -3,8 +3,9 @@
 // and Mini calendar mode stay between browser visits.
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 2;
+export const DASH_VERSION = 3;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
+export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
 export const HEIGHT_MIN = -4;
 export const HEIGHT_MAX = 12;
@@ -26,12 +27,13 @@ export const DASH_WIDGETS = [
   { id: 'todos', title: 'To-dos', span: 4 },
   { id: 'loose', title: 'Loose notes & scraps', span: 4 },
   { id: 'checklists', title: 'Checklists', span: 4 },
+  { id: 'emails', title: 'Emails', span: 12 },
 ];
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'todos', 'loose', 'checklists'],
-  ['library', 'calendarMonth', 'history', 'cards', 'pulse'],
+  ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
 
@@ -46,7 +48,7 @@ function defaultSizes() {
 }
 
 export function defaultDashLayout() {
-  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes(), calMode: 'month' };
+  return { slides: DEFAULT_PAGES.length, pages: clonePages(DEFAULT_PAGES), sizes: defaultSizes(), calMode: 'month', emailCount: 10 };
 }
 
 export function widthLabel(span) {
@@ -122,12 +124,21 @@ export function normalizeDashLayout(raw) {
     };
   }
   const calMode = DASH_CAL_MODES.includes(raw.calMode) ? raw.calMode : 'month';
-  return { slides, pages, sizes, calMode };
+  const emailRaw = Math.round(Number(raw.emailCount));
+  const emailCount = DASH_EMAIL_COUNTS.includes(emailRaw) ? emailRaw : 10;
+  return { slides, pages, sizes, calMode, emailCount };
 }
 
 export function setDashCalMode(layout, mode) {
   const norm = normalizeDashLayout(layout);
   norm.calMode = DASH_CAL_MODES.includes(mode) ? mode : 'month';
+  return norm;
+}
+
+export function setDashEmailCount(layout, count) {
+  const norm = normalizeDashLayout(layout);
+  const n = Math.round(Number(count));
+  norm.emailCount = DASH_EMAIL_COUNTS.includes(n) ? n : 10;
   return norm;
 }
 
@@ -160,7 +171,7 @@ export function setSlideCount(layout, count) {
   for (let i = slides; i < norm.pages.length; i += 1) {
     pages[slides - 1].push(...(norm.pages[i] || []));
   }
-  return { slides, pages, sizes: norm.sizes, calMode: norm.calMode };
+  return { slides, pages, sizes: norm.sizes, calMode: norm.calMode, emailCount: norm.emailCount };
 }
 
 function locate(layout, widgetId) {
@@ -207,14 +218,19 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
   return norm;
 }
 
-// Older saved layouts did not have the to-do, loose note and checklist tiles.
-// Add them to screen 1 once, and keep every other choice the user made.
+// Older saved layouts did not have the to-do, loose note, checklist or email
+// tiles. Add the note tiles to screen 1 and the email tile to screen 2 once,
+// and keep every other choice the user made.
 function migrateDashLayout(raw) {
   const layout = normalizeDashLayout(raw);
   if (!raw || typeof raw !== 'object' || raw.v === DASH_VERSION) return layout;
   const placed = new Set(placedWidgets(layout));
   const add = LATER_WIDGETS.filter((id) => !placed.has(id));
   if (add.length) layout.pages[0].push(...add);
+  if (!placed.has('emails')) {
+    const target = Math.min(1, layout.pages.length - 1);
+    layout.pages[target].push('emails');
+  }
   return layout;
 }
 

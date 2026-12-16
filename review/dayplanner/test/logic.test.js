@@ -27,9 +27,11 @@ import {
   DASH_KEY, DASH_VERSION, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
+  DASH_EMAIL_COUNTS, setDashEmailCount,
 } from '../js/dashboard.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
 import { updateLibraryCard } from '../js/library.js';
+import { makeEmailcraftSeed, normalizeEmailcraft, emailcraftInbox } from '../js/emailcraft.js';
 import { objectTypes, objectInfo, applyObjectField } from '../js/objects.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
@@ -576,11 +578,17 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(widgetDef('todos').span, 4);
   assert.deepEqual(base.sizes.todos, { w: 4, h: 0 });
   assert.deepEqual(base.sizes.checklists, { w: 4, h: 0 });
+  assert.equal(widgetDef('emails').title, 'Emails');
+  assert.equal(widgetDef('emails').span, 12);
+  assert.deepEqual(base.pages[1].slice(-1), ['emails']);
+  assert.deepEqual(base.sizes.emails, { w: 12, h: 0 });
+  assert.equal(base.emailCount, 10);
+  assert.deepEqual(DASH_EMAIL_COUNTS, [5, 10, 15, 20, 30]);
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
   const norm = normalizeDashLayout({ slides: 3, pages: [['ideas', 'ideas', 'bogus'], ['plan'], null] });
-  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes, calMode: 'month' });
+  assert.deepEqual(norm, { slides: 3, pages: [['ideas'], ['plan'], []], sizes: base.sizes, calMode: 'month', emailCount: 10 });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
 
@@ -667,7 +675,18 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(resizeWidget(withMode, 'plan', 'w', 1).calMode, 'week');
   assert.equal(normalizeDashLayout({ pages: base.pages, calMode: 'day' }).calMode, 'day');
   assert.equal(normalizeDashLayout({ pages: base.pages, calMode: 'bad' }).calMode, 'month');
+  assert.equal(normalizeDashLayout({ pages: base.pages, emailCount: 20 }).emailCount, 20);
+  assert.equal(normalizeDashLayout({ pages: base.pages, emailCount: 7 }).emailCount, 10);
+  const withEmails = setDashEmailCount(three, '30');
+  assert.equal(withEmails.emailCount, 30);
+  assert.equal(setDashEmailCount(withEmails, 15).emailCount, 15);
+  assert.equal(setDashEmailCount(withEmails, 99).emailCount, 10);
+  assert.equal(setSlideCount(withEmails, 1).emailCount, 30);
+  assert.equal(resizeWidget(withEmails, 'plan', 'w', 1).emailCount, 30);
+  assert.equal(setDashCalMode(withEmails, 'week').emailCount, 30);
   assert.deepEqual(loadDashLayout(store), base);
+  saveDashLayout(withEmails, store);
+  assert.deepEqual(loadDashLayout(store), withEmails);
   saveDashLayout(withMode, store);
   assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);
@@ -702,7 +721,7 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1 } }, calMode: 'day' });
   const migrated = loadDashLayout(oldStore);
   assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists']);
-  assert.deepEqual(migrated.pages[1], ['library']);
+  assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
   assert.deepEqual(migrated.sizes.plan, { w: 8, h: 1 });
   assert.equal(migrated.calMode, 'day');
@@ -711,7 +730,7 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   // A save that already has one new tile keeps it in place and gains the rest.
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
-  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists']);
+  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'emails']);
 
   // A save at the current version is never changed.
   const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], v: DASH_VERSION });
@@ -1116,6 +1135,46 @@ test('syncraft library: promote inbox scraps, convert notes and list folders', (
   assert.ok(blank && blank.converted);
   assert.equal(blank.card.list, null);
   assert.equal(libraryChecklists(blank.library).find((item) => item.id === 'blank').checkTotal, 0);
+});
+
+test('emailcraft: mailbox normalization, inbox sort and newest limit', () => {
+  const seed = makeSeed(T).emailcraft;
+  assert.equal(seed.messages.length, 33);
+  const inbox = emailcraftInbox(seed, 0);
+  assert.equal(inbox.length, 32);
+  assert.ok(inbox.every((msg) => msg.folder === 'inbox'));
+  assert.equal(inbox[0].id, 'em-01');
+  for (let i = 1; i < inbox.length; i += 1) assert.ok(Date.parse(inbox[i - 1].receivedAt) >= Date.parse(inbox[i].receivedAt));
+  for (const n of [5, 10, 15, 20, 30]) assert.equal(emailcraftInbox(seed, n).length, n);
+  assert.equal(emailcraftInbox(seed, 1)[0].from, 'Dr. Lena Ortiz');
+  assert.equal(emailcraftInbox(seed, 1)[0].subject, 'Lab report feedback');
+  assert.ok(seed.messages.some((msg) => msg.unread));
+
+  const raw = normalizeEmailcraft({
+    account: { address: 'me@example.com' },
+    messages: [
+      { id: 'old', from: 'Old Sender', subject: 'Old', receivedAt: '2026-12-10T09:00:00Z' },
+      { id: 'new', fromEmail: 'new@example.com', subject: '', preview: 'Hello  there', receivedAt: '2026-12-12T09:00:00Z', unread: 1 },
+      { id: 'sent', from: 'Me', subject: 'Sent copy', receivedAt: '2026-12-13T09:00:00Z', folder: 'sent' },
+      { id: 'old', from: 'Duplicate', subject: 'Dup', receivedAt: '2026-12-11T09:00:00Z' },
+      null,
+      { id: 'nodate', from: 'No Date', subject: 'No date here' },
+    ],
+  }, makeSeed(T).emailcraft);
+  assert.equal(raw.account.address, 'me@example.com');
+  assert.equal(raw.account.name, 'Maya Chen');
+  assert.equal(raw.messages.length, 5);
+  const sorted = emailcraftInbox(raw, 0);
+  assert.deepEqual(sorted.map((msg) => msg.id), ['new', 'old-4', 'old', 'nodate']);
+  assert.equal(sorted[0].from, 'new@example.com');
+  assert.equal(sorted[0].subject, '(No subject)');
+  assert.equal(sorted[0].preview, 'Hello there');
+  assert.equal(sorted[0].unread, true);
+  assert.equal(sorted[3].receivedAt, '');
+  assert.equal(normalizeEmailcraft({ messages: [] }, makeSeed(T).emailcraft).messages.length, 0);
+  assert.equal(emailcraftInbox({ messages: [] }, 5).length, 0);
+  assert.equal(normalizeEmailcraft(null, makeSeed(T).emailcraft).messages.length, 33);
+  assert.equal(makeEmailcraftSeed('2026-12-15').messages[0].receivedAt.startsWith('2026-12-15'), true);
 });
 
 test('themes: six palettes, normalization and persistence', () => {

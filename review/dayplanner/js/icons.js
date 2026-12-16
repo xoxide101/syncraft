@@ -29,6 +29,7 @@ const PATHS = {
   clock: '<circle cx="12" cy="12" r="8.8"/><path d="M12 7.2v5l3.2 2"/>',
   target: '<circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>',
   send: '<path d="M21.5 2.5L10.8 13.2M21.5 2.5l-6.8 19-3.9-8.3-8.3-3.9z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.8 6.6l8.2 6.1 8.2-6.1"/>',
   left: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   right: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
   down: '<path d="M5.5 9.5L12 16l6.5-6.5"/>',

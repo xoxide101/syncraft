@@ -13,7 +13,7 @@ import {
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
 } from './library.js';
 import {
-  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX,
+  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX, DASH_EMAIL_COUNTS,
 } from './dashboard.js';
 import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js';
 import {
@@ -24,6 +24,7 @@ import {
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
 } from './calendar.js';
 import { coverArtHtml, coverById } from './covers.js';
+import { emailcraftInbox } from './emailcraft.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -861,6 +862,46 @@ export function viewToday(ctx) {
     </div>
   </section>`;
 
+  const layout = normalizeDashLayout(ui.dashLayout);
+  const emailCount = DASH_EMAIL_COUNTS.includes(Number(layout.emailCount)) ? Number(layout.emailCount) : 10;
+  const emailSelect = () => `<select class="input small dash-email-select" data-email-count aria-label="How many emails to show">${DASH_EMAIL_COUNTS.map((n) => `<option value="${n}"${n === emailCount ? ' selected' : ''}>${n} emails</option>`).join('')}</select>`;
+  const allEmails = emailcraftInbox(state.emailcraft, 0);
+  const emails = emailcraftInbox(state.emailcraft, emailCount);
+  const unreadEmails = allEmails.filter((msg) => msg.unread).length;
+  const emailWhen = (iso) => {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    const key = dateKey(d);
+    if (key === todayKey) return formatTime(iso);
+    if (key === addDays(todayKey, -1)) return 'Yesterday';
+    return formatDayMonth(key);
+  };
+  const emailTitle = (iso) => {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return `${formatDayLong(dateKey(d))} · ${formatTime(iso)}`;
+  };
+  const emailRowsHtml = emails.map((msg) => `<div class="dash-email-row${msg.unread ? ' unread' : ''}">
+      <span class="dash-email-dot" aria-hidden="true"></span>
+      <div class="dash-email-main">
+        <div class="dash-email-top">
+          <span class="dash-email-from" title="${esc(`${msg.from}${msg.fromEmail ? ` <${msg.fromEmail}>` : ''}`)}">${esc(msg.from)}</span>
+          <span class="dash-email-time" title="${esc(emailTitle(msg.receivedAt))}">${esc(emailWhen(msg.receivedAt))}</span>
+        </div>
+        <div class="dash-email-subject" title="${esc(msg.subject)}">${esc(msg.subject)}</div>
+        ${msg.preview ? `<div class="dash-email-preview" title="${esc(msg.preview)}">${esc(msg.preview)}</div>` : ''}
+      </div>
+    </div>`).join('');
+  const emailsCard = `<section class="card dash-emails-card">
+    <div class="card-head">
+      <span class="card-title">${icon('mail', 15)} Emails</span>
+      <span class="dash-email-src" title="Emails come from Emailcraft">${icon('send', 10)} Emailcraft</span>
+      <label class="dash-email-pick">Show ${emailSelect()}</label>
+    </div>
+    <div class="dash-email-sub hint">${emails.length} shown from ${allEmails.length} · newest first${unreadEmails ? ` · ${unreadEmails} unread` : ''}</div>
+    <div class="dash-scroll email-list">${emailRowsHtml || '<div class="empty">No emails from Emailcraft yet.</div>'}</div>
+  </section>`;
+
   const widgetMap = {
     library: libraryCard,
     ideas: ideasCard,
@@ -876,8 +917,8 @@ export function viewToday(ctx) {
     todos: todosCard,
     loose: looseCard,
     checklists: checklistsCard,
+    emails: emailsCard,
   };
-  const layout = normalizeDashLayout(ui.dashLayout);
   const slideCount = layout.slides;
   const slideIndex = clamp(Number(ui.dashSlide) || 0, 0, slideCount - 1);
   const hidden = missingWidgets(layout);
@@ -907,6 +948,10 @@ export function viewToday(ctx) {
               <button type="button" class="btn small" data-act="dash-resize" data-widget="${def.id}" data-axis="h" data-dir="1" aria-label="Make ${esc(def.title)} longer"${size.h >= HEIGHT_MAX ? ' disabled' : ''}>Longer</button>
             </div>
           </div>
+          ${def.id === 'emails' ? `<div class="dash-wedit-size">
+            <span class="dash-wedit-size-label">Emails shown</span>
+            <label class="dash-email-pick">Show ${emailSelect()}</label>
+          </div>` : ''}
         </div>` : ''}
         ${html}
       </div>`).join('')

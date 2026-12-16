@@ -4,6 +4,7 @@
 import { makeSeed } from './seed.js';
 import { normalizeIdeas, pruneIdeaLinks } from './ideas.js';
 import { normalizeLibrary } from './library.js';
+import { normalizeEmailcraft } from './emailcraft.js';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -15,6 +16,7 @@ function normalize(data) {
   }
   merged.ideas = pruneIdeaLinks(normalizeIdeas(merged.ideas), merged.notes, merged.tasks);
   merged.syncraft = normalizeLibrary(merged.syncraft, base.syncraft);
+  merged.emailcraft = normalizeEmailcraft(merged.emailcraft, base.emailcraft);
   merged.profile = { ...base.profile, ...(merged.profile && typeof merged.profile === 'object' ? merged.profile : {}) };
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;

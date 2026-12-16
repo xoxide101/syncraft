@@ -10,7 +10,7 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashEmailCount, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
 import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
@@ -3226,6 +3226,12 @@ export async function handleChange(app, target) {
     app.saveStats();
     app.render();
     app.toast(`Tile connected to ${statTargetLabel(target.value)}`);
+    return;
+  }
+  if (target.matches('[data-email-count]')) {
+    ui.dashLayout = setDashEmailCount(ui.dashLayout, target.value);
+    app.saveDash();
+    app.render();
     return;
   }
   if (id === 'task-subject-filter') {
