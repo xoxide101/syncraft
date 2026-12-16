@@ -3129,7 +3129,7 @@ html[data-theme="ruby-red-dark"] {
     .today-page .dash-widget .idea-capture-main .btn { flex: 0 0 auto; padding: 5px 7px; font-size: 10.5px; }
     .today-page .dash-widget .idea-inbox-tabs { margin: 4px 0 2px; padding-top: 4px; }
     .today-page .dash-widget .seg button { padding: 3px 6px; font-size: 10px; }
-    .today-page .dash-widget .idea-list { max-height: 192px; }
+    .today-page .dash-widget:not(.has-custom-h) .idea-list { max-height: 192px; }
     .today-page .dash-widget .timer-compact { gap: 1px; }
     .today-page .dash-widget .timer-big { font-size: 32px; }
     .today-page .dash-widget .timer-note { font-size: 9.5px; }
