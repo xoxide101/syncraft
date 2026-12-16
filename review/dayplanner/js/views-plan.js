@@ -30,6 +30,7 @@ import {
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS,
 } from './clocktile.js';
 import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -132,9 +133,10 @@ export function tileSetupHtml(ctx, widgetId) {
   const def = widgetDef(widgetId);
   if (!def) return '';
   const close = `<button type="button" class="tile-setup-close" data-act="tile-setup" data-widget="${widgetId}" aria-label="Close setup" title="Close">×</button>`;
+  const zoomBtn = `<button type="button" class="tile-setup-btn" data-act="tile-zoom" data-widget="${widgetId}" title="Open this tile in a large popup">Zoom</button>`;
   const resetBtn = `<button type="button" class="tile-setup-btn" data-act="dash-reset-size" data-widget="${widgetId}" title="Reset this tile to its default size">Reset size</button>`;
   const removeBtn = `<button type="button" class="tile-setup-btn danger" data-act="dash-remove" data-widget="${widgetId}" title="Remove this tile from the dashboard">Remove</button>`;
-  const foot = `<div class="tile-setup-foot">${resetBtn}${removeBtn}</div>`;
+  const foot = `<div class="tile-setup-foot">${zoomBtn}${resetBtn}${removeBtn}</div>`;
   if (widgetId === 'timeDate') {
     const styleOpts = CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('');
     const timeOpts = CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('');
@@ -180,6 +182,24 @@ export function tileSetupHtml(ctx, widgetId) {
       <div class="tile-setup-row"><div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">${['month', 'week', 'day'].map((m) => `<button type="button" class="${mode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>${foot}`;
   }
   return `<div class="tile-setup-head"><b>${esc(def.title)}</b>${close}</div>${foot}`;
+}
+
+// Google-style calculator popup. The same state keeps the dashboard tile live.
+export function calculatorDialogHtml(ctx) {
+  const calc = normalizeCalcState(ctx.ui && ctx.ui.calculator);
+  const keysHtml = CALC_KEYS.map((k) => `<button type="button" class="calc-key${k.cls ? ` ${k.cls}` : ''}" data-act="calc-key" data-key="${esc(k.key)}" aria-label="${esc(k.aria || k.label)}">${esc(k.label)}</button>`).join('');
+  return `<div class="calc-shell">
+    <div class="calc-head">
+      <div class="calc-head-title"><span class="calc-kicker">${icon('calculator', 14)} Calculator</span><b>Calculator</b></div>
+      <button type="button" class="icon-btn" data-act="calc-close" aria-label="Close calculator" title="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="calc-screen" aria-live="polite">
+      <div class="calc-expr" data-calc-expression>${calc.expression ? esc(calc.expression) : '&nbsp;'}</div>
+      <div class="calc-result${calc.error ? ' error' : ''}" data-calc-display>${esc(calc.display)}</div>
+    </div>
+    <div class="calc-keypad" role="group" aria-label="Calculator keypad">${keysHtml}</div>
+    <p class="calc-foot hint">Use the keys or your keyboard. Tap outside or press Esc to close.</p>
+  </div>`;
 }
 
 /* -------------------------------------------------- at a glance day planner */
@@ -345,6 +365,20 @@ export function viewToday(ctx) {
       </div>
       <p class="hint" style="margin-top:10px">Every thought keeps its created and modified time, a subject and a line in your history. Find it again in the calendars.</p>
     </div>
+  </section>`;
+
+  const calcState = normalizeCalcState(ui.calculator);
+  const calculatorCard = `<section class="card dash-calc-card">
+    <div class="card-head">
+      <span class="card-title">${icon('calculator', 15)} Calculator</span>
+      <span class="hint">Google style</span>
+      <button type="button" class="card-link" data-act="calc-open">Popup ${icon('expand', 12)}</button>
+    </div>
+    <button type="button" class="calc-tile-screen" data-act="calc-open" aria-label="Open calculator. Current result ${esc(calcState.display)}">
+      <span class="calc-expression" data-calc-expression>${calcState.expression ? esc(calcState.expression) : '&nbsp;'}</span>
+      <span class="calc-result${calcState.error ? ' error' : ''}" data-calc-display>${esc(calcState.display)}</span>
+      <span class="calc-tile-cta">${icon('calculator', 12)} Open calculator</span>
+    </button>
   </section>`;
 
   const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
@@ -1124,6 +1158,7 @@ export function viewToday(ctx) {
     cards: cardsCard,
     pulse: pulseCard,
     capture: captureCard,
+    calculator: calculatorCard,
     todos: todosCard,
     loose: looseCard,
     checklists: checklistsCard,

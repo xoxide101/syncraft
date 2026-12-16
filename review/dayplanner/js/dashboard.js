@@ -6,7 +6,7 @@ import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktil
 import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 6;
+export const DASH_VERSION = 7;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
@@ -28,6 +28,7 @@ export const DASH_WIDGETS = [
   { id: 'calendarMini', title: 'Mini calendar', span: 6, minW: 5 },
   { id: 'timer', title: 'Focus timer', span: 6, minW: 3 },
   { id: 'capture', title: 'Add a thought', span: 6, minW: 3 },
+  { id: 'calculator', title: 'Calculator', span: 6, minW: 3 },
   { id: 'library', title: 'Syncraft library', span: 24, minW: 8 },
   { id: 'calendarMonth', title: 'Month calendar', span: 16, minW: 8 },
   { id: 'history', title: 'Today’s history', span: 8, minW: 4 },
@@ -43,7 +44,7 @@ export const DASH_WIDGETS = [
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'todos', 'loose', 'checklists', 'timeDate', 'weather'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'timeDate', 'weather'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
@@ -407,9 +408,11 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
 }
 
 // Version 5 and older layouts used 12 columns. Double their widths and columns
-// to move them onto the 24-column grid.
+// to move them onto the 24-column grid. Version 6 already uses 24 columns.
 function upgradeLegacySizes(raw) {
   if (!raw || typeof raw !== 'object' || !raw.sizes || typeof raw.sizes !== 'object') return raw;
+  const version = Number(raw.v);
+  if (Number.isFinite(version) && version > 5) return raw;
   const sizes = {};
   for (const [id, saved] of Object.entries(raw.sizes)) {
     if (!saved || typeof saved !== 'object') continue;
@@ -440,6 +443,12 @@ function migrateDashLayout(raw) {
   if (!placed.has('emails')) {
     const target = Math.min(1, layout.pages.length - 1);
     layout.pages[target].push('emails');
+  }
+  if (!placed.has('calculator')) {
+    const page = layout.pages[0];
+    const at = page.indexOf('capture');
+    if (at >= 0) page.splice(at + 1, 0, 'calculator');
+    else page.push('calculator');
   }
   return layout;
 }

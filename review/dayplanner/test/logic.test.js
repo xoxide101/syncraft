@@ -48,6 +48,9 @@ import {
   STAT_KEY, STAT_TARGETS, STAT_BUILTINS, defaultStatLinks, normalizeStatLinks, loadStatLinks, saveStatLinks,
   statTarget, statTargetLabel, setStatLabel, setStatTarget, addStatTile, removeStatTile,
 } from '../js/stat-links.js';
+import {
+  calcInitial, calcPress, formatCalcNumber, normalizeCalcState, calcKeyFromKeyboard, CALC_KEYS,
+} from '../js/calculator.js';
 
 const T = '2026-12-15';
 
@@ -583,8 +586,13 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(widgetDef('calendarMonth').span, 16);
   assert.equal(widgetDef('missing'), null);
   assert.deepEqual(base.pages[0].slice(-5), ['todos', 'loose', 'checklists', 'timeDate', 'weather']);
-  assert.equal(base.pages[0].length, 11);
+  assert.equal(base.pages[0].length, 12);
   assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
+  assert.equal(widgetDef('calculator').title, 'Calculator');
+  assert.equal(widgetDef('calculator').span, 6);
+  assert.deepEqual(base.sizes.calculator, { w: 6, h: 0 });
+  assert.ok(base.pages[0].includes('calculator'));
+  assert.equal(widgetMinW('calculator'), 3);
   assert.equal(widgetDef('todos').span, 8);
   assert.deepEqual(base.sizes.todos, { w: 8, h: 0 });
   assert.deepEqual(base.sizes.checklists, { w: 8, h: 0 });
@@ -872,11 +880,12 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1, x: 3 } }, calMode: 'day' });
   const migrated = loadDashLayout(oldStore);
-  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather']);
+  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather', 'calculator']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
   assert.deepEqual(migrated.sizes.plan, { w: 16, h: 1, x: 6 });
   assert.equal(migrated.sizes.todos.w, 8);
+  assert.equal(migrated.sizes.calculator.w, 6);
   assert.equal(migrated.calMode, 'day');
   assert.equal(migrated.clockStyle, 'ios');
   assert.equal(migrated.weatherMode, 'todayTomorrow');
@@ -885,12 +894,106 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   // A save that already has one new tile keeps it in place and gains the rest.
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
-  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'timeDate', 'weather', 'emails']);
+  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'timeDate', 'weather', 'emails', 'calculator']);
+
+  // Version 6 saves already use 24 columns: keep sizes and add the calculator.
+  const v6Store = makeStore({ slides: 1, pages: [['timer', 'capture']], sizes: { timer: { w: 3, h: 0, x: 0 }, capture: { w: 6, h: 0 } }, v: 6 });
+  const v6 = loadDashLayout(v6Store);
+  assert.deepEqual(v6.sizes.timer, { w: 3, h: 0, x: 0 });
+  assert.deepEqual(v6.sizes.capture, { w: 6, h: 0 });
+  assert.deepEqual(v6.pages[0], ['timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'timeDate', 'weather', 'emails']);
+  assert.equal(JSON.parse(v6Store.data[DASH_KEY]).v, DASH_VERSION);
+  assert.deepEqual(loadDashLayout(v6Store), v6);
 
   // A save at the current version is never changed or rescaled.
   const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], sizes: { timer: { w: 3, h: 0, x: 6 } }, v: DASH_VERSION });
   assert.deepEqual(loadDashLayout(current).pages, [['ideas'], ['plan'], []]);
   assert.deepEqual(loadDashLayout(current).sizes.timer, { w: 3, h: 0, x: 6 });
+});
+
+test('calculator: Google-style keys, arithmetic, percent, sign, repeat equals and errors', () => {
+  assert.deepEqual(calcInitial(), {
+    display: '0', expression: '', acc: null, op: null, overwrite: true, lastOp: null, lastOperand: null, error: false,
+  });
+  const run = (...keys) => {
+    let s = calcInitial();
+    for (const key of keys) s = calcPress(s, key);
+    return s;
+  };
+  assert.ok(CALC_KEYS.some((k) => k.key === 'equals' && k.label === '='));
+  assert.equal(CALC_KEYS.length, 20);
+  assert.equal(formatCalcNumber(0.1 + 0.2), '0.3');
+  assert.equal(formatCalcNumber(1 / 3), '0.333333333333');
+  assert.equal(formatCalcNumber(-0), '0');
+  assert.equal(formatCalcNumber(1e12), '1e12');
+  assert.equal(formatCalcNumber(NaN), null);
+
+  let s = run('1', '2', 'decimal', '5', 'add', '7');
+  assert.equal(s.display, '7');
+  assert.equal(s.expression, '12.5 +');
+  s = calcPress(s, 'equals');
+  assert.equal(s.display, '19.5');
+  assert.equal(s.expression, '12.5 + 7 =');
+  s = calcPress(s, 'equals');
+  assert.equal(s.display, '26.5');
+  assert.equal(s.expression, '19.5 + 7 =');
+  s = calcPress(s, 'equals');
+  assert.equal(s.display, '33.5');
+
+  assert.equal(run('9', 'multiply', '9', 'equals').display, '81');
+  assert.equal(run('8', 'divide', '2', 'equals').display, '4');
+  assert.equal(run('9', 'subtract', '1', '2', 'equals').display, '-3');
+  assert.equal(run('5', 'add', 'multiply', '2', 'equals').display, '10');
+  assert.equal(run('decimal', '5', 'equals').display, '0.5');
+  assert.equal(run('0', '0', '7').display, '7');
+  assert.equal(run('1', '2', '3', 'back').display, '12');
+  assert.equal(run('1', '2', '3', 'back', 'back', 'back', 'back').display, '0');
+  assert.equal(run('5', 'equals', 'back').display, '0');
+  assert.equal(run('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6').display, '12345678901234');
+
+  assert.equal(run('7', 'sign').display, '-7');
+  assert.equal(run('7', 'sign', 'sign').display, '7');
+  assert.equal(run('0', 'sign').display, '0');
+  assert.equal(run('1', 'add', '2', 'sign', 'equals').display, '-1');
+
+  s = run('5', '0', 'add', '1', '0', 'percent');
+  assert.equal(s.display, '5');
+  assert.equal(s.expression, '50 + 10%');
+  s = calcPress(s, 'equals');
+  assert.equal(s.display, '55');
+  assert.equal(s.expression, '50 + 10% =');
+  s = run('2', '0', '0', 'multiply', '1', '0', 'percent', 'equals');
+  assert.equal(s.display, '20');
+  assert.equal(s.expression, '200 × 10% =');
+  assert.equal(run('5', '0', 'percent').display, '0.5');
+
+  s = run('9', 'divide', '0', 'equals');
+  assert.equal(s.display, 'Error');
+  assert.equal(s.expression, 'Cannot divide by 0');
+  assert.equal(s.error, true);
+  assert.equal(calcPress(s, 'clear').display, '0');
+  s = calcPress(s, '5');
+  assert.equal(s.display, '5');
+  assert.equal(s.error, false);
+
+  const norm = normalizeCalcState({ display: '12', expression: 'x', acc: 'bad', op: 'bad', overwrite: false });
+  assert.equal(norm.acc, null);
+  assert.equal(norm.op, null);
+  assert.equal(norm.overwrite, false);
+  assert.deepEqual(normalizeCalcState(null), calcInitial());
+
+  assert.equal(calcKeyFromKeyboard('7'), '7');
+  assert.equal(calcKeyFromKeyboard('.'), 'decimal');
+  assert.equal(calcKeyFromKeyboard('+'), 'add');
+  assert.equal(calcKeyFromKeyboard('-'), 'subtract');
+  assert.equal(calcKeyFromKeyboard('*'), 'multiply');
+  assert.equal(calcKeyFromKeyboard('/'), 'divide');
+  assert.equal(calcKeyFromKeyboard('%'), 'percent');
+  assert.equal(calcKeyFromKeyboard('Enter'), 'equals');
+  assert.equal(calcKeyFromKeyboard('Backspace'), 'back');
+  assert.equal(calcKeyFromKeyboard('Delete'), 'clear');
+  assert.equal(calcKeyFromKeyboard('Escape'), null);
+  assert.equal(calcKeyFromKeyboard('a'), null);
 });
 
 test('touch planning: snap, timeline patch and overlap warning', () => {

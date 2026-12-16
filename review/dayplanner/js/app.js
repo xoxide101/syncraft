@@ -1,6 +1,6 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek } from './logic.js';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js';
 import { loadState, saveState, resetState } from './store.js';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
@@ -15,7 +15,8 @@ import {
 } from './dashboard.js';
 import { icon } from './icons.js';
 import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
-import { tileSetupHtml } from './views-plan.js';
+import { tileSetupHtml, calculatorDialogHtml } from './views-plan.js';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
 } from './stat-links.js';
@@ -33,6 +34,7 @@ const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
 const initialTheme = applyTheme(loadTheme());
 const bootDashLayout = loadDashLayout();
 const NAV_PREF_KEY = 'studyplanner.mock.nav.v1';
+const TILE_ZOOM_MAX_W = 6;
 function loadNavCollapsed() {
   try { return window.localStorage.getItem(NAV_PREF_KEY) === '1'; } catch (err) { return false; }
 }
@@ -65,6 +67,8 @@ const ui = {
   dashSlide: 0,
   dashEdit: false,
   tileSetup: null,
+  tileZoom: null,
+  calculator: calcInitial(),
   weatherBusy: false,
   weatherError: '',
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
@@ -361,6 +365,82 @@ function closeDialog(id) {
   if (d && d.open) d.close();
 }
 
+// Clone a dashboard card for the zoom dialog without its layout controls.
+function cleanTileZoomCard(card) {
+  const clone = card.cloneNode(true);
+  clone.querySelectorAll('.tile-gear, .tile-setup, .tile-edit-bar, .tile-resize-handle, .tile-remove, .tile-drag').forEach((el) => el.remove());
+  clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  clone.classList.remove('tile-drop-before', 'tile-drop-after');
+  return clone;
+}
+
+function renderTileZoom() {
+  const dlg = document.getElementById('tile-zoom-dialog');
+  if (!dlg || !ui.tileZoom) return;
+  const id = ui.tileZoom;
+  const source = document.querySelector(`.dash-page .dash-pane.on .dash-widget[data-widget="${id}"]`)
+    || document.querySelector(`.dash-page .dash-widget[data-widget="${id}"]`);
+  const card = source && source.querySelector(':scope > .card');
+  if (!card) {
+    closeDialog('tile-zoom-dialog');
+    ui.tileZoom = null;
+    return;
+  }
+  const title = (widgetDef(id) || {}).title || 'Tile';
+  const clone = cleanTileZoomCard(card);
+  dlg.setAttribute('aria-label', `${title} zoom`);
+  dlg.innerHTML = `<div class="tile-zoom-shell today-page">
+    <div class="tile-zoom-head">
+      <div class="tile-zoom-heading"><span class="tile-zoom-kicker">Tile zoom</span><b>${esc(title)}</b></div>
+      <button type="button" class="icon-btn" data-act="tile-zoom-close" aria-label="Close zoomed tile" title="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="tile-zoom-stage">${clone.outerHTML}</div>
+    <div class="tile-zoom-foot hint">Tap outside or press Esc to go back to your dashboard.</div>
+  </div>`;
+}
+
+function openTileZoom(widgetId) {
+  const id = String(widgetId || '');
+  if (!id || ui.view !== 'today' || ui.dashEdit) return;
+  if (id === 'calculator') { openCalculator(); return; }
+  const openDlg = document.querySelector('dialog[open]');
+  if (openDlg && openDlg.id !== 'tile-zoom-dialog') return;
+  const dlg = document.getElementById('tile-zoom-dialog');
+  if (!dlg) return;
+  ui.tileZoom = id;
+  renderTileZoom();
+  openDialog('tile-zoom-dialog');
+}
+
+function openCalculator() {
+  const openDlg = document.querySelector('dialog[open]');
+  if (openDlg && openDlg.id !== 'calc-dialog') return;
+  const dlg = document.getElementById('calc-dialog');
+  if (!dlg) return;
+  ui.tileZoom = null;
+  dlg.innerHTML = calculatorDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  openDialog('calc-dialog');
+}
+
+function updateCalcDom() {
+  const calc = normalizeCalcState(ui.calculator);
+  document.querySelectorAll('[data-calc-display]').forEach((el) => {
+    el.textContent = calc.display;
+    el.classList.toggle('error', calc.error);
+  });
+  document.querySelectorAll('[data-calc-expression]').forEach((el) => {
+    el.textContent = calc.expression || '\u00a0';
+  });
+  const calcBtn = document.querySelector('.dash-page .dash-pane.on .dash-widget[data-widget="calculator"] .calc-tile-screen');
+  if (calcBtn) calcBtn.setAttribute('aria-label', `Open calculator. Current result ${calc.display}`);
+}
+
+function calcKey(key) {
+  if (!key) return;
+  ui.calculator = calcPress(ui.calculator, key);
+  updateCalcDom();
+}
+
 function openCapture(type) {
   ui.captureType = type || 'task';
   const dlg = document.getElementById('capture-dialog');
@@ -629,6 +709,7 @@ function render() {
   }
   syncTimerDom();
   syncClockDom();
+  if (ui.tileZoom) renderTileZoom();
   if (ui.view === 'ai') {
     const box = document.getElementById('chat-scroll');
     if (box) box.scrollTop = box.scrollHeight;
@@ -648,6 +729,10 @@ function viewFromHash() {
 
 function go(view) {
   if (!VIEW_META[view]) view = 'today';
+  if (view !== 'today' && ui.tileZoom) {
+    closeDialog('tile-zoom-dialog');
+    ui.tileZoom = null;
+  }
   const changed = ui.view !== view;
   ui.view = view;
   ui.navOpen = false;
@@ -1176,6 +1261,8 @@ function resetDemo() {
     dashSlide: 0,
     dashEdit: false,
     tileSetup: null,
+    tileZoom: null,
+    calculator: calcInitial(),
     weatherBusy: false,
     weatherError: '',
     dashCalMonth: `${todayKey.slice(0, 7)}-01`,
@@ -1261,6 +1348,9 @@ const app = {
   refreshWeather,
   findWeatherPlace,
   locateWeather,
+  openTileZoom,
+  openCalculator,
+  calcKey,
 };
 
 /* ---------------------------------------------------------------- events */
@@ -1269,6 +1359,15 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
+    if (ui.view === 'today' && !ui.dashEdit && !document.querySelector('dialog[open]')) {
+      const zoomWidget = t.closest('.dash-page .dash-pane.on .dash-widget');
+      const zoomControl = t.closest('button, a, input, select, textarea, label, form, [data-act], [data-nav], [data-cmd]');
+      if (zoomWidget && !zoomControl && Number(zoomWidget.dataset.w || 24) <= TILE_ZOOM_MAX_W) {
+        e.preventDefault();
+        openTileZoom(zoomWidget.dataset.widget);
+        return;
+      }
+    }
     const nav = t.closest('[data-nav]');
     if (nav) {
       e.preventDefault();
@@ -1371,6 +1470,19 @@ function bindEvents() {
       if (document.querySelector('dialog[open]')) return;
       openQuickCapture();
       return;
+    }
+    const calcDlg = document.getElementById('calc-dialog');
+    if (calcDlg && calcDlg.open) {
+      const ck = e.target;
+      const cTyping = ck && (ck.tagName === 'INPUT' || ck.tagName === 'TEXTAREA' || ck.tagName === 'SELECT' || ck.isContentEditable);
+      if (!cTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const calcName = calcKeyFromKeyboard(e.key);
+        if (calcName) {
+          e.preventDefault();
+          calcKey(calcName);
+          return;
+        }
+      }
     }
     if (document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && ui.navOpen && window.innerWidth <= 1040) {
@@ -2109,6 +2221,40 @@ function bindEvents() {
     document.addEventListener('pointercancel', up);
   });
 
+  // Double tap or double click a tile to open it in the zoom dialog.
+  document.addEventListener('dblclick', (e) => {
+    const t = e.target;
+    if (!t || !t.closest || ui.view !== 'today' || ui.dashEdit) return;
+    if (t.closest('dialog')) return;
+    const widget = t.closest('.dash-page .dash-pane.on .dash-widget');
+    if (!widget) return;
+    if (t.closest('button, a, input, select, textarea, label, form, [data-act], [data-nav], [data-cmd]')) return;
+    e.preventDefault();
+    openTileZoom(widget.dataset.widget);
+  });
+
+  let lastTileTap = null;
+  document.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'touch' || ui.view !== 'today' || ui.dashEdit) return;
+    if (document.querySelector('dialog[open]')) return;
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const widget = t.closest('.dash-page .dash-pane.on .dash-widget');
+    if (!widget || t.closest('button, a, input, select, textarea, label, form, [data-act], [data-nav], [data-cmd]')) {
+      lastTileTap = null;
+      return;
+    }
+    const now = performance.now();
+    const id = widget.dataset.widget;
+    if (lastTileTap && lastTileTap.id === id && now - lastTileTap.t < 380
+      && Math.abs(e.clientX - lastTileTap.x) < 28 && Math.abs(e.clientY - lastTileTap.y) < 28) {
+      lastTileTap = null;
+      openTileZoom(id);
+    } else {
+      lastTileTap = { id, t: now, x: e.clientX, y: e.clientY };
+    }
+  });
+
   document.addEventListener('dblclick', (e) => {
     const t = e.target;
     const sticky = t && t.closest ? t.closest('#wb-board .sticky') : null;
@@ -2128,13 +2274,14 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
       if (e.target === dlg) dlg.close();
     });
     if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
+    if (id === 'tile-zoom-dialog') dlg.addEventListener('close', () => { ui.tileZoom = null; });
     if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
     if (id === 'object-dialog') dlg.addEventListener('close', () => { ui.objectType = null; ui.objectId = null; });
   }

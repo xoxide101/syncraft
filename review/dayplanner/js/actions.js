@@ -1291,6 +1291,11 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'tile-zoom': app.openTileZoom(el.dataset.widget || ''); break;
+    case 'tile-zoom-close': app.closeDialog('tile-zoom-dialog'); break;
+    case 'calc-open': app.openCalculator(); break;
+    case 'calc-close': app.closeDialog('calc-dialog'); break;
+    case 'calc-key': app.calcKey(el.dataset.key || ''); break;
     case 'dash-reset-size': {
       const def = widgetDef(el.dataset.widget);
       if (!def) return;

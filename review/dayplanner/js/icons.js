@@ -55,6 +55,8 @@ const PATHS = {
   palette: '<path d="M12 3.5a8.5 8.5 0 100 17c1.4 0 2.1-.8 2.1-1.8 0-.8-.4-1.3-.4-2.1 0-1.1.9-1.9 2-1.9h1.3c1.6 0 2.9-1.3 2.9-2.9A8.6 8.6 0 0012 3.5z"/><circle cx="7.8" cy="10.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.2" cy="7.8" r="1"/><circle cx="16.4" cy="10.8" r="1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.6V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.6h.1a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.6 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.6 1z"/>',
   grip: '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  calculator: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7.2h8M8.4 11.2h.2M12 11.2h.2M15.6 11.2h.2M8.4 15h.2M12 15h.2M15.6 15h.2M8.4 18.2h.2M12 18.2h.2M15.6 18.2h.2"/>',
+  expand: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
 };
 
 export function icon(name, size = 18) {
