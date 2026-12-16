@@ -90,7 +90,7 @@ function timelineHtml(items, days, opts = {}) {
       : '';
     const blocks = col.blocks.map((b) => {
       const top = ((b.start - range.startHour * 60) / 60) * hourH;
-      const height = Math.max(mini ? 17 : 24, ((b.end - b.start) / 60) * hourH - 2);
+      const height = Math.max(mini ? 17 : 34, ((b.end - b.start) / 60) * hourH - 2);
       const widthPct = 100 / b.lanes;
       const leftPct = b.lane * widthPct;
       const endLabel = b.item.item && b.item.item.end ? `–${b.item.item.end}` : '';
