@@ -278,6 +278,41 @@ export function captureDialogHtml(ctx) {
   </div>`;
 }
 
+export function quickCaptureDialogHtml(ctx) {
+  const type = ctx.ui.quickType === 'todo' ? 'todo' : 'scrap';
+  return `<div class="dialog-inner quick-dialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">Quick capture · Alt Q</div>
+        <h3>Capture a scrap or to-do</h3>
+        <p>Save it to the Syncraft Inbox from any page. It shows on the dashboard.</p>
+      </div>
+      <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="quick-dialog" aria-label="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="dialog-body">
+      <form class="form-grid" data-form="quick-capture">
+        <label class="field full"><span class="field-label">Text</span>
+          <input class="input" name="text" placeholder="Type a scrap or a to-do…" aria-label="Quick capture text" maxlength="160" required autocomplete="off" />
+        </label>
+        <label class="field"><span class="field-label">Type</span>
+          <select class="input" name="type" aria-label="Scrap or to-do">
+            <option value="scrap"${type === 'scrap' ? ' selected' : ''}>Scrap (loose note)</option>
+            <option value="todo"${type === 'todo' ? ' selected' : ''}>To-do</option>
+          </select>
+        </label>
+        <label class="field"><span class="field-label">Due date (to-do only)</span>
+          <input class="input" type="date" name="due" aria-label="Due date for a to-do" />
+        </label>
+        <div class="form-foot full">
+          <span class="hint quick-shortcut-hint">Shortcut: Alt+Q on any page. Esc closes this box.</span>
+          <button type="button" class="btn" data-act="close-dialog" data-dialog="quick-dialog">Cancel</button>
+          <button type="submit" class="btn primary">${icon('plus', 13)} Save to Inbox</button>
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+
 function optionsReminders(selected = '') {
   const base = ['10 min before', '15 min before', '30 min before', '1 hour before'];
   const list = selected && !base.includes(selected) ? [selected, ...base] : base;

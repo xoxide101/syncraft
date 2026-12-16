@@ -18,7 +18,7 @@ import { coverById } from './covers.js';
 import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
 import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard } from './library.js';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js';
 import { objectInfo, applyObjectField } from './objects.js';
 
 let aiTimer = null;
@@ -1466,6 +1466,38 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'card-to-checklist': {
+      const res = convertCardToChecklist(state.syncraft, el.dataset.id || '');
+      if (!res) { app.toast('Card not found. It may be resting or removed.'); break; }
+      if (!res.converted) { app.toast('This card is already a checklist.'); break; }
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Turned note into checklist · ${res.card.title}`);
+      app.save();
+      app.render();
+      const dlg = document.getElementById('object-dialog');
+      if (dlg && dlg.open) app.openObject('card', res.card.id);
+      app.toast(`Checklist ready · ${res.card.title}`);
+      break;
+    }
+    case 'card-promote': {
+      const tool = el.closest('.obj-tool');
+      const select = tool ? tool.querySelector('[data-card-board]') : null;
+      const boardId = select ? select.value : '';
+      if (!boardId) { app.toast('Choose a board first.'); break; }
+      const res = promoteInboxCard(state.syncraft, el.dataset.id || '', boardId);
+      if (!res) { app.toast('Could not move this scrap. Pick a board and try again.'); break; }
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Promoted scrap to ${res.page.name} · ${res.card.title}`);
+      app.save();
+      app.render();
+      const dlg = document.getElementById('object-dialog');
+      if (dlg && dlg.open) {
+        if (ui.objectType === 'card' && ui.objectId === res.card.id) app.openObject('card', res.card.id);
+        else app.closeDialog('object-dialog');
+      }
+      app.toast(`Moved to ${res.page.name}`);
+      break;
+    }
     case 'idea-join-toggle': {
       const id = el.dataset.id;
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
@@ -1949,6 +1981,32 @@ export function handleSubmit(app, form) {
       app.saveStats();
       app.render();
       app.openStatEditor();
+      break;
+    }
+    case 'quick-capture': {
+      const type = val(form, 'type') === 'todo' ? 'todo' : 'scrap';
+      const label = val(form, 'text').slice(0, 160);
+      if (!label) return;
+      const due = val(form, 'due');
+      let res;
+      if (type === 'todo') {
+        res = addLibraryInboxCard(state.syncraft, {
+          id: uid('todo'), title: label, kind: 'note', text: label, subcategory: 'To-dos', tags: ['todo'],
+          todos: [{ text: label, done: false, due }], capture: { type: 'To-do', form: 'Idea' },
+        });
+      } else {
+        res = addLibraryInboxCard(state.syncraft, {
+          id: uid('scrap'), title: label, kind: 'note', text: label, subcategory: 'Scraps', tags: ['scrap'],
+          capture: { type: 'Scrap', form: 'Idea' },
+        });
+      }
+      ui.quickType = type;
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Quick capture ${type === 'todo' ? 'to-do' : 'scrap'} · ${label}`);
+      app.closeDialog('quick-dialog');
+      app.toast(type === 'todo' ? 'To-do saved to Syncraft Inbox' : 'Scrap saved to Syncraft Inbox');
+      app.save();
+      app.render();
       break;
     }
     case 'quick-task': {

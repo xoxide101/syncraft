@@ -920,8 +920,8 @@ export function makeSeed(today = dateKey()) {
 
   const scAt = (dayOffset, hour = 9, minute = 0) => at(addDays(t, dayOffset), hour, minute);
   const scRest = (dayOffset, hour = 9, minute = 0) => Date.parse(scAt(dayOffset, hour, minute));
-  const todo = (label, done = false) => ({ text: label, done });
-  const li = (id, label, done = false) => ({ id, text: label, done });
+  const todo = (label, done = false, due = '') => ({ text: label, done, due });
+  const li = (id, label, done = false, due = '') => ({ id, text: label, done, due });
   const scCard = (id, title, extra = {}) => ({
     id,
     class: extra.class || 'note',
@@ -977,7 +977,7 @@ export function makeSeed(today = dateKey()) {
                   scCard('g-guide', 'How Syncraft works', { class: 'index', tags: ['guide', 'syncraft'], at: scAt(0, 8, 20) }),
                   scCard('c-welcome', 'Welcome to Syncraft', { parentId: 'g-guide', capture: ['Note', 'Idea'], text: 'OneNote structure, WBCraft surface. Shelves, binders and pages live on the left. Every page is a board.', info: 'Start here: one home for shelves, binders, boards and cards.', tags: ['guide', 'syncraft'], todos: [todo('Open the example board', true), todo('Stage one thought in Dayplanner')], at: scAt(0, 8, 20) }),
                   scCard('c-capture', 'Capture first', { parentId: 'g-guide', capture: ['Idea', 'Idea'], text: 'Write a quick idea in the Inbox. Drag it onto a page to file it.', info: 'Inbox items wait until they find a board.', tags: ['guide'], restedAt: scRest(-1, 17, 0), at: scAt(-1, 17, 0) }),
-                  scCard('c-checklist', 'Board setup checklist', { kind: 'list', capture: ['Note', 'Outline'], info: 'Four steps to set up a clean board.', tags: ['guide', 'checklist'], list: { items: [li('cl-1', 'Pick a binder and a folder', true), li('cl-2', 'Name the board', true), li('cl-3', 'Add three cards'), li('cl-4', 'Draw one string')] }, at: scAt(0, 7, 50) }),
+                  scCard('c-checklist', 'Board setup checklist', { kind: 'list', capture: ['Note', 'Outline'], info: 'Four steps to set up a clean board.', tags: ['guide', 'checklist'], list: { items: [li('cl-1', 'Pick a binder and a folder', true), li('cl-2', 'Name the board', true), li('cl-3', 'Add three cards', false, addDays(t, 1)), li('cl-4', 'Draw one string', false, addDays(t, -1))] }, at: scAt(0, 7, 50) }),
                   scCard('c-minutes', 'Launch minutes', { kind: 'doc', capture: ['Document', 'Collection'], info: 'Decisions from the launch meeting on Monday.', tags: ['notes', 'launch'], doc: { sections: [{ id: 'dm-1', kind: 'h1', text: 'Minutes, Monday' }, { id: 'dm-2', kind: 'p', text: 'Present: Maya, Sam, Dana. One small run first.' }, { id: 'dm-3', kind: 'check', text: 'Send notes to Dana', checked: true }, { id: 'dm-4', kind: 'mark', text: 'Pick one date before Friday.' }] }, at: scAt(-1, 15, 0) }),
                 ],
               },
@@ -1004,7 +1004,7 @@ export function makeSeed(today = dateKey()) {
                 ],
                 notes: [
                   scCard('g-cork', 'Cork press', { class: 'index', tags: ['cork'], at: scAt(0, 10, 15) }),
-                  scCard('c-soft', 'Soft cork failed press', { parentId: 'g-cork', capture: ['Reference', 'Library'], text: 'A soft cork sample failed the press. Keep the sample dry and try a slower press.', info: 'Soft sample. Keep it dry and press slower.', sub: 'Test notes', tags: ['cork', 'sample'], todos: [todo('Ask supplier for firmer grade'), todo('Press second sample dry'), todo('Photograph cork grain', true)], at: scAt(0, 10, 15) }),
+                  scCard('c-soft', 'Soft cork failed press', { parentId: 'g-cork', capture: ['Reference', 'Library'], text: 'A soft cork sample failed the press. Keep the sample dry and try a slower press.', info: 'Soft sample. Keep it dry and press slower.', sub: 'Test notes', tags: ['cork', 'sample'], todos: [todo('Ask supplier for firmer grade', false, addDays(t, 1)), todo('Press second sample dry', false, addDays(t, 3)), todo('Photograph cork grain', true)], at: scAt(0, 10, 15) }),
                   scCard('c-grain', 'Cork grain sketch', { parentId: 'g-cork', capture: ['Sketch', 'Sketch'], sub: 'Material', info: 'Cork grain sample for the first test.', tags: ['cork', 'sketch'], at: scAt(-1, 16, 40) }),
                   scCard('c-plan', 'Small cork run', { parentId: 'g-cork', capture: ['Note', 'Product'], sub: 'Plan', info: 'First small run: one size, one finish, one box.', tags: ['cork', 'plan'], todos: [todo('Pick cork grade', true), todo('Press first sample', true), todo('Test box')], restedAt: scRest(-1, 8, 0), at: scAt(-1, 16, 10) }),
                 ],
@@ -1013,7 +1013,7 @@ export function makeSeed(today = dateKey()) {
                 id: 'pg-launch', name: 'Launch board', updatedAt: scAt(0, 11, 20),
                 links: [{ id: 'sl-7', from: 'c-brief', to: 'c-risks' }],
                 notes: [
-                  scCard('c-brief', 'Launch brief', { capture: ['Note', 'Idea'], sub: 'Plan', info: 'Pick one date, one small run, one box.', tags: ['launch', 'plan'], todos: [todo('Pick launch date', true), todo('Post first photos')], at: scAt(0, 11, 20) }),
+                  scCard('c-brief', 'Launch brief', { capture: ['Note', 'Idea'], sub: 'Plan', info: 'Pick one date, one small run, one box.', tags: ['launch', 'plan'], todos: [todo('Pick launch date', true), todo('Post first photos', false, addDays(t, 2))], at: scAt(0, 11, 20) }),
                   scCard('c-risks', 'Risks and fixes', { capture: ['Note', 'Idea'], sub: 'Risk', info: 'Load support and dry cork are the top risks.', tags: ['launch', 'risk'], todos: [todo('Test box with two kg')], at: scAt(-1, 13, 0) }),
                   scCard('g-shops', 'Shops to visit', { class: 'index', tags: ['shops'], at: scAt(-2, 10, 0) }),
                   scCard('c-dana', 'Dana at the corner shop', { parentId: 'g-shops', capture: ['Note', 'Product'], sub: 'Shop', info: 'Dana wants two samples for the window.', tags: ['shops'], at: scAt(-2, 10, 0) }),

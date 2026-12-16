@@ -5,6 +5,7 @@ import { esc } from './logic.js';
 import { optionsSubjects } from './views-core.js';
 import { noteToolbarHtml } from './views-know.js';
 import { objectInfo, fieldOptions } from './objects.js';
+import { libraryFolderBoards } from './library.js';
 
 function fieldValue(field, obj) {
   if (field.get) return field.get(obj);
@@ -39,7 +40,7 @@ function fieldHtml(field, info, state) {
   }
   if (field.kind === 'lines') {
     const linesValue = Array.isArray(value) ? value.join('\n') : String(value || '');
-    return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="5" placeholder="One item per line. Start a line with [x] to mark it done."${field.required ? ' required' : ''}>${esc(linesValue)}</textarea></label>`;
+    return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="5" placeholder="One item per line. Start a line with [x] to mark it done. Add @YYYY-MM-DD for a due date."${field.required ? ' required' : ''}>${esc(linesValue)}</textarea></label>`;
   }
   if (field.kind === 'number') {
     const min = field.min != null ? ` min="${esc(String(field.min))}"` : '';
@@ -51,6 +52,37 @@ function fieldHtml(field, info, state) {
     return `<label class="${cls}">${label}<input class="input" type="date" name="${name}" value="${esc(String(value || ''))}"${field.required ? ' required' : ''} /></label>`;
   }
   return `<label class="${cls}">${label}<input class="input" type="text" name="${name}" value="${esc(String(value == null ? '' : value))}"${field.required ? ' required' : ''}${field.max ? ` maxlength="${esc(String(field.max))}"` : ''} autocomplete="off" /></label>`;
+}
+
+// Card-only tools in the shared sheet: convert a note to a checklist, or
+// promote an Inbox scrap to a board in a folder.
+function cardToolsHtml(ctx, type, id, info) {
+  if (type !== 'card') return '';
+  const card = info.obj;
+  if (!card || card.class === 'index') return '';
+  const state = ctx.state || {};
+  const inbox = state.syncraft && state.syncraft.inbox && Array.isArray(state.syncraft.inbox.notes) ? state.syncraft.inbox.notes : [];
+  const isInbox = inbox.some((item) => item && item.id === id);
+  const canConvert = card.kind !== 'list';
+  if (!canConvert && !isInbox) return '';
+  const convert = canConvert
+    ? `<div class="obj-tool">
+        <div class="obj-tool-text"><b>Turn into a checklist</b><span class="hint">To-dos or note lines become checklist items. The card then shows in Checklists.</span></div>
+        <button type="button" class="btn small" data-act="card-to-checklist" data-id="${esc(id)}">${icon('check', 12)} Convert to checklist</button>
+      </div>`
+    : '';
+  let promote = '';
+  if (isInbox) {
+    const folders = libraryFolderBoards(state.syncraft).filter((folder) => folder.boards.length);
+    const options = folders.map((folder) => `<optgroup label="${esc(folder.path || 'Folder')}">${folder.boards.map((board) => `<option value="${esc(board.id)}">${esc(board.name)}</option>`).join('')}</optgroup>`).join('');
+    promote = `<div class="obj-tool">
+        <div class="obj-tool-text"><b>Promote this scrap</b><span class="hint">Move it from the Inbox to a board in a folder. It keeps its text and checks.</span></div>
+        ${options
+          ? `<div class="obj-promote-row"><select class="input small" data-card-board aria-label="Choose a board">${options}</select><button type="button" class="btn small primary" data-act="card-promote" data-id="${esc(id)}">Move to board</button></div>`
+          : '<span class="hint">No boards yet. Add a binder, folder and board in Syncraft first.</span>'}
+      </div>`;
+  }
+  return `<div class="obj-tools">${convert}${promote}</div>`;
 }
 
 export function objectDialogHtml(ctx, type, id) {
@@ -78,6 +110,7 @@ export function objectDialogHtml(ctx, type, id) {
         </div>
         ${storageBtn}
       </div>
+      ${cardToolsHtml(ctx, type, id, info)}
       <form class="form-grid item-form" data-form="obj-edit">
         <input type="hidden" name="object" value="${esc(type)}" />
         <input type="hidden" name="id" value="${esc(id)}" />

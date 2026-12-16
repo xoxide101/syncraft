@@ -3,7 +3,7 @@
 import { dateKey, clamp, uid, startOfWeek } from './logic.js';
 import { loadState, saveState, resetState } from './store.js';
 import {
-  VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml, searchDialogHtml,
+  VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
 } from './views.js';
 import { objectInfo } from './objects.js';
@@ -78,6 +78,7 @@ const ui = {
   assumed: 80,
   aiPending: false,
   captureType: 'task',
+  quickType: 'scrap',
   searchQuery: '',
   roomId: null,
   roomTab: 'chat',
@@ -338,6 +339,17 @@ function openCapture(type) {
   setTimeout(() => {
     const first = dlg.querySelector('input:not([type="hidden"]):not([disabled]), textarea, select');
     if (first) first.focus();
+  }, 30);
+}
+
+function openQuickCapture() {
+  const dlg = document.getElementById('quick-dialog');
+  if (!dlg) return;
+  dlg.innerHTML = quickCaptureDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  openDialog('quick-dialog');
+  setTimeout(() => {
+    const input = dlg.querySelector('input[name="text"]');
+    if (input) input.focus();
   }, 30);
 }
 
@@ -910,6 +922,11 @@ function applyDashSlide(index, opts = {}) {
   track.classList.remove('dragging');
   vp.classList.remove('is-dragging');
   if (opts.lockStart && track.style.transform) void track.offsetWidth;
+  // A new screen starts at the top of the page, not where the old screen ended.
+  if (ui.dashSlide !== target) {
+    const main = document.getElementById('main');
+    if (main) main.scrollTop = 0;
+  }
   ui.dashSlide = target;
   syncDashChrome(target, { moveTrack: true, instant: reduce });
   if (reduce) {
@@ -992,6 +1009,7 @@ function resetDemo() {
     assumed: 80,
     aiPending: false,
     captureType: 'task',
+    quickType: 'scrap',
     searchQuery: '',
     roomId: null,
     roomTab: 'chat',
@@ -1019,6 +1037,7 @@ const app = {
   setView,
   toast,
   openCapture,
+  openQuickCapture,
   openHistory,
   openSearch,
   openTheme,
@@ -1149,6 +1168,12 @@ function bindEvents() {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       openSearch();
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyQ' || String(e.key).toLowerCase() === 'q')) {
+      e.preventDefault();
+      if (document.querySelector('dialog[open]')) return;
+      openQuickCapture();
       return;
     }
     if (document.querySelector('dialog[open]')) return;
@@ -1596,7 +1621,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {

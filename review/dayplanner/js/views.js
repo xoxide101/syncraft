@@ -2,7 +2,7 @@
 // receives the HTML for the active section.
 
 export {
-  VIEW_META, NAV_GROUPS, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml,
+  VIEW_META, NAV_GROUPS, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml,
   searchDialogHtml, searchResultsHtml, searchEverything, subjectOf, themeDialogHtml, itemDialogHtml,
 } from './views-core.js';
 

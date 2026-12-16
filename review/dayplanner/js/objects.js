@@ -57,7 +57,8 @@ function setIsoDate(obj, key, day) {
 }
 
 // Turn one-item-per-line text into checklist items. A leading "[x] " marks
-// an item done and "[ ] " marks it open. Matching text keeps its old done state.
+// an item done and "[ ] " marks it open. A trailing "@YYYY-MM-DD" sets the due
+// date. Matching text keeps its old done state.
 function parseCheckLines(rawLines, previous = []) {
   const prev = Array.isArray(previous) ? previous : [];
   const source = Array.isArray(rawLines) ? rawLines : String(rawLines == null ? '' : rawLines).split(/\r?\n/);
@@ -73,6 +74,18 @@ function parseCheckLines(rawLines, previous = []) {
       marked = mark[1].toLowerCase() === 'x';
       line = mark[2].trim();
     }
+    let due = '';
+    const dueMatch = /\s+@(\d{4})-(\d{2})-(\d{2})$/.exec(line);
+    if (dueMatch) {
+      const year = Number(dueMatch[1]);
+      const month = Number(dueMatch[2]);
+      const day = Number(dueMatch[3]);
+      const d = new Date(year, month - 1, day, 12);
+      if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day) {
+        due = `${dueMatch[1]}-${dueMatch[2]}-${dueMatch[3]}`;
+        line = line.slice(0, dueMatch.index).trim();
+      }
+    }
     line = line.slice(0, 240);
     if (!line) continue;
     const key = line.toLowerCase();
@@ -82,7 +95,7 @@ function parseCheckLines(rawLines, previous = []) {
     let id = old && old.id ? String(old.id) : `item-${out.length + 1}`;
     while (usedIds.has(id)) id = `${id}-${out.length + 1}`;
     usedIds.add(id);
-    out.push({ id, text: line, done: marked == null ? Boolean(old && old.done) : marked });
+    out.push({ id, text: line, done: marked == null ? Boolean(old && old.done) : marked, due });
     if (out.length >= 60) break;
   }
   return out;
@@ -623,7 +636,7 @@ export const OBJECT_DEFS = {
       const obj = hit.obj || {};
       const lines = (items) => (Array.isArray(items) ? items : [])
         .filter((item) => item && item.text)
-        .map((item) => `${item.done ? '[x] ' : ''}${item.text}`)
+        .map((item) => `${item.done ? '[x] ' : ''}${item.text}${item.due ? ` @${item.due}` : ''}`)
         .join('\n');
       const list = [
         text('title', 'Title', { required: true, full: true }),
@@ -631,7 +644,7 @@ export const OBJECT_DEFS = {
       ];
       if (obj.class !== 'index' && (obj.kind === 'list' || obj.list)) {
         list.push({
-          name: '_listItems', label: 'Checklist items (one per line, [x] means done)', kind: 'lines', full: true,
+          name: '_listItems', label: 'Checklist items (one per line, [x] done, @YYYY-MM-DD due)', kind: 'lines', full: true,
           get: (o) => lines(o.list && o.list.items),
           set: (o, value) => {
             o.kind = 'list';
@@ -641,9 +654,9 @@ export const OBJECT_DEFS = {
       }
       if (obj.class !== 'index' && Array.isArray(obj.todos) && obj.todos.length) {
         list.push({
-          name: '_todos', label: 'To-dos (one per line, [x] means done)', kind: 'lines', full: true,
+          name: '_todos', label: 'To-dos (one per line, [x] done, @YYYY-MM-DD due)', kind: 'lines', full: true,
           get: (o) => lines(o.todos),
-          set: (o, value) => { o.todos = parseCheckLines(value, o.todos).map((item) => ({ text: item.text, done: item.done })); },
+          set: (o, value) => { o.todos = parseCheckLines(value, o.todos).map((item) => ({ text: item.text, done: item.done, due: item.due })); },
         });
       }
       list.push({ name: 'createdAt', label: 'Day on the calendar', kind: 'date', get: (o) => isoDate(o.createdAt), set: (o, v) => setIsoDate(o, 'createdAt', v) });

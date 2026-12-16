@@ -472,11 +472,18 @@ export function viewToday(ctx) {
       </button>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
   </section>`;
 
+  const dashDue = (due) => {
+    if (!due) return '';
+    const cls = due < todayKey ? ' overdue' : due === todayKey ? ' today' : '';
+    return `<span class="dash-due${cls}" title="Due ${esc(formatDayLong(due))}">${icon('calendar', 9)} ${esc(relativeDue(due, todayKey))}</span>`;
+  };
   const todoItems = libraryTodoItems(state.syncraft, 40);
   const todoRowsHtml = todoItems.map((item) => `<div class="dash-check-row">
       <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(item.cardId)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete to-do: ${esc(item.text)}" title="Mark done">${icon('check', 11)}</button>
-      <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(item.cardId)}" title="Open ${esc(item.cardTitle)}">${esc(item.text)}</button>
-      <span class="dash-check-source" title="${esc(item.path || 'Inbox')}">${esc(cut(item.cardTitle, 18))}</span>
+      <div class="dash-check-main">
+        <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(item.cardId)}" title="Open ${esc(item.cardTitle)}">${esc(item.text)}</button>
+        <div class="dash-check-meta">${dashDue(item.due)}<span class="dash-check-source" title="${esc(item.path || 'Inbox')}">${esc(cut(item.cardTitle, 18))}</span></div>
+      </div>
     </div>`).join('');
   const todosCard = `<section class="card dash-todos-card">
     <div class="card-head">
@@ -494,7 +501,11 @@ export function viewToday(ctx) {
   const looseNotes = libraryLooseNotes(state.syncraft);
   const looseRowsHtml = looseNotes.map((row) => `<div class="dash-loose-row">
       <button type="button" class="item-open-btn dash-loose-title" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open ${esc(row.title)}">${esc(row.title)}</button>
-      <div class="dash-row-meta"><span class="dash-kind${row.isInbox ? ' scrap' : ''}">${esc(row.isInbox ? 'Scrap' : row.typeLabel)}</span><span class="dash-loose-path" title="${esc(row.path || 'Inbox')}">${esc(cut(row.path || 'Inbox', 44))}</span></div>
+      <div class="dash-row-meta">
+        <span class="dash-kind${row.isInbox ? ' scrap' : ''}">${esc(row.isInbox ? 'Scrap' : row.typeLabel)}</span>
+        <span class="dash-loose-path" title="${esc(row.path || 'Inbox')}">${esc(cut(row.path || 'Inbox', 44))}</span>
+        <button type="button" class="dash-row-act" data-act="card-to-checklist" data-id="${esc(row.id)}" title="Turn into a checklist" aria-label="Turn ${esc(row.title)} into a checklist">${icon('check', 9)} Checklist</button>
+      </div>
       ${row.snippet ? `<p class="dash-loose-snippet">${esc(cut(row.snippet, 96))}</p>` : ''}
     </div>`).join('');
   const looseCard = `<section class="card dash-loose-card">
@@ -524,7 +535,10 @@ export function viewToday(ctx) {
       <div class="dash-checklist-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>
       ${openItems.length ? `<div class="dash-checklist-items">${openItems.map((item) => `<div class="dash-check-row mini">
           <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(row.id)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete checklist item: ${esc(item.text)}" title="Mark done">${icon('check', 10)}</button>
-          <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open checklist">${esc(item.text)}</button>
+          <div class="dash-check-main">
+            <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open checklist">${esc(item.text)}</button>
+            ${item.due ? `<div class="dash-check-meta">${dashDue(item.due)}</div>` : ''}
+          </div>
         </div>`).join('')}</div>` : (total ? '<div class="hint dash-checklist-done">All items done</div>' : '<div class="hint dash-checklist-done">Open to add items</div>')}
     </div>`;
   }).join('');

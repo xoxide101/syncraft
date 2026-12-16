@@ -21,6 +21,7 @@ import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml
 import {
   normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   cardCheckItems, libraryTodoItems, libraryLooseNotes, libraryChecklists, toggleLibraryCheck, addLibraryInboxCard,
+  cleanDue, libraryFolderBoards, promoteInboxCard, convertCardToChecklist,
 } from '../js/library.js';
 import {
   DASH_KEY, DASH_VERSION, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
@@ -856,8 +857,8 @@ test('syncraft library: normalization handles malformed data and safe ids', () =
             notes: [
               {
                 id: 'c1', title: ' Card ', tags: 'a, A, b, c, d, e, f, g, h, i',
-                todos: [{ text: 'One', done: true }, { text: '' }, 'Two'],
-                list: { items: [{ id: 'l1', text: 'List one', done: false }] },
+                todos: [{ text: 'One', done: true, due: '2026-12-20' }, { text: '' }, 'Two'],
+                list: { items: [{ id: 'l1', text: 'List one', done: false, due: '2026-12-21' }] },
                 restedAt: 'not-a-time', capture: { type: 'Link', form: 'Library' },
                 updatedAt: '2026-12-15T10:00:00.000Z',
               },
@@ -892,6 +893,13 @@ test('syncraft library: normalization handles malformed data and safe ids', () =
   assert.equal(checks.done, 1);
   assert.equal(checks.open, 2);
   assert.equal(checks.next, 'Two');
+  assert.equal(page.notes[0].todos[0].due, '2026-12-20');
+  assert.equal(page.notes[0].todos[1].due, '');
+  assert.equal(page.notes[0].list.items[0].due, '2026-12-21');
+  assert.equal(checks.items[0].due, '2026-12-20');
+  assert.equal(cleanDue('2026-12-20'), '2026-12-20');
+  assert.equal(cleanDue('2026-02-30'), '');
+  assert.equal(cleanDue('soon'), '');
   assert.equal(cardTypeLabel({ kind: 'doc' }), 'Document');
   assert.equal(cardTypeLabel({ class: 'index' }), 'Group');
   assert.equal(cardFormLabel({ kind: 'list' }), 'Outline');
@@ -989,9 +997,10 @@ test('syncraft library: to-dos, loose notes and checklists for the dashboard', (
   assert.equal(todos.length, 20);
   assert.deepEqual(todos[0], {
     cardId: 'c-brief', cardTitle: 'Launch brief', path: 'Studio / Field Notes / Research / Launch board',
-    isInbox: false, text: 'Post first photos', source: 'todos', index: 1,
+    isInbox: false, text: 'Post first photos', due: '2026-12-17', source: 'todos', index: 1,
   });
   assert.ok(todos.every((item) => item.text && item.cardId));
+  assert.ok(todos.some((item) => item.cardId === 'c-soft' && item.due === '2026-12-16'));
   assert.equal(libraryTodoItems(lib, 3).length, 3);
 
   const first = todos[0];
@@ -1023,6 +1032,10 @@ test('syncraft library: to-dos, loose notes and checklists for the dashboard', (
   assert.equal(lists[0].checkTotal, 4);
   assert.equal(lists[0].items.length, 4);
   assert.ok(lists[0].items.every((item) => item.source === 'list'));
+  assert.equal(lists[0].items[2].due, '2026-12-16');
+  assert.equal(lists[0].items[3].due, '2026-12-14');
+  const dueToggle = toggleLibraryCheck(lib, 'c-checklist', 'list', 2);
+  assert.equal(dueToggle.item.due, '2026-12-16');
   assert.equal(cardCheckItems({ todos: [{ text: 'A', done: true }], list: { items: [{ id: 'i1', text: 'B', done: false }] } }).length, 2);
 
   const scrap = addLibraryInboxCard(lib, { id: 'scrap-new', title: 'Scrap title', text: 'Scrap body', capture: { type: 'Scrap', form: 'Idea' } }, '2026-12-15T18:00:00.000Z');
@@ -1043,6 +1056,60 @@ test('syncraft library: to-dos, loose notes and checklists for the dashboard', (
   assert.ok(libraryTodoItems(todo.library).some((item) => item.cardId === 'todo-new' && item.text === 'Email tutor'));
   assert.ok(!libraryLooseNotes(todo.library).some((row) => row.id === 'todo-new'));
   assert.equal(addLibraryInboxCard(null, { title: '' }).card.title, 'Untitled note');
+});
+
+test('syncraft library: promote inbox scraps, convert notes and list folders', () => {
+  const lib = makeSeed(T).syncraft;
+  const folders = libraryFolderBoards(lib);
+  assert.equal(folders.length, 7);
+  const research = folders.find((folder) => folder.path === 'Studio / Field Notes / Research');
+  assert.deepEqual(research.boards.map((board) => board.id), ['pg-cork', 'pg-launch']);
+  assert.equal(research.boards[1].path, 'Studio / Field Notes / Research / Launch board');
+
+  const moved = promoteInboxCard(lib, 'in-idea', 'pg-launch');
+  assert.ok(moved);
+  assert.equal(moved.page.id, 'pg-launch');
+  assert.equal(moved.page.name, 'Launch board');
+  assert.equal(librarySummary(moved.library).inbox, 1);
+  const row = libraryCards(moved.library, 'all', 0).find((item) => item.id === 'in-idea');
+  assert.equal(row.isInbox, false);
+  assert.equal(row.path, 'Studio / Field Notes / Research / Launch board');
+  assert.ok(moved.library.inbox.notes.every((item) => item.id !== 'in-idea'));
+  assert.ok(moved.library.notebooks.some((book) => book.sections.some((section) => section.pages.some((page) => page.id === 'pg-launch' && page.notes.some((card) => card.id === 'in-idea')))));
+  assert.ok(libraryLooseNotes(moved.library).some((item) => item.id === 'in-idea' && !item.isInbox));
+  assert.equal(promoteInboxCard(lib, 'in-idea', 'missing'), null);
+  assert.equal(promoteInboxCard(lib, 'c-brief', 'pg-launch'), null);
+  assert.equal(librarySummary(lib).inbox, 2);
+
+  const brief = convertCardToChecklist(lib, 'c-brief');
+  assert.ok(brief && brief.converted);
+  assert.equal(brief.card.kind, 'list');
+  assert.equal(brief.card.capture.type, 'Checklist');
+  assert.deepEqual(brief.card.todos, []);
+  assert.deepEqual(brief.card.list.items.map((item) => [item.text, item.done, item.due]), [
+    ['Pick launch date', true, ''],
+    ['Post first photos', false, '2026-12-17'],
+  ]);
+  assert.equal(librarySummary(brief.library).lists, 4);
+  assert.equal(librarySummary(brief.library).checksTotal, 32);
+  assert.ok(!libraryLooseNotes(brief.library).some((item) => item.id === 'c-brief'));
+  assert.ok(libraryChecklists(brief.library).some((item) => item.id === 'c-brief'));
+  assert.equal(convertCardToChecklist(brief.library, 'c-brief').converted, false);
+
+  // A note without to-dos turns its text lines into open checklist items.
+  const scrap = convertCardToChecklist(lib, 'in-idea');
+  assert.ok(scrap && scrap.converted);
+  assert.equal(scrap.card.capture.type, 'Checklist');
+  assert.deepEqual(scrap.card.list.items.map((item) => [item.text, item.done, item.due]), [['Catch a thought, then drag it onto a board.', false, '']]);
+  assert.ok(!libraryLooseNotes(scrap.library).some((item) => item.id === 'in-idea'));
+  assert.ok(libraryChecklists(scrap.library).some((item) => item.id === 'in-idea'));
+  assert.equal(convertCardToChecklist(lib, 'missing'), null);
+
+  const blankLib = normalizeLibrary({ inbox: { notes: [{ id: 'blank', title: 'Blank note' }] } });
+  const blank = convertCardToChecklist(blankLib, 'blank');
+  assert.ok(blank && blank.converted);
+  assert.equal(blank.card.list, null);
+  assert.equal(libraryChecklists(blank.library).find((item) => item.id === 'blank').checkTotal, 0);
 });
 
 test('themes: six palettes, normalization and persistence', () => {
@@ -1138,17 +1205,25 @@ test('objects: card checklists and to-dos edit as one item per line', () => {
   assert.ok(before.split('\n').some((line) => line && !line.startsWith('[x] ')));
   const firstItem = info.obj.list.items[0];
   const secondItem = info.obj.list.items[1];
-  let res = applyObjectField(state, 'card', 'c-checklist', '_listItems', `[x] ${firstItem.text}\n[x] ${secondItem.text}\nNew item\nnew item\n\n`);
+  assert.ok(before.includes(' @2026-12-16'));
+  let res = applyObjectField(state, 'card', 'c-checklist', '_listItems', `[x] ${firstItem.text} @2026-12-30\n[x] ${secondItem.text}\nNew item @2026-12-31\nnew item\n\n`);
   assert.equal(res.ok, true);
   const after = objectInfo(state, 'card', 'c-checklist').obj.list.items;
   assert.equal(after.length, 3);
   assert.equal(after[0].id, firstItem.id);
   assert.equal(after[0].done, true);
+  assert.equal(after[0].due, '2026-12-30');
   assert.equal(after[1].id, secondItem.id);
   assert.equal(after[1].done, true);
+  assert.equal(after[1].due, '');
   assert.equal(after[2].text, 'New item');
   assert.equal(after[2].done, false);
+  assert.equal(after[2].due, '2026-12-31');
   assert.notEqual(after[2].id, after[0].id);
+  res = applyObjectField(state, 'card', 'c-checklist', '_listItems', 'Keep @2026-02-31');
+  assert.equal(res.ok, true);
+  assert.equal(objectInfo(state, 'card', 'c-checklist').obj.list.items[0].text, 'Keep @2026-02-31');
+  assert.equal(objectInfo(state, 'card', 'c-checklist').obj.list.items[0].due, '');
   res = applyObjectField(state, 'card', 'c-checklist', '_listItems', '\n  \n');
   assert.equal(res.ok, true);
   assert.equal(objectInfo(state, 'card', 'c-checklist').obj.list.items.length, 0);
@@ -1157,10 +1232,10 @@ test('objects: card checklists and to-dos edit as one item per line', () => {
   const todosField = brief.fields.find((f) => f.name === '_todos');
   assert.ok(todosField);
   assert.equal(todosField.kind, 'lines');
-  assert.ok(todosField.get(brief.obj).includes('Post first photos'));
-  res = applyObjectField(state, 'card', 'c-brief', '_todos', '[x] Post first photos\nCall printer');
+  assert.ok(todosField.get(brief.obj).includes('Post first photos @2026-12-17'));
+  res = applyObjectField(state, 'card', 'c-brief', '_todos', '[x] Post first photos @2026-12-30\nCall printer');
   assert.equal(res.ok, true);
-  assert.deepEqual(objectInfo(state, 'card', 'c-brief').obj.todos.map((t) => [t.text, t.done]), [['Post first photos', true], ['Call printer', false]]);
+  assert.deepEqual(objectInfo(state, 'card', 'c-brief').obj.todos.map((t) => [t.text, t.done, t.due]), [['Post first photos', true, '2026-12-30'], ['Call printer', false, '']]);
   assert.ok(!objectInfo(state, 'card', 'in-idea').fields.some((f) => f.name === '_todos' || f.name === '_listItems'));
 });
 

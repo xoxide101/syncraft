@@ -57,13 +57,28 @@ function cleanTags(raw) {
   return out;
 }
 
+// A due date is a real calendar day in YYYY-MM-DD form, or empty.
+export function cleanDue(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value == null ? '' : value).trim());
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(year, month - 1, day, 12);
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? match[0] : '';
+}
+
 function cleanTodos(raw) {
   const list = Array.isArray(raw) ? raw : [];
   const out = [];
   for (const item of list) {
     const label = text(item && typeof item === 'object' ? item.text : item, 160);
     if (!label) continue;
-    out.push({ text: label, done: Boolean(item && typeof item === 'object' && item.done) });
+    out.push({
+      text: label,
+      done: Boolean(item && typeof item === 'object' && item.done),
+      due: cleanDue(item && typeof item === 'object' ? item.due : ''),
+    });
     if (out.length >= 40) break;
   }
   return out;
@@ -78,6 +93,7 @@ function cleanList(raw) {
       id: text(item.id, 60) || `item-${i + 1}`,
       text: text(item.text, 240),
       done: Boolean(item.done),
+      due: cleanDue(item.due),
     }))
     .filter((item) => item.text);
   return items.length ? { ...raw, items } : null;
@@ -264,11 +280,11 @@ export function normalizeLibrary(raw, fallback) {
 export function cardChecklist(card) {
   const checks = [];
   for (const todo of Array.isArray(card && card.todos) ? card.todos : []) {
-    if (todo && text(todo.text, 160)) checks.push({ text: text(todo.text, 160), done: Boolean(todo.done) });
+    if (todo && text(todo.text, 160)) checks.push({ text: text(todo.text, 160), done: Boolean(todo.done), due: cleanDue(todo.due) });
   }
   const items = card && card.list && Array.isArray(card.list.items) ? card.list.items : [];
   for (const item of items) {
-    if (item && text(item.text, 240)) checks.push({ text: text(item.text, 240), done: Boolean(item.done) });
+    if (item && text(item.text, 240)) checks.push({ text: text(item.text, 240), done: Boolean(item.done), due: cleanDue(item.due) });
   }
   const done = checks.filter((item) => item.done).length;
   return {
@@ -609,12 +625,12 @@ export function cardCheckItems(card) {
   const todos = Array.isArray(card && card.todos) ? card.todos : [];
   todos.forEach((todo, index) => {
     const label = todo && text(todo.text, 160);
-    if (label) out.push({ source: 'todos', index, text: label, done: Boolean(todo.done) });
+    if (label) out.push({ source: 'todos', index, text: label, done: Boolean(todo.done), due: cleanDue(todo.due) });
   });
   const items = card && card.list && Array.isArray(card.list.items) ? card.list.items : [];
   items.forEach((item, index) => {
     const label = item && text(item.text, 240);
-    if (label) out.push({ source: 'list', index, text: label, done: Boolean(item.done) });
+    if (label) out.push({ source: 'list', index, text: label, done: Boolean(item.done), due: cleanDue(item.due) });
   });
   return out;
 }
@@ -631,6 +647,7 @@ export function libraryTodoItems(rawLib, limit) {
         path: card.path,
         isInbox: Boolean(card.isInbox),
         text: item.text,
+        due: item.due,
         source: item.source,
         index: item.index,
       });
@@ -672,7 +689,7 @@ export function toggleLibraryCheck(rawLib, cardId, source, index) {
   if (!item) return null;
   item.done = !item.done;
   target.updatedAt = new Date().toISOString();
-  return { library: data, card: target, item: { text: item.text, done: item.done } };
+  return { library: data, card: target, item: { text: item.text, done: item.done, due: cleanDue(item.due) } };
 }
 
 // Add a loose card to the Syncraft inbox. Returns the normalized library and
@@ -721,6 +738,113 @@ export function addLibraryInboxCard(rawLib, draft = {}, now = new Date().toISOSt
   const library = normalizeLibrary(data);
   const added = library.inbox.notes.find((item) => item.id === id) || card;
   return { library, card: added };
+}
+
+// Folders with their boards, in shelf order. Used to promote an Inbox scrap
+// to a board in a folder.
+export function libraryFolderBoards(rawLib) {
+  const data = normalizeLibrary(rawLib);
+  const shelfName = new Map(data.binders.map((shelf) => [shelf.id, shelf.name]));
+  const out = [];
+  for (const book of data.notebooks) {
+    const shelf = book.binderId ? shelfName.get(book.binderId) : '';
+    for (const section of book.sections) {
+      const folderPath = [shelf, book.name, section.name].filter(Boolean).join(' / ');
+      const boards = section.pages.map((page) => ({
+        id: page.id,
+        name: page.name,
+        path: [shelf, book.name, section.name, page.name].filter(Boolean).join(' / '),
+      }));
+      out.push({ id: section.id, name: section.name, path: folderPath, boards });
+    }
+  }
+  return out;
+}
+
+// Move a card from the Inbox to one of the boards. Returns the normalized
+// library with the card and its new board, or null when nothing moved.
+export function promoteInboxCard(rawLib, cardId, boardId) {
+  const data = normalizeLibrary(rawLib);
+  const card = data.inbox.notes.find((item) => item.id === cardId);
+  if (!card || !boardId) return null;
+  const shelfName = new Map(data.binders.map((shelf) => [shelf.id, shelf.name]));
+  let targetPage = null;
+  let targetPath = '';
+  for (const book of data.notebooks) {
+    const shelf = book.binderId ? shelfName.get(book.binderId) : '';
+    for (const section of book.sections) {
+      for (const page of section.pages) {
+        if (page.id === boardId) {
+          targetPage = page;
+          targetPath = [shelf, book.name, section.name, page.name].filter(Boolean).join(' / ');
+        }
+      }
+    }
+  }
+  if (!targetPage) return null;
+  const stamp = new Date().toISOString();
+  data.inbox.notes = data.inbox.notes.filter((item) => item.id !== cardId);
+  data.inbox.updatedAt = stamp;
+  card.parentId = null;
+  card.updatedAt = stamp;
+  targetPage.notes.unshift(card);
+  targetPage.updatedAt = stamp;
+  data.activity.push({ id: `activity-${stamp}-${data.activity.length}`, at: stamp, kind: 'card', label: `Promoted “${card.title}” to ${targetPage.name}` });
+  return { library: data, card, page: { id: targetPage.id, name: targetPage.name, path: targetPath } };
+}
+
+// Turn a loose note into a checklist. Existing to-dos become checklist items.
+// A note without to-dos turns its non-empty text lines into open items.
+export function convertCardToChecklist(rawLib, cardId) {
+  const data = normalizeLibrary(rawLib);
+  let card = null;
+  let page = null;
+  for (const book of data.notebooks) {
+    for (const section of book.sections) {
+      for (const p of section.pages) {
+        const found = p.notes.find((item) => item.id === cardId);
+        if (found) { card = found; page = p; }
+      }
+    }
+  }
+  if (!card) card = data.inbox.notes.find((item) => item.id === cardId) || null;
+  if (!card) return null;
+  if (card.class === 'index') return null;
+  if (card.kind === 'list') return { library: data, card, converted: false };
+  const items = [];
+  const pushItem = (label, done, due) => {
+    const line = text(label, 240);
+    if (!line || items.length >= 60) return;
+    items.push({ id: `item-${items.length + 1}`, text: line, done: Boolean(done), due: cleanDue(due) });
+  };
+  const todos = Array.isArray(card.todos) ? card.todos : [];
+  if (todos.length) {
+    for (const todo of todos) pushItem(todo && todo.text, todo && todo.done, todo && todo.due);
+  } else {
+    const source = card.text || card.info || cardSnippet(card, 2000);
+    for (const rawLine of String(source || '').split(/\r?\n/)) {
+      let line = rawLine.trim().replace(/^[-*•]\s+/, '');
+      let done = false;
+      const mark = /^\[(x|X| )\]\s*(.*)$/.exec(line);
+      if (mark) {
+        done = mark[1].toLowerCase() === 'x';
+        line = mark[2].trim();
+      }
+      pushItem(line, done, '');
+    }
+  }
+  const stamp = new Date().toISOString();
+  card.kind = 'list';
+  card.list = items.length ? { items } : null;
+  card.todos = [];
+  card.capture = card.capture
+    ? { ...card.capture, type: 'Checklist', form: 'Outline' }
+    : { type: 'Checklist', form: 'Outline', linkId: null, linkLabel: '', linkKind: '', fileName: '', mime: '' };
+  card.updatedAt = stamp;
+  if (page) page.updatedAt = stamp;
+  else data.inbox.updatedAt = stamp;
+  data.activity.push({ id: `activity-${stamp}-${data.activity.length}`, at: stamp, kind: 'card', label: `Turned “${card.title}” into a checklist` });
+  return { library: data, card, converted: true };
 }
 
 // The Syncraft ladder, from small to big. Workbench is the whole library.
