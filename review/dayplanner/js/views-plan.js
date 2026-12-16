@@ -17,7 +17,7 @@ import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
 import {
-  CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, calendarItems, isSpan, itemsOnDay,
+  CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
 } from './calendar.js';
 import { coverArtHtml, coverById } from './covers.js';
@@ -943,7 +943,7 @@ export function viewDaily(ctx) {
 
   const hourRows = hours.map((hour) => {
     const list = taskHours.get(hour) || [];
-    const taskHtml = list.map((t) => `<div class="day-task${t.done ? ' done' : ''}">
+    const taskHtml = list.map((t) => `<div class="day-task day-task-cat${t.done ? ' done' : ''}" style="${calCatStyle(taskCategory(t))}" title="${esc(calCatLabel(taskCategory(t)))}">
       <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
       <span class="day-task-main">${esc(t.title)}</span>
       ${t.time ? `<span class="day-task-time">${esc(t.time)}</span>` : ''}
@@ -959,7 +959,7 @@ export function viewDaily(ctx) {
 
   const anytimeHtml = anytime.length ? `<div class="day-anytime">
     <div class="day-anytime-title">No set time</div>
-    ${anytime.map((t) => `<div class="day-task${t.done ? ' done' : ''}">
+    ${anytime.map((t) => `<div class="day-task day-task-cat${t.done ? ' done' : ''}" style="${calCatStyle(taskCategory(t))}" title="${esc(calCatLabel(taskCategory(t)))}">
       <button type="button" class="task-check${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 11)}</button>
       <span class="day-task-main">${esc(t.title)}</span>
       <span class="subj"><span class="dot" style="--dot-color:${esc(subjectOf(state, t.subject).color)}"></span>${esc(subjectOf(state, t.subject).name)}</span>
