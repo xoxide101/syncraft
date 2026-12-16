@@ -1947,8 +1947,8 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .ag-duo { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .ag-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
 
-.today-page .card { padding: 9px 10px; border-radius: 10px; box-shadow: 0 1px 2px rgba(43, 33, 15, 0.04), 0 6px 18px -16px rgba(43, 33, 15, 0.25); }
-.today-page .card-head { margin-bottom: 6px; min-height: 18px; gap: 5px; }
+.today-page .card { padding: 7px 8px; border-radius: 10px; box-shadow: 0 1px 2px rgba(43, 33, 15, 0.04), 0 6px 18px -16px rgba(43, 33, 15, 0.25); }
+.today-page .card-head { margin-bottom: 4px; min-height: 16px; gap: 4px; }
 .today-page .card-title { font-size: 10px; letter-spacing: 0.08em; gap: 5px; }
 .today-page .card-link { font-size: 10.5px; }
 .today-page .hint { font-size: 10px; }
@@ -1995,18 +1995,20 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .today-page .idea-edit-grid { gap: 5px; }
 .today-page .idea-join-form, .today-page .idea-edit-form { padding: 6px; gap: 5px; }
 
-.today-page .timer-compact { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; align-items: center; text-align: left; }
+.today-page .timer-compact { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; align-items: center; text-align: left; }
 .today-page .timer-mode-chip { grid-column: 1 / -1; }
-.today-page .timer-big { grid-row: 2 / span 2; font-size: 33px; margin: 0; }
+.today-page .timer-big { grid-row: 2 / span 2; font-size: 38px; margin: 0; }
 .today-page .timer-note { margin-top: 0; font-size: 10px; text-align: left; }
 .today-page .timer-actions { margin-top: 0; gap: 5px; justify-content: flex-start; }
 .today-page .timer-actions .btn { padding: 4px 8px; font-size: 11px; }
-.today-page .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.today-page .capture-tile { flex-direction: row; align-items: center; padding: 5px 6px; gap: 5px; border-radius: 7px; }
+.today-page .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.today-page .capture-tile { flex-direction: row; align-items: center; padding: 5px 5px; gap: 4px; border-radius: 7px; }
 .today-page .capture-tile:hover { transform: none; box-shadow: none; }
 .today-page .capture-tile b { font-size: 10.8px; }
 .today-page .capture-tile .tile-hint { display: none; }
-.today-page .capture-tile .ico-wrap { width: 22px; height: 22px; border-radius: 6px; }
+.today-page .capture-tile .ico-wrap { width: 24px; height: 24px; border-radius: 6px; }
+.today-page .capture-tile .ico-wrap .ico { width: 15px; height: 15px; }
+.dash-widget[data-widget="capture"] .dash-scroll > p.hint { display: none; }
 .today-page .trail { max-height: 138px; overflow-y: auto; }
 .today-page .trail-item { padding: 3px 0; gap: 6px; }
 .today-page .trail-time { width: 34px; flex-basis: 34px; font-size: 9.5px; }
@@ -3104,7 +3106,7 @@ html[data-theme="ruby-red-dark"] {
   }
 
   @container tile (max-width: 312px) {
-    .today-page .dash-widget .card { padding: 8px 9px; }
+    .today-page .dash-widget .card { padding: 6px 7px; }
     .today-page .dash-widget .card-head { margin-bottom: 5px; gap: 4px; }
     .today-page .dash-widget .card-head > .hint { display: none; }
     .today-page .dash-widget .idea-capture-main { gap: 4px; }
@@ -3115,17 +3117,17 @@ html[data-theme="ruby-red-dark"] {
     .today-page .dash-widget .seg button { padding: 3px 6px; font-size: 10px; }
     .today-page .dash-widget:not(.has-custom-h) .idea-list { max-height: 192px; }
     .today-page .dash-widget .timer-compact { gap: 1px; }
-    .today-page .dash-widget .timer-big { font-size: 32px; }
+    .today-page .dash-widget .timer-big { font-size: 36px; }
     .today-page .dash-widget .timer-note { font-size: 9.5px; }
     .today-page .dash-widget .timer-actions .btn { padding: 4px 7px; font-size: 10.5px; }
     .today-page .dash-widget .capture-grid { gap: 4px; }
     .today-page .dash-widget .capture-tile { padding: 4px 5px; gap: 4px; }
     .today-page .dash-widget .capture-tile b { font-size: 10px; }
-    .today-page .dash-widget .capture-tile .ico-wrap { width: 20px; height: 20px; }
+    .today-page .dash-widget .capture-tile .ico-wrap { width: 24px; height: 24px; }
   }
 
   @container tile (max-width: 220px) {
-    .today-page .dash-widget .card { padding: 7px 8px; }
+    .today-page .dash-widget .card { padding: 5px 6px; }
     .today-page .dash-widget .card-head { gap: 3px; }
     .today-page .dash-widget .card-title { font-size: 9px; letter-spacing: 0.05em; gap: 3px; }
     .today-page .dash-widget .card-title .ico { width: 12px; height: 12px; flex: 0 0 auto; }
@@ -3136,14 +3138,14 @@ html[data-theme="ruby-red-dark"] {
     .today-page .dash-widget .idea-inbox-tabs { gap: 2px; }
     .today-page .dash-widget .seg button { padding: 3px 5px; font-size: 9.5px; }
     .today-page .dash-widget .timer-compact { gap: 1px; }
-    .today-page .dash-widget .timer-big { font-size: 29px; }
+    .today-page .dash-widget .timer-big { font-size: 34px; }
     .today-page .dash-widget .timer-note { font-size: 9px; line-height: 1.25; max-width: 100%; }
     .today-page .dash-widget .timer-actions { gap: 4px; flex-wrap: wrap; }
     .today-page .dash-widget .timer-actions .btn { padding: 4px 6px; font-size: 9.5px; }
     .today-page .dash-widget .capture-grid { gap: 3px; }
     .today-page .dash-widget .capture-tile { padding: 4px 4px; gap: 3px; }
-    .today-page .dash-widget .capture-tile .ico-wrap { width: 18px; height: 18px; border-radius: 5px; }
-    .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 12px; height: 12px; }
+    .today-page .dash-widget .capture-tile .ico-wrap { width: 22px; height: 22px; border-radius: 6px; }
+    .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 14px; height: 14px; }
     .today-page .dash-widget .capture-tile b { font-size: 9px; }
     .today-page .dash-widget .dash-cal-nav .card-link { font-size: 9px; }
     .today-page .dash-widget .dash-cal-nav .icon-btn.tiny { width: 19px; height: 19px; }
@@ -4095,37 +4097,39 @@ html[data-theme="ruby-red-dark"] {
 .dash-clock-check input { margin: 0; accent-color: var(--accent-deep); }
 .dash-edit-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 9px; color: var(--ink-dim); }
 .dash-edit-inline label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.dash-clock-body { display: flex; align-items: center; justify-content: center; gap: 13px; padding: 12px 13px; border-radius: 14px; border: 1px solid var(--card-line-soft); background: var(--surface-2); color: var(--ink); overflow: hidden; min-height: 126px; }
-.dash-clock-digital { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dash-clock-time { display: inline-flex; align-items: baseline; gap: 3px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dash-clock-main { font-size: 44px; font-weight: 300; letter-spacing: -0.03em; }
-.dash-clock-sec { font-size: 17px; font-weight: 500; color: var(--ink-soft); }
-.dash-clock-period { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-soft); }
-.dash-clock-date { font-size: 11px; font-weight: 650; color: var(--ink-soft); }
+.dash-clock-body { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--card-line-soft); background: var(--surface-2); color: var(--ink); overflow: hidden; min-height: 104px; }
+.dash-clock-digital { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dash-clock-time { display: inline-flex; align-items: flex-start; gap: 4px; line-height: 0.9; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash-clock-main { display: inline-grid; grid-template-columns: auto auto; align-items: start; column-gap: 3px; font-size: 56px; font-weight: 300; letter-spacing: -0.03em; line-height: 0.86; }
+.dash-clock-hm { grid-column: 1 / -1; grid-row: 1; display: inline-flex; align-items: baseline; }
+.dash-clock-sec { grid-column: 1; grid-row: 2; justify-self: start; font-size: 15px; font-weight: 600; line-height: 1; color: var(--ink-soft); letter-spacing: 0; }
+.dash-clock-period { writing-mode: vertical-rl; text-orientation: upright; align-self: flex-start; margin-top: 0.08em; font-size: 11px; font-weight: 700; letter-spacing: 0; line-height: 0.9; color: var(--ink-soft); }
+.dash-clock-date { font-size: 10.5px; font-weight: 650; color: var(--ink-soft); }
 .dash-clock-sub { font-size: 8.6px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); line-height: 1.4; }
 /* iOS lock screen style */
-.dash-clock-body.style-ios { background: linear-gradient(160deg, var(--surface-2), var(--card)); min-height: 136px; }
+.dash-clock-body.style-ios { background: linear-gradient(160deg, var(--surface-2), var(--card)); min-height: 112px; }
 .style-ios .dash-clock-digital { align-items: center; text-align: center; }
-.style-ios .dash-clock-date { order: 1; font-size: 10.5px; }
-.style-ios .dash-clock-time { order: 2; margin: 2px 0 1px; }
-.style-ios .dash-clock-main { font-size: 52px; font-weight: 300; letter-spacing: -0.045em; }
+.style-ios .dash-clock-date { order: 1; font-size: 10px; }
+.style-ios .dash-clock-time { order: 2; margin: 1px 0; }
+.style-ios .dash-clock-main { font-size: 64px; font-weight: 300; letter-spacing: -0.045em; }
 .style-ios .dash-clock-sub { order: 3; }
 .style-ios .dash-clock-period { font-size: 11px; }
 /* Android home screen style */
-.dash-clock-body.style-android { background: linear-gradient(135deg, var(--accent-soft), var(--surface-2)); border-radius: 22px; justify-content: flex-start; padding: 12px 16px; min-height: 136px; }
-.style-android .dash-clock-digital { align-items: flex-start; gap: 4px; }
-.style-android .dash-clock-time { flex-wrap: wrap; }
-.style-android .dash-clock-main { font-size: 47px; font-weight: 800; letter-spacing: -0.055em; }
-.style-android .dash-clock-period { font-size: 14px; font-weight: 800; color: var(--accent-deep); }
-.style-android .dash-clock-date { padding: 2px 8px; border-radius: 99px; background: var(--card); border: 1px solid var(--card-line-soft); font-size: 9.5px; font-weight: 750; }
+.dash-clock-body.style-android { background: linear-gradient(135deg, var(--accent-soft), var(--surface-2)); border-radius: 18px; justify-content: flex-start; padding: 9px 12px; min-height: 112px; }
+.style-android .dash-clock-digital { align-items: flex-start; gap: 3px; }
+.style-android .dash-clock-time { flex-wrap: nowrap; }
+.style-android .dash-clock-main { font-size: 60px; font-weight: 800; letter-spacing: -0.055em; }
+.style-android .dash-clock-period { font-size: 13px; font-weight: 800; color: var(--accent-deep); }
+.style-android .dash-clock-date { align-self: flex-start; padding: 1px 6px; border-radius: 99px; background: var(--card); border: 1px solid var(--card-line-soft); font-size: 8.4px; font-weight: 750; line-height: 1.25; }
 /* Minimal mono style */
-.dash-clock-body.style-minimal { justify-content: flex-start; font-family: var(--mono); background: var(--card); border-left: 3px solid var(--accent-deep); border-radius: 8px; min-height: 122px; }
-.style-minimal .dash-clock-digital { align-items: flex-start; gap: 5px; }
-.style-minimal .dash-clock-date { text-transform: uppercase; letter-spacing: 0.08em; font-size: 8.8px; }
-.style-minimal .dash-clock-main { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
-.style-minimal .dash-clock-sec { font-size: 14px; }
+.dash-clock-body.style-minimal { justify-content: flex-start; font-family: var(--mono); background: var(--card); border-left: 3px solid var(--accent-deep); border-radius: 8px; min-height: 104px; }
+.style-minimal .dash-clock-digital { align-items: flex-start; gap: 3px; }
+.style-minimal .dash-clock-date { text-transform: uppercase; letter-spacing: 0.06em; font-size: 8px; }
+.style-minimal .dash-clock-main { font-size: 42px; font-weight: 600; letter-spacing: -0.02em; }
+.style-minimal .dash-clock-sec { font-size: 11px; }
+.style-minimal .dash-clock-period { font-size: 9px; }
 /* Analog face style */
-.dash-clock-body.style-analog { justify-content: flex-start; gap: 12px; padding: 9px 12px; min-height: 136px; }
+.dash-clock-body.style-analog { justify-content: flex-start; gap: 10px; padding: 8px 10px; min-height: 112px; }
 .dash-clock-face { flex: 0 0 auto; width: 114px; height: 114px; }
 .clock-face-bg { fill: var(--card); stroke: var(--line-strong); stroke-width: 2; }
 .clock-ticks line { stroke: var(--ink-dim); stroke-width: 1.5; stroke-linecap: round; }
@@ -4134,9 +4138,9 @@ html[data-theme="ruby-red-dark"] {
 .clock-minute { stroke-width: 2.4; }
 .clock-second { stroke: var(--accent-deep); stroke-width: 1.2; }
 .clock-pin { fill: var(--accent-deep); }
-.style-analog .dash-clock-main { font-size: 26px; font-weight: 700; }
-.style-analog .dash-clock-sec { font-size: 13px; }
-.style-analog .dash-clock-period { font-size: 10px; }
+.style-analog .dash-clock-main { font-size: 28px; font-weight: 700; }
+.style-analog .dash-clock-sec { font-size: 11px; }
+.style-analog .dash-clock-period { font-size: 9px; }
 @container tile (max-width: 290px) {
   .dash-clock-sub { display: none; }
   .dash-clock-body { padding: 9px 10px; gap: 8px; }
@@ -4456,8 +4460,8 @@ html[data-theme="ruby-red-dark"] {
 
 /* ------------------------------------------- extra-narrow compact tiles (3–4/24) */
 @container tile (max-width: 190px) {
-  .today-page .dash-widget .card { padding: 7px 7px; }
-  .today-page .dash-widget .card-head { flex-wrap: nowrap; gap: 3px; margin-bottom: 4px; }
+  .today-page .dash-widget .card { padding: 5px 5px; }
+  .today-page .dash-widget .card-head { flex-wrap: nowrap; gap: 3px; margin-bottom: 3px; }
   .today-page .dash-widget .card-head > .hint,
   .today-page .dash-widget .card-head > .card-link,
   .today-page .dash-widget .card-head > .dash-widget-count { display: none; }
@@ -4471,10 +4475,11 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .timer-actions { gap: 3px; flex-wrap: wrap; margin-top: 5px; }
   .today-page .dash-widget .timer-actions .btn { padding: 3px 5px; font-size: 8.8px; gap: 2px; }
   .today-page .dash-widget .timer-actions .btn .ico { width: 10px; height: 10px; }
-  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
-  .today-page .dash-widget .capture-tile { padding: 4px 4px; gap: 3px; }
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .today-page .dash-widget .capture-tile { padding: 5px 4px; gap: 3px; }
   .today-page .dash-widget .capture-tile b { font-size: 8.8px; }
-  .today-page .dash-widget .capture-tile .ico-wrap { width: 18px; height: 18px; }
+  .today-page .dash-widget .capture-tile .ico-wrap { width: 26px; height: 26px; }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 15px; height: 15px; }
   .today-page .dash-widget .sb-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; font-size: 9px; margin-bottom: 4px; }
   .today-page .dash-widget .sb-row .bar { display: none; }
   .today-page .dash-widget .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
@@ -4538,14 +4543,18 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .card-title .ico { display: none; }
   .today-page .dash-widget .tile-gear { width: 16px; height: 16px; margin-left: 1px; }
   .today-page .dash-widget .tile-gear .ico { width: 11px; height: 11px; }
-  .today-page .dash-widget .timer-big { font-size: 23px; }
-  .today-page .dash-widget .capture-tile { padding: 2px 2px; gap: 2px; justify-content: flex-start; }
-  .today-page .dash-widget .capture-tile .ico-wrap { display: none; }
-  .today-page .dash-widget .capture-tile b { display: block; min-width: 0; max-width: 100%; font-size: 7.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .today-page .dash-widget .timer-big { font-size: 30px; }
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .today-page .dash-widget .capture-tile { flex-direction: column; padding: 4px 3px; gap: 2px; justify-content: center; min-height: 38px; }
+  .today-page .dash-widget .capture-tile .ico-wrap { display: inline-flex; width: 26px; height: 26px; border-radius: 7px; }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 16px; height: 16px; }
+  .today-page .dash-widget .capture-tile b { display: none; }
   .today-page .dash-widget .dash-clock-main,
   .today-page .dash-widget .style-ios .dash-clock-main,
-  .today-page .dash-widget .style-android .dash-clock-main { font-size: 24px; }
-  .today-page .dash-widget .style-minimal .dash-clock-main { font-size: 19px; }
+  .today-page .dash-widget .style-android .dash-clock-main { font-size: 30px; }
+  .today-page .dash-widget .style-ios .dash-clock-main { font-size: 33px; }
+  .today-page .dash-widget .style-android .dash-clock-main { font-size: 31px; }
+  .today-page .dash-widget .style-minimal .dash-clock-main { font-size: 23px; }
 }
 
 /* ------------------------------------------- tile zoom dialog */
@@ -4701,76 +4710,82 @@ html[data-theme="ruby-red-dark"] {
 .dash-clock-card .tile-corner-tools .tile-gear:hover,
 .dash-clock-card .tile-corner-tools .tile-gear.is-on { opacity: 1; }
 .dash-clock-card .dash-clock-body {
-  width: 100%; min-height: 108px; padding: 12px 14px; gap: 12px; border-radius: 14px;
+  width: 100%; min-height: 104px; padding: 8px 10px; gap: 10px; border-radius: 12px;
 }
-.dash-clock-main { font-size: 48px; }
-.style-ios .dash-clock-main { font-size: 56px; }
-.style-android .dash-clock-main { font-size: 51px; }
-.style-minimal .dash-clock-main { font-size: 36px; }
+.dash-clock-main { font-size: 56px; }
+.style-ios .dash-clock-main { font-size: 64px; }
+.style-android .dash-clock-main { font-size: 60px; }
+.style-minimal .dash-clock-main { font-size: 42px; }
 .style-analog .dash-clock-face { width: 104px; height: 104px; }
-.style-analog .dash-clock-main { font-size: 28px; }
-.dash-clock-body.style-ios { min-height: 114px; }
-.dash-clock-body.style-android { min-height: 118px; }
-.dash-clock-body.style-minimal { min-height: 106px; }
-.dash-clock-body.style-analog { min-height: 116px; }
+.style-analog .dash-clock-main { font-size: 30px; }
+.dash-clock-body.style-ios { min-height: 112px; }
+.dash-clock-body.style-android { min-height: 112px; }
+.dash-clock-body.style-minimal { min-height: 104px; }
+.dash-clock-body.style-analog { min-height: 112px; }
 .dash-clock-date {
-  font-size: 11.5px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; max-width: 100%;
+  font-size: 10.5px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; max-width: 100%;
 }
 .dash-clock-digital { min-width: 0; max-width: 100%; }
 .style-ios .dash-clock-digital { align-items: center; text-align: center; }
 .style-android .dash-clock-date { max-width: 100%; }
 @container tile (max-width: 290px) {
-  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 88px; padding: 8px 10px; gap: 7px; border-radius: 11px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 38px; }
-  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 44px; }
-  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 40px; }
-  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 29px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 94px; padding: 6px 8px; gap: 6px; border-radius: 10px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 46px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 52px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 48px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 34px; }
   .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 22px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 82px; height: 82px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 10px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 9.5px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sec { font-size: 12px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-period { font-size: 9px; }
 }
 @container tile (max-width: 220px) {
-  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 78px; padding: 7px 8px; gap: 6px; border-radius: 9px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 33px; }
-  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 37px; }
-  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 35px; }
-  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 26px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 84px; padding: 5px 7px; gap: 5px; border-radius: 9px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 40px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 45px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 42px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 30px; }
   .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 19px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 68px; height: 68px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 9.5px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 9px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sec { font-size: 11px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-period { font-size: 8.5px; }
 }
 @container tile (max-width: 145px) {
-  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 70px; padding: 6px 7px; gap: 4px; border-radius: 8px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 28px; }
-  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 31px; }
-  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 29px; }
-  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 22px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 74px; padding: 4px 6px; gap: 4px; border-radius: 8px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 34px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 38px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 35px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 26px; }
   .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 17px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 48px; height: 48px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.8px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.4px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sec { font-size: 10px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-period { font-size: 8px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-sub { display: none; }
 }
 /* ------------------------------------------- content-first focus timer tile */
 .dash-widget[data-widget="timer"] .timer-compact {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; gap: 3px; flex: 1 1 auto; padding: 3px 2px 1px;
+  text-align: center; gap: 2px; flex: 1 1 auto; padding: 2px 0 0;
 }
-.dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 9.5px; gap: 4px; }
-.dash-widget[data-widget="timer"] .timer-big { font-size: 48px; line-height: 1.04; margin: 1px 0; }
-.dash-widget[data-widget="timer"] .timer-note { font-size: 10.5px; line-height: 1.25; margin: 0; max-width: 100%; overflow-wrap: anywhere; }
-.dash-widget[data-widget="timer"] .timer-actions { margin-top: 6px; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 8.8px; gap: 3px; padding: 1px 6px; }
+.dash-widget[data-widget="timer"] .timer-big { font-size: 56px; line-height: 0.95; margin: 0; }
+.dash-widget[data-widget="timer"] .timer-note { font-size: 10px; line-height: 1.25; margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dash-widget[data-widget="timer"] .timer-actions { margin-top: 4px; gap: 5px; justify-content: center; flex-wrap: wrap; }
 .timer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 @container tile (max-width: 290px) {
-  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 40px; }
-  .today-page .dash-widget[data-widget="timer"] .timer-note { font-size: 9.8px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 46px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-note { font-size: 9.5px; }
 }
 @container tile (max-width: 220px) {
-  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 35px; }
-  .today-page .dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 8.5px; }
-  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn { padding: 4px 7px; font-size: 10px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 40px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 8px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn { padding: 3px 6px; font-size: 10px; }
 }
 @container tile (max-width: 145px) {
-  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 29px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 34px; }
   .today-page .dash-widget[data-widget="timer"] .timer-note { display: none; }
 }
 /* ------------------------------------------- compact Android-style weather tile */
@@ -4923,17 +4938,17 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .card-head > .lib-badge,
   .today-page .dash-widget .card-head > .dash-email-src { display: none; }
   /* Add a thought: four icon buttons with words on hover. */
-  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .today-page .dash-widget .capture-tile {
-    padding: 3px 2px; gap: 0; align-items: center; justify-content: center;
-    min-height: 30px; border-style: solid; border-radius: 7px;
+    flex-direction: column; padding: 5px 4px; gap: 2px; align-items: center; justify-content: center;
+    min-height: 44px; border-style: solid; border-radius: 8px;
   }
   .today-page .dash-widget .capture-tile b,
   .today-page .dash-widget .capture-tile .tile-hint { display: none; }
   .today-page .dash-widget .capture-tile .ico-wrap {
-    display: inline-flex; width: 24px; height: 24px; border-radius: 6px;
+    display: inline-flex; width: 30px; height: 30px; border-radius: 8px;
   }
-  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 14px; height: 14px; }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 18px; height: 18px; }
   /* Quick-add forms: keep the input, turn Add into its plus icon with a tooltip. */
   .today-page .dash-widget .dash-quick-add { gap: 3px; }
   .today-page .dash-widget .dash-quick-add .input { font-size: 10px; }
@@ -4947,21 +4962,23 @@ html[data-theme="ruby-red-dark"] {
   /* Clock */
   .today-page .dash-widget .dash-clock-card .tile-corner-tools { top: 3px; right: 3px; }
   .today-page .dash-widget .dash-clock-card .tile-corner-tools .tile-gear { width: 19px; height: 19px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 66px; padding: 6px 7px; gap: 4px; border-radius: 8px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 28px; }
-  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 31px; }
-  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 29px; }
-  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 22px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 72px; padding: 5px 6px; gap: 4px; border-radius: 8px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 32px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 35px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 34px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 25px; }
   .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 17px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 48px; height: 48px; }
-  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.8px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.2px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sec { font-size: 9.5px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-period { font-size: 7.5px; }
   .today-page .dash-widget .dash-clock-card .dash-clock-sub { display: none; }
   /* Timer */
   .today-page .dash-widget[data-widget="timer"] .timer-compact { gap: 2px; padding: 2px 0 0; }
   .today-page .dash-widget[data-widget="timer"] .timer-mode-chip,
   .today-page .dash-widget[data-widget="timer"] .timer-note { display: none; }
-  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 29px; }
-  .today-page .dash-widget[data-widget="timer"] .timer-actions { margin-top: 5px; gap: 4px; flex-wrap: nowrap; }
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 34px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions { margin-top: 4px; gap: 4px; flex-wrap: nowrap; }
   .today-page .dash-widget[data-widget="timer"] .timer-actions .btn {
     width: 27px; height: 27px; min-height: 27px; padding: 0; gap: 0; border-radius: 50%;
   }
@@ -5024,3 +5041,17 @@ html[data-theme="ruby-red-dark"] {
   .tpl-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .tpl-list, .tpl-form { max-height: none; overflow: visible; }
 }
+
+/* ------------------------------------------- adaptive corner gear placement */
+.tile-corner-tools[data-corner="tr"],
+.today-page .dash-widget .dash-clock-card .tile-corner-tools[data-corner="tr"],
+.today-page .dash-widget .dash-weather-card .tile-corner-tools[data-corner="tr"] { top: 4px; right: 4px; bottom: auto; left: auto; }
+.tile-corner-tools[data-corner="br"],
+.today-page .dash-widget .dash-clock-card .tile-corner-tools[data-corner="br"],
+.today-page .dash-widget .dash-weather-card .tile-corner-tools[data-corner="br"] { top: auto; right: 4px; bottom: 4px; left: auto; }
+.tile-corner-tools[data-corner="tl"],
+.today-page .dash-widget .dash-clock-card .tile-corner-tools[data-corner="tl"],
+.today-page .dash-widget .dash-weather-card .tile-corner-tools[data-corner="tl"] { top: 4px; right: auto; bottom: auto; left: 4px; }
+.tile-corner-tools[data-corner="bl"],
+.today-page .dash-widget .dash-clock-card .tile-corner-tools[data-corner="bl"],
+.today-page .dash-widget .dash-weather-card .tile-corner-tools[data-corner="bl"] { top: auto; right: auto; bottom: 4px; left: 4px; }

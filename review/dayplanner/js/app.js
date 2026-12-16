@@ -215,7 +215,17 @@ function syncClockDom() {
   document.querySelectorAll('[data-clock-display]').forEach((wrap) => {
     const parts = clockTimeParts(now, wrap.dataset.clockFormat || '12h', wrap.dataset.clockShowSeconds === '1');
     const main = wrap.querySelector('[data-clock-main]');
-    if (main) main.textContent = parts.main;
+    if (main) {
+      const hourEl = main.querySelector('[data-clock-hour]');
+      const minuteEl = main.querySelector('[data-clock-minute]');
+      if (hourEl && minuteEl) {
+        const [hour, minute] = String(parts.main || '').split(':');
+        hourEl.textContent = hour || '';
+        minuteEl.textContent = minute || '';
+      } else {
+        main.textContent = parts.main;
+      }
+    }
     const sec = wrap.querySelector('[data-clock-sec]');
     if (sec) sec.textContent = `:${parts.seconds || '00'}`;
     const per = wrap.querySelector('[data-clock-period]');
@@ -786,6 +796,51 @@ function saveDash() {
   saveDashLayout(ui.dashLayout);
 }
 
+// Put a corner gear in the corner with the least content under it.
+function placeTileGear(card, corner) {
+  if (!corner) return;
+  const gear = corner.querySelector(':scope > .tile-gear');
+  if (!gear) return;
+  const cardRect = card.getBoundingClientRect();
+  if (!cardRect.width || !cardRect.height) return;
+  const size = 22;
+  const inset = 4;
+  const boxes = {
+    tr: { left: cardRect.right - inset - size, top: cardRect.top + inset },
+    br: { left: cardRect.right - inset - size, top: cardRect.bottom - inset - size },
+    tl: { left: cardRect.left + inset, top: cardRect.top + inset },
+    bl: { left: cardRect.left + inset, top: cardRect.bottom - inset - size },
+  };
+  const targets = card.querySelectorAll('button, input, select, a, .dash-clock-main, .dash-clock-date, .dash-clock-period, .timer-big, .timer-mode-chip, .timer-note, .w-now-main, .w-strip, .w-now-chips, .calc-tile-screen, .capture-grid, .dash-scroll');
+  const rects = [];
+  targets.forEach((el) => {
+    if (el.closest('.tile-corner-tools, .tile-setup, .tile-edit-bar')) return;
+    if (el === gear || el.contains(gear)) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    rects.push(r);
+  });
+  let best = 'tr';
+  let bestScore = Infinity;
+  for (const [key, box] of Object.entries(boxes)) {
+    let score = 0;
+    for (const r of rects) {
+      const ox = Math.max(0, Math.min(box.left + size, r.right) - Math.max(box.left, r.left));
+      const oy = Math.max(0, Math.min(box.top + size, r.bottom) - Math.max(box.top, r.top));
+      score += ox * oy;
+    }
+    if (score < bestScore - 0.5) { bestScore = score; best = key; }
+  }
+  corner.dataset.corner = best;
+}
+
+function placeAllTileGears() {
+  document.querySelectorAll('.dash-widget > .card > .tile-corner-tools').forEach((corner) => {
+    const card = corner.parentElement;
+    if (card) placeTileGear(card, corner);
+  });
+}
+
 // Add a tiny setup gear to every tile, and edit handles while laying out tiles.
 function syncTileTools() {
   const page = document.querySelector('.dash-page');
@@ -812,6 +867,7 @@ function syncTileTools() {
         btn.innerHTML = icon('settings', 12);
         toolsSlot.appendChild(btn);
       }
+      if (corner) placeTileGear(card, corner);
       if (ui.tileSetup === id && !card.querySelector(':scope > .tile-setup')) {
         const panel = document.createElement('div');
         panel.className = 'tile-setup';
@@ -2108,6 +2164,7 @@ function bindEvents() {
     if (ui.view === 'today') {
       applyDashSizes();
       syncDashStatsScroll();
+      placeAllTileGears();
     }
     sizeDashViewport();
   });

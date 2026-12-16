@@ -1014,8 +1014,9 @@ export function viewToday(ctx) {
   const clockDateText = formatClockDate(clockNow, layout.clockDate);
   const clockZone = localZoneName();
   const clockDateHtml = `<span class="dash-clock-date" data-clock-date-display data-clock-date-format="${esc(layout.clockDate)}">${esc(clockDateText)}</span>`;
+  const [clockHour, clockMinute] = String(clockParts.main || '').split(':');
   const clockTimeHtml = `<div class="dash-clock-time" data-clock-display data-clock-format="${esc(layout.clockTime)}" data-clock-show-seconds="${layout.clockSeconds ? '1' : '0'}">
-      <span class="dash-clock-main" data-clock-main>${esc(clockParts.main)}</span>${layout.clockSeconds ? `<span class="dash-clock-sec" data-clock-sec>:${esc(clockParts.seconds)}</span>` : ''}${clockParts.period ? `<span class="dash-clock-period" data-clock-period>${esc(clockParts.period)}</span>` : ''}
+      <span class="dash-clock-main" data-clock-main><span class="dash-clock-hm"><span data-clock-hour>${esc(clockHour || '')}</span><span class="dash-clock-colon">:</span><span data-clock-minute>${esc(clockMinute || '')}</span></span>${layout.clockSeconds ? `<span class="dash-clock-sec" data-clock-sec>:${esc(clockParts.seconds)}</span>` : ''}</span>${clockParts.period ? `<span class="dash-clock-period" data-clock-period>${esc(clockParts.period)}</span>` : ''}
     </div>`;
   const clockSubHtml = `<span class="dash-clock-sub"><span data-clock-week>Week ${clockWeek(clockNow)}</span> · ${esc(clockZone)}</span>`;
   const analogAngles = clockAngles(clockNow);
