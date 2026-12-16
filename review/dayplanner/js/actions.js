@@ -538,6 +538,14 @@ export function handleClick(app, el) {
     case 'open-history': app.openHistory(); break;
     case 'open-search': app.openSearch(); break;
     case 'toggle-nav': app.toggleNav(); break;
+    case 'stat-group': {
+      const group = el.dataset.group === 'boards' ? 'boards' : 'dash';
+      if (ui.statGroup !== group) {
+        ui.statGroup = group;
+        app.render();
+      }
+      break;
+    }
     case 'close-nav': ui.navOpen = false; app.render(); break;
     case 'reset-demo': {
       if (!window.confirm('Reset demo data? This clears every task, note, deck, mark and message you added in this mockup.')) return;

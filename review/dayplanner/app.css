@@ -3672,3 +3672,24 @@ html[data-theme="ruby-red-dark"] {
   .lib-focus-page .lib-card { padding: 12px 12px 14px; }
   .lib-focus-page .lib-cards, .lib-focus-page .lib-tree, .lib-focus-page .lib-ladder-list { max-height: 52vh; }
 }
+
+/* ------------------------------------------ stat shortcut section toggle */
+.dash-stats-groups {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 22px; margin-left: 6px;
+  border: 1px solid var(--card-line); border-radius: 5px; overflow: hidden; background: var(--paper-2);
+}
+.dash-stats-group {
+  height: 100%; display: inline-flex; align-items: center; gap: 3px; padding: 0 7px;
+  border: 0; border-radius: 0; background: none; color: var(--ink-dim);
+  font-size: 8.6px; font-weight: 750; white-space: nowrap; letter-spacing: 0.02em;
+}
+.dash-stats-group + .dash-stats-group { border-left: 1px solid var(--card-line); }
+.dash-stats-group:hover { background: var(--card); color: var(--ink); }
+.dash-stats-group.on { background: var(--accent); color: var(--accent-ink); font-weight: 800; }
+.dash-stats-group:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: -2px; }
+.dash-stats-group .ico { width: 11px; height: 11px; }
+@media (max-width: 760px) {
+  .dash-stats-groups { height: 32px; margin-left: 4px; border-radius: 7px; }
+  .dash-stats-group { padding: 0 8px; gap: 3px; font-size: 10px; min-height: 32px; }
+  .dash-stats-group .ico { width: 12px; height: 12px; }
+}

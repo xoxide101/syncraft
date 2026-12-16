@@ -150,8 +150,13 @@ export function viewToday(ctx) {
     const bottom = step.rung ? 'of 6' : step.key === 'workbench' ? 'library' : 'to rest';
     statText[step.key] = (label) => statSplit(ladderIcons[step.key] || 'book', label, `${libLadderData.counts[step.key] || 0}`, ladderNouns[step.key], top, bottom);
   }
+  const statGroup = ui.statGroup === 'boards' ? 'boards' : 'dash';
+  const boardTileIds = new Set(LIB_LADDER.map((step) => step.key));
+  const isBoardStat = (tile) => boardTileIds.has(tile.id) || String(tile.target || '').startsWith('ladder:');
   const statTiles = normalizeStatLinks(ui.statLinks);
-  const stats = `<div class="ag-stats">${statTiles.length ? statTiles.map((tile) => {
+  const shownStatTiles = statTiles.filter((tile) => (statGroup === 'boards' ? isBoardStat(tile) : !isBoardStat(tile)));
+  const statEmptyLabel = statGroup === 'boards' ? 'Add or restore board shortcuts' : 'Add or restore dashboard shortcuts';
+  const stats = `<div class="ag-stats">${shownStatTiles.length ? shownStatTiles.map((tile) => {
     const builtin = statBuiltin(tile.id);
     const inner = builtin && statText[tile.id]
       ? statText[tile.id](tile.label)
@@ -164,7 +169,11 @@ export function viewToday(ctx) {
       ${inner}
       <span class="ag-stat-go" aria-hidden="true">${icon('right', 11)}</span>
     </button>`;
-  }).join('') : `<button type="button" class="ag-stat-empty" data-act="stat-edit">${icon('plus', 12)} Add or restore stat tiles</button>`}</div>`;
+  }).join('') : `<button type="button" class="ag-stat-empty" data-act="stat-edit">${icon('plus', 12)} ${statEmptyLabel}</button>`}</div>`;
+  const statGroupToggle = `<div class="dash-stats-groups" role="group" aria-label="Stat tile shortcuts">
+    <button type="button" class="dash-stats-group${statGroup === 'dash' ? ' on' : ''}" data-act="stat-group" data-group="dash" aria-pressed="${statGroup === 'dash' ? 'true' : 'false'}" title="Dashboard shortcuts">${icon('glance', 11)}<span>Dashboard</span></button>
+    <button type="button" class="dash-stats-group${statGroup === 'boards' ? ' on' : ''}" data-act="stat-group" data-group="boards" aria-pressed="${statGroup === 'boards' ? 'true' : 'false'}" title="Board shortcuts">${icon('board', 11)}<span>Boards</span></button>
+  </div>`;
 
   const planCard = `<section class="card">
     <div class="card-head">
@@ -726,7 +735,7 @@ export function viewToday(ctx) {
         </div>
         ${dashHeadActions}
       </div>
-      <div class="dash-stats-scroll" data-dash-stats>
+      <div class="dash-stats-scroll" data-dash-stats data-stat-group="${statGroup}">
         <div class="dash-stats-view" id="dash-stats-view" data-dash-stats-view tabindex="0" role="group" aria-label="Stat tiles. Scroll or swipe left and right.">${stats}</div>
         <div class="dash-stats-bar" role="group" aria-label="Stat tile scroll bar">
           <button type="button" class="dash-stats-step dash-stats-prev" data-act="dash-stats-prev" aria-label="Scroll tiles left" title="Scroll tiles left">${icon('left', 13)}</button>
@@ -734,6 +743,7 @@ export function viewToday(ctx) {
             <button type="button" class="dash-stats-thumb" data-dash-stats-thumb aria-label="Drag to move the stat tiles" tabindex="-1"></button>
           </div>
           <button type="button" class="dash-stats-step dash-stats-next" data-act="dash-stats-next" aria-label="Scroll tiles right" title="Scroll tiles right">${icon('right', 13)}</button>
+          ${statGroupToggle}
         </div>
       </div>
       ${quickActions}
