@@ -4098,7 +4098,7 @@ html[data-theme="ruby-red-dark"] {
 .dash-edit-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 9px; color: var(--ink-dim); }
 .dash-edit-inline label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .dash-clock-body { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--card-line-soft); background: var(--surface-2); color: var(--ink); overflow: hidden; min-height: 112px; }
-.dash-clock-digital { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.dash-clock-digital { display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%; }
 .dash-clock-time { display: inline-flex; align-items: flex-start; gap: 3px; line-height: 0.9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dash-clock-main { display: inline-flex; align-items: baseline; gap: 2px; font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 0.86; }
 .dash-clock-hm { display: inline-flex; align-items: baseline; }
@@ -4179,6 +4179,7 @@ html[data-theme="ruby-red-dark"] {
 .clock-pin { fill: var(--accent-deep); }
 .style-analog .dash-clock-main { font-size: 30px; font-weight: 700; }
 .style-analog .dash-clock-period { font-size: 10px; }
+.style-analog .dash-clock-digital { width: auto; flex: 1 1 auto; }
 @container tile (max-width: 290px) {
   .dash-clock-sub { display: none; }
   .dash-clock-body { padding: 9px 10px; gap: 8px; }
