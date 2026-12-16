@@ -86,6 +86,14 @@ const NOTE_TOOLS = [
   ['removeFormat', '', '✕', 'Clear formatting'],
 ];
 
+export function noteToolbarHtml() {
+  return `<div class="note-toolbar" role="toolbar" aria-label="Note formatting">
+      ${NOTE_TOOLS.map(([cmd, value, html, title]) => (cmd === 'sep'
+        ? '<span class="tb-sep" aria-hidden="true"></span>'
+        : `<button type="button" data-cmd="${cmd}" data-value="${value}" title="${esc(title)}" aria-label="${esc(title)}">${html}</button>`)).join('')}
+    </div>`;
+}
+
 export function noteEditorHtml(ctx) {
   const { state, ui } = ctx;
   const note = (state.notes || []).find((n) => n.id === currentNoteId(state, ui));
@@ -123,11 +131,7 @@ export function noteEditorHtml(ctx) {
         <button type="button" class="btn small danger" data-act="note-del" data-id="${esc(note.id)}">${icon('trash', 13)} Delete</button>
       </span>
     </div>
-    <div class="note-toolbar" role="toolbar" aria-label="Note formatting">
-      ${NOTE_TOOLS.map(([cmd, value, html, title]) => (cmd === 'sep'
-        ? '<span class="tb-sep" aria-hidden="true"></span>'
-        : `<button type="button" data-cmd="${cmd}" data-value="${value}" title="${esc(title)}" aria-label="${esc(title)}">${html}</button>`)).join('')}
-    </div>
+    ${noteToolbarHtml()}
     <div class="note-body" id="note-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note body">${note.body || ''}</div>
     <p class="hint" style="margin-top:14px">Updated ${esc(formatDayMonth(updatedKey, true))} at ${esc(formatTime(note.updatedAt))} · ${esc(timeAgo(note.updatedAt))}</p>
     ${linkedHtml}`;

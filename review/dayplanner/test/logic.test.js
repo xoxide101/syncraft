@@ -26,7 +26,7 @@ import {
 } from '../js/dashboard.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
 import { updateLibraryCard } from '../js/library.js';
-import { objectTypes, objectInfo, applyObjectField, plainTextFromHtml } from '../js/objects.js';
+import { objectTypes, objectInfo, applyObjectField } from '../js/objects.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
 import {
@@ -1029,16 +1029,47 @@ test('objects: applyObjectField updates the real record and normalizes values', 
   assert.equal(res.ok, false);
 });
 
-test('objects: note html body keeps unchanged HTML and saves changed text', () => {
+test('objects: library tree records resolve and save without losing structure', () => {
+  const state = makeSeed(T);
+  const shelf = objectInfo(state, 'shelf', 'sh-studio');
+  assert.equal(shelf.path, 'state.syncraft.binders');
+  assert.equal(shelf.obj, state.syncraft.binders.find((s) => s.id === 'sh-studio'));
+  const binder = objectInfo(state, 'binder', 'nb-field');
+  assert.equal(binder.path, 'state.syncraft.notebooks');
+  assert.equal(binder.parentLabel, 'Studio');
+  assert.equal(binder.refId, 'sh-studio · nb-field');
+  const folder = objectInfo(state, 'folder', 'sec-research');
+  assert.equal(folder.path, 'state.syncraft.notebooks[].sections');
+  assert.equal(folder.parentLabel, 'Studio / Field Notes');
+  const board = objectInfo(state, 'board', 'pg-launch');
+  assert.equal(board.path, 'state.syncraft.notebooks[].sections[].pages');
+  assert.equal(board.parentLabel, 'Studio / Field Notes / Research');
+  assert.equal(objectInfo(state, 'shelf', 'missing'), null);
+  assert.equal(objectInfo(state, 'board', 'missing'), null);
+
+  assert.equal(applyObjectField(state, 'shelf', 'sh-studio', 'name', 'Studio 2').ok, true);
+  assert.equal(state.syncraft.binders.find((s) => s.id === 'sh-studio').name, 'Studio 2');
+  assert.equal(applyObjectField(state, 'binder', 'nb-unsorted', 'binderId', 'sh-life').ok, true);
+  assert.equal(state.syncraft.notebooks.find((b) => b.id === 'nb-unsorted').binderId, 'sh-life');
+  assert.equal(applyObjectField(state, 'folder', 'sec-research', 'name', 'Discovery').ok, true);
+  assert.equal(state.syncraft.notebooks[0].sections[1].name, 'Discovery');
+  assert.equal(applyObjectField(state, 'board', 'pg-launch', 'name', 'Launch plan').ok, true);
+  assert.equal(state.syncraft.notebooks[0].sections[1].pages[1].name, 'Launch plan');
+});
+
+test('objects: note html body keeps formatting and saves changed HTML', () => {
   const state = makeSeed(T);
   const note = () => state.notes.find((n) => n.id === 'n1');
   const original = note().body;
-  let res = applyObjectField(state, 'note', 'n1', 'body', plainTextFromHtml(original));
+  let res = applyObjectField(state, 'note', 'n1', 'body', original);
   assert.equal(res.ok, true);
   assert.equal(note().body, original);
-  res = applyObjectField(state, 'note', 'n1', 'body', 'Line one\n\nLine two');
+  const changed = original.replace('Most of a cell', '<strong>Bold</strong> and <em>italic</em>. Most of a cell');
+  res = applyObjectField(state, 'note', 'n1', 'body', changed);
   assert.equal(res.ok, true);
-  assert.equal(note().body, '<p>Line one</p><p>Line two</p>');
+  assert.equal(note().body, changed);
+  assert.ok(note().body.includes('<h2>The cell cycle</h2>'));
+  assert.ok(note().body.includes('<blockquote>'));
   res = applyObjectField(state, 'note', 'n1', 'body', '');
   assert.equal(res.ok, true);
   assert.equal(note().body, '');

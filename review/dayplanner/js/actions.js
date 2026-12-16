@@ -2217,9 +2217,12 @@ export function handleSubmit(app, form) {
       let error = '';
       for (const field of info.fields) {
         const input = form.querySelector(`[name="${field.name}"]`);
-        const raw = field.kind === 'checkbox'
-          ? (input && input.checked ? '1' : '')
-          : (input ? input.value : '');
+        const htmlInput = field.kind === 'html' ? form.querySelector(`[data-obj-html="${field.name}"]`) : null;
+        const raw = field.kind === 'html'
+          ? (htmlInput ? htmlInput.innerHTML : '')
+          : field.kind === 'checkbox'
+            ? (input && input.checked ? '1' : '')
+            : (input ? input.value : '');
         const res = applyObjectField(state, type, id, field.name, raw);
         if (!res.ok) {
           error = res.error || 'Could not save this field.';
@@ -3070,7 +3073,8 @@ export function handleDrop(app, taskId, stage) {
 }
 
 export function handleCmd(app, btn) {
-  const body = document.getElementById('note-body');
+  const toolbar = btn.closest('.note-toolbar');
+  const body = toolbar ? toolbar.parentElement.querySelector('.note-body') : document.getElementById('note-body');
   if (!body) return;
   const cmd = btn.dataset.cmd;
   const value = btn.dataset.value || '';
@@ -3081,6 +3085,7 @@ export function handleCmd(app, btn) {
   } catch (err) {
     // execCommand is best effort; the note stays as it was.
   }
+  if (body.id !== 'note-body') return;
   const note = currentNote(app.state, app.ui);
   if (note) {
     note.body = body.innerHTML;

@@ -3,6 +3,7 @@
 import { icon } from './icons.js';
 import { esc } from './logic.js';
 import { optionsSubjects } from './views-core.js';
+import { noteToolbarHtml } from './views-know.js';
 import { objectInfo, fieldOptions } from './objects.js';
 
 function fieldValue(field, obj) {
@@ -30,8 +31,11 @@ function fieldHtml(field, info, state) {
   if (field.kind === 'subject') {
     return `<label class="${cls}">${label}<select class="input" name="${name}">${optionsSubjects(state, String(value || ''))}</select></label>`;
   }
-  if (field.kind === 'textarea' || field.kind === 'html') {
-    return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="${field.kind === 'html' ? 8 : 3}"${field.required ? ' required' : ''}>${esc(String(value || ''))}</textarea></label>`;
+  if (field.kind === 'html') {
+    return `<div class="${cls} obj-rich">${label}${noteToolbarHtml()}<div class="note-body obj-note-body" data-obj-html="${name}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="${esc(field.label)}">${String(value || '')}</div></div>`;
+  }
+  if (field.kind === 'textarea') {
+    return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="3"${field.required ? ' required' : ''}>${esc(String(value || ''))}</textarea></label>`;
   }
   if (field.kind === 'number') {
     const min = field.min != null ? ` min="${esc(String(field.min))}"` : '';

@@ -114,7 +114,7 @@ export const OBJECT_DEFS = {
       text('title', 'Title', { required: true, full: true }),
       subject(),
       tags(),
-      { name: 'body', label: 'Note text', kind: 'html', full: true, get: (o) => plainTextFromHtml(o.body) },
+      { name: 'body', label: 'Note text', kind: 'html', full: true },
     ],
   },
   idea: {
@@ -505,6 +505,70 @@ export const OBJECT_DEFS = {
       n('progress', 'Progress percent', { min: 0, max: 100 }),
     ],
   },
+  shelf: {
+    label: 'Library shelf', nameKey: 'name', path: 'state.syncraft.binders', place: 'Syncraft library · Shelves', view: 'Syncraft library',
+    find: (state, id) => {
+      const lib = state.syncraft && typeof state.syncraft === 'object' ? state.syncraft : {};
+      const obj = inArray(lib.binders, id);
+      return obj ? { obj } : null;
+    },
+    target: (hit) => ({ view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="shelf"][data-id="${hit.obj.id}"]` }),
+    fields: [
+      text('name', 'Shelf name', { required: true, full: true }),
+      text('color', 'Colour'),
+      area('note', 'Note'),
+    ],
+  },
+  binder: {
+    label: 'Library binder', nameKey: 'name', path: 'state.syncraft.notebooks', place: 'Syncraft library · Binders', view: 'Syncraft library',
+    find: (state, id) => {
+      const lib = state.syncraft && typeof state.syncraft === 'object' ? state.syncraft : {};
+      const obj = inArray(lib.notebooks, id);
+      if (!obj) return null;
+      const shelf = inArray(lib.binders, obj.binderId);
+      return { obj, parent: shelf || null, parentLabel: shelf ? shelf.name : 'No shelf' };
+    },
+    target: (hit) => ({ view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="binder"][data-id="${hit.obj.id}"]` }),
+    fields: [
+      text('name', 'Binder name', { required: true, full: true }),
+      select('binderId', 'Shelf', (state) => [
+        { value: '', label: 'No shelf' },
+        ...(((state.syncraft && state.syncraft.binders) || []).map((shelf) => ({ value: shelf.id, label: shelf.name }))),
+      ]),
+      text('color', 'Colour'),
+    ],
+  },
+  folder: {
+    label: 'Library folder', nameKey: 'name', path: 'state.syncraft.notebooks[].sections', place: 'Syncraft library · Folders', view: 'Syncraft library',
+    find: (state, id) => {
+      const lib = state.syncraft && typeof state.syncraft === 'object' ? state.syncraft : {};
+      for (const book of lib.notebooks || []) {
+        const obj = inArray(book.sections, id);
+        if (!obj) continue;
+        const shelf = inArray(lib.binders, book.binderId);
+        return { obj, parent: book, parentLabel: [shelf && shelf.name, book.name].filter(Boolean).join(' / ') };
+      }
+      return null;
+    },
+    target: (hit) => ({ view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="folder"][data-id="${hit.obj.id}"]` }),
+    fields: [text('name', 'Folder name', { required: true, full: true })],
+  },
+  board: {
+    label: 'Library board', nameKey: 'name', path: 'state.syncraft.notebooks[].sections[].pages', place: 'Syncraft library · Boards', view: 'Syncraft library',
+    find: (state, id) => {
+      const lib = state.syncraft && typeof state.syncraft === 'object' ? state.syncraft : {};
+      for (const book of lib.notebooks || []) {
+        const shelf = inArray(lib.binders, book.binderId);
+        for (const section of book.sections || []) {
+          const obj = inArray(section.pages, id);
+          if (obj) return { obj, parent: section, parentLabel: [shelf && shelf.name, book.name, section.name].filter(Boolean).join(' / ') };
+        }
+      }
+      return null;
+    },
+    target: (hit) => ({ view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="board"][data-id="${hit.obj.id}"]` }),
+    fields: [text('name', 'Board name', { required: true, full: true })],
+  },
   card: {
     label: 'Library card', nameKey: 'title', path: 'state.syncraft', place: 'Syncraft library', view: 'Syncraft library',
     find: (state, id) => {
@@ -520,7 +584,9 @@ export const OBJECT_DEFS = {
       const obj = inArray(lib.inbox && lib.inbox.notes, id);
       return obj ? { obj, parentLabel: 'Inbox' } : null;
     },
-    target: () => ({ view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: '.lib-cards' }),
+    target: (hit) => (hit.obj && hit.obj.class === 'index'
+      ? { view: 'library', ui: { libLadder: 'groups', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="card"][data-id="${hit.obj.id}"]` }
+      : { view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: '.lib-cards' }),
     fields: [
       text('title', 'Title', { required: true, full: true }),
       area('info', 'Info'),
@@ -581,7 +647,7 @@ export function applyObjectField(state, type, id, name, raw) {
     const current = field.get ? String(field.get(obj) || '') : String(obj[name] || '');
     const next = String(raw == null ? '' : raw).trim();
     if (next !== current.trim()) {
-      obj[name] = next ? plainTextToHtml(next) : '';
+      obj[name] = next;
       if ('updatedAt' in obj) obj.updatedAt = new Date().toISOString();
     }
     return { ok: true, value: next, info };

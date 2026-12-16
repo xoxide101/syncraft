@@ -470,29 +470,29 @@ export function viewToday(ctx) {
   </section>`;
 
   const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
-  const boardTreeRow = (board) => `<div class="lib-row lib-board">
+  const boardTreeRow = (board) => `<button type="button" class="lib-row lib-board lib-row-btn" data-act="obj-open" data-object="board" data-id="${esc(board.id)}" title="View and edit board">
       <span class="lib-board-ico">▫</span>
       <b title="${esc(board.name)}">${esc(cut(board.name, 24))}</b>
       <span class="lib-row-count">${pl(board.cardCount, 'card')}${board.groupCount ? ` · ${board.groupCount} grp` : ''}${board.checksOpen ? ` · ${board.checksOpen} open` : ''}${board.resting ? ` · ${board.resting} rest` : ''}${board.linkCount ? ` · ${board.linkCount} str` : ''}</span>
       <span class="lib-when">${board.updatedAt ? esc(timeAgo(board.updatedAt)) : ''}</span>
-    </div>`;
-  const binderTreeRows = (binder, loose = false) => `<div class="lib-row lib-binder">
+    </button>`;
+  const binderTreeRows = (binder, loose = false) => `<button type="button" class="lib-row lib-binder lib-row-btn" data-act="obj-open" data-object="binder" data-id="${esc(binder.id)}" title="View and edit binder">
       ${anchor(binder)}
       <b title="${esc(binder.name)}">${esc(cut(binder.name, 26))}</b>
       <span class="lib-row-count">${pl(binder.counts.folders, 'folder')} · ${binder.counts.boards} boards · ${binder.counts.cards} cards${binder.counts.checksOpen ? ` · ${binder.counts.checksOpen} open` : ''}${loose ? ' · no shelf' : ''}</span>
-    </div>${binder.folders.map((folder) => `<div class="lib-row lib-folder">
+    </button>${binder.folders.map((folder) => `<button type="button" class="lib-row lib-folder lib-row-btn" data-act="obj-open" data-object="folder" data-id="${esc(folder.id)}" title="View and edit folder">
         <span class="lib-folder-ico">▸</span>
         <span>${esc(cut(folder.name, 22))}</span>
         <span class="lib-row-count">${folder.counts.boards} boards · ${folder.counts.cards} cards</span>
-      </div>${folder.boards.map(boardTreeRow).join('')}`).join('')}`;
+      </button>${folder.boards.map(boardTreeRow).join('')}`).join('')}`;
   const libTreeRows = [];
   for (const shelf of libStructure.shelves) {
-    libTreeRows.push(`<div class="lib-row lib-shelf">
+    libTreeRows.push(`<button type="button" class="lib-row lib-shelf lib-row-btn" data-act="obj-open" data-object="shelf" data-id="${esc(shelf.id)}" title="View and edit shelf">
       ${anchor(shelf)}
       <b title="${esc(shelf.name)}">${esc(cut(shelf.name, 22))}</b>
       <span class="lib-row-count">${pl(shelf.counts.binders, 'binder')} · ${shelf.counts.boards} boards · ${shelf.counts.cards} cards</span>
       ${shelf.note ? `<span class="lib-row-note" title="${esc(shelf.note)}">${esc(cut(shelf.note, 28))}</span>` : ''}
-    </div>${shelf.binders.map((binder) => binderTreeRows(binder)).join('')}`);
+    </button>${shelf.binders.map((binder) => binderTreeRows(binder)).join('')}`);
   }
   if (libStructure.looseBinders.length) {
     libTreeRows.push(`<div class="lib-row lib-shelf lib-loose"><b>No shelf</b><span class="lib-row-count">${pl(libStructure.looseBinders.length, 'binder')}</span></div>${libStructure.looseBinders.map((binder) => binderTreeRows(binder, true)).join('')}`);
@@ -552,7 +552,7 @@ export function viewToday(ctx) {
     }).join('')}
   </div>`;
   const libLadderRows = libLadderKey === 'workbench' ? [] : (libLadderData.lists[libLadderKey] || []);
-  const libLadderRowIsCard = libLadderKey === 'loose' || libLadderKey === 'resting';
+  const libLadderObject = { boards: 'board', folders: 'folder', binders: 'binder', shelves: 'shelf', groups: 'card', loose: 'card', resting: 'card' }[libLadderKey] || '';
   const libLadderListHtml = libLadderRows.slice(0, 30).map((row) => {
     const inner = `<span class="lib-ladder-rowdot" style="--dot:${esc(row.color)}"></span>
       <div class="lib-ladder-rowmain">
@@ -561,8 +561,8 @@ export function viewToday(ctx) {
       </div>
       <span class="lib-ladder-rowmeta">${esc(row.meta || '')}</span>
       ${row.detail ? `<span class="lib-ladder-rowdetail" title="${esc(row.detail)}">${esc(cut(row.detail, 130))}</span>` : ''}`;
-    if (libLadderRowIsCard && row.id) {
-      return `<button type="button" class="lib-ladder-row" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="View and edit card" style="border-top:0;border-right:0;border-left:0;background:none;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer">${inner}</button>`;
+    if (libLadderObject && row.id) {
+      return `<button type="button" class="lib-ladder-row lib-row-btn" data-act="obj-open" data-object="${libLadderObject}" data-id="${esc(row.id)}" title="View and edit ${esc(libLadderObject === 'card' ? 'card' : libLadderDef.label.toLowerCase())}">${inner}</button>`;
     }
     return `<div class="lib-ladder-row">${inner}</div>`;
   }).join('');

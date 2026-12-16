@@ -2029,6 +2029,8 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .lib-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 3px 6px; border-bottom: 1px solid var(--card-line-soft); background: var(--surface-muted); font-size: 8.8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--ink-dim); flex-wrap: wrap; }
 .lib-pane-head b { color: var(--ink-soft); letter-spacing: 0; text-transform: none; font-size: 9.2px; font-weight: 650; }
 .lib-tree { max-height: 264px; overflow-y: auto; padding: 2px 3px; }
+.lib-row-btn { border: 0; background: transparent; text-align: left; color: inherit; width: 100%; cursor: pointer; font: inherit; }
+.lib-row-btn:focus-visible, .lib-ladder-row:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
 .lib-row { display: flex; align-items: center; gap: 4px; padding: 2px 3px; border-radius: 4px; font-size: 10.2px; line-height: 1.35; min-width: 0; }
 .lib-row:hover { background: var(--chip-bg); }
 .lib-row b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%; }
@@ -3963,6 +3965,10 @@ html[data-theme="ruby-red-dark"] {
 .obj-storage-main b { font-size: 12.5px; color: var(--ink); }
 .obj-storage-main code { font-size: 10.5px; color: var(--ink-dim); overflow-wrap: anywhere; }
 .obj-dialog .dialog-head .eyebrow { margin-bottom: 2px; }
+.obj-rich { gap: 6px; }
+.obj-rich .note-toolbar { margin-bottom: 2px; position: static; }
+.obj-note-body { min-height: 160px; max-height: 46vh; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); }
+.obj-note-body:focus { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
 .obj-flash { animation: flash-row 1.6s ease; }
 .item-open-btn:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .item-open-btn:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 2px; border-radius: 3px; }

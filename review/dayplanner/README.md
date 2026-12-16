@@ -73,7 +73,7 @@ Global pieces:
 - **Full history** groups every thought, addition, completed task, note, card review,
   focus session and mark edit by month and day. On the Dashboard it sits in the
   topbar on web (or the sticky header on tablet and phone) next to Search.
-- **Content detail sheet** opens from active points on tasks, events, loose cards, thoughts, checklists, goals, notes, modules, assessments, videos, bookmarks, flashcards, decks, subjects, projects, phases, life items, habits, health items, productive to-dos, routines and shared-room content. Every sheet shows the item's main storage place and record path, edits the real saved object, and has an **Open in ...** button that jumps back to the owning view and highlights the item. Existing task, event and loose-item sheets also show their storage reference.
+- **Content detail sheet** opens from active points on tasks, events, loose cards, thoughts, checklists, goals, notes, modules, assessments, videos, bookmarks, flashcards, decks, subjects, projects, phases, life items, habits, health items, productive to-dos, routines, shared-room content and Syncraft library shelves, binders, folders, boards and cards. Every sheet shows the item's main storage place and record path, edits the real saved object, and has an **Open in ...** button that jumps back to the owning view and highlights the item. The note detail editor keeps rich note formatting. Existing task, event and loose-item sheets also show their storage reference.
 - **Reset demo data** in the sidebar restores the sample state.
 
 ## Mock and real build
