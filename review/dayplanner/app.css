@@ -4845,6 +4845,7 @@ html[data-theme="ruby-red-dark"] {
 }
 @container tile (max-width: 290px) {
   .today-page .dash-widget .weather-top { margin-bottom: 3px; padding-right: 19px; }
+  .today-page .dash-widget .weather-top .weather-status { display: none; }
   .today-page .dash-widget .w-now { padding: 6px 7px; gap: 3px; border-radius: 10px; }
   .today-page .dash-widget .w-now-icon { font-size: 23px; width: 25px; }
   .today-page .dash-widget .w-now-temp b { font-size: 29px; }
