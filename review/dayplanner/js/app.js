@@ -11,7 +11,7 @@ import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './th
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
-  setWidgetSize, setWidgetColumn, placeWidget, packGrid, setDashWeatherPlace, widgetDef,
+  DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef,
 } from './dashboard.js';
 import { icon } from './icons.js';
 import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
@@ -715,7 +715,7 @@ function syncTileTools() {
         const bar = document.createElement('div');
         bar.className = 'tile-edit-bar';
         bar.innerHTML = `<button type="button" class="tile-drag" data-drag-widget="${id}" title="Hold and drag to move" aria-label="Move ${title}">${icon('grip', 12)}</button>
-          <span class="tile-size-badge" data-size-badge>${w.dataset.w || 4}/12${h ? ` · ${h > 0 ? '+' : ''}${h}` : ''}</span>
+          <span class="tile-size-badge" data-size-badge>${w.dataset.w || DASH_COLUMNS / 2}/${DASH_COLUMNS}${h ? ` · ${h > 0 ? '+' : ''}${h}` : ''}</span>
           <button type="button" class="tile-remove" data-act="dash-remove" data-widget="${id}" title="Remove ${title}" aria-label="Remove ${title}">${icon('close', 10)}</button>`;
         w.appendChild(bar);
         const handle = document.createElement('span');
@@ -935,7 +935,7 @@ function observeDashPanes() {
 }
 
 // Size each dashboard tile to its content on tablet and desktop. Tiles pack
-// into a 12-column masonry grid; on desktop each tile keeps its own column
+// into a 24-column masonry grid; on desktop each tile keeps its own column
 // after a drag so other columns stay put. A height step adds or removes 24px.
 function applyDashSizes() {
   const page = document.querySelector('.dash-page');
@@ -949,8 +949,8 @@ function applyDashSizes() {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
     const spans = new Map();
     widgets.forEach((w) => {
-      const baseSpan = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
-      const span = twoCol ? (baseSpan <= 6 ? 6 : 12) : baseSpan;
+      const baseSpan = clamp(Math.round(Number(w.dataset.w) || 6), widgetMinW(w.dataset.widget), DASH_COLUMNS);
+      const span = twoCol ? (baseSpan <= 12 ? 12 : DASH_COLUMNS) : baseSpan;
       spans.set(w, span);
       w.style.gridColumn = tileMode ? `span ${span}` : '';
       w.style.gridRow = '';
@@ -988,7 +988,7 @@ function applyDashSizes() {
         ...(saved.x != null ? { x: saved.x } : {}),
       };
     });
-    const pos = packGrid(widgets.map((w) => w.dataset.widget), dims, 12);
+    const pos = packGrid(widgets.map((w) => w.dataset.widget), dims, DASH_COLUMNS);
     widgets.forEach((w) => {
       const id = w.dataset.widget;
       const p = pos[id];
@@ -1487,9 +1487,9 @@ function bindEvents() {
     const allWidgets = Array.from(pane.querySelectorAll('.dash-widget'));
     if (!allWidgets.length) return null;
     const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
-    const colW = (gr.width - gap * 11) / 12;
+    const colW = (gr.width - gap * (DASH_COLUMNS - 1)) / DASH_COLUMNS;
     const step = colW + gap;
-    const col = clamp(Math.floor((x - gr.left) / step), 0, 11);
+    const col = clamp(Math.floor((x - gr.left) / step), 0, DASH_COLUMNS - 1);
     const colRange = (w) => {
       const r = w.getBoundingClientRect();
       const sm = String(w.style.gridColumn || '').match(/span\s+(\d+)/);
@@ -1580,13 +1580,17 @@ function bindEvents() {
     const gridStyle = getComputedStyle(grid);
     const gap = parseFloat(gridStyle.columnGap) || 8;
     const gridRect = grid.getBoundingClientRect();
-    const colW = (gridRect.width - gap * 11) / 12;
-    const startW = Math.max(2, Math.min(12, Math.round(Number(widget.dataset.w) || 4)));
+    const colW = (gridRect.width - gap * (DASH_COLUMNS - 1)) / DASH_COLUMNS;
+    const minW = widgetMinW(widget.dataset.widget);
+    const startW = Math.max(minW, Math.min(DASH_COLUMNS, Math.round(Number(widget.dataset.w) || minW)));
     const startH = Math.round(Number(widget.dataset.h) || 0);
+    const startColM = String(widget.style.gridColumn || '').match(/^(\d+)\s*\//);
+    const startCol = startColM ? Math.max(0, Math.min(DASH_COLUMNS - 1, Number(startColM[1]) - 1)) : 0;
     tileResize = {
       id: e.pointerId, widget, handle,
       startX: e.clientX, startY: e.clientY,
       startW, startH, newW: startW, newH: startH,
+      minW, maxW: Math.max(minW, DASH_COLUMNS - startCol), startCol,
       startCardH: card.getBoundingClientRect().height,
       colStep: colW + gap,
       tileMode: window.innerWidth >= 761,
@@ -1601,13 +1605,13 @@ function bindEvents() {
     const dx = e.clientX - r.startX;
     const dy = e.clientY - r.startY;
     const wSteps = r.colStep > 0 ? Math.round(dx / r.colStep) : 0;
-    const newW = r.tileMode ? Math.min(12, Math.max(2, r.startW + wSteps)) : r.startW;
+    const newW = r.tileMode ? Math.min(r.maxW, Math.max(r.minW, r.startW + wSteps)) : r.startW;
     const newH = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, r.startH + Math.round(dy / HEIGHT_STEP_PX)));
     if (newW === r.newW && newH === r.newH) return;
     r.newW = newW;
     r.newH = newH;
     r.changed = newW !== r.startW || newH !== r.startH;
-    if (r.tileMode) r.widget.style.gridColumn = `span ${newW}`;
+    if (r.tileMode) r.widget.style.gridColumn = `${r.startCol + 1} / span ${newW}`;
     const card = r.widget.querySelector(':scope > .card');
     if (card) {
       const targetH = Math.max(TILE_MIN_H, Math.round(r.startCardH + (newH - r.startH) * HEIGHT_STEP_PX));
@@ -1615,7 +1619,7 @@ function bindEvents() {
       card.style.height = `${targetH}px`;
     }
     const badge = r.widget.querySelector('[data-size-badge]');
-    if (badge) badge.textContent = `${newW}/12${newH ? ` · ${newH > 0 ? '+' : ''}${newH}` : ''}`;
+    if (badge) badge.textContent = `${newW}/${DASH_COLUMNS}${newH ? ` · ${newH > 0 ? '+' : ''}${newH}` : ''}`;
     if (e.cancelable) e.preventDefault();
   }
 

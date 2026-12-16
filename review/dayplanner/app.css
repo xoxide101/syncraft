@@ -2160,7 +2160,7 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .dash-add-list .btn { gap: 3px; padding: 3px 7px; font-size: 10.5px; }
 .dash-edit-note { margin: 0; font-size: 10px; }
 .dash-viewport { touch-action: pan-y; min-width: 0; }
-.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.dash-grid { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .dash-widget { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dash-widget.w-3 { grid-column: span 3; }
 .dash-widget.w-4 { grid-column: span 4; }
@@ -3051,7 +3051,7 @@ html[data-theme="ruby-red-dark"] {
   .dash-pane { overflow-y: auto; }
   .dash-pane .dash-grid {
     height: auto; min-height: 0; align-content: start; align-items: start;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-columns: repeat(24, minmax(0, 1fr));
     grid-auto-rows: 4px; grid-auto-flow: row dense; column-gap: 8px; row-gap: 0;
   }
   .dash-pane .dash-widget {
@@ -4452,4 +4452,98 @@ html[data-theme="ruby-red-dark"] {
   .w-row { grid-template-columns: 38px 15px 38px minmax(18px, 1fr) 10px; }
   .w-row-pop { display: none; }
   .w-hero-copy .hint { display: none; }
+}
+
+/* ------------------------------------------- extra-narrow compact tiles (3–4/24) */
+@container tile (max-width: 190px) {
+  .today-page .dash-widget .card { padding: 7px 7px; }
+  .today-page .dash-widget .card-head { flex-wrap: nowrap; gap: 3px; margin-bottom: 4px; }
+  .today-page .dash-widget .card-head > .hint,
+  .today-page .dash-widget .card-head > .card-link,
+  .today-page .dash-widget .card-head > .dash-widget-count { display: none; }
+  .today-page .dash-widget .card-title { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8.4px; letter-spacing: 0.04em; line-height: 1.3; }
+  .today-page .dash-widget .card-title .ico { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 2px; }
+  .today-page .dash-widget .tile-gear { margin-left: auto; }
+  .today-page .dash-widget .timer-compact { gap: 1px; }
+  .today-page .dash-widget .timer-mode-chip { font-size: 7.8px; padding: 1px 5px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .today-page .dash-widget .timer-big { font-size: 26px; }
+  .today-page .dash-widget .timer-note { display: none; }
+  .today-page .dash-widget .timer-actions { gap: 3px; flex-wrap: wrap; margin-top: 5px; }
+  .today-page .dash-widget .timer-actions .btn { padding: 3px 5px; font-size: 8.8px; gap: 2px; }
+  .today-page .dash-widget .timer-actions .btn .ico { width: 10px; height: 10px; }
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .today-page .dash-widget .capture-tile { padding: 4px 4px; gap: 3px; }
+  .today-page .dash-widget .capture-tile b { font-size: 8.8px; }
+  .today-page .dash-widget .capture-tile .ico-wrap { width: 18px; height: 18px; }
+  .today-page .dash-widget .sb-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; font-size: 9px; margin-bottom: 4px; }
+  .today-page .dash-widget .sb-row .bar { display: none; }
+  .today-page .dash-widget .sb-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+  .today-page .dash-widget .sb-label .dot { width: 5px; height: 5px; flex: 0 0 auto; }
+  .today-page .dash-widget .sb-val { font-size: 8.2px; white-space: nowrap; }
+  .today-page .dash-widget .dash-quick-add { flex-wrap: wrap; align-items: stretch; gap: 4px; margin-top: 6px; padding-top: 6px; }
+  .today-page .dash-widget .dash-quick-add .input { flex: 1 1 100%; min-height: 24px; height: auto; padding: 3px 5px; font-size: 9.2px; }
+  .today-page .dash-widget .dash-quick-add .btn { flex: 1 1 auto; min-height: 24px; padding: 3px 6px; font-size: 9.2px; }
+  .today-page .dash-widget .dash-loose-snippet,
+  .today-page .dash-widget .dash-row-meta,
+  .today-page .dash-widget .dash-loose-path { display: none; }
+  .today-page .dash-widget .dash-loose-row,
+  .today-page .dash-widget .dash-checklist { padding: 4px 0; }
+  .today-page .dash-widget .dash-loose-title,
+  .today-page .dash-widget .dash-checklist-title { font-size: 10px; }
+  .today-page .dash-widget .dash-check-source { display: none; }
+  .today-page .dash-widget .dash-check-row { gap: 4px; padding: 3px 0; }
+  .today-page .dash-widget .dash-check-text { font-size: 9.8px; line-height: 1.25; }
+  .today-page .dash-widget .dash-check-meta { flex-wrap: wrap; gap: 2px; }
+  .today-page .dash-widget .dash-due { font-size: 8px; padding: 0 3px; }
+  .today-page .dash-widget .stat-val { font-size: 21px; }
+  .today-page .dash-widget .goal-top { flex-wrap: wrap; gap: 2px 5px; }
+  .today-page .dash-widget .dash-clock-body { padding: 6px 6px; gap: 4px; min-height: 68px; border-radius: 8px; }
+  .today-page .dash-widget .dash-clock-digital { gap: 0; }
+  .today-page .dash-widget .dash-clock-main { font-size: 26px; }
+  .today-page .dash-widget .style-ios .dash-clock-main,
+  .today-page .dash-widget .style-android .dash-clock-main { font-size: 27px; }
+  .today-page .dash-widget .style-minimal .dash-clock-main { font-size: 20px; }
+  .today-page .dash-widget .dash-clock-sec { font-size: 10px; }
+  .today-page .dash-widget .dash-clock-period { font-size: 8px; }
+  .today-page .dash-widget .dash-clock-date { font-size: 7.8px; line-height: 1.25; white-space: normal; text-align: center; }
+  .today-page .dash-widget .dash-clock-sub { display: none; }
+  .today-page .dash-widget .dash-clock-body.style-android { padding: 6px 7px; border-radius: 12px; }
+  .today-page .dash-widget .style-android .dash-clock-date { padding: 1px 5px; font-size: 7.4px; }
+  .today-page .dash-widget .dash-clock-body.style-minimal { padding: 6px 7px; border-left-width: 2px; }
+  .today-page .dash-widget .dash-clock-body.style-analog { gap: 4px; }
+  .today-page .dash-widget .dash-clock-face { width: 40px; height: 40px; }
+  .today-page .dash-widget .style-analog .dash-clock-main { font-size: 14px; }
+  .today-page .dash-widget .style-analog .dash-clock-period { font-size: 7px; }
+  .today-page .dash-widget .tile-setup { padding: 4px; font-size: 8px; }
+  .today-page .dash-widget .tile-setup-head { flex-wrap: wrap; gap: 3px; }
+  .today-page .dash-widget .tile-setup-loc { flex-wrap: wrap; }
+  .today-page .dash-widget .tile-setup-loc .input { flex: 1 1 100%; }
+  .today-page .dash-widget .tile-setup-loc .btn,
+  .today-page .dash-widget .tile-setup-loc .tile-setup-btn { flex: 1 1 auto; padding: 3px 4px; font-size: 8px; }
+  .today-page .dash-widget .tile-setup-row { gap: 3px 4px; align-items: stretch; }
+  .today-page .dash-widget .tile-setup-row label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; white-space: normal; font-size: 8px; }
+  .today-page .dash-widget .tile-setup-row label.tile-setup-check { flex-direction: row; align-items: center; width: auto; gap: 3px; }
+  .today-page .dash-widget .tile-setup-select { width: 100%; max-width: 100%; min-width: 0; font-size: 8.4px; }
+  .today-page .dash-widget .tile-setup-row .input.small { font-size: 8.4px; }
+  .today-page .dash-widget .tile-setup-btn { padding: 3px 5px; font-size: 8px; }
+  .today-page .dash-widget .tile-setup .seg { flex-wrap: wrap; width: 100%; }
+  .today-page .dash-widget .tile-setup .seg button { flex: 1 1 auto; padding: 2px 4px; font-size: 8px; }
+  .today-page .dash-widget .tile-setup-foot { flex-wrap: wrap; }
+  .today-page .dash-widget .tile-setup-label { flex: 1 1 100%; font-size: 8px; }
+}
+
+@container tile (max-width: 145px) {
+  .today-page .dash-widget .card-head { gap: 2px; }
+  .today-page .dash-widget .card-title { font-size: 8px; letter-spacing: 0.025em; }
+  .today-page .dash-widget .card-title .ico { display: none; }
+  .today-page .dash-widget .tile-gear { width: 16px; height: 16px; margin-left: 1px; }
+  .today-page .dash-widget .tile-gear .ico { width: 11px; height: 11px; }
+  .today-page .dash-widget .timer-big { font-size: 23px; }
+  .today-page .dash-widget .capture-tile { padding: 2px 2px; gap: 2px; justify-content: flex-start; }
+  .today-page .dash-widget .capture-tile .ico-wrap { display: none; }
+  .today-page .dash-widget .capture-tile b { display: block; min-width: 0; max-width: 100%; font-size: 7.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .today-page .dash-widget .dash-clock-main,
+  .today-page .dash-widget .style-ios .dash-clock-main,
+  .today-page .dash-widget .style-android .dash-clock-main { font-size: 24px; }
+  .today-page .dash-widget .style-minimal .dash-clock-main { font-size: 19px; }
 }

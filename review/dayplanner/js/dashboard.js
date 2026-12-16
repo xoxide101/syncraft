@@ -6,36 +6,39 @@ import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktil
 import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 5;
+export const DASH_VERSION = 6;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
-export const WIDGET_MIN_W = 2;
-export const WIDGET_MAX_W = 12;
-export const WIDTH_STEPS = [2, 3, 4, 6, 8, 9, 12];
+export const DASH_COLUMNS = 24;
+export const WIDGET_MIN_W = 3;
+export const WIDGET_MAX_W = 24;
+export const WIDTH_STEPS = [3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20, 24];
 export const HEIGHT_MIN = -4;
 export const HEIGHT_MAX = 12;
 export const HEIGHT_STEP_PX = 24;
 export const TILE_MIN_H = 96;
 
+// minW is the narrowest width in 24-column units. Compact tiles can shrink to
+// 3/24 (1/8 of the screen); wider cards keep a readable minimum.
 export const DASH_WIDGETS = [
-  { id: 'ideas', title: 'Thought inbox', span: 3 },
-  { id: 'plan', title: 'Today’s plan', span: 6 },
-  { id: 'due', title: 'Due next', span: 6 },
-  { id: 'calendarMini', title: 'Mini calendar', span: 3 },
-  { id: 'timer', title: 'Focus timer', span: 3 },
-  { id: 'capture', title: 'Add a thought', span: 3 },
-  { id: 'library', title: 'Syncraft library', span: 12 },
-  { id: 'calendarMonth', title: 'Month calendar', span: 8 },
-  { id: 'history', title: 'Today’s history', span: 4 },
-  { id: 'cards', title: 'Flashcards ready', span: 6 },
-  { id: 'pulse', title: 'Subject pulse', span: 6 },
-  { id: 'todos', title: 'To-dos', span: 4 },
-  { id: 'loose', title: 'Loose notes & scraps', span: 4 },
-  { id: 'checklists', title: 'Checklists', span: 4 },
-  { id: 'emails', title: 'Emails', span: 12 },
-  { id: 'timeDate', title: 'Time & date', span: 6 },
-  { id: 'weather', title: 'Weather', span: 6 },
+  { id: 'ideas', title: 'Thought inbox', span: 6, minW: 5 },
+  { id: 'plan', title: 'Today’s plan', span: 12, minW: 6 },
+  { id: 'due', title: 'Due next', span: 12, minW: 6 },
+  { id: 'calendarMini', title: 'Mini calendar', span: 6, minW: 5 },
+  { id: 'timer', title: 'Focus timer', span: 6, minW: 3 },
+  { id: 'capture', title: 'Add a thought', span: 6, minW: 3 },
+  { id: 'library', title: 'Syncraft library', span: 24, minW: 8 },
+  { id: 'calendarMonth', title: 'Month calendar', span: 16, minW: 8 },
+  { id: 'history', title: 'Today’s history', span: 8, minW: 4 },
+  { id: 'cards', title: 'Flashcards ready', span: 12, minW: 4 },
+  { id: 'pulse', title: 'Subject pulse', span: 12, minW: 3 },
+  { id: 'todos', title: 'To-dos', span: 8, minW: 3 },
+  { id: 'loose', title: 'Loose notes & scraps', span: 8, minW: 3 },
+  { id: 'checklists', title: 'Checklists', span: 8, minW: 3 },
+  { id: 'emails', title: 'Emails', span: 24, minW: 8 },
+  { id: 'timeDate', title: 'Time & date', span: 12, minW: 3 },
+  { id: 'weather', title: 'Weather', span: 12, minW: 6 },
 ];
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
@@ -91,8 +94,14 @@ export function defaultDashLayout() {
 }
 
 export function widthLabel(span) {
-  const map = { 2: '1/6', 3: '1/4', 4: '1/3', 5: '5/12', 6: '1/2', 7: '7/12', 8: '2/3', 9: '3/4', 10: '5/6', 11: '11/12', 12: 'Full' };
-  return map[span] || `${span}/12`;
+  const map = { 3: '1/8', 4: '1/6', 5: '5/24', 6: '1/4', 8: '1/3', 9: '3/8', 10: '5/12', 12: '1/2', 15: '5/8', 16: '2/3', 18: '3/4', 20: '5/6', 24: 'Full' };
+  return map[span] || `${span}/${DASH_COLUMNS}`;
+}
+
+export function widgetMinW(id) {
+  const def = WIDGET_MAP.get(id);
+  const min = def && Number.isFinite(Number(def.minW)) ? Math.round(Number(def.minW)) : WIDGET_MIN_W;
+  return Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, min));
 }
 
 export function heightLabel(steps) {
@@ -116,7 +125,9 @@ export function resizeWidget(layout, widgetId, axis, dir) {
     norm.sizes[widgetId] = cur.x != null ? { w: cur.w, h, x: cur.x } : { w: cur.w, h };
     return norm;
   }
-  const sorted = WIDTH_STEPS.slice().sort((a, b) => a - b);
+  const minW = widgetMinW(widgetId);
+  const sorted = WIDTH_STEPS.filter((v) => v >= minW).sort((a, b) => a - b);
+  if (!sorted.includes(minW)) sorted.unshift(minW);
   let nextW = cur.w;
   const at = sorted.indexOf(cur.w);
   if (at >= 0) {
@@ -138,7 +149,7 @@ export function setWidgetSize(layout, widgetId, patch = {}) {
   const wRaw = Math.round(Number(patch.w));
   const hRaw = Math.round(Number(patch.h));
   norm.sizes[widgetId] = {
-    w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : cur.w,
+    w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(widgetMinW(widgetId), wRaw)) : cur.w,
     h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : cur.h,
     ...(cur.x != null ? { x: cur.x } : {}),
   };
@@ -152,7 +163,7 @@ export function setWidgetColumn(layout, widgetId, column) {
   if (!WIDGET_MAP.has(widgetId)) return norm;
   const col = Math.round(Number(column));
   const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
-  if (Number.isFinite(col)) norm.sizes[widgetId] = { ...cur, x: Math.max(0, Math.min(WIDGET_MAX_W - 1, col)) };
+  if (Number.isFinite(col)) norm.sizes[widgetId] = { ...cur, x: Math.max(0, Math.min(DASH_COLUMNS - 1, col)) };
   return norm;
 }
 
@@ -185,9 +196,9 @@ export function normalizeDashLayout(raw) {
     const hRaw = Math.round(Number(saved.h));
     const xRaw = Math.round(Number(saved.x));
     sizes[widget.id] = {
-      w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : widget.span,
+      w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(widgetMinW(widget.id), wRaw)) : widget.span,
       h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : 0,
-      ...(saved.x != null && Number.isFinite(xRaw) ? { x: Math.max(0, Math.min(WIDGET_MAX_W - 1, xRaw)) } : {}),
+      ...(saved.x != null && Number.isFinite(xRaw) ? { x: Math.max(0, Math.min(DASH_COLUMNS - 1, xRaw)) } : {}),
     };
   }
   const calMode = DASH_CAL_MODES.includes(raw.calMode) ? raw.calMode : 'month';
@@ -326,10 +337,10 @@ export function placeWidget(layout, widgetId, pageIndex = 0, beforeId = null) {
   return norm;
 }
 
-// Pack tiles into the 12-column masonry grid. Widths and heights are grid
+// Pack tiles into the 24-column masonry grid. Widths and heights are grid
 // columns and 4px row units. A saved column x keeps a tile in that column and
 // stacks it in array order; tiles without x fill the first free spot.
-export function packGrid(ids, dims, columns = 12) {
+export function packGrid(ids, dims, columns = DASH_COLUMNS) {
   const rows = [];
   const pos = {};
   for (const id of ids) {
@@ -395,11 +406,31 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
   return norm;
 }
 
+// Version 5 and older layouts used 12 columns. Double their widths and columns
+// to move them onto the 24-column grid.
+function upgradeLegacySizes(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.sizes || typeof raw.sizes !== 'object') return raw;
+  const sizes = {};
+  for (const [id, saved] of Object.entries(raw.sizes)) {
+    if (!saved || typeof saved !== 'object') continue;
+    const next = { ...saved };
+    const w = Number(saved.w);
+    if (Number.isFinite(w)) next.w = w * 2;
+    if (saved.x != null) {
+      const x = Number(saved.x);
+      if (Number.isFinite(x)) next.x = x * 2;
+    }
+    sizes[id] = next;
+  }
+  return { ...raw, sizes };
+}
+
 // Older saved layouts did not have the to-do, loose note, checklist, email,
 // time and weather tiles. Add the missing tiles once and keep every other
 // choice the user made.
 function migrateDashLayout(raw) {
-  const layout = normalizeDashLayout(raw);
+  const source = raw && typeof raw === 'object' && raw.v !== DASH_VERSION ? upgradeLegacySizes(raw) : raw;
+  const layout = normalizeDashLayout(source);
   if (!raw || typeof raw !== 'object' || raw.v === DASH_VERSION) return layout;
   const placed = new Set(placedWidgets(layout));
   const add = LATER_WIDGETS.filter((id) => !placed.has(id));

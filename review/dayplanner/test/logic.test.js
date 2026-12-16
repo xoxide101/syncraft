@@ -29,6 +29,7 @@ import {
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
   setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
+  DASH_COLUMNS, widgetMinW,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
@@ -578,29 +579,37 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.slides, 2);
   assert.deepEqual(base.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
   assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
-  assert.equal(widgetDef('calendarMonth').span, 8);
+  assert.equal(DASH_COLUMNS, 24);
+  assert.equal(widgetDef('calendarMonth').span, 16);
   assert.equal(widgetDef('missing'), null);
   assert.deepEqual(base.pages[0].slice(-5), ['todos', 'loose', 'checklists', 'timeDate', 'weather']);
   assert.equal(base.pages[0].length, 11);
   assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
-  assert.equal(widgetDef('todos').span, 4);
-  assert.deepEqual(base.sizes.todos, { w: 4, h: 0 });
-  assert.deepEqual(base.sizes.checklists, { w: 4, h: 0 });
+  assert.equal(widgetDef('todos').span, 8);
+  assert.deepEqual(base.sizes.todos, { w: 8, h: 0 });
+  assert.deepEqual(base.sizes.checklists, { w: 8, h: 0 });
   assert.equal(widgetDef('emails').title, 'Emails');
-  assert.equal(widgetDef('emails').span, 12);
+  assert.equal(widgetDef('emails').span, 24);
   assert.deepEqual(base.pages[1].slice(-1), ['emails']);
-  assert.deepEqual(base.sizes.emails, { w: 12, h: 0 });
+  assert.deepEqual(base.sizes.emails, { w: 24, h: 0 });
   assert.equal(base.emailCount, 10);
   assert.deepEqual(DASH_EMAIL_COUNTS, [5, 10, 15, 20, 30]);
   assert.equal(widgetDef('timeDate').title, 'Time & date');
-  assert.equal(widgetDef('timeDate').span, 6);
+  assert.equal(widgetDef('timeDate').span, 12);
   assert.equal(widgetDef('weather').title, 'Weather');
-  assert.equal(widgetDef('weather').span, 6);
-  assert.deepEqual(base.sizes.timeDate, { w: 6, h: 0 });
-  assert.deepEqual(base.sizes.weather, { w: 6, h: 0 });
+  assert.equal(widgetDef('weather').span, 12);
+  assert.deepEqual(base.sizes.timeDate, { w: 12, h: 0 });
+  assert.deepEqual(base.sizes.weather, { w: 12, h: 0 });
+  assert.equal(widgetMinW('timeDate'), 3);
+  assert.equal(widgetMinW('timer'), 3);
+  assert.equal(widgetMinW('pulse'), 3);
+  assert.equal(widgetMinW('todos'), 3);
+  assert.equal(widgetMinW('checklists'), 3);
+  assert.equal(widgetMinW('weather'), 6);
+  assert.equal(widgetMinW('missing'), WIDGET_MIN_W);
   assert.deepEqual(base.weatherPlace, DEFAULT_WEATHER_PLACE);
-  assert.equal(WIDGET_MIN_W, 2);
-  assert.equal(WIDGET_MAX_W, 12);
+  assert.equal(WIDGET_MIN_W, 3);
+  assert.equal(WIDGET_MAX_W, 24);
   assert.equal(TILE_MIN_H, 96);
   assert.equal(base.clockStyle, 'ios');
   assert.equal(base.clockTime, '12h');
@@ -659,51 +668,54 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(placedWidgets(three).length, DASH_WIDGETS.length);
 
   // Tile sizes: defaults give timer and capture a quarter width, due next a half.
-  assert.deepEqual(base.sizes.ideas, { w: 3, h: 0 });
-  assert.deepEqual(base.sizes.timer, { w: 3, h: 0 });
-  assert.deepEqual(base.sizes.capture, { w: 3, h: 0 });
-  assert.deepEqual(base.sizes.due, { w: 6, h: 0 });
-  assert.deepEqual(base.sizes.calendarMini, { w: 3, h: 0 });
-  assert.equal(widthLabel(3), '1/4');
-  assert.equal(widthLabel(6), '1/2');
-  assert.equal(widthLabel(12), 'Full');
+  assert.deepEqual(base.sizes.ideas, { w: 6, h: 0 });
+  assert.deepEqual(base.sizes.timer, { w: 6, h: 0 });
+  assert.deepEqual(base.sizes.capture, { w: 6, h: 0 });
+  assert.deepEqual(base.sizes.due, { w: 12, h: 0 });
+  assert.deepEqual(base.sizes.calendarMini, { w: 6, h: 0 });
+  assert.equal(widthLabel(3), '1/8');
+  assert.equal(widthLabel(6), '1/4');
+  assert.equal(widthLabel(12), '1/2');
+  assert.equal(widthLabel(24), 'Full');
   assert.equal(heightLabel(0), 'snug');
   assert.equal(heightLabel(2), '+2 longer');
   assert.equal(heightLabel(-1), '1 shorter');
 
   const rawSizes = normalizeDashLayout({ pages: base.pages, sizes: { ideas: { w: 99, h: 99 }, due: { w: 1, h: -99 } } });
-  assert.deepEqual(rawSizes.sizes.ideas, { w: 12, h: HEIGHT_MAX });
-  assert.deepEqual(rawSizes.sizes.due, { w: 2, h: HEIGHT_MIN });
-  assert.deepEqual(rawSizes.sizes.timer, { w: 3, h: 0 });
+  assert.deepEqual(rawSizes.sizes.ideas, { w: 24, h: HEIGHT_MAX });
+  assert.deepEqual(rawSizes.sizes.due, { w: 6, h: HEIGHT_MIN });
+  assert.deepEqual(rawSizes.sizes.timer, { w: 6, h: 0 });
 
   let resized = resizeWidget(base, 'timer', 'w', 1);
-  assert.equal(widgetSize(resized, 'timer').w, 4);
+  assert.equal(widgetSize(resized, 'timer').w, 8);
   resized = resizeWidget(resized, 'timer', 'w', 1);
-  assert.equal(widgetSize(resized, 'timer').w, 6);
+  assert.equal(widgetSize(resized, 'timer').w, 9);
   resized = resizeWidget(resized, 'timer', 'w', -1);
-  assert.equal(widgetSize(resized, 'timer').w, 4);
+  assert.equal(widgetSize(resized, 'timer').w, 8);
   resized = resizeWidget(base, 'timer', 'w', -1);
-  assert.equal(widgetSize(resized, 'timer').w, WIDTH_STEPS[0]);
+  assert.equal(widgetSize(resized, 'timer').w, 5);
+  for (let i = 0; i < 5; i += 1) resized = resizeWidget(resized, 'timer', 'w', -1);
+  assert.equal(widgetSize(resized, 'timer').w, WIDGET_MIN_W);
   resized = resizeWidget(base, 'capture', 'w', 1);
   resized = resizeWidget(resized, 'capture', 'h', 1);
   resized = resizeWidget(resized, 'capture', 'h', 1);
-  assert.deepEqual(widgetSize(resized, 'capture'), { w: 4, h: 2 });
+  assert.deepEqual(widgetSize(resized, 'capture'), { w: 8, h: 2 });
   resized = resizeWidget(resized, 'capture', 'h', -1);
-  assert.deepEqual(widgetSize(resized, 'capture'), { w: 4, h: 1 });
+  assert.deepEqual(widgetSize(resized, 'capture'), { w: 8, h: 1 });
   for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', -1);
   assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MIN);
   for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', 1);
   assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MAX);
-  assert.equal(resizeWidget(base, 'missing', 'w', 1).sizes.ideas.w, 3);
+  assert.equal(resizeWidget(base, 'missing', 'w', 1).sizes.ideas.w, 6);
 
   // Sizes survive moves, screen shifts, slide count changes and removal.
   const sized = resizeWidget(resizeWidget(base, 'due', 'h', 1), 'plan', 'w', 1);
-  assert.deepEqual(widgetSize(shiftWidget(sized, 'plan', 1), 'plan'), { w: 8, h: 0 });
-  assert.deepEqual(widgetSize(moveWidget(sized, 'due', -1), 'due'), { w: 6, h: 1 });
-  assert.deepEqual(widgetSize(setSlideCount(sized, 1), 'due'), { w: 6, h: 1 });
+  assert.deepEqual(widgetSize(shiftWidget(sized, 'plan', 1), 'plan'), { w: 15, h: 0 });
+  assert.deepEqual(widgetSize(moveWidget(sized, 'due', -1), 'due'), { w: 12, h: 1 });
+  assert.deepEqual(widgetSize(setSlideCount(sized, 1), 'due'), { w: 12, h: 1 });
   const removed = removeWidget(sized, 'due');
-  assert.deepEqual(widgetSize(addWidget(removed, 'due', 0), 'due'), { w: 6, h: 1 });
-  assert.deepEqual(widgetSize(normalizeDashLayout({ pages: base.pages, sizes: { timer: { w: 4, h: 2 } } }), 'timer'), { w: 4, h: 2 });
+  assert.deepEqual(widgetSize(addWidget(removed, 'due', 0), 'due'), { w: 12, h: 1 });
+  assert.deepEqual(widgetSize(normalizeDashLayout({ pages: base.pages, sizes: { timer: { w: 8, h: 2 } } }), 'timer'), { w: 8, h: 2 });
 
   const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
   assert.equal(base.calMode, 'month');
@@ -767,13 +779,14 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setDashWeatherPlace(withUnit, { id: 'geo-2', name: 'Austin, Texas', lat: 30.27, lon: -97.74 }).weatherUnit, 'c');
   assert.equal(setDashWeatherUnit(withUnit, 'kelvin').weatherUnit, 'f');
   // Corner-style exact sizes and drag placement.
-  const corner = setWidgetSize(base, 'weather', { w: 5, h: 2 });
-  assert.deepEqual(widgetSize(corner, 'weather'), { w: 5, h: 2 });
-  assert.deepEqual(widgetSize(setWidgetSize(corner, 'weather', { w: 99, h: -99 }), 'weather'), { w: 12, h: HEIGHT_MIN });
-  assert.deepEqual(widgetSize(setWidgetSize(corner, 'weather', { w: 1, h: 99 }), 'weather'), { w: 2, h: HEIGHT_MAX });
-  assert.deepEqual(widgetSize(setWidgetSize(corner, 'missing', { w: 5, h: 2 }), 'weather'), { w: 5, h: 2 });
-  assert.equal(widgetSize(setSlideCount(corner, 1), 'weather').w, 5);
-  assert.equal(widgetSize(resizeWidget(corner, 'plan', 'w', 1), 'plan').w, 8);
+  const corner = setWidgetSize(base, 'timer', { w: 5, h: 2 });
+  assert.deepEqual(widgetSize(corner, 'timer'), { w: 5, h: 2 });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'timer', { w: 99, h: -99 }), 'timer'), { w: 24, h: HEIGHT_MIN });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'timer', { w: 1, h: 99 }), 'timer'), { w: 3, h: HEIGHT_MAX });
+  assert.deepEqual(widgetSize(setWidgetSize(base, 'weather', { w: 1, h: 2 }), 'weather'), { w: 6, h: 2 });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'missing', { w: 5, h: 2 }), 'timer'), { w: 5, h: 2 });
+  assert.equal(widgetSize(setSlideCount(corner, 1), 'timer').w, 5);
+  assert.equal(widgetSize(resizeWidget(corner, 'plan', 'w', 1), 'plan').w, 15);
   const placed = placeWidget(base, 'weather', 0, 'plan');
   assert.equal(placed.pages[0].indexOf('weather'), placed.pages[0].indexOf('plan') - 1);
   assert.equal(placed.pages[0].filter((id) => id === 'weather').length, 1);
@@ -782,36 +795,37 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(movedPage.pages[1][movedPage.pages[1].indexOf('emails') - 1], 'weather');
   assert.equal(placeWidget(movedPage, 'weather', 1, null).pages[1].slice(-1)[0], 'weather');
   // Column-aware dense packing: saved columns keep tiles in place on drop.
-  const fourCols = packGrid(['a', 'b', 'c', 'd'], { a: { w: 4, h: 1 }, b: { w: 4, h: 1 }, c: { w: 4, h: 1 }, d: { w: 4, h: 1 } });
-  assert.deepEqual(fourCols, { a: { x: 0, row: 0 }, b: { x: 4, row: 0 }, c: { x: 8, row: 0 }, d: { x: 0, row: 1 } });
+  const sixCols = packGrid(['a', 'b', 'c', 'd', 'e'], { a: { w: 6, h: 1 }, b: { w: 6, h: 1 }, c: { w: 6, h: 1 }, d: { w: 6, h: 1 }, e: { w: 6, h: 1 } });
+  assert.deepEqual(sixCols, { a: { x: 0, row: 0 }, b: { x: 6, row: 0 }, c: { x: 12, row: 0 }, d: { x: 18, row: 0 }, e: { x: 0, row: 1 } });
   const colDims = {
-    a: { w: 3, h: 10, x: 0 }, b: { w: 3, h: 10, x: 3 }, c: { w: 3, h: 10, x: 6 }, d: { w: 3, h: 10, x: 9 },
-    e: { w: 3, h: 5, x: 6 }, f: { w: 3, h: 7, x: 0 },
+    a: { w: 6, h: 10, x: 0 }, b: { w: 6, h: 10, x: 6 }, c: { w: 6, h: 10, x: 12 }, d: { w: 6, h: 10, x: 18 },
+    e: { w: 6, h: 5, x: 12 }, f: { w: 6, h: 7, x: 0 },
   };
   const packed = packGrid(['a', 'b', 'c', 'd', 'e', 'f'], colDims);
-  assert.deepEqual(packed.c, { x: 6, row: 0 });
-  assert.deepEqual(packed.e, { x: 6, row: 10 });
+  assert.deepEqual(packed.c, { x: 12, row: 0 });
+  assert.deepEqual(packed.e, { x: 12, row: 10 });
   assert.deepEqual(packed.f, { x: 0, row: 10 });
-  // Move f into column 6 after c; other columns keep their tiles in place.
-  const colMove = { ...colDims, f: { w: 3, h: 7, x: 6 } };
+  // Move f into column 12 after c; other columns keep their tiles in place.
+  const colMove = { ...colDims, f: { w: 6, h: 7, x: 12 } };
   const afterMove = packGrid(['a', 'b', 'c', 'f', 'd', 'e'], colMove);
-  assert.deepEqual(afterMove.f, { x: 6, row: 10 });
-  assert.deepEqual(afterMove.e, { x: 6, row: 17 });
+  assert.deepEqual(afterMove.f, { x: 12, row: 10 });
+  assert.deepEqual(afterMove.e, { x: 12, row: 17 });
   assert.deepEqual(afterMove.a, { x: 0, row: 0 });
-  assert.deepEqual(afterMove.b, { x: 3, row: 0 });
-  assert.deepEqual(afterMove.d, { x: 9, row: 0 });
-  assert.equal(packGrid(['a'], { a: { w: 3, h: 2, x: 11 } }).a.x, 9);
+  assert.deepEqual(afterMove.b, { x: 6, row: 0 });
+  assert.deepEqual(afterMove.d, { x: 18, row: 0 });
+  assert.equal(packGrid(['a'], { a: { w: 3, h: 2, x: 23 } }).a.x, 21);
   assert.deepEqual(packGrid([], {}), {});
-  const pinned = setWidgetColumn(base, 'weather', 9);
-  assert.equal(widgetSize(pinned, 'weather').x, 9);
-  assert.equal(widgetSize(pinned, 'weather').w, 6);
-  assert.equal(widgetSize(setWidgetSize(pinned, 'weather', { w: 4, h: 2 }), 'weather').x, 9);
-  assert.equal(widgetSize(resizeWidget(pinned, 'weather', 'h', 1), 'weather').x, 9);
+  const pinned = setWidgetColumn(base, 'weather', 18);
+  assert.equal(widgetSize(pinned, 'weather').x, 18);
+  assert.equal(widgetSize(pinned, 'weather').w, 12);
+  assert.equal(widgetSize(setWidgetSize(pinned, 'weather', { w: 8, h: 2 }), 'weather').x, 18);
+  assert.equal(widgetSize(resizeWidget(pinned, 'weather', 'h', 1), 'weather').x, 18);
   assert.equal(widgetSize(setWidgetColumn(base, 'weather', 'bad'), 'weather').x, undefined);
-  assert.equal(widgetSize(setWidgetColumn(base, 'weather', 99), 'weather').x, 11);
-  assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 6, h: 0, x: 99 } } }).sizes.weather.x, 11);
+  assert.equal(widgetSize(setWidgetColumn(base, 'weather', 99), 'weather').x, 23);
+  assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 12, h: 0, x: 99 } } }).sizes.weather.x, 23);
   assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 6, h: 0, x: 'bad' } } }).sizes.weather.x, undefined);
   assert.equal(loadDashLayout(store).sizes.weather.x, undefined);
+  assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 12, h: 0, x: 'bad' } } }).sizes.weather.x, undefined);
   const denver = setDashWeatherPlace(base, { id: 'geo-1', name: 'Denver, Colorado', lat: 39.73915, lon: -104.9847 });
   assert.equal(denver.weatherPlace.name, 'Denver, Colorado');
   assert.equal(setDashWeatherPlace(base, { lat: 'bad', lon: 2 }).weatherPlace.id, DEFAULT_WEATHER_PLACE.id);
@@ -824,7 +838,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   saveDashLayout(withUnit, store);
   assert.equal(loadDashLayout(store).weatherUnit, 'c');
   saveDashLayout(pinned, store);
-  assert.equal(loadDashLayout(store).sizes.weather.x, 9);
+  assert.equal(loadDashLayout(store).sizes.weather.x, 18);
   saveDashLayout(withMode, store);
   assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);
@@ -833,7 +847,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
 
   // An old sessionStorage layout moves to localStorage on the next load.
   const local = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
-  const oldSession = { data: { [DASH_KEY]: JSON.stringify(three) }, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
+  const oldSession = { data: { [DASH_KEY]: JSON.stringify({ ...three, v: DASH_VERSION }) }, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); }, removeItem(k) { delete this.data[k]; } };
   const oldLocal = globalThis.localStorage;
   const oldSessionStorage = globalThis.sessionStorage;
   try {
@@ -856,12 +870,13 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
     removeItem(k) { delete this.data[k]; },
   });
 
-  const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1 } }, calMode: 'day' });
+  const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1, x: 3 } }, calMode: 'day' });
   const migrated = loadDashLayout(oldStore);
   assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
-  assert.deepEqual(migrated.sizes.plan, { w: 8, h: 1 });
+  assert.deepEqual(migrated.sizes.plan, { w: 16, h: 1, x: 6 });
+  assert.equal(migrated.sizes.todos.w, 8);
   assert.equal(migrated.calMode, 'day');
   assert.equal(migrated.clockStyle, 'ios');
   assert.equal(migrated.weatherMode, 'todayTomorrow');
@@ -872,9 +887,10 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
   assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'timeDate', 'weather', 'emails']);
 
-  // A save at the current version is never changed.
-  const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], v: DASH_VERSION });
+  // A save at the current version is never changed or rescaled.
+  const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], sizes: { timer: { w: 3, h: 0, x: 6 } }, v: DASH_VERSION });
   assert.deepEqual(loadDashLayout(current).pages, [['ideas'], ['plan'], []]);
+  assert.deepEqual(loadDashLayout(current).sizes.timer, { w: 3, h: 0, x: 6 });
 });
 
 test('touch planning: snap, timeline patch and overlap warning', () => {
