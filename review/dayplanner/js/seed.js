@@ -67,22 +67,22 @@ export function makeSeed(today = dateKey()) {
     },
     {
       id: 't6', title: 'Midterm quiz: Integration', subject: 'math', priority: 'high',
-      due: addDays(t, 1), time: '09:00', type: 'test', done: false, doneAt: null,
+      due: addDays(t, 1), time: '09:00', type: 'test', cat: 'quiz', done: false, doneAt: null,
       createdAt: at(addDays(t, -5), 12, 0),
     },
     {
       id: 't7', title: 'Essay outline: Causes of WWI', subject: 'hist', priority: 'high',
-      due: addDays(t, 2), time: '23:59', type: 'assignment', done: false, doneAt: null,
+      start: addDays(t, -1), due: addDays(t, 2), time: '23:59', type: 'assignment', cat: 'deadline', done: false, doneAt: null,
       createdAt: at(addDays(t, -1), 12, 0),
     },
     {
       id: 't8', title: 'Algorithms quiz: Recursion', subject: 'cs', priority: 'medium',
-      due: addDays(t, 3), time: '11:00', type: 'test', done: false, doneAt: null,
+      due: addDays(t, 3), time: '11:00', type: 'test', cat: 'quiz', done: false, doneAt: null,
       createdAt: at(addDays(t, -2), 15, 0),
     },
     {
       id: 't9', title: 'Biology practical write-up', subject: 'bio', priority: 'medium',
-      due: addDays(t, 5), time: '23:59', type: 'assignment', done: false, doneAt: null,
+      start: addDays(t, 1), due: addDays(t, 5), time: '23:59', type: 'assignment', cat: 'deadline', done: false, doneAt: null,
       createdAt: at(addDays(t, -2), 15, 30),
     },
     {
@@ -92,7 +92,7 @@ export function makeSeed(today = dateKey()) {
     },
     {
       id: 't11', title: 'Quiz: Cell structure', subject: 'bio', priority: 'medium',
-      due: addDays(t, -1), time: '', type: 'test', done: true, doneAt: at(addDays(t, -1), 15, 30),
+      due: addDays(t, -1), time: '', type: 'test', cat: 'quiz', done: true, doneAt: at(addDays(t, -1), 15, 30),
       createdAt: at(addDays(t, -4), 9, 0),
     },
     {
@@ -420,8 +420,10 @@ export function makeSeed(today = dateKey()) {
         { id: 'st-b1', x: 7, y: 12, text: 'Mitosis = PMAT', author: 'Priya Nair', color: 'yellow' },
         { id: 'st-b2', x: 34, y: 8, text: 'Checkpoints: G1, G2, M', author: 'Jonas Weber', color: 'blue' },
         { id: 'st-b3', x: 62, y: 16, text: 'Cytokinesis: cytoplasm splits', author: 'Maya Chen', color: 'pink' },
-        { id: 'st-b4', x: 20, y: 52, text: 'Lab report due today 17:00', author: 'Priya Nair', color: 'green' },
-        { id: 'st-b5', x: 56, y: 54, text: 'Quiz yourself: 4 cards due', author: 'Sam Okafor', color: 'yellow' },
+        { id: 'st-b4', x: 20, y: 38, text: 'Lab report due today 17:00', author: 'Priya Nair', color: 'green' },
+        { id: 'st-b5', x: 56, y: 40, text: 'Quiz yourself: 4 cards due', author: 'Sam Okafor', color: 'yellow' },
+        { id: 'st-b6', kind: 'todo', taskId: 't1', x: 6, y: 67, text: 'Finish cell division lab report', author: 'Maya Chen', color: 'green' },
+        { id: 'st-b7', kind: 'todo', taskId: 't2', x: 24, y: 69, text: 'Read Chapter 7: Imperialism', author: 'Priya Nair', color: 'yellow' },
       ],
       docs: [
         {
@@ -454,7 +456,7 @@ export function makeSeed(today = dateKey()) {
       board: [
         { id: 'st-m1', x: 8, y: 14, text: 'u dv = uv − ∫ v du', author: 'Maya Chen', color: 'yellow' },
         { id: 'st-m2', x: 38, y: 12, text: 'LIATE: pick u first', author: 'Leo Martins', color: 'blue' },
-        { id: 'st-m3', x: 20, y: 56, text: 'Remember + C!', author: 'Ana Sousa', color: 'pink' },
+        { id: 'st-m3', x: 20, y: 38, text: 'Remember + C!', author: 'Ana Sousa', color: 'pink' },
       ],
       docs: [
         {
@@ -613,9 +615,9 @@ export function makeSeed(today = dateKey()) {
       },
     },
     events: [
-      { id: 'ev1', title: 'Cell cycle study group', date: tomorrow, start: '16:00', end: '17:30', subject: 'bio', priority: 'high', location: 'Library room 2', reminder: '15 min before', notes: 'Bring the mitosis diagram.' },
-      { id: 'ev2', title: 'History essay office hour', date: addDays(t, 2), start: '13:00', end: '13:30', subject: 'hist', priority: 'medium', location: 'Room 214', reminder: '30 min before', notes: 'Ask about the outline.' },
-      { id: 'ev3', title: 'Movie night with friends', date: addDays(t, 3), start: '19:30', end: '22:00', subject: '', priority: 'low', location: 'Campus cinema', reminder: '1 hour before', notes: '' },
+      { id: 'ev1', title: 'Cell cycle study group', date: t, endDate: tomorrow, start: '16:00', end: '17:30', subject: 'bio', priority: 'high', cat: 'lecture', location: 'Library room 2', reminder: '15 min before', notes: 'Two-day revision block. Bring the mitosis diagram.' },
+      { id: 'ev2', title: 'History essay office hour', date: addDays(t, 2), start: '13:00', end: '13:30', subject: 'hist', priority: 'medium', cat: 'lecture', location: 'Room 214', reminder: '30 min before', notes: 'Ask about the outline.' },
+      { id: 'ev3', title: 'Movie night with friends', date: addDays(t, 3), start: '19:30', end: '22:00', subject: '', priority: 'low', cat: 'work', location: 'Campus cinema', reminder: '1 hour before', notes: '' },
     ],
   };
 

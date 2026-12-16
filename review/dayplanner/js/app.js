@@ -1239,6 +1239,7 @@ function bindEvents() {
     const t = e.target;
     const sticky = t && t.closest ? t.closest('#wb-board .sticky') : null;
     if (!sticky) return;
+    if (t.closest('button')) return;
     const boardEl = document.getElementById('wb-board');
     if (!boardEl) return;
     const rect = boardEl.getBoundingClientRect();
@@ -1253,7 +1254,7 @@ function bindEvents() {
       const x = clamp(ev.clientX - rect.left - offX, 0, Math.max(0, rect.width - w));
       const y = clamp(ev.clientY - rect.top - offY, 0, Math.max(0, rect.height - h));
       const pctX = Math.min(66, (x / rect.width) * 100);
-      const pctY = Math.min(72, (y / rect.height) * 100);
+      const pctY = Math.min(80, (y / rect.height) * 100);
       sticky.style.left = `${pctX.toFixed(1)}%`;
       sticky.style.top = `${pctY.toFixed(1)}%`;
       sticky.dataset.pctX = pctX.toFixed(1);

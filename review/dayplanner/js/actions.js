@@ -17,6 +17,7 @@ import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } fr
 import { coverById } from './covers.js';
 import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
+import { calendarItems, calCatLabel } from './calendar.js';
 
 let aiTimer = null;
 
@@ -105,17 +106,37 @@ function activeRoom(state, ui) {
   return (state.rooms || []).find((r) => r.id === ui.roomId) || null;
 }
 
-function pushBoardSticky(state, room, text, ideaId) {
+function pushBoardSticky(state, room, text, ideaId, extra = {}) {
   room.board = room.board || [];
   const n = room.board.length;
   const colors = ['yellow', 'blue', 'pink', 'green', 'orange', 'violet'];
   const sticky = {
-    id: uid('st'), x: 6 + ((n * 23) % 56), y: 8 + ((n * 17) % 56), text: String(text || '').slice(0, 120),
+    id: uid('st'), x: 6 + ((n * 19) % 52), y: 8 + ((n * 11) % 34), text: String(text || '').slice(0, 120),
     author: (state.profile && state.profile.name) || 'You', color: colors[n % colors.length],
+    ...extra,
   };
+  if (sticky.kind === 'todo') {
+    const todos = room.board.filter((b) => b.kind === 'todo').length;
+    sticky.x = 6 + ((todos % 4) * 18);
+    sticky.y = 66 + (Math.floor(todos / 4) * 12);
+  }
   if (ideaId) sticky.ideaId = ideaId;
   room.board.push(sticky);
   return sticky;
+}
+
+function findSyncraftCard(lib, cardId) {
+  if (!lib || !cardId) return null;
+  for (const book of Array.isArray(lib.notebooks) ? lib.notebooks : []) {
+    for (const section of (book && Array.isArray(book.sections) ? book.sections : [])) {
+      for (const page of (section && Array.isArray(section.pages) ? section.pages : [])) {
+        const card = (page && Array.isArray(page.notes) ? page.notes : []).find((n) => n && n.id === cardId);
+        if (card) return card;
+      }
+    }
+  }
+  const inbox = lib.inbox && Array.isArray(lib.inbox.notes) ? lib.inbox.notes : [];
+  return inbox.find((n) => n && n.id === cardId) || null;
 }
 
 function ensurePlanner(state) {
@@ -316,8 +337,11 @@ function makeTask(state, fields) {
     subject: fields.subject || defaultSubject(state),
     priority: fields.priority || 'medium',
     due: fields.due || '',
+    start: fields.start || '',
     time: fields.time || '',
     type: fields.type || 'assignment',
+    cat: fields.cat || '',
+    notes: fields.notes || '',
     done: false,
     doneAt: null,
     createdAt: new Date().toISOString(),
@@ -571,6 +595,9 @@ export function handleClick(app, el) {
       if (!task) return;
       task.done = !task.done;
       task.doneAt = task.done ? new Date().toISOString() : null;
+      for (const room of state.rooms || []) {
+        for (const b of room.board || []) if (b.kind === 'todo' && b.taskId === task.id) b.done = task.done;
+      }
       if (task.done) addHistory(state, 'task', `Completed task · ${task.title}`);
       app.toast(task.done ? `Task done · ${task.title}` : `Task reopened · ${task.title}`);
       app.save();
@@ -582,6 +609,11 @@ export function handleClick(app, el) {
       if (!task) return;
       if (!window.confirm(`Delete task “${task.title}”?`)) return;
       state.tasks = state.tasks.filter((t) => t.id !== task.id);
+      for (const room of state.rooms || []) {
+        for (const b of room.board || []) {
+          if (b.kind === 'todo' && b.taskId === task.id) { delete b.taskId; b.done = false; }
+        }
+      }
       app.toast('Task deleted');
       app.save();
       app.render();
@@ -621,6 +653,38 @@ export function handleClick(app, el) {
       if (!key) return;
       ui.calSelected = key;
       ui.calMonth = `${key.slice(0, 7)}-01`;
+      app.render();
+      break;
+    }
+    case 'cal-open-day': {
+      const key = el.dataset.key || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      ui.calSelected = key;
+      ui.calMonth = `${key.slice(0, 7)}-01`;
+      app.go('calendar');
+      break;
+    }
+    case 'cal-open-loose': {
+      ui.libLadder = 'loose';
+      app.go('library');
+      break;
+    }
+    case 'wb-todo-toggle': {
+      const room = activeRoom(state, ui);
+      const sticky = room && (room.board || []).find((b) => b.id === el.dataset.id);
+      if (!room || !sticky || sticky.kind !== 'todo') return;
+      const task = sticky.taskId ? (state.tasks || []).find((t) => t.id === sticky.taskId) : null;
+      if (task) {
+        task.done = !task.done;
+        task.doneAt = task.done ? new Date().toISOString() : null;
+        for (const b of room.board) if (b.kind === 'todo' && b.taskId === task.id) b.done = task.done;
+        if (task.done) addHistory(state, 'task', `Completed task · ${task.title}`);
+        app.toast(task.done ? `Task done · ${task.title}` : `Task reopened · ${task.title}`);
+      } else {
+        sticky.done = !sticky.done;
+        app.toast(sticky.done ? 'To-do scrap done' : 'To-do scrap reopened');
+      }
+      app.save();
       app.render();
       break;
     }
@@ -2064,6 +2128,10 @@ export function handleSubmit(app, form) {
       const kind = val(form, 'kind') === 'task' ? 'task' : 'event';
       const rawDate = val(form, 'date');
       const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : (ui.calSelected || todayKey);
+      const rawEndDate = val(form, 'endDate');
+      const endDate = /^\d{4}-\d{2}-\d{2}$/.test(rawEndDate) && rawEndDate > date ? rawEndDate : '';
+      const catRaw = val(form, 'cat');
+      const cat = ['work', 'lecture', 'test', 'quiz', 'deadline'].includes(catRaw) ? catRaw : (kind === 'task' ? 'deadline' : 'lecture');
       const start = val(form, 'start');
       const end = val(form, 'end');
       const subjectRaw = val(form, 'subject');
@@ -2077,16 +2145,16 @@ export function handleSubmit(app, form) {
         return;
       }
       if (kind === 'task') {
-        const task = makeTask(state, { title, subject: subject || defaultSubject(state), priority, due: date, time: start, type: 'other' });
+        const task = makeTask(state, { title, subject: subject || defaultSubject(state), priority, due: endDate || date, start: endDate ? date : '', time: start, type: 'other', cat });
         if (location || notes) task.notes = [location, notes].filter(Boolean).join(' · ');
         state.tasks = state.tasks || [];
         state.tasks.unshift(task);
         addHistory(state, 'capture', `Added task · ${title} (${formatDayMonth(date)})`);
-        app.toast(`Task added · ${formatDayMonth(date)}`);
+        app.toast(`Task added · ${formatDayMonth(date)}${endDate ? ` → ${formatDayMonth(endDate)}` : ''}`);
       } else {
-        ensureEvents(state).unshift({ id: uid('ev'), title, date, start, end, subject, priority, location, reminder, notes });
+        ensureEvents(state).unshift({ id: uid('ev'), title, date, endDate, start, end, subject, priority, cat, location, reminder, notes });
         addHistory(state, 'capture', `Added event · ${title} (${formatDayMonth(date)})`);
-        app.toast(`Event added · ${formatDayMonth(date)}`);
+        app.toast(`Event added · ${formatDayMonth(date)}${endDate ? ` → ${formatDayMonth(endDate)}` : ''}`);
       }
       const addWeek = val(form, 'weekPlan');
       if (addWeek && addWeek !== 'false') {
@@ -2339,7 +2407,7 @@ export function handleSubmit(app, form) {
       if (ctype === 'task') {
         const title = val(form, 'title');
         if (!title) return;
-        const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type') });
+        const task = makeTask(state, { title, subject: val(form, 'subject'), priority: val(form, 'priority'), due: val(form, 'due'), type: val(form, 'type'), cat: val(form, 'cat') });
         state.tasks = state.tasks || [];
         state.tasks.unshift(task);
         addHistory(state, 'capture', `Added task · ${title}`);
@@ -2540,6 +2608,66 @@ export function handleSubmit(app, form) {
       if (!room || !text) return;
       pushBoardSticky(state, room, text);
       addHistory(state, 'capture', `Sticky note in ${room.name} · ${text}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'wb-todo-add': {
+      const room = activeRoom(state, ui);
+      const text = val(form, 'text').slice(0, 120);
+      if (!room || !text) return;
+      const task = makeTask(state, { title: text, subject: defaultSubject(state), priority: 'medium', due: todayKey, type: 'other', cat: 'work' });
+      state.tasks = state.tasks || [];
+      state.tasks.unshift(task);
+      pushBoardSticky(state, room, text, null, { kind: 'todo', taskId: task.id, color: 'green' });
+      addHistory(state, 'capture', `To-do scrap in ${room.name} · ${text}`);
+      app.toast('To-do scrap added and linked to a task');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'wb-pin': {
+      const room = activeRoom(state, ui);
+      const raw = val(form, 'ref');
+      const cutAt = raw.indexOf(':');
+      const refType = cutAt > 0 ? raw.slice(0, cutAt) : '';
+      const refId = cutAt > 0 ? raw.slice(cutAt + 1) : '';
+      if (!room || !refId || !['task', 'event', 'loose'].includes(refType)) return;
+      room.board = room.board || [];
+      const item = calendarItems(state).find((it) => it.refType === refType && it.refId === refId);
+      if (!item) { app.toast('That item is no longer on the dashboard'); return; }
+      if (refType === 'task' && room.board.some((b) => b.kind === 'todo' && b.taskId === refId)) {
+        app.toast('That task already has a to-do scrap here');
+        return;
+      }
+      if (refType !== 'task' && room.board.some((b) => b.refType === refType && b.refId === refId)) {
+        app.toast('That item is already pinned on this whiteboard');
+        return;
+      }
+      if (refType === 'task') {
+        pushBoardSticky(state, room, item.title, null, { kind: 'todo', taskId: refId, color: item.done ? 'yellow' : 'green', done: Boolean(item.done) });
+        app.toast('Task pinned as a to-do scrap');
+      } else {
+        const color = refType === 'event' ? (item.cat === 'work' ? 'blue' : 'violet') : 'orange';
+        pushBoardSticky(state, room, item.title, null, { kind: 'item', refType, refId, color });
+        app.toast(`${calCatLabel(item.cat)} pinned to the whiteboard`);
+      }
+      addHistory(state, 'capture', `Pinned ${item.title} on ${room.name} whiteboard`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'loose-todo-add': {
+      const cardId = val(form, 'card');
+      const text = val(form, 'text').slice(0, 140);
+      if (!cardId || !text) return;
+      const card = findSyncraftCard(state.syncraft, cardId);
+      if (!card) { app.toast('Card not found. It may be resting or removed.'); return; }
+      card.todos = Array.isArray(card.todos) ? card.todos : [];
+      card.todos.push({ id: uid('td'), text, done: false });
+      card.updatedAt = new Date().toISOString();
+      addHistory(state, 'capture', `Added to-do to loose card · ${card.title || 'Untitled'} · ${text}`);
+      app.toast('To-do added to the loose card');
       app.save();
       app.render();
       break;

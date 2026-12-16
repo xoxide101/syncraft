@@ -14,8 +14,12 @@ import {
 } from './dashboard.js';
 import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js';
 import {
-  taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, pl, cut, trailItem, dayNum, weekdayName,
+  taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
 } from './views-core.js';
+import {
+  CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, calendarItems, isSpan, itemsOnDay,
+  monthWeekRows, weekBars, rangeLabel,
+} from './calendar.js';
 import { coverArtHtml, coverById } from './covers.js';
 
 function clock(sec) {
@@ -56,6 +60,11 @@ export function viewToday(ctx) {
   const firstName = String((state.profile && state.profile.name) || 'there').split(/\s+/)[0];
   const week = weekDates(todayKey);
   const todays = sortTasks(tasksDueOn(state.tasks, todayKey));
+  const calItems = calendarItems(state);
+  const todayCalItems = itemsOnDay(calItems, todayKey);
+  const planEvents = todayCalItems.filter((it) => it.refType === 'event');
+  const planTaskIds = new Set(todayCalItems.filter((it) => it.refType === 'task').map((it) => it.refId));
+  const todaysPlan = sortTasks((state.tasks || []).filter((t) => planTaskIds.has(t.id)));
   const doneToday = todays.filter((t) => t.done).length;
   const open = openTasks(state.tasks);
   const dueByToday = open.filter((t) => t.due && t.due <= todayKey);
@@ -178,9 +187,13 @@ export function viewToday(ctx) {
   const planCard = `<section class="card">
     <div class="card-head">
       <span class="card-title">${icon('tasks', 15)} Today’s plan</span>
+      <button type="button" class="card-link" style="margin-left:auto" data-nav="calendar" title="Open the calendar">Calendar ${icon('right', 13)}</button>
       <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
     </div>
-    <div class="dash-scroll plan-list">${todays.length ? todays.map((t) => taskRow(t, ctx)).join('') : '<div class="empty">Nothing is due today. Add a task below, or capture what comes next.</div>'}</div>
+    <div class="dash-scroll plan-list">${(planEvents.length || todaysPlan.length) ? `${planEvents.map((it) => `<button type="button" class="plan-event" data-act="cal-open-day" data-key="${it.start}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">
+        <span class="plan-ev-time">${it.time ? esc(it.time) : 'All day'}</span>
+        <span class="plan-ev-main"><b>${esc(cut(it.title, 40))}</b><small>${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}${it.item.location ? ` · ${esc(it.item.location)}` : ''}</small></span>
+      </button>`).join('')}${todaysPlan.map((t) => taskRow(t, ctx, { showCat: true })).join('')}` : '<div class="empty">Nothing on today’s plan yet. Add a task or an event in the Calendar.</div>'}</div>
     <form class="quick-add" data-form="quick-task">
       <input class="input" name="title" placeholder="Add a task for today…" aria-label="Task title" autocomplete="off" required maxlength="160" />
       <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubject)}</select>
@@ -546,6 +559,9 @@ export function viewToday(ctx) {
   const calMonth = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
   const calDay = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
   const calGrid = monthGrid(parseKey(calMonth).getFullYear(), parseKey(calMonth).getMonth());
+  const calMonthPrefix = calMonth.slice(0, 7);
+  const calMonthEnd = dateKey(new Date(parseKey(calMonth).getFullYear(), parseKey(calMonth).getMonth() + 1, 0, 12));
+  const monthCalItems = calItems.filter((it) => it.start <= calMonthEnd && it.end >= calMonth);
   const calMonthLabel = monthName(calMonth);
   const calDayList = thoughtByDay.get(calDay) || [];
   const calThoughtId = ui.dashCalThoughtId || null;
@@ -563,15 +579,17 @@ export function viewToday(ctx) {
     </div>`;
   const miniWeekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const miniCells = calGrid.map((key) => {
-    const inMonth = key.slice(0, 7) === calMonth.slice(0, 7);
+    const inMonth = key.slice(0, 7) === calMonthPrefix;
     const count = (thoughtByDay.get(key) || []).length;
+    const dayCal = inMonth ? itemsOnDay(calItems, key) : [];
     return `<div class="dash-cal-cell mini${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
-      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${count ? `, ${count} thought${count === 1 ? '' : 's'}` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}>
-        <span>${dayNum(key)}</span>${count ? '<i class="dash-cal-dot" aria-hidden="true"></i>' : ''}
+      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${count ? `, ${count} thought${count === 1 ? '' : 's'}` : ''}${dayCal.length ? `, ${dayCal.length} calendar item${dayCal.length === 1 ? '' : 's'}` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}>
+        <span>${dayNum(key)}</span><span class="dash-cal-cdots">${dayCal.slice(0, 3).map((it) => `<i style="background:${calCatColor(it.cat)}"></i>`).join('')}</span>${count ? '<i class="dash-cal-dot" aria-hidden="true"></i>' : ''}
       </button>
     </div>`;
   }).join('');
   const miniDayIdeas = thoughtByDay.get(calDay) || [];
+  const miniDayCal = itemsOnDay(calItems, calDay);
   const miniCard = `<section class="card dash-cal-mini">
     <div class="card-head">
       <span class="card-title">${icon('calendar', 15)} Mini calendar</span>
@@ -582,36 +600,50 @@ export function viewToday(ctx) {
       <div class="dash-cal-weekdays">${miniWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
       <div class="dash-cal-grid mini">${miniCells}</div>
       <div class="dash-cal-mineday">
-        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayIdeas.length ? pl(miniDayIdeas.length, 'thought') : 'No thoughts'}</span></div>
+        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${miniDayCal.length || miniDayIdeas.length ? [pl(miniDayCal.length, 'item'), pl(miniDayIdeas.length, 'thought')].join(' · ') : 'No items or thoughts'}</span></div>
+        ${miniDayCal.slice(0, 2).map((it) => `<button type="button" class="dash-cal-mini-item cal-mini-item" data-act="cal-open-day" data-key="${calDay}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 46))}</button>`).join('')}
         ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
-        ${miniDayIdeas.length > 2 ? `<span class="hint">+${miniDayIdeas.length - 2} more in the month calendar</span>` : ''}
-        ${miniDayIdeas.length === 0 ? '<span class="hint">Pick a day with a dot to see its thoughts.</span>' : ''}
+        ${miniDayCal.length + miniDayIdeas.length > 4 ? `<span class="hint">+${miniDayCal.length + miniDayIdeas.length - 4} more in the month calendar</span>` : ''}
+        ${miniDayCal.length === 0 && miniDayIdeas.length === 0 ? '<span class="hint">Pick a day to see its items and thoughts.</span>' : ''}
       </div>
     </div>
   </section>`;
 
   const monthWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const monthCells = calGrid.map((key) => {
-    const inMonth = key.slice(0, 7) === calMonth.slice(0, 7);
-    const list = inMonth ? (thoughtByDay.get(key) || []) : [];
-    const shown = list.slice(0, 2);
-    return `<div class="dash-cal-cell${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
-      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${list.length ? `, ${list.length} thoughts` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}><span>${dayNum(key)}</span></button>
+  const monthWeeksHtml = monthWeekRows(calGrid).map((days) => {
+    const cells = days.map((key) => {
+      const inMonth = key.slice(0, 7) === calMonthPrefix;
+      const list = inMonth ? (thoughtByDay.get(key) || []) : [];
+      const daySingles = inMonth ? itemsOnDay(monthCalItems, key).filter((it) => !isSpan(it)) : [];
+      const shownCal = daySingles.slice(0, 1);
+      const shown = list.slice(0, 2);
+      const totalMore = (daySingles.length - shownCal.length) + (list.length - shown.length);
+      return `<div class="dash-cal-cell${inMonth ? '' : ' out'}${key === todayKey ? ' today' : ''}${key === calDay ? ' sel' : ''}">
+      <button type="button" class="dash-cal-daybtn" data-act="dash-cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}${daySingles.length ? `, ${daySingles.length} calendar items` : ''}${list.length ? `, ${list.length} thoughts` : ''}"${key === calDay ? ' aria-pressed="true"' : ''}><span>${dayNum(key)}</span></button>
       <div class="dash-cal-items">
+        ${shownCal.map((it) => `<span class="dash-cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}">${esc(cut(it.title, 16))}</span>`).join('')}
         ${shown.map((idea) => `<button type="button" class="dash-cal-pill${idea.noteId ? ' joined' : ''}${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 20))}</button>`).join('')}
-        ${list.length > 2 ? `<button type="button" class="dash-cal-more" data-act="dash-cal-day" data-key="${key}">+${list.length - 2} more</button>` : ''}
+        ${totalMore > 0 ? `<button type="button" class="dash-cal-more" data-act="dash-cal-day" data-key="${key}">+${totalMore} more</button>` : ''}
       </div>
     </div>`;
+    }).join('');
+    const bars = weekBars(monthCalItems, days);
+    return `<div class="dash-cal-week">
+      <div class="dash-cal-grid month">${cells}</div>
+      ${bars.length ? `<div class="dash-cal-spans">${bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="dash-cal-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="dash-cal-day" data-key="${item.start}" title="${esc(item.title)} · ${esc(rangeLabel(item))}">${esc(cut(item.title, 24))}</button>`).join('')}</div>` : ''}
+    </div>`;
   }).join('');
+  const calDayCal = itemsOnDay(calItems, calDay);
   const calDayItems = calDayList.slice(0, 5).map((idea) => `<button type="button" class="dash-cal-dayitem${calThoughtId === idea.id ? ' on' : ''}" data-act="dash-cal-thought" data-id="${esc(idea.id)}">
       <span>${esc(cut(idea.text, 58))}</span><small>${esc(ideaWhen(idea, todayKey))}${idea.updatedAt && idea.updatedAt !== idea.createdAt ? ` · edited ${esc(timeAgo(idea.updatedAt))}` : ''}</small>
     </button>`).join('');
-  const calDayListHtml = calDayList.length
+  const calDayCalHtml = calDayCal.slice(0, 4).map((it) => `<div class="dash-cal-calitem" style="${calCatStyle(it.cat)}"><i></i><span>${esc(cut(it.title, 46))}</span><small>${it.time ? `${esc(it.time)}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}` : esc(isSpan(it) ? rangeLabel(it) : calCatShort(it.cat))}</small></div>`).join('');
+  const calDayListHtml = (calDayList.length || calDayCal.length)
     ? `<div class="dash-cal-daylist">
-        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${pl(calDayList.length, 'thought')} · click one for details</span></div>
-        ${calDayItems}${calDayList.length > 5 ? `<span class="hint">and ${calDayList.length - 5} more</span>` : ''}
+        <div class="dash-cal-daylist-head"><b>${esc(formatDayMonth(calDay, true))}</b><span class="hint">${[pl(calDayCal.length, 'calendar item'), pl(calDayList.length, 'thought')].join(' · ')}${calDayList.length ? ' · click a thought for details' : ''}</span></div>
+        ${calDayCalHtml}${calDayItems}${calDayList.length > 5 ? `<span class="hint">and ${calDayList.length - 5} more</span>` : ''}
       </div>`
-    : `<div class="hint dash-cal-empty">No thoughts on ${esc(formatDayMonth(calDay, true))}. Pick a day with a thought or add one.</div>`;
+    : `<div class="hint dash-cal-empty">No items or thoughts on ${esc(formatDayMonth(calDay, true))}. Pick a day or add one.</div>`;
   let calDetailHtml = '';
   if (calThought) {
     const note = calThought.noteId ? (state.notes || []).find((n) => n.id === calThought.noteId) : null;
@@ -640,7 +672,7 @@ export function viewToday(ctx) {
     </div>
     <div class="dash-scroll">
       <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
-      <div class="dash-cal-grid month">${monthCells}</div>
+      <div class="dash-cal-weeks">${monthWeeksHtml}</div>
       ${calDayListHtml}
       ${calDetailHtml}
     </div>
@@ -1052,11 +1084,15 @@ export function viewCalendar(ctx) {
   const md = parseKey(monthKey);
   const grid = monthGrid(md.getFullYear(), md.getMonth());
   const monthPrefix = monthKey.slice(0, 7);
+  const monthEnd = dateKey(new Date(md.getFullYear(), md.getMonth() + 1, 0, 12));
+  const allItems = calendarItems(state);
+  const monthItems = allItems.filter((it) => it.start <= monthEnd && it.end >= monthKey);
   const monthTasks = openTasks(state.tasks).filter((t) => t.due && t.due.startsWith(monthPrefix)).length;
-  const dayTasks = sortTasks(tasksDueOn(state.tasks, selected));
-  const allEvents = state.planner && Array.isArray(state.planner.events) ? state.planner.events : [];
-  const eventsOn = (key) => allEvents.filter((e) => e && e.date === key).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
-  const dayEvents = eventsOn(selected);
+  const dayItems = itemsOnDay(allItems, selected);
+  const dayTasks = dayItems.filter((it) => it.refType === 'task').map((it) => it.item);
+  const dayEvents = dayItems.filter((it) => it.refType === 'event').map((it) => it.item);
+  const dayLoose = dayItems.filter((it) => it.refType === 'loose');
+  const looseRows = [...(libraryLadder(state.syncraft).lists.loose || [])].filter((c) => !c.restedAt).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   const reminders = ui.reminders !== false;
 
   let label = monthName(monthKey);
@@ -1064,46 +1100,57 @@ export function viewCalendar(ctx) {
   if (mode === 'day') label = formatDayLong(selected);
 
   const dow = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const itemChip = (it, max = 24) => `<span class="cal-ev${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" title="${esc(it.title)}${it.time ? ` · ${esc(it.time)}` : ''}">${it.time ? `<b>${esc(it.time)}</b>` : ''}${esc(cut(it.title, max))}</span>`;
+  const spanBar = (bar, cls) => {
+    const it = bar.item;
+    return `<button type="button" class="${cls}${it.done ? ' done' : ''}${bar.clipStart ? ' clip-start' : ''}${bar.clipEnd ? ' clip-end' : ''}" style="grid-column:${bar.startCol + 1} / span ${bar.endCol - bar.startCol + 1};${calCatStyle(it.cat)}" data-act="cal-open-day" data-key="${it.start}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))} · ${esc(rangeLabel(it))}">${esc(cut(it.title, 46))}</button>`;
+  };
   let gridHtml = '';
   if (mode === 'month') {
-    const cells = grid.map((key) => {
-      const out = key.slice(0, 7) !== monthPrefix;
-      const list = sortTasks(tasksDueOn(state.tasks, key));
-      const dayEvents = eventsOn(key);
-      const shown = list.slice(0, 2);
-      const shownEvents = dayEvents.slice(0, 2);
-      const total = list.length + dayEvents.length;
-      const shownTotal = shown.length + shownEvents.length;
-      const isToday = key === todayKey;
-      return `<button type="button" class="cal-cell${out ? ' out' : ''}${key === selected ? ' sel' : ''}" data-act="cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}, ${pl(total, 'item')}">
+    const weeksHtml = monthWeekRows(grid).map((days) => {
+      const cells = days.map((key) => {
+        const out = key.slice(0, 7) !== monthPrefix;
+        const singles = out ? [] : itemsOnDay(monthItems, key).filter((it) => !isSpan(it));
+        const shown = singles.slice(0, 2);
+        const total = singles.length;
+        const isToday = key === todayKey;
+        return `<button type="button" class="cal-cell${out ? ' out' : ''}${key === selected ? ' sel' : ''}" data-act="cal-day" data-key="${key}" aria-label="${esc(formatDayLong(key))}, ${pl(total, 'item')}">
         <span class="cal-num"><span class="${isToday ? 'today-mark' : ''}">${dayNum(key)}</span></span>
-        ${shownEvents.map((e) => `<span class="cal-ev ev-event p-${esc(e.priority || 'medium')}">${esc(cut(e.title, 24))}</span>`).join('')}
-        ${shown.map((t) => `<span class="cal-ev p-${esc(t.priority || 'medium')}${t.done ? ' done' : ''}">${esc(cut(t.title, 26))}</span>`).join('')}
-        ${total > shownTotal ? `<span class="cal-more">+${total - shownTotal} more</span>` : ''}
+        ${shown.map((it) => itemChip(it, 24)).join('')}
+        ${total > shown.length ? `<span class="cal-more">+${total - shown.length} more</span>` : ''}
       </button>`;
+      }).join('');
+      const bars = weekBars(monthItems, days);
+      return `<div class="cal-week-block">
+        <div class="cal-grid">${cells}</div>
+        ${bars.length ? `<div class="cal-week-spans">${bars.map((b) => spanBar(b, 'cal-span')).join('')}</div>` : ''}
+      </div>`;
     }).join('');
-    gridHtml = `<div class="cal-scroll"><div class="cal-grid">
-      ${dow.map((d) => `<div class="cal-dow">${d}</div>`).join('')}
-      ${cells}
+    gridHtml = `<div class="cal-scroll"><div class="cal-month-wrap">
+      <div class="cal-dow-row">${dow.map((d) => `<div class="cal-dow">${d}</div>`).join('')}</div>
+      ${weeksHtml}
     </div></div>`;
   } else if (mode === 'week') {
     const week = weekDates(selected);
+    const weekItems = allItems.filter((it) => it.start <= week[6] && it.end >= week[0]);
+    const bars = weekBars(weekItems, week);
     const cols = week.map((key) => {
-      const list = sortTasks(tasksDueOn(state.tasks, key));
+      const singles = itemsOnDay(weekItems, key).filter((it) => !isSpan(it));
       return `<div class="week-col${key === todayKey ? ' today' : ''}${key === selected ? ' sel' : ''}">
         <button type="button" class="week-col-head" data-act="cal-day" data-key="${key}" aria-label="Select ${esc(formatDayLong(key))}" style="background:none;border:none;padding:0;width:100%">
           <b>${esc(weekdayName(key))}</b><span>${dayNum(key)}</span>
         </button>
-        ${list.length ? list.map((t) => {
-          const tone = PRIORITY_TONE[t.priority] || PRIORITY_TONE.medium;
-          return `<span class="week-task${t.done ? ' done' : ''}" style="--ev-bg:${tone[0]};--ev-c:${tone[1]}">${esc(cut(t.title, 44))}</span>`;
-        }).join('') : '<span class="hint">Nothing due</span>'}
+        ${singles.length ? singles.map((it) => `<span class="week-task${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}">${it.time ? `${esc(it.time)} ` : ''}${esc(cut(it.title, 44))}</span>`).join('') : '<span class="hint">Nothing planned</span>'}
       </div>`;
     }).join('');
-    gridHtml = `<div class="cal-scroll"><div class="week-grid">${cols}</div></div>
-      <p class="hint" style="margin-top:10px">Click a day card header to select that day and add a task below.</p>`;
+    gridHtml = `<div class="cal-scroll"><div class="week-wrap">
+      ${bars.length ? `<div class="week-spans">${bars.map((b) => spanBar(b, 'cal-span week-span')).join('')}</div>` : ''}
+      <div class="week-grid">${cols}</div>
+    </div></div>
+      <p class="hint" style="margin-top:10px">Bars above the week show multi-day items. Click a day card header to select that day.</p>`;
   } else {
-    gridHtml = `<p class="hint">Day view. Tasks for ${esc(formatDayLong(selected))} are listed below.</p>`;
+    const spans = dayItems.filter(isSpan);
+    gridHtml = `<p class="hint">Day view. Items on ${esc(formatDayLong(selected))} are listed below.${spans.length ? ` ${esc(pl(spans.length, 'multi-day item'))} span into or out of this day.` : ''}</p>`;
   }
 
   const remindersHint = reminders
@@ -1112,14 +1159,16 @@ export function viewCalendar(ctx) {
 
   const dayEventRows = dayEvents.map((ev) => {
     const subj = ev.subject ? subjectOf(state, ev.subject) : { name: 'Personal', color: '#8b8171' };
-    const priority = ev.priority || 'medium';
-    return `<div class="cal-event-row">
+    const cat = eventCategory(ev);
+    const evSpan = isSpan({ start: ev.date, end: ev.endDate || ev.date });
+    return `<div class="cal-event-row cal-row-cat" style="${calCatStyle(cat)}">
         <span class="cal-event-time">${ev.start ? esc(ev.start) : 'All day'}${ev.end ? `–${esc(ev.end)}` : ''}</span>
         <div class="task-main">
           <div class="task-title" style="font-size:12.5px">${esc(ev.title)}</div>
           <div class="task-meta" style="margin-top:2px">
+            <span class="cat-chip" style="${calCatStyle(cat)}">${esc(calCatLabel(cat))}</span>
             <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
-            <span class="prio ${esc(priority)}">${esc({ high: 'High', medium: 'Medium', low: 'Low' }[priority] || 'Medium')}</span>
+            ${evSpan ? `<span class="due-chip span-chip">${icon('calendar', 11)} ${esc(formatDayMonth(ev.date))} → ${esc(formatDayMonth(ev.endDate))}</span>` : ''}
             ${ev.location ? `<span class="due-chip">${icon('link', 11)} ${esc(ev.location)}</span>` : ''}
             ${ev.reminder ? `<span class="due-chip">${icon('bell', 11)} ${esc(ev.reminder)}</span>` : ''}
           </div>
@@ -1128,19 +1177,17 @@ export function viewCalendar(ctx) {
         <button type="button" class="icon-btn tiny" data-act="planner-event-del" data-id="${esc(ev.id)}" title="Delete event" aria-label="Delete event: ${esc(ev.title)}">${icon('trash', 12)}</button>
       </div>`;
   }).join('');
-  const dayEmpty = !dayEvents.length && !dayTasks.length ? '<div class="empty">No events or tasks on this day yet.</div>' : '';
+  const dayEmpty = !dayEvents.length && !dayTasks.length && !dayLoose.length ? '<div class="empty">No events, tasks or loose items on this day yet.</div>' : '';
 
   return `<div class="page-head">
       <div class="page-head-main">
         <div class="eyebrow">Plan</div>
         <h1 class="page-title">Calendar</h1>
-        <p class="page-sub">Every task lives on a day. ${monthTasks ? `${pl(monthTasks, 'open task')} in ${esc(monthName(monthKey))}.` : `No open tasks in ${esc(monthName(monthKey))}.`} Pick a day to see it and add to it.</p>
+        <p class="page-sub">Tasks, events and loose cards sit on their day by category. Multi-day items show as spans across days. ${monthTasks ? `${pl(monthTasks, 'open task')} in ${esc(monthName(monthKey))}.` : `No open tasks in ${esc(monthName(monthKey))}.`} Pick a day to see it and add to it.</p>
       </div>
       <div class="page-actions">
-        <span class="legend">
-          <span><span class="dot" style="--dot-color:var(--high)"></span>High</span>
-          <span><span class="dot" style="--dot-color:var(--medium)"></span>Medium</span>
-          <span><span class="dot" style="--dot-color:var(--low)"></span>Low</span>
+        <span class="legend cal-legend">
+          ${CAL_LEGEND.map((key) => `<span><span class="dot" style="--dot-color:${CAL_CATS[key].color}"></span>${esc(CAL_CATS[key].short)}</span>`).join('')}
         </span>
       </div>
     </div>
@@ -1164,10 +1211,15 @@ export function viewCalendar(ctx) {
       <section class="card">
         <div class="card-head">
           <span class="card-title">${icon('tasks', 15)} ${esc(formatDayLong(selected))}</span>
-          <span class="hint" style="margin-left:auto">${pl(dayEvents.length, 'event')} · ${pl(dayTasks.length, 'task')}</span>
+          <span class="hint" style="margin-left:auto">${pl(dayEvents.length, 'event')} · ${pl(dayTasks.length, 'task')}${dayLoose.length ? ` · ${pl(dayLoose.length, 'loose item')}` : ''}</span>
         </div>
         ${dayEventRows}
-        ${dayTasks.map((t) => taskRow(t, ctx)).join('')}
+        ${dayLoose.length ? `<div class="day-loose"><div class="day-loose-head">${icon('spark', 12)} Loose items created this day</div>${dayLoose.map((it) => `<div class="cal-event-row loose-row">
+          <span class="cal-event-time">${icon('spark', 12)}</span>
+          <div class="task-main"><div class="task-title" style="font-size:12.5px">${esc(it.title)}</div><div class="task-meta" style="margin-top:2px"><span class="cat-chip" style="${calCatStyle('loose')}">Loose item</span>${it.subtitle ? `<span class="hint">${esc(it.subtitle)}</span>` : ''}</div></div>
+          <button type="button" class="btn small" data-act="cal-open-loose">Open in library</button>
+        </div>`).join('')}</div>` : ''}
+        ${dayTasks.map((t) => taskRow(t, ctx, { showCat: true })).join('')}
         ${dayEmpty}
         <form class="planner-form" data-form="planner-add">
           <div class="planner-form-head">
@@ -1177,12 +1229,16 @@ export function viewCalendar(ctx) {
           <label class="field"><span class="field-label">Title</span><input class="input" name="title" placeholder="e.g. Team meeting, study block, quiz…" aria-label="Event or task title" autocomplete="off" required maxlength="120" /></label>
           <div class="planner-form-row">
             <label class="field"><span class="field-label">Date</span><input class="input small" type="date" name="date" value="${esc(selected)}" aria-label="Date" required /></label>
-            <label class="field"><span class="field-label">Start time</span><input class="input small" type="time" name="start" value="09:00" aria-label="Start time" /></label>
-            <label class="field"><span class="field-label">End time</span><input class="input small" type="time" name="end" value="10:00" aria-label="End time" /></label>
+            <label class="field"><span class="field-label">End date (optional span)</span><input class="input small" type="date" name="endDate" aria-label="End date for multi-day span" /></label>
+            <label class="field"><span class="field-label">Calendar class</span><select class="input small" name="cat" aria-label="Calendar class">${optionsCalCats('', 'Auto (lecture / deadline)')}</select></label>
           </div>
           <div class="planner-form-row">
-            <label class="field"><span class="field-label">Subject / area</span><select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, (state.subjects[0] && state.subjects[0].id) || '')}<option value="">Personal / other</option></select></label>
+            <label class="field"><span class="field-label">Start time</span><input class="input small" type="time" name="start" value="09:00" aria-label="Start time" /></label>
+            <label class="field"><span class="field-label">End time</span><input class="input small" type="time" name="end" value="10:00" aria-label="End time" /></label>
             <label class="field"><span class="field-label">Priority</span><select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select></label>
+          </div>
+          <div class="planner-form-row">
+            <label class="field" style="grid-column:1 / -1"><span class="field-label">Subject / area</span><select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, (state.subjects[0] && state.subjects[0].id) || '')}<option value="">Personal / other</option></select></label>
           </div>
           <label class="field"><span class="field-label">Location (optional)</span><input class="input small" name="location" placeholder="Room, library, online…" aria-label="Location" maxlength="80" autocomplete="off" /></label>
           <label class="field"><span class="field-label">Reminder</span><select class="input small" name="reminder" aria-label="Reminder"><option value="">None</option><option value="10 min before">10 min before</option><option value="15 min before">15 min before</option><option value="30 min before">30 min before</option><option value="1 hour before">1 hour before</option></select></label>
@@ -1192,6 +1248,7 @@ export function viewCalendar(ctx) {
         </form>
       </section>
 
+      <div class="cal-side">
       <section class="card">
         <div class="card-head">
           <span class="card-title">${icon('flag', 15)} Deadlines</span>
@@ -1215,6 +1272,29 @@ export function viewCalendar(ctx) {
         }).join('') || '<div class="empty">No open tasks. You are all clear.</div>'}
         ${remindersHint}
       </section>
+      <section class="card cal-loose-card">
+        <div class="card-head">
+          <span class="card-title">${icon('spark', 15)} Loose items</span>
+          <span class="hint" style="margin-left:auto">${pl(looseRows.length, 'open loose item')}</span>
+        </div>
+        <p class="hint" style="margin-bottom:8px">Still-loose Syncraft cards, newest change first. Each card sits on the calendar on the day it was created. Add a to-do here and it saves to the card.</p>
+        <div class="cal-loose-list">
+          ${looseRows.length ? looseRows.slice(0, 10).map((c) => `<div class="cal-loose-row">
+            <div class="cal-loose-main">
+              <b>${esc(c.title || 'Untitled')}</b>
+              <small>${esc(c.meta || 'Loose item')} · created ${esc(c.createdAt ? formatDayMonth(dateKey(new Date(c.createdAt)), true) : '—')}${c.updatedAt && c.updatedAt !== c.createdAt ? ` · updated ${esc(timeAgo(c.updatedAt))}` : ''}</small>
+            </div>
+            ${c.detail ? `<p class="hint">${esc(cut(c.detail, 110))}</p>` : ''}
+            <form class="loose-todo-form" data-form="loose-todo-add">
+              <input type="hidden" name="card" value="${esc(c.id)}" />
+              <input class="input small" name="text" placeholder="Add a to-do to this card…" aria-label="Add a to-do to ${esc(c.title || 'card')}" maxlength="140" autocomplete="off" required />
+              <button type="submit" class="btn small" aria-label="Add to-do to ${esc(c.title || 'card')}">${icon('plus', 12)} Add</button>
+            </form>
+          </div>`).join('') : '<div class="empty">No open loose items. Loose cards from Syncraft appear here.</div>'}
+          ${looseRows.length > 10 ? `<span class="hint">and ${looseRows.length - 10} more in the Syncraft library</span>` : ''}
+        </div>
+      </section>
+      </div>
     </div>`;
 }
 

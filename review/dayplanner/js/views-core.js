@@ -8,6 +8,7 @@ import {
 } from './logic.js';
 import { THEMES, themeDef, normalizeTheme } from './theme.js';
 import { coverArtHtml, coverById } from './covers.js';
+import { CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory } from './calendar.js';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -99,6 +100,10 @@ export function trailItem(h) {
   </div>`;
 }
 
+export function optionsCalCats(selected = '', autoLabel = '') {
+  return `${autoLabel ? `<option value="">${esc(autoLabel)}</option>` : ''}${CAL_CAT_KEYS.map((k) => `<option value="${k}"${k === selected ? ' selected' : ''}>${esc(CAL_CATS[k].label)}</option>`).join('')}`;
+}
+
 export function taskRow(task, ctx, opts = {}) {
   const { state, todayKey } = ctx;
   const subj = subjectOf(state, task.subject);
@@ -107,6 +112,7 @@ export function taskRow(task, ctx, opts = {}) {
   const dueClass = task.done ? 'done' : overdue ? 'overdue' : task.due === todayKey ? 'today' : '';
   const flash = opts.flash === task.id ? ' flash' : '';
   const priority = task.priority || 'medium';
+  const span = task.start && task.due && task.start < task.due;
   return `<div class="task-row${task.done ? ' done' : ''}${flash}" id="task-${esc(task.id)}">
     <button type="button" class="task-check${task.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(task.id)}" aria-pressed="${Boolean(task.done)}" aria-label="${task.done ? 'Mark as not done' : 'Mark as done'}: ${esc(task.title)}">${icon('check', 12)}</button>
     <div class="task-main">
@@ -114,7 +120,9 @@ export function taskRow(task, ctx, opts = {}) {
       <div class="task-meta">
         <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
         <span class="type-chip">${esc(TYPE_LABEL[task.type] || 'Task')}</span>
+        ${opts.showCat ? `<span class="cat-chip" style="${calCatStyle(taskCategory(task))}">${esc(calCatLabel(taskCategory(task)))}</span>` : ''}
         ${task.due ? `<span class="due-chip ${dueClass}">${icon('clock', 12)} ${esc(dueRel)}${task.time && !task.done ? ` · ${esc(task.time)}` : ''}</span>` : ''}
+        ${span ? `<span class="due-chip span-chip">${icon('calendar', 11)} ${esc(formatDayMonth(task.start))} → ${esc(formatDayMonth(task.due))}</span>` : ''}
         ${task.done && task.doneAt ? `<span class="due-chip done">${icon('check', 11)} ${esc(relativeDue(task.doneAt ? task.doneAt.slice(0, 10) : '', todayKey))}</span>` : ''}
         ${opts.noPriority ? '' : `<span class="prio ${esc(priority)}">${esc(PRIORITY_LABEL[priority] || 'Medium')}</span>`}
       </div>
@@ -240,7 +248,8 @@ export function captureDialogHtml(ctx) {
       <div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
       <div class="field"><label for="cap-priority">Priority</label><select class="input" id="cap-priority" name="priority">${optionsPriority('medium')}</select></div>
       <div class="field"><label for="cap-due">Due date</label><input class="input" id="cap-due" name="due" type="date" value="${esc(todayKey)}"></div>
-      <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>`;
+      <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>
+      <div class="field full"><label for="cap-cat">Calendar class</label><select class="input" id="cap-cat" name="cat">${optionsCalCats('', 'Auto from type')}</select></div>`;
   }
   const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : type === 'board' ? 'Place on whiteboard' : 'Add task';
   const submitDisabled = type === 'board' && !(state.rooms || []).length;

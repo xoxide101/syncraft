@@ -624,6 +624,13 @@ export function libraryLadder(rawLib) {
         meta: [typeLabel, checks.total ? `${checks.done}/${checks.total} to-dos` : '', card.restedAt ? 'Resting' : ''].filter(Boolean).join(' · '),
         detail,
         color: card.restedAt ? '#9aa0aa' : '#ffd166',
+        createdAt: card.createdAt || '',
+        updatedAt: card.updatedAt || card.createdAt || '',
+        restedAt: card.restedAt || null,
+        checkOpen: checks.open,
+        checkTotal: checks.total,
+        checkDone: checks.done,
+        isLoose: true,
       });
     }
     if (card.restedAt) {

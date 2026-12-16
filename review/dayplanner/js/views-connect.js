@@ -6,6 +6,7 @@ import {
   openTasks, dueCards, minutesOn, formatDayMonth,
 } from './logic.js';
 import { subjectOf, subjChip, optionsSubjects, pl, cut } from './views-core.js';
+import { calendarItems, eventCategory, calCatStyle, calCatLabel } from './calendar.js';
 
 /* ---------------------------------------------------------------------- AI */
 
@@ -153,25 +154,58 @@ function roomChatHtml(room, state) {
     <p class="hint" style="margin-top:8px">Mockup: messages save in this browser only. The real build shares them live between room members.</p>`;
 }
 
-function roomBoardHtml(room) {
+function roomBoardHtml(room, state, todayKey) {
   const board = room.board || [];
+  const tasks = state.tasks || [];
   const notesHtml = board.map((s, i) => {
+    const isTodo = s.kind === 'todo';
+    const task = isTodo && s.taskId ? tasks.find((t) => t.id === s.taskId) : null;
+    const done = isTodo ? (task ? Boolean(task.done) : Boolean(s.done)) : false;
     const x = Math.max(1, Math.min(66, Number(s.x) || 5));
-    const y = Math.max(2, Math.min(72, Number(s.y) || 8));
+    const y = Math.max(2, Math.min(80, Number(s.y) || 8));
     const rot = (((i % 5) - 2) * 0.8).toFixed(1);
     const col = STICKY_COLORS[s.color] || STICKY_COLORS.yellow;
-    const byline = `${s.author || ''}${s.ideaId ? ' · thought' : ''}`;
-    return `<div class="sticky" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${esc(s.text)}<small>${esc(byline)}</small></div>`;
+    const byline = `${s.author || ''}${s.ideaId ? ' · thought' : ''}${isTodo ? (task ? ' · linked task' : ' · to-do') : s.kind === 'item' ? ` · ${s.refType || 'dashboard'} item` : ''}`;
+    const check = isTodo ? `<button type="button" class="sticky-check${done ? ' on' : ''}" data-act="wb-todo-toggle" data-id="${esc(s.id)}" aria-pressed="${done}" aria-label="${done ? 'Reopen to-do' : 'Complete to-do'}: ${esc(s.text)}">${icon('check', 11)}</button>` : '';
+    return `<div class="sticky${isTodo ? ' sticky-todo' : ''}${done ? ' done' : ''}" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${check}<span class="sticky-text">${esc(s.text)}</span><small>${esc(byline)}</small></div>`;
   }).join('');
-  return `<p class="hint" style="margin-bottom:10px">Drag a note to move it. Double-click a note to remove it. Positions save in this browser.</p>
+
+  const items = calendarItems(state);
+  const pinTasks = items.filter((it) => it.refType === 'task' && !it.done && it.end >= todayKey).slice(0, 10);
+  const pinEvents = items.filter((it) => it.refType === 'event' && it.end >= todayKey).slice(0, 8);
+  const pinLoose = items.filter((it) => it.refType === 'loose').slice(0, 8);
+  const pinOpt = (it) => `<option value="${it.refType}:${esc(it.refId)}">${esc(cut(it.title, 46))}${it.refType === 'task' ? ` · due ${esc(formatDayMonth(it.end))}` : it.refType === 'event' ? ` · ${esc(formatDayMonth(it.start))}${it.start !== it.end ? `–${esc(formatDayMonth(it.end))}` : ''} · ${esc(calCatLabel(eventCategory(it.item)))}` : ' · loose card'}</option>`;
+  const pinGroups = [
+    pinTasks.length ? `<optgroup label="Today’s plan and open tasks">${pinTasks.map(pinOpt).join('')}</optgroup>` : '',
+    pinEvents.length ? `<optgroup label="Calendar events">${pinEvents.map(pinOpt).join('')}</optgroup>` : '',
+    pinLoose.length ? `<optgroup label="Loose items">${pinLoose.map(pinOpt).join('')}</optgroup>` : '',
+  ].join('');
+
+  return `<p class="hint" style="margin-bottom:10px">Drag a note to move it. To-do scraps have a checkbox and stay linked to their task. Double-click a note to remove it. Positions save in this browser.</p>
     <div class="wb-board" id="wb-board">
-      ${notesHtml || '<div class="empty" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">No sticky notes yet. Add the first idea below.</div>'}
+      <div class="wb-todo-zone"><span>To-do scraps${board.some((s) => s.kind === 'todo') ? ` · ${board.filter((s) => s.kind === 'todo').length}` : ''}</span></div>
+      ${notesHtml || '<div class="empty" style="position:absolute;inset:0 0 38% 0;display:flex;align-items:center;justify-content:center;z-index:1">No sticky notes yet. Add the first note or to-do scrap below.</div>'}
     </div>
-    <form class="quick-add" data-form="room-sticky">
-      <input class="input" name="text" placeholder="Add a sticky note…" aria-label="Sticky note text" autocomplete="off" required maxlength="120" />
-      <button class="btn primary" type="submit">${icon('plus', 14)} Add note</button>
+    <div class="wb-forms">
+      <form class="quick-add" data-form="room-sticky">
+        <input class="input" name="text" placeholder="Add a sticky note…" aria-label="Sticky note text" autocomplete="off" required maxlength="120" />
+        <button class="btn primary" type="submit">${icon('plus', 14)} Add note</button>
+      </form>
+      <form class="quick-add" data-form="wb-todo-add">
+        <input class="input" name="text" placeholder="Add a to-do scrap…" aria-label="To-do scrap text" autocomplete="off" required maxlength="120" />
+        <button class="btn primary" type="submit">${icon('check', 14)} Add to-do</button>
+      </form>
+    </div>
+    <form class="wb-pin-form" data-form="wb-pin">
+      <label class="field"><span class="field-label">Pin a dashboard item to the board</span>
+        <select class="input small" name="ref" aria-label="Pin dashboard item to whiteboard" required>
+          <option value="">Pick a task, event or loose item…</option>
+          ${pinGroups}
+        </select>
+      </label>
+      <button class="btn small primary" type="submit">${icon('link', 13)} Pin to board</button>
     </form>
-    <p class="hint" style="margin-top:8px">Mockup: the shared board is your own canvas. The real build would use a live shared whiteboard.</p>`;
+    <p class="hint" style="margin-top:8px">Pinned tasks become to-do scraps with a checkbox linked to the task. Pinned events and loose items become linked notes. A to-do scrap can also be added as a task from the Calendar.</p>`;
 }
 
 function roomDocsHtml(room, state, ui) {
@@ -255,7 +289,7 @@ export function viewRooms(ctx) {
       ['calendar', 'Calendar', 'calendar', (room.events || []).length],
     ];
     let body = '';
-    if (tab === 'board') body = roomBoardHtml(room);
+    if (tab === 'board') body = roomBoardHtml(room, state, todayKey);
     else if (tab === 'docs') body = roomDocsHtml(room, state, ui);
     else if (tab === 'calendar') body = roomCalendarHtml(room, todayKey);
     else body = roomChatHtml(room, state);
