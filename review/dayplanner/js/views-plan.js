@@ -18,7 +18,7 @@ import {
 } from './views-core.js';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, calendarItems, isSpan, itemsOnDay,
-  monthWeekRows, weekBars, rangeLabel,
+  monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
 } from './calendar.js';
 import { coverArtHtml, coverById } from './covers.js';
 
@@ -53,19 +53,75 @@ function dayKeyOf(ui, todayKey) {
   return /^\d{4}-\d{2}-\d{2}$/.test(ui.daySelected || '') ? ui.daySelected : todayKey;
 }
 
+/* --------------------------------------- shared hour-scale timeline view */
+
+function timelineHtml(items, days, opts = {}) {
+  const mini = Boolean(opts.mini);
+  const todayKey = opts.todayKey || '';
+  const selected = opts.selected || '';
+  const range = timelineRange(items, days);
+  const columns = timelineColumns(items, days);
+  const hourH = mini ? 24 : 38;
+  const bodyH = range.hours * hourH;
+  const dayLabel = opts.dayLabel || ((day) => `${weekdayName(day)} ${dayNum(day)}`);
+  const conflictDays = columns.filter((col) => col.blocks.some((b) => b.conflict));
+  const gutterLabels = Array.from({ length: range.hours + 1 }, (_, i) => {
+    const h = range.startHour + i;
+    return `<span class="tl-hour" style="top:${i * hourH + 2}px">${String(h).padStart(2, '0')}:00</span>`;
+  }).join('');
+  const heads = days.map((day) => `<button type="button" class="tl-day-head${day === todayKey ? ' today' : ''}${day === selected ? ' sel' : ''}" data-act="${opts.dayAct || 'cal-day'}" data-key="${day}" aria-label="Select ${esc(formatDayLong(day))}"><b>${esc(dayLabel(day))}</b></button>`).join('');
+  const barsHtml = opts.bars && opts.bars.length
+    ? `<div class="tl-bars-row"><span class="tl-bars-gutter" aria-hidden="true"></span><div class="tl-bars">${opts.bars.map(({ item, startCol, endCol, clipStart, clipEnd }) => `<button type="button" class="cal-span tl-span${item.done ? ' done' : ''}${clipStart ? ' clip-start' : ''}${clipEnd ? ' clip-end' : ''}" style="grid-column:${startCol + 1} / span ${endCol - startCol + 1};${calCatStyle(item.cat)}" data-act="cal-open-day" data-key="${item.start}" title="${esc(item.title)} · ${esc(calCatLabel(item.cat))} · ${esc(rangeLabel(item))}">${esc(cut(item.title, mini ? 14 : 46))}</button>`).join('')}</div></div>`
+    : '';
+  const allDayCells = columns.map((col) => {
+    const untimed = items.filter((it) => !it.time && it.start <= col.day && col.day <= it.end && (opts.includeSpans || !isSpan(it)));
+    const maxChips = mini ? 2 : 6;
+    const chips = untimed.slice(0, maxChips).map((it) => `<button type="button" class="tl-allday-chip${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}" data-act="${opts.itemAct || 'cal-open-day'}" data-key="${it.start}" title="${esc(it.title)} · ${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}">${esc(cut(it.title, mini ? 13 : 24))}${isSpan(it) ? ' ↔' : ''}</button>`).join('');
+    return `<div class="tl-allday-cell">${chips || (mini ? '' : '<span class="hint">—</span>')}${untimed.length > maxChips ? `<span class="hint">+${untimed.length - maxChips}</span>` : ''}</div>`;
+  }).join('');
+  const colHtml = columns.map((col) => {
+    const lines = Array.from({ length: range.hours }, (_, i) => `<span class="tl-line" style="top:${i * hourH}px"></span>`).join('');
+    const blocks = col.blocks.map((b) => {
+      const top = ((b.start - range.startHour * 60) / 60) * hourH;
+      const height = Math.max(mini ? 17 : 24, ((b.end - b.start) / 60) * hourH - 2);
+      const widthPct = 100 / b.lanes;
+      const leftPct = b.lane * widthPct;
+      const endLabel = b.item.refType === 'event' && b.item.item && b.item.item.end ? `–${b.item.item.end}` : '';
+      const label = `${b.item.title} · ${b.item.time}${endLabel} · ${calCatLabel(b.item.cat)}${b.conflict ? ' · overlaps another item' : ''}`;
+      const maxTitle = b.lanes > 1 ? (mini ? 8 : 15) : (mini ? 16 : 28);
+      return `<button type="button" class="tl-block${b.item.done ? ' done' : ''}${b.conflict ? ' conflict' : ''}" style="top:${top.toFixed(1)}px;height:${height.toFixed(1)}px;left:calc(${leftPct.toFixed(2)}% + ${b.lane ? 1 : 0}px);width:calc(${widthPct.toFixed(2)}% - ${b.lanes > 1 ? 2 : 0}px);${calCatStyle(b.item.cat)}" data-act="${opts.itemAct || 'cal-open-day'}" data-key="${b.item.start}" title="${esc(label)}" aria-label="${esc(label)}">${b.conflict ? '<i class="tl-flag" aria-hidden="true">!</i>' : ''}<span class="tl-block-title">${esc(cut(b.item.title, maxTitle))}</span>${mini ? '' : `<small>${esc(b.item.time)}${esc(endLabel)}</small>`}</button>`;
+    }).join('');
+    return `<div class="tl-col" data-day="${col.day}">${lines}${blocks}</div>`;
+  }).join('');
+  const conflictNote = conflictDays.length
+    ? `<div class="tl-conflicts">${icon('bell', 11)} ${pl(conflictDays.length, 'day')} with overlapping items — shown side by side with a red outline</div>`
+    : '';
+  return `<div class="tl${mini ? ' tl-mini' : ''}${days.length > 1 ? ' tl-multi' : ''}" style="--tl-cols:${days.length};--tl-hour:${hourH}px;--tl-body:${bodyH}px">
+    <div class="tl-scroll"><div class="tl-inner">
+      <div class="tl-head"><span class="tl-corner" aria-hidden="true"></span>${heads}</div>
+      ${barsHtml}
+      <div class="tl-allday-row"><span class="tl-allday-label">All day</span><div class="tl-allday-cells">${allDayCells}</div></div>
+      <div class="tl-grid">
+        <div class="tl-gutter">${gutterLabels}</div>
+        ${colHtml}
+      </div>
+    </div></div>
+    ${conflictNote}
+  </div>`;
+}
+
 /* -------------------------------------------------- at a glance day planner */
 
 export function viewToday(ctx) {
   const { state, ui, todayKey, timer } = ctx;
   const firstName = String((state.profile && state.profile.name) || 'there').split(/\s+/)[0];
   const week = weekDates(todayKey);
-  const todays = sortTasks(tasksDueOn(state.tasks, todayKey));
   const calItems = calendarItems(state);
   const todayCalItems = itemsOnDay(calItems, todayKey);
   const planEvents = todayCalItems.filter((it) => it.refType === 'event');
   const planTaskIds = new Set(todayCalItems.filter((it) => it.refType === 'task').map((it) => it.refId));
   const todaysPlan = sortTasks((state.tasks || []).filter((t) => planTaskIds.has(t.id)));
-  const doneToday = todays.filter((t) => t.done).length;
+  const doneToday = todaysPlan.filter((t) => t.done).length;
   const open = openTasks(state.tasks);
   const dueByToday = open.filter((t) => t.due && t.due <= todayKey);
   const overdue = dueByToday.filter((t) => t.due < todayKey).length;
@@ -77,7 +133,7 @@ export function viewToday(ctx) {
   const goal = (state.goals || []).find((g) => g.metric === 'minutesToday') || null;
   const goalTarget = goal && Number(goal.target) > 0 ? Number(goal.target) : 120;
   const focusPct = Math.min(100, Math.round((focusToday / goalTarget) * 100));
-  const taskPct = todays.length ? Math.round((doneToday / todays.length) * 100) : 0;
+  const taskPct = todaysPlan.length ? Math.round((doneToday / todaysPlan.length) * 100) : 0;
   const streak = studyStreak(state.sessions, todayKey);
   const best = Math.max(bestStreak(state.sessions), streak);
 
@@ -102,7 +158,7 @@ export function viewToday(ctx) {
   const timerSubject = subjectOf(state, timer.subject);
   const startLabel = timer.running ? 'Pause' : timer.leftSec < timer.totalSec ? 'Resume' : timer.mode === 'focus' ? 'Start focus' : 'Start break';
 
-  const subBits = [`${pl(todays.length, 'task')} today`];
+  const subBits = [`${pl(todaysPlan.length, 'task')} today`];
   if (tomorrow) subBits.push(`${tomorrow} tomorrow`);
   if (overdue) subBits.push(`${overdue} overdue`);
   const cover = coverById(state.profile && state.profile.cover);
@@ -141,7 +197,7 @@ export function viewToday(ctx) {
   const deckTotal = (state.decks || []).length;
   const statText = {
     focus: (label) => statSplit('timer', label, `${focusToday}`, 'm', `${focusPct}%`, `of ${goalTarget}`),
-    tasks: (label) => statSplit('tasks', label, `${doneToday}/${todays.length}`, 'done', `${open.length} open`, overdue ? `${overdue} overdue` : 'none overdue'),
+    tasks: (label) => statSplit('tasks', label, `${doneToday}/${todaysPlan.length}`, 'done', `${open.length} open`, overdue ? `${overdue} overdue` : 'none overdue'),
     streak: (label) => statSplit('flame', label, `${streak}`, streak === 1 ? 'day' : 'days', 'Best run', `${best} days`),
     thoughts: (label) => statSplit('spark', label, `${waitingIdeas.length}`, 'waiting', `${joinedIdeas.length} joined`, `${ideaTaskCount} with tasks`),
     cards: (label) => statSplit('book', label, `${libSummary.cards}`, 'cards', `${libSummary.boards} boards`, `${libSummary.groups} groups`),
@@ -558,6 +614,7 @@ export function viewToday(ctx) {
   }
   const calMonth = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
   const calDay = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
+  const calMode = ['month', 'week', 'day'].includes(ui.dashCalMode) ? ui.dashCalMode : 'month';
   const calGrid = monthGrid(parseKey(calMonth).getFullYear(), parseKey(calMonth).getMonth());
   const calMonthPrefix = calMonth.slice(0, 7);
   const calMonthEnd = dateKey(new Date(parseKey(calMonth).getFullYear(), parseKey(calMonth).getMonth() + 1, 0, 12));
@@ -572,9 +629,9 @@ export function viewToday(ctx) {
     if (!Number.isFinite(d.getTime())) return '';
     return `${formatDayMonth(dateKey(d), true)} · ${formatTime(iso)}`;
   };
-  const calNav = (label) => `<div class="dash-cal-nav">
-      <button type="button" class="icon-btn tiny" data-act="dash-cal-prev" aria-label="Previous month">${icon('left', 13)}</button>
-      <button type="button" class="icon-btn tiny" data-act="dash-cal-next" aria-label="Next month">${icon('right', 13)}</button>
+  const calNav = `<div class="dash-cal-nav">
+      <button type="button" class="icon-btn tiny" data-act="dash-cal-prev" aria-label="Previous">${icon('left', 13)}</button>
+      <button type="button" class="icon-btn tiny" data-act="dash-cal-next" aria-label="Next">${icon('right', 13)}</button>
       <button type="button" class="card-link" data-act="dash-cal-today">Today</button>
     </div>`;
   const miniWeekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -590,13 +647,37 @@ export function viewToday(ctx) {
   }).join('');
   const miniDayIdeas = thoughtByDay.get(calDay) || [];
   const miniDayCal = itemsOnDay(calItems, calDay);
+  const miniWeek = weekDates(calDay);
+  const miniWeekItems = calItems.filter((it) => it.start <= miniWeek[6] && it.end >= miniWeek[0]);
+  const calModeLabel = calMode === 'month'
+    ? calMonthLabel
+    : calMode === 'week'
+      ? `Week of ${formatDayMonth(miniWeek[0])}`
+      : formatDayMonth(calDay, true);
+  const miniTimeline = calMode === 'week'
+    ? timelineHtml(miniWeekItems, miniWeek, {
+      mini: true, todayKey, selected: calDay, dayAct: 'dash-cal-day',
+      dayLabel: (d) => `${weekdayName(d).slice(0, 3)} ${dayNum(d)}`,
+      bars: weekBars(miniWeekItems, miniWeek), includeSpans: false,
+    })
+    : timelineHtml(calItems, [calDay], {
+      mini: true, todayKey, selected: calDay, dayAct: 'dash-cal-day',
+      dayLabel: (d) => formatDayMonth(d, true), includeSpans: true,
+    });
   const miniCard = `<section class="card dash-cal-mini">
     <div class="card-head">
       <span class="card-title">${icon('calendar', 15)} Mini calendar</span>
       <button type="button" class="card-link" data-act="dash-cal-open-month">Open month ${icon('right', 12)}</button>
     </div>
+    <div class="mini-cal-modes-row">
+      <div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">
+        ${['month', 'week', 'day'].map((m) => `<button type="button" class="${calMode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${calMode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
+      </div>
+      ${calMode !== 'month' ? '<span class="hint">Hour scale · overlaps split side by side</span>' : ''}
+    </div>
     <div class="dash-scroll">
-      <div class="dash-cal-topline"><b>${esc(calMonthLabel)}</b>${calNav()}</div>
+      <div class="dash-cal-topline"><b>${esc(calModeLabel)}</b>${calNav}</div>
+      ${calMode === 'month' ? `
       <div class="dash-cal-weekdays">${miniWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
       <div class="dash-cal-grid mini">${miniCells}</div>
       <div class="dash-cal-mineday">
@@ -605,7 +686,7 @@ export function viewToday(ctx) {
         ${miniDayIdeas.slice(0, 2).map((idea) => `<button type="button" class="dash-cal-mini-item" data-act="dash-cal-open-thought" data-id="${esc(idea.id)}" title="${esc(idea.text)}">${esc(cut(idea.text, 46))}</button>`).join('')}
         ${miniDayCal.length + miniDayIdeas.length > 4 ? `<span class="hint">+${miniDayCal.length + miniDayIdeas.length - 4} more in the month calendar</span>` : ''}
         ${miniDayCal.length === 0 && miniDayIdeas.length === 0 ? '<span class="hint">Pick a day to see its items and thoughts.</span>' : ''}
-      </div>
+      </div>` : miniTimeline}
     </div>
   </section>`;
 
@@ -668,7 +749,7 @@ export function viewToday(ctx) {
   const monthCard = `<section class="card dash-cal-month">
     <div class="card-head">
       <span class="card-title">${icon('calendar', 15)} Month calendar</span>
-      <div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav()}</div>
+      <div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav}</div>
     </div>
     <div class="dash-scroll">
       <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
@@ -778,7 +859,7 @@ export function viewToday(ctx) {
           <div class="ag-info" role="group" aria-label="Today in short">
             <div class="ag-info-col">
               <span class="ag-info-label">Today</span>
-              <b class="ag-info-main">${doneToday}/${todays.length} done</b>
+              <b class="ag-info-main">${doneToday}/${todaysPlan.length} done</b>
               <span class="ag-info-sub">${overdue ? `${overdue} overdue` : 'none overdue'} · ${tomorrow} tomorrow</span>
             </div>
             <div class="ag-info-col">
@@ -1134,23 +1215,15 @@ export function viewCalendar(ctx) {
     const week = weekDates(selected);
     const weekItems = allItems.filter((it) => it.start <= week[6] && it.end >= week[0]);
     const bars = weekBars(weekItems, week);
-    const cols = week.map((key) => {
-      const singles = itemsOnDay(weekItems, key).filter((it) => !isSpan(it));
-      return `<div class="week-col${key === todayKey ? ' today' : ''}${key === selected ? ' sel' : ''}">
-        <button type="button" class="week-col-head" data-act="cal-day" data-key="${key}" aria-label="Select ${esc(formatDayLong(key))}" style="background:none;border:none;padding:0;width:100%">
-          <b>${esc(weekdayName(key))}</b><span>${dayNum(key)}</span>
-        </button>
-        ${singles.length ? singles.map((it) => `<span class="week-task${it.done ? ' done' : ''}" style="${calCatStyle(it.cat)}">${it.time ? `${esc(it.time)} ` : ''}${esc(cut(it.title, 44))}</span>`).join('') : '<span class="hint">Nothing planned</span>'}
-      </div>`;
-    }).join('');
-    gridHtml = `<div class="cal-scroll"><div class="week-wrap">
-      ${bars.length ? `<div class="week-spans">${bars.map((b) => spanBar(b, 'cal-span week-span')).join('')}</div>` : ''}
-      <div class="week-grid">${cols}</div>
-    </div></div>
-      <p class="hint" style="margin-top:10px">Bars above the week show multi-day items. Click a day card header to select that day.</p>`;
+    gridHtml = `<div class="cal-scroll"><div class="tl-main-wrap">${timelineHtml(weekItems, week, {
+      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => `${weekdayName(d)} ${dayNum(d)}`, bars,
+    })}</div></div>
+      <p class="hint" style="margin-top:10px">Bars line up with the day columns above the hour scale. Timed items show in their hour row. Overlapping items sit side by side with a red outline.</p>`;
   } else {
-    const spans = dayItems.filter(isSpan);
-    gridHtml = `<p class="hint">Day view. Items on ${esc(formatDayLong(selected))} are listed below.${spans.length ? ` ${esc(pl(spans.length, 'multi-day item'))} span into or out of this day.` : ''}</p>`;
+    gridHtml = `<div class="tl-main-wrap">${timelineHtml(allItems, [selected], {
+      todayKey, selected, dayAct: 'cal-day', dayLabel: (d) => formatDayLong(d), includeSpans: true,
+    })}</div>
+      <p class="hint" style="margin-top:10px">Hour scale for ${esc(formatDayLong(selected))}. Untimed items sit in the All day row. Overlapping items sit side by side with a red outline.</p>`;
   }
 
   const remindersHint = reminders

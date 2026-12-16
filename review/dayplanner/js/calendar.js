@@ -2,7 +2,7 @@
 // and loose Syncraft cards become calendar items with a category and a start
 // and end day, so spans render across days in every calendar view.
 
-import { addDays, dateKey } from './logic.js';
+import { dateKey } from './logic.js';
 import { libraryLadder } from './library.js';
 
 export const CAL_CATS = {
@@ -172,24 +172,81 @@ export function weekBars(items, days) {
   return bars.sort((a, b) => a.startCol - b.startCol || (b.endCol - b.startCol) - (a.endCol - a.startCol));
 }
 
-// Tasks and events that touch a given day, plus loose cards created that day.
-export function daySummary(state, day) {
-  return itemsOnDay(calendarItems(state), day);
+/* ------------------------------------------- hour-scale timeline layout */
+
+export function timeToMinutes(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || '').trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(mi) || h > 24 || mi > 59) return null;
+  return Math.min(24 * 60, h * 60 + mi);
 }
 
-export function weekRange(week) {
-  if (!Array.isArray(week) || !week.length) return { start: '', end: '' };
-  return { start: week[0], end: week[week.length - 1] };
+export function itemTimeRange(item) {
+  if (!item || !item.time) return null;
+  const start = timeToMinutes(item.time);
+  if (start == null) return null;
+  let end = item.refType === 'event' && item.item ? timeToMinutes(item.item.end) : null;
+  if (end == null || end <= start) end = Math.min(24 * 60, start + (item.refType === 'task' ? 30 : 60));
+  return { start, end };
 }
 
-export function maxDay(a, b) {
-  return a > b ? a : b;
+// Visible hour range for a set of days. Always at least 08:00 to 22:00.
+export function timelineRange(items, days) {
+  let minH = 8;
+  let maxH = 22;
+  for (const item of items) {
+    if (!days.some((day) => item.start <= day && day <= item.end)) continue;
+    const range = itemTimeRange(item);
+    if (!range) continue;
+    minH = Math.min(minH, Math.floor(range.start / 60));
+    maxH = Math.max(maxH, Math.ceil(range.end / 60));
+  }
+  maxH = Math.min(24, maxH);
+  if (maxH <= minH) maxH = Math.min(24, minH + 4);
+  return { startHour: minH, endHour: maxH, hours: maxH - minH };
 }
 
-export function minDay(a, b) {
-  return a < b ? a : b;
-}
-
-export function shiftDay(day, n) {
-  return addDays(day, n);
+// Place timed items in each day column. Overlapping items get side-by-side
+// lanes so conflicts are visible.
+export function timelineColumns(items, days) {
+  return days.map((day) => {
+    const timed = items
+      .map((item) => ({ item, range: itemTimeRange(item) }))
+      .filter(({ item, range }) => range && item.start <= day && day <= item.end)
+      .sort((a, b) => a.range.start - b.range.start || b.range.end - a.range.end);
+    const blocks = [];
+    let cluster = [];
+    let clusterEnd = -1;
+    const flush = () => {
+      if (!cluster.length) return;
+      const laneEnds = [];
+      for (const entry of cluster) {
+        let lane = laneEnds.findIndex((end) => end <= entry.range.start);
+        if (lane < 0) { lane = laneEnds.length; laneEnds.push(entry.range.end); } else laneEnds[lane] = entry.range.end;
+        entry.lane = lane;
+      }
+      const lanes = Math.max(1, laneEnds.length);
+      for (const entry of cluster) {
+        blocks.push({
+          item: entry.item,
+          start: entry.range.start,
+          end: entry.range.end,
+          lane: entry.lane,
+          lanes,
+          conflict: lanes > 1,
+        });
+      }
+      cluster = [];
+      clusterEnd = -1;
+    };
+    for (const entry of timed) {
+      if (cluster.length && entry.range.start >= clusterEnd) flush();
+      cluster.push(entry);
+      clusterEnd = Math.max(clusterEnd, entry.range.end);
+    }
+    flush();
+    return { day, blocks };
+  });
 }

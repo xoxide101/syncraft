@@ -1272,13 +1272,26 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'dash-cal-mode': {
+      ui.dashCalMode = ['month', 'week', 'day'].includes(el.dataset.mode) ? el.dataset.mode : 'month';
+      app.render();
+      break;
+    }
     case 'dash-cal-prev':
     case 'dash-cal-next': {
-      const cur = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
-      const nextMonth = addMonths(cur, act === 'dash-cal-prev' ? -1 : 1);
-      ui.dashCalMonth = nextMonth;
+      const dir = act === 'dash-cal-prev' ? -1 : 1;
+      const mode = ui.dashCalMode || 'month';
       const day = /^\d{4}-\d{2}-\d{2}$/.test(ui.dashCalDay || '') ? ui.dashCalDay : todayKey;
-      if (day.slice(0, 7) !== nextMonth.slice(0, 7)) ui.dashCalDay = nextMonth;
+      if (mode === 'month') {
+        const cur = /^\d{4}-\d{2}-01$/.test(ui.dashCalMonth || '') ? ui.dashCalMonth : `${todayKey.slice(0, 7)}-01`;
+        const nextMonth = addMonths(cur, dir);
+        ui.dashCalMonth = nextMonth;
+        if (day.slice(0, 7) !== nextMonth.slice(0, 7)) ui.dashCalDay = nextMonth;
+      } else {
+        const nextDay = addDays(day, dir * (mode === 'week' ? 7 : 1));
+        ui.dashCalDay = nextDay;
+        ui.dashCalMonth = `${nextDay.slice(0, 7)}-01`;
+      }
       ui.dashCalThoughtId = null;
       app.render();
       break;

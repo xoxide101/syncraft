@@ -59,6 +59,7 @@ const ui = {
   dashEdit: false,
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
   dashCalDay: todayKey,
+  dashCalMode: 'month',
   dashCalThoughtId: null,
   libFilter: 'all',
   libLadder: 'workbench',
