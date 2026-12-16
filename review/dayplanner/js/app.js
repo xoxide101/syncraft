@@ -22,6 +22,7 @@ import {
 } from './stat-links.js';
 import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
 import { resetTileTemplates } from './tile-templates.js';
+import { initDiagnostics } from './diagnostics.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -2397,6 +2398,7 @@ function boot() {
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();
   render();
+  initDiagnostics({ notify: toast });
   startDashAutoScroll();
   setInterval(syncClockDom, 1000);
   refreshWeather(null, { silent: true });

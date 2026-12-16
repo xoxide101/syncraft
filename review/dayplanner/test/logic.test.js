@@ -56,6 +56,9 @@ import {
   createTileTemplate, saveTileTemplate, duplicateTileTemplate, deleteTileTemplate, resetTileTemplates,
   listTileTemplates, assignTileTemplate, getAssignedTemplate, loadTileTemplateStore, getTileTemplateStore,
 } from '../js/tile-templates.js';
+import {
+  measureBox, resolutionMetrics, summarizeBoxes, formatDiagnosticsText, effectiveDpi,
+} from '../js/diagnostics.js';
 
 const T = '2026-12-15';
 
@@ -1941,4 +1944,86 @@ test('tile templates: custom templates save, load, assign and call by id', () =>
   resetTileTemplates(storage);
   assert.equal(data.has(TILE_TEMPLATE_KEY), false);
   assert.equal(resolveTileTemplate('plan').title, 'Today’s plan');
+});
+
+test('diagnostics: boxes measure CSS px, device px, area and viewport share', () => {
+  const box = measureBox({ width: 245.2, height: 296.18 }, 2, 1280 * 1000);
+  assert.equal(box.width, 245);
+  assert.equal(box.height, 296);
+  assert.equal(box.area, 245 * 296);
+  assert.equal(box.deviceWidth, 490);
+  assert.equal(box.deviceHeight, 592);
+  assert.equal(box.deviceArea, 490 * 592);
+  assert.equal(box.sharePct, +((245 * 296) / 1280000 * 100).toFixed(2));
+  assert.equal(effectiveDpi(1), 96);
+  assert.equal(effectiveDpi(1.25), 120);
+  assert.equal(effectiveDpi(2), 192);
+  const empty = measureBox({ width: 0, height: 0 }, 1, 0);
+  assert.equal(empty.area, 0);
+  assert.equal(empty.sharePct, 0);
+});
+
+test('diagnostics: resolution covers viewport, visual viewport, screen, document and DPI', () => {
+  const res = resolutionMetrics({
+    dpr: 2, innerWidth: 390, innerHeight: 844, visualWidth: 390, visualHeight: 800, visualScale: 1.25,
+    scrollWidth: 390, scrollHeight: 900, screenWidth: 390, screenHeight: 844, availWidth: 390, availHeight: 800,
+    outerWidth: 390, outerHeight: 900,
+  });
+  assert.equal(res.dpr, 2);
+  assert.equal(res.cssDpi, 96);
+  assert.equal(res.effectiveDpi, 192);
+  assert.deepEqual(res.viewport, { width: 390, height: 844, area: 329160, deviceWidth: 780, deviceHeight: 1688, deviceArea: 780 * 1688 });
+  assert.equal(res.visual.scale, 1.25);
+  assert.equal(res.visual.height, 800);
+  assert.equal(res.visual.deviceWidth, 780);
+  assert.equal(res.screen.deviceWidth, 780);
+  assert.equal(res.screen.deviceHeight, 1688);
+  assert.equal(res.screen.outerWidth, 390);
+  assert.equal(res.document.height, 900);
+  assert.equal(res.document.deviceHeight, 1800);
+});
+
+test('diagnostics: averages and text report include page, sections and tiles', () => {
+  const boxes = [measureBox({ width: 100, height: 50 }, 1, 1000 * 1000), measureBox({ width: 200, height: 100 }, 1, 1000 * 1000)];
+  const sum = summarizeBoxes(boxes, 1000 * 1000);
+  assert.equal(sum.count, 2);
+  assert.equal(sum.avgWidth, 150);
+  assert.equal(sum.avgHeight, 75);
+  assert.equal(sum.avgArea, 12500);
+  assert.equal(sum.totalArea, 25000);
+  assert.equal(sum.avgDeviceArea, 12500);
+  assert.equal(sum.avgSharePct, 1.25);
+  assert.equal(summarizeBoxes([], 0).count, 0);
+  const retina = summarizeBoxes([measureBox({ width: 100, height: 50 }, 2, 0)], 0);
+  assert.equal(retina.avgDeviceWidth, 200);
+  assert.equal(retina.avgDeviceHeight, 100);
+  assert.equal(retina.avgDeviceArea, 20000);
+  assert.equal(retina.avgSharePct, 0);
+
+  const tileBox = measureBox({ width: 245, height: 296 }, 1, 1280 * 1000);
+  const sectionBox = measureBox({ width: 1005, height: 58 }, 1, 1280 * 1000);
+  const report = {
+    capturedAt: '2026-12-16T00:00:00.000Z',
+    environment: { url: 'https://example.test', userAgent: 'TestUA', platform: 'TestOS' },
+    resolution: resolutionMetrics({ dpr: 1, innerWidth: 1280, innerHeight: 1000, visualWidth: 1280, visualHeight: 1000, scrollWidth: 1280, scrollHeight: 1000, screenWidth: 1920, screenHeight: 1080, availWidth: 1920, availHeight: 1040, outerWidth: 1280, outerHeight: 1040 }),
+    scroll: { main: { clientWidth: 1005, clientHeight: 720, scrollWidth: 1005, scrollHeight: 1128, hiddenWidth: 0, hiddenHeight: 408 }, activeScreen: null },
+    sections: [{ label: 'Top bar', x: 0, y: 0, ...sectionBox }],
+    tiles: [{ screen: 1, active: true, id: 'ideas', title: 'Thought inbox', span: 6, density: 'compact', x: 0, y: 0, ...tileBox, hiddenScroll: 576 }],
+    averages: { tiles: summarizeBoxes([tileBox], 1280000), sections: summarizeBoxes([sectionBox], 1280000) },
+    page: { viewportArea: 1280000, tileAreaCss: tileBox.area, tileAreaDevice: tileBox.deviceArea, tileShareOfViewportPct: tileBox.sharePct },
+  };
+  const text = formatDiagnosticsText(report);
+  assert.match(text, /Viewport CSS: 1280 × 1000 px/);
+  assert.match(text, /Viewport device: 1280 × 1000 px/);
+  assert.match(text, /DPR: 1 · Effective DPI: 96/);
+  assert.match(text, /Main scroll area: visible 1005 × 720 px · content 1005 × 1128 px · 408 px below/);
+  assert.match(text, /SECTIONS \(1\)/);
+  assert.match(text, /Top bar: CSS 1005 × 58 px/);
+  assert.match(text, /TILES \(1\)/);
+  assert.match(text, /Screen 1 \(active\) · 1 tile · 72,520 px²/);
+  assert.match(text, /Thought inbox \[ideas\] 6\/24 compact: CSS 245 × 296 px/);
+  assert.match(text, /576 px below scroll/);
+  assert.match(text, /WHOLE-PAGE AVERAGES/);
+  assert.match(text, /Tiles \(1\): avg 245 × 296 CSS px/);
+  assert.match(text, /Sections \(1\): avg 1005 × 58 CSS px/);
 });
