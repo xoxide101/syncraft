@@ -4040,6 +4040,8 @@ html[data-theme="ruby-red-dark"] {
 .dash-checklist-progress i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 .dash-checklist-items { display: flex; flex-direction: column; }
 .dash-check-row.mini .dash-check-text { font-size: 10px; font-weight: 500; color: var(--ink-soft); }
+.dash-check-row.is-done .dash-check-text { color: var(--ink-dim); font-weight: 500; text-decoration: line-through; text-decoration-color: rgba(93, 86, 75, 0.45); }
+.dash-check-row.is-done .dash-check-source { opacity: 0.7; }
 .dash-checklist-done { padding-top: 1px; font-size: 9px; }
 .dash-quick-add { flex-wrap: nowrap; align-items: center; }
 .dash-quick-add .input { flex: 1 1 auto; min-width: 0; }

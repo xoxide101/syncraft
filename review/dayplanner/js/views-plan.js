@@ -477,21 +477,30 @@ export function viewToday(ctx) {
     const cls = due < todayKey ? ' overdue' : due === todayKey ? ' today' : '';
     return `<span class="dash-due${cls}" title="Due ${esc(formatDayLong(due))}">${icon('calendar', 9)} ${esc(relativeDue(due, todayKey))}</span>`;
   };
-  const todoItems = libraryTodoItems(state.syncraft, 40);
-  const todoRowsHtml = todoItems.map((item) => `<div class="dash-check-row">
-      <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(item.cardId)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete to-do: ${esc(item.text)}" title="Mark done">${icon('check', 11)}</button>
+  // One row for a to-do or checklist item. Checked items stay in place with a
+  // filled check and a strike-through so a second click marks them not done.
+  const checkRowHtml = (item, cardId, mini = false) => {
+    const label = mini ? 'checklist item' : 'to-do';
+    const meta = mini
+      ? (item.due && !item.done ? `<div class="dash-check-meta">${dashDue(item.due)}</div>` : '')
+      : `<div class="dash-check-meta">${item.done ? '' : dashDue(item.due)}<span class="dash-check-source" title="${esc(item.path || 'Inbox')}">${esc(cut(item.cardTitle, 18))}</span></div>`;
+    return `<div class="dash-check-row${mini ? ' mini' : ''}${item.done ? ' is-done' : ''}">
+      <button type="button" class="task-check tiny${item.done ? ' on' : ''}" data-act="lib-check-toggle" data-card="${esc(cardId)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Mark not done' : 'Complete'} ${label}: ${esc(item.text)}" title="${item.done ? 'Mark not done' : 'Mark done'}">${icon('check', mini ? 10 : 11)}</button>
       <div class="dash-check-main">
-        <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(item.cardId)}" title="Open ${esc(item.cardTitle)}">${esc(item.text)}</button>
-        <div class="dash-check-meta">${dashDue(item.due)}<span class="dash-check-source" title="${esc(item.path || 'Inbox')}">${esc(cut(item.cardTitle, 18))}</span></div>
+        <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(cardId)}" title="${esc(mini ? 'Open checklist' : 'Open ' + item.cardTitle)}">${esc(item.text)}</button>
+        ${meta}
       </div>
-    </div>`).join('');
+    </div>`;
+  };
+  const todoItems = libraryTodoItems(state.syncraft, 120, true);
+  const todoRowsHtml = todoItems.map((item) => checkRowHtml(item, item.cardId)).join('');
   const todosCard = `<section class="card dash-todos-card">
     <div class="card-head">
       <span class="card-title">${icon('check', 15)} To-dos</span>
       <span class="hint dash-widget-count">${libSummary.checksOpen} open</span>
       <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
     </div>
-    <div class="dash-scroll todo-list">${todoRowsHtml || '<div class="empty">No open to-dos. Add one below or in the Syncraft library.</div>'}</div>
+    <div class="dash-scroll todo-list">${todoRowsHtml || '<div class="empty">No to-dos yet. Add one below or in the Syncraft library.</div>'}</div>
     <form class="quick-add dash-quick-add" data-form="dash-todo-add">
       <input class="input" name="text" placeholder="Add a to-do…" aria-label="New to-do" autocomplete="off" required maxlength="140" />
       <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
@@ -523,9 +532,9 @@ export function viewToday(ctx) {
 
   const checklists = libraryChecklists(state.syncraft);
   const checklistRowsHtml = checklists.map((row) => {
+    const items = row.items || [];
     const total = row.checkTotal || 0;
     const done = row.checkDone || 0;
-    const openItems = (row.items || []).filter((item) => !item.done).slice(0, 2);
     const pct = total ? Math.round((done / total) * 100) : 0;
     return `<div class="dash-checklist">
       <div class="dash-checklist-head">
@@ -533,13 +542,7 @@ export function viewToday(ctx) {
         <span class="dash-check-count">${done}/${total}</span>
       </div>
       <div class="dash-checklist-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      ${openItems.length ? `<div class="dash-checklist-items">${openItems.map((item) => `<div class="dash-check-row mini">
-          <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(row.id)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete checklist item: ${esc(item.text)}" title="Mark done">${icon('check', 10)}</button>
-          <div class="dash-check-main">
-            <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open checklist">${esc(item.text)}</button>
-            ${item.due ? `<div class="dash-check-meta">${dashDue(item.due)}</div>` : ''}
-          </div>
-        </div>`).join('')}</div>` : (total ? '<div class="hint dash-checklist-done">All items done</div>' : '<div class="hint dash-checklist-done">Open to add items</div>')}
+      ${items.length ? `<div class="dash-checklist-items">${items.map((item) => checkRowHtml(item, row.id, true)).join('')}</div>` : '<div class="hint dash-checklist-done">Open to add items</div>'}
     </div>`;
   }).join('');
   const checklistsCard = `<section class="card dash-checklists-card">

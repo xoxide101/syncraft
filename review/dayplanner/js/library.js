@@ -635,18 +635,20 @@ export function cardCheckItems(card) {
   return out;
 }
 
-// Open to-dos from every library card, newest card first.
-export function libraryTodoItems(rawLib, limit) {
+// To-dos and checklist items from every library card, newest card first.
+// By default only open items return. Pass includeDone to keep checked items.
+export function libraryTodoItems(rawLib, limit, includeDone = false) {
   const out = [];
   for (const card of libraryCards(rawLib, 'all', 0)) {
     for (const item of cardCheckItems(card)) {
-      if (item.done) continue;
+      if (item.done && !includeDone) continue;
       out.push({
         cardId: card.id,
         cardTitle: card.title,
         path: card.path,
         isInbox: Boolean(card.isInbox),
         text: item.text,
+        done: Boolean(item.done),
         due: item.due,
         source: item.source,
         index: item.index,

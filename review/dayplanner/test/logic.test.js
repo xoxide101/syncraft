@@ -997,17 +997,23 @@ test('syncraft library: to-dos, loose notes and checklists for the dashboard', (
   assert.equal(todos.length, 20);
   assert.deepEqual(todos[0], {
     cardId: 'c-brief', cardTitle: 'Launch brief', path: 'Studio / Field Notes / Research / Launch board',
-    isInbox: false, text: 'Post first photos', due: '2026-12-17', source: 'todos', index: 1,
+    isInbox: false, text: 'Post first photos', done: false, due: '2026-12-17', source: 'todos', index: 1,
   });
   assert.ok(todos.every((item) => item.text && item.cardId));
   assert.ok(todos.some((item) => item.cardId === 'c-soft' && item.due === '2026-12-16'));
   assert.equal(libraryTodoItems(lib, 3).length, 3);
+  const withDone = libraryTodoItems(lib, 0, true);
+  assert.equal(withDone.length, 32);
+  assert.ok(withDone.some((item) => item.done));
+  assert.ok(withDone.some((item) => !item.done));
+  assert.equal(libraryTodoItems(lib, 0).length, 20);
 
   const first = todos[0];
   const off = toggleLibraryCheck(lib, first.cardId, first.source, first.index);
   assert.equal(off.item.done, true);
   assert.equal(librarySummary(off.library).checksOpen, 19);
   assert.ok(!libraryTodoItems(off.library).some((item) => item.cardId === first.cardId && item.text === first.text));
+  assert.ok(libraryTodoItems(off.library, 0, true).some((item) => item.cardId === first.cardId && item.text === first.text && item.done));
   const on = toggleLibraryCheck(off.library, first.cardId, first.source, first.index);
   assert.equal(on.item.done, false);
   assert.equal(librarySummary(on.library).checksOpen, 20);
