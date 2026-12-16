@@ -28,7 +28,7 @@ import {
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
-  setWidgetSize, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
+  setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
@@ -781,6 +781,37 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.ok(!movedPage.pages[0].includes('weather'));
   assert.equal(movedPage.pages[1][movedPage.pages[1].indexOf('emails') - 1], 'weather');
   assert.equal(placeWidget(movedPage, 'weather', 1, null).pages[1].slice(-1)[0], 'weather');
+  // Column-aware dense packing: saved columns keep tiles in place on drop.
+  const fourCols = packGrid(['a', 'b', 'c', 'd'], { a: { w: 4, h: 1 }, b: { w: 4, h: 1 }, c: { w: 4, h: 1 }, d: { w: 4, h: 1 } });
+  assert.deepEqual(fourCols, { a: { x: 0, row: 0 }, b: { x: 4, row: 0 }, c: { x: 8, row: 0 }, d: { x: 0, row: 1 } });
+  const colDims = {
+    a: { w: 3, h: 10, x: 0 }, b: { w: 3, h: 10, x: 3 }, c: { w: 3, h: 10, x: 6 }, d: { w: 3, h: 10, x: 9 },
+    e: { w: 3, h: 5, x: 6 }, f: { w: 3, h: 7, x: 0 },
+  };
+  const packed = packGrid(['a', 'b', 'c', 'd', 'e', 'f'], colDims);
+  assert.deepEqual(packed.c, { x: 6, row: 0 });
+  assert.deepEqual(packed.e, { x: 6, row: 10 });
+  assert.deepEqual(packed.f, { x: 0, row: 10 });
+  // Move f into column 6 after c; other columns keep their tiles in place.
+  const colMove = { ...colDims, f: { w: 3, h: 7, x: 6 } };
+  const afterMove = packGrid(['a', 'b', 'c', 'f', 'd', 'e'], colMove);
+  assert.deepEqual(afterMove.f, { x: 6, row: 10 });
+  assert.deepEqual(afterMove.e, { x: 6, row: 17 });
+  assert.deepEqual(afterMove.a, { x: 0, row: 0 });
+  assert.deepEqual(afterMove.b, { x: 3, row: 0 });
+  assert.deepEqual(afterMove.d, { x: 9, row: 0 });
+  assert.equal(packGrid(['a'], { a: { w: 3, h: 2, x: 11 } }).a.x, 9);
+  assert.deepEqual(packGrid([], {}), {});
+  const pinned = setWidgetColumn(base, 'weather', 9);
+  assert.equal(widgetSize(pinned, 'weather').x, 9);
+  assert.equal(widgetSize(pinned, 'weather').w, 6);
+  assert.equal(widgetSize(setWidgetSize(pinned, 'weather', { w: 4, h: 2 }), 'weather').x, 9);
+  assert.equal(widgetSize(resizeWidget(pinned, 'weather', 'h', 1), 'weather').x, 9);
+  assert.equal(widgetSize(setWidgetColumn(base, 'weather', 'bad'), 'weather').x, undefined);
+  assert.equal(widgetSize(setWidgetColumn(base, 'weather', 99), 'weather').x, 11);
+  assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 6, h: 0, x: 99 } } }).sizes.weather.x, 11);
+  assert.equal(normalizeDashLayout({ pages: base.pages, sizes: { weather: { w: 6, h: 0, x: 'bad' } } }).sizes.weather.x, undefined);
+  assert.equal(loadDashLayout(store).sizes.weather.x, undefined);
   const denver = setDashWeatherPlace(base, { id: 'geo-1', name: 'Denver, Colorado', lat: 39.73915, lon: -104.9847 });
   assert.equal(denver.weatherPlace.name, 'Denver, Colorado');
   assert.equal(setDashWeatherPlace(base, { lat: 'bad', lon: 2 }).weatherPlace.id, DEFAULT_WEATHER_PLACE.id);
@@ -792,6 +823,8 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(loadDashLayout(store).weatherPlace.name, 'Denver, Colorado');
   saveDashLayout(withUnit, store);
   assert.equal(loadDashLayout(store).weatherUnit, 'c');
+  saveDashLayout(pinned, store);
+  assert.equal(loadDashLayout(store).sizes.weather.x, 9);
   saveDashLayout(withMode, store);
   assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);

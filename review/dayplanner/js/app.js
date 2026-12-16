@@ -11,7 +11,7 @@ import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './th
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
-  setWidgetSize, placeWidget, setDashWeatherPlace, widgetDef,
+  setWidgetSize, setWidgetColumn, placeWidget, packGrid, setDashWeatherPlace, widgetDef,
 } from './dashboard.js';
 import { icon } from './icons.js';
 import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
@@ -935,8 +935,8 @@ function observeDashPanes() {
 }
 
 // Size each dashboard tile to its content on tablet and desktop. Tiles pack
-// into a dense 12-column masonry grid, or stay in list order while editing.
-// A height step adds or removes 40px of fixed height.
+// into a 12-column masonry grid; on desktop each tile keeps its own column
+// after a drag so other columns stay put. A height step adds or removes 24px.
 function applyDashSizes() {
   const page = document.querySelector('.dash-page');
   if (!page) return;
@@ -944,11 +944,14 @@ function applyDashSizes() {
   // Narrow tablets and unfolded foldables use two columns so tiles stay readable:
   // quarter, third and half tiles become half width, wider tiles become full width.
   const twoCol = tileMode && window.innerWidth < 900;
+  const layout = normalizeDashLayout(ui.dashLayout);
   page.querySelectorAll('.dash-pane').forEach((pane) => {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
+    const spans = new Map();
     widgets.forEach((w) => {
       const baseSpan = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
       const span = twoCol ? (baseSpan <= 6 ? 6 : 12) : baseSpan;
+      spans.set(w, span);
       w.style.gridColumn = tileMode ? `span ${span}` : '';
       w.style.gridRow = '';
       w.style.gridRowEnd = '';
@@ -967,9 +970,31 @@ function applyDashSizes() {
       card.style.height = `${target}px`;
     });
     if (!tileMode) return;
+    const heights = new Map();
     widgets.forEach((w) => {
       const h = w.getBoundingClientRect().height;
-      if (h > 0) w.style.gridRowEnd = `span ${Math.max(1, Math.ceil(h / 4))}`;
+      heights.set(w, Math.max(1, Math.ceil(h / 4)));
+    });
+    if (twoCol) {
+      widgets.forEach((w) => { w.style.gridRowEnd = `span ${heights.get(w)}`; });
+      return;
+    }
+    const dims = {};
+    widgets.forEach((w) => {
+      const saved = layout.sizes[w.dataset.widget] || {};
+      dims[w.dataset.widget] = {
+        w: spans.get(w),
+        h: heights.get(w),
+        ...(saved.x != null ? { x: saved.x } : {}),
+      };
+    });
+    const pos = packGrid(widgets.map((w) => w.dataset.widget), dims, 12);
+    widgets.forEach((w) => {
+      const id = w.dataset.widget;
+      const p = pos[id];
+      const span = spans.get(w);
+      w.style.gridColumn = `${p.x + 1} / span ${span}`;
+      w.style.gridRow = `${p.row + 1} / span ${heights.get(w)}`;
     });
   });
 }
@@ -1437,7 +1462,7 @@ function bindEvents() {
       id: ev.pointerId, widget, ghost,
       offX: startX - rect.left, offY: startY - rect.top,
       startX, startY, moved: false,
-      targetWidget: null, beforeId: null, targetPage: null, dot: null,
+      targetWidget: null, beforeId: null, before: null, targetPage: null, dot: null,
     };
   }
 
@@ -1447,8 +1472,52 @@ function bindEvents() {
     if (d.dot) d.dot.classList.remove('tile-drop-dot');
     d.targetWidget = null;
     d.beforeId = null;
+    d.before = null;
     d.targetPage = null;
     d.dot = null;
+  }
+
+  // Drop in empty space: pick the nearest tile in that column so a tile can be
+  // placed above or below a stack, not only directly on top of another tile.
+  function nearestDropTarget(pane, x, y, sourceWidget) {
+    const grid = pane.querySelector('.dash-grid');
+    if (!grid) return null;
+    const gr = grid.getBoundingClientRect();
+    if (x < gr.left || x > gr.right || y < gr.top || y > gr.bottom + 24) return null;
+    const allWidgets = Array.from(pane.querySelectorAll('.dash-widget'));
+    if (!allWidgets.length) return null;
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
+    const colW = (gr.width - gap * 11) / 12;
+    const step = colW + gap;
+    const col = clamp(Math.floor((x - gr.left) / step), 0, 11);
+    const colRange = (w) => {
+      const r = w.getBoundingClientRect();
+      const sm = String(w.style.gridColumn || '').match(/span\s+(\d+)/);
+      const span = sm ? Number(sm[1]) : Math.max(1, Math.round((r.width + gap) / step));
+      const c0 = Math.round((r.left - gr.left) / step);
+      return { c0, c1: c0 + span - 1 };
+    };
+    let inColCount = 0;
+    let best = null;
+    allWidgets.forEach((w) => {
+      if (w === sourceWidget) return;
+      const r = w.getBoundingClientRect();
+      const { c0, c1 } = colRange(w);
+      const inCol = col >= c0 && col <= c1;
+      if (inCol) inColCount += 1;
+      const above = r.bottom <= y;
+      const below = r.top >= y;
+      const vDist = above ? y - r.bottom : below ? r.top - y : 0;
+      const horizDist = inCol ? 0 : Math.min(Math.abs(x - r.left), Math.abs(x - r.right));
+      const before = above ? false : below ? true : y < r.top + r.height / 2;
+      const score = (inCol ? 0 : 10000 + horizDist * 10) + vDist;
+      if (!best || score < best.score) best = { widget: w, before, score };
+    });
+    if (!inColCount && sourceWidget) {
+      const { c0, c1 } = colRange(sourceWidget);
+      if (col >= c0 && col <= c1) return { widget: sourceWidget, before: false, score: 0 };
+    }
+    return best;
   }
 
   function finishTileDrag(e, cancelled) {
@@ -1468,7 +1537,30 @@ function bindEvents() {
       next = placeWidget(ui.dashLayout, widgetId, d.targetPage);
       ui.dashSlide = d.targetPage;
     } else if (d.targetWidget) {
-      next = placeWidget(ui.dashLayout, widgetId, d.targetPage || 0, d.beforeId);
+      const targetId = d.targetWidget.dataset.widget;
+      const targetPage = d.targetPage || 0;
+      const paneEl = d.targetWidget.closest('.dash-pane');
+      const desktopGrid = window.innerWidth >= 900 && paneEl && ui.dashSlide === targetPage;
+      if (desktopGrid) {
+        let layout = normalizeDashLayout(ui.dashLayout);
+        const cols = {};
+        paneEl.querySelectorAll('.dash-widget').forEach((w) => {
+          const cm = String(w.style.gridColumn || '').match(/^(\d+)\s*\/\s*span/);
+          if (cm) cols[w.dataset.widget] = Number(cm[1]) - 1;
+        });
+        layout.pages[targetPage].forEach((id) => {
+          if (cols[id] != null) layout = setWidgetColumn(layout, id, cols[id]);
+        });
+        if (cols[targetId] != null) layout = setWidgetColumn(layout, widgetId, cols[targetId]);
+        const ids = layout.pages[targetPage].filter((id) => id !== widgetId);
+        const at = ids.indexOf(targetId);
+        if (at >= 0) ids.splice(d.before !== false ? at : at + 1, 0, widgetId);
+        else ids.push(widgetId);
+        layout.pages[targetPage] = ids;
+        next = layout;
+      } else {
+        next = placeWidget(ui.dashLayout, widgetId, targetPage, d.beforeId);
+      }
     }
     if (!next) return;
     ui.dashLayout = next;
@@ -1609,17 +1701,28 @@ function bindEvents() {
       return;
     }
     const under = el && el.closest ? el.closest('.dash-widget') : null;
-    const pane = under && under.closest('.dash-pane');
-    if (!under || under === d.widget || !pane || !pane.classList.contains('on')) return;
-    const r = under.getBoundingClientRect();
-    const before = e.clientY < r.top + r.height * 0.5;
-    d.targetWidget = under;
-    d.targetPage = Number(pane.dataset.pane) || 0;
-    under.classList.add(before ? 'tile-drop-before' : 'tile-drop-after');
-    if (before) {
-      d.beforeId = under.dataset.widget;
+    let pane = under && under.closest('.dash-pane');
+    let target = under;
+    let before = true;
+    if (!target || target === d.widget || !pane || !pane.classList.contains('on')) {
+      const paneEl = el && el.closest ? el.closest('.dash-pane.on') : null;
+      const nearest = paneEl ? nearestDropTarget(paneEl, e.clientX, e.clientY, d.widget) : null;
+      if (!nearest) return;
+      target = nearest.widget;
+      pane = paneEl;
+      before = nearest.before;
     } else {
-      let next = under.nextElementSibling;
+      const r = target.getBoundingClientRect();
+      before = e.clientY < r.top + r.height * 0.5;
+    }
+    d.targetWidget = target;
+    d.before = before;
+    d.targetPage = Number(pane.dataset.pane) || 0;
+    target.classList.add(before ? 'tile-drop-before' : 'tile-drop-after');
+    if (before) {
+      d.beforeId = target.dataset.widget;
+    } else {
+      let next = target.nextElementSibling;
       while (next && (!next.classList || !next.classList.contains('dash-widget') || next === d.widget)) next = next.nextElementSibling;
       d.beforeId = next ? next.dataset.widget : null;
     }

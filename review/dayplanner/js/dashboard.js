@@ -113,7 +113,7 @@ export function resizeWidget(layout, widgetId, axis, dir) {
   const step = Number(dir) < 0 ? -1 : 1;
   if (axis === 'h') {
     const h = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, cur.h + step));
-    norm.sizes[widgetId] = { w: cur.w, h };
+    norm.sizes[widgetId] = cur.x != null ? { w: cur.w, h, x: cur.x } : { w: cur.w, h };
     return norm;
   }
   const sorted = WIDTH_STEPS.slice().sort((a, b) => a - b);
@@ -126,7 +126,7 @@ export function resizeWidget(layout, widgetId, axis, dir) {
   } else {
     nextW = sorted.find((v) => v > cur.w) || sorted[sorted.length - 1];
   }
-  norm.sizes[widgetId] = { w: nextW, h: cur.h };
+  norm.sizes[widgetId] = cur.x != null ? { w: nextW, h: cur.h, x: cur.x } : { w: nextW, h: cur.h };
   return norm;
 }
 
@@ -140,7 +140,19 @@ export function setWidgetSize(layout, widgetId, patch = {}) {
   norm.sizes[widgetId] = {
     w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : cur.w,
     h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : cur.h,
+    ...(cur.x != null ? { x: cur.x } : {}),
   };
+  return norm;
+}
+
+// Remember the desktop column (0–11) a tile sits in after a drag. Columns are
+// optional so older saves and fresh layouts keep automatic masonry packing.
+export function setWidgetColumn(layout, widgetId, column) {
+  const norm = normalizeDashLayout(layout);
+  if (!WIDGET_MAP.has(widgetId)) return norm;
+  const col = Math.round(Number(column));
+  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  if (Number.isFinite(col)) norm.sizes[widgetId] = { ...cur, x: Math.max(0, Math.min(WIDGET_MAX_W - 1, col)) };
   return norm;
 }
 
@@ -171,9 +183,11 @@ export function normalizeDashLayout(raw) {
     if (!saved || typeof saved !== 'object') continue;
     const wRaw = Math.round(Number(saved.w));
     const hRaw = Math.round(Number(saved.h));
+    const xRaw = Math.round(Number(saved.x));
     sizes[widget.id] = {
       w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : widget.span,
       h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : 0,
+      ...(saved.x != null && Number.isFinite(xRaw) ? { x: Math.max(0, Math.min(WIDGET_MAX_W - 1, xRaw)) } : {}),
     };
   }
   const calMode = DASH_CAL_MODES.includes(raw.calMode) ? raw.calMode : 'month';
@@ -310,6 +324,51 @@ export function placeWidget(layout, widgetId, pageIndex = 0, beforeId = null) {
   if (at >= 0) page.splice(at, 0, widgetId);
   else page.push(widgetId);
   return norm;
+}
+
+// Pack tiles into the 12-column masonry grid. Widths and heights are grid
+// columns and 4px row units. A saved column x keeps a tile in that column and
+// stacks it in array order; tiles without x fill the first free spot.
+export function packGrid(ids, dims, columns = 12) {
+  const rows = [];
+  const pos = {};
+  for (const id of ids) {
+    const d = dims[id] || {};
+    const w = Math.max(1, Math.min(columns, Math.round(Number(d.w) || 1)));
+    const h = Math.max(1, Math.round(Number(d.h) || 1));
+    const spanMask = (1 << w) - 1;
+    const rawX = Number(d.x);
+    const hasX = d.x != null && d.x !== '' && Number.isFinite(rawX);
+    const prefX = hasX ? Math.max(0, Math.min(columns - w, Math.round(rawX))) : null;
+    let placedRow = 0;
+    let placedCol = prefX == null ? 0 : prefX;
+    let found = false;
+    for (let row = 0; !found; row += 1) {
+      const first = prefX == null ? 0 : prefX;
+      const last = prefX == null ? columns - w : prefX;
+      for (let col = first; col <= last; col += 1) {
+        const mask = spanMask << col;
+        let fits = true;
+        for (let rr = row; rr < row + h; rr += 1) {
+          if ((rows[rr] || 0) & mask) {
+            fits = false;
+            break;
+          }
+        }
+        if (fits) {
+          placedRow = row;
+          placedCol = col;
+          found = true;
+          break;
+        }
+      }
+    }
+    for (let rr = placedRow; rr < placedRow + h; rr += 1) {
+      rows[rr] = (rows[rr] || 0) | (spanMask << placedCol);
+    }
+    pos[id] = { x: placedCol, row: placedRow };
+  }
+  return pos;
 }
 
 export function shiftWidget(layout, widgetId, dir) {
