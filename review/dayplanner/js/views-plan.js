@@ -718,7 +718,16 @@ export function viewToday(ctx) {
         </div>
         ${dashHeadActions}
       </div>
-      ${stats}
+      <div class="dash-stats-scroll" data-dash-stats>
+        <div class="dash-stats-view" id="dash-stats-view" data-dash-stats-view tabindex="0" role="group" aria-label="Stat tiles. Scroll or swipe left and right.">${stats}</div>
+        <div class="dash-stats-bar" role="group" aria-label="Stat tile scroll bar">
+          <button type="button" class="dash-stats-step dash-stats-prev" data-act="dash-stats-prev" aria-label="Scroll tiles left" title="Scroll tiles left">${icon('left', 13)}</button>
+          <div class="dash-stats-track" data-dash-stats-track role="scrollbar" aria-controls="dash-stats-view" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <button type="button" class="dash-stats-thumb" data-dash-stats-thumb aria-label="Drag to move the stat tiles" tabindex="-1"></button>
+          </div>
+          <button type="button" class="dash-stats-step dash-stats-next" data-act="dash-stats-next" aria-label="Scroll tiles right" title="Scroll tiles right">${icon('right', 13)}</button>
+        </div>
+      </div>
       ${quickActions}
     </div>
     ${editPanel}

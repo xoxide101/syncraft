@@ -480,6 +480,8 @@ function render() {
   if (ui.view === 'today') {
     syncDashChrome(ui.dashSlide, { moveTrack: true });
     applyDashSizes();
+    syncDashStatsScroll();
+    requestAnimationFrame(syncDashStatsScroll);
     const pane = document.querySelector('.dash-page .dash-pane.on');
     if (pane && paneScroll) pane.scrollTop = paneScroll;
     sizeDashViewport();
@@ -598,6 +600,36 @@ function applyDashSizes() {
       if (h > 0) w.style.gridRowEnd = `span ${Math.max(1, Math.ceil(h / 4))}`;
     });
   });
+}
+
+function syncDashStatsScroll() {
+  const wrap = document.querySelector('[data-dash-stats]');
+  if (!wrap) return;
+  const view = wrap.querySelector('[data-dash-stats-view]');
+  const prev = wrap.querySelector('.dash-stats-prev');
+  const next = wrap.querySelector('.dash-stats-next');
+  const track = wrap.querySelector('[data-dash-stats-track]');
+  const thumb = wrap.querySelector('[data-dash-stats-thumb]');
+  if (!view || !track || !thumb) return;
+  const max = Math.max(0, view.scrollWidth - view.clientWidth);
+  if (prev) prev.disabled = view.scrollLeft <= 1 || max <= 1;
+  if (next) next.disabled = view.scrollLeft >= max - 1 || max <= 1;
+  const trackW = track.clientWidth || 1;
+  const ratio = max > 1 ? view.clientWidth / Math.max(1, view.scrollWidth) : 1;
+  const thumbW = Math.max(max > 1 ? 30 : trackW, Math.round(trackW * ratio));
+  const travel = Math.max(0, trackW - thumbW);
+  const x = max > 1 ? Math.round((view.scrollLeft / max) * travel) : 0;
+  thumb.style.width = `${thumbW}px`;
+  thumb.style.transform = `translateX(${x}px)`;
+  track.setAttribute('aria-valuenow', max > 1 ? String(Math.round((view.scrollLeft / max) * 100)) : '0');
+  wrap.classList.toggle('can-scroll', max > 1);
+}
+
+function scrollDashStats(dir) {
+  const view = document.querySelector('[data-dash-stats-view]');
+  if (!view) return;
+  const step = Math.max(170, Math.round(view.clientWidth * 0.72));
+  view.scrollBy({ left: (Number(dir) < 0 ? -1 : 1) * step, behavior: dashReduceMotion() ? 'auto' : 'smooth' });
 }
 
 function syncDashChrome(index, opts = {}) {
@@ -815,6 +847,8 @@ const app = {
   undoDelete,
   saveDash,
   setDashSlide,
+  scrollDashStats,
+  syncDashStatsScroll,
 };
 
 /* ---------------------------------------------------------------- events */
@@ -1069,6 +1103,83 @@ function bindEvents() {
   document.addEventListener('pointerup', (e) => finishPointerDrag(e, false));
   document.addEventListener('pointercancel', (e) => finishPointerDrag(e, true));
 
+  // Stat strip: Microsoft-style scroll bar (arrows, track and thumb) plus
+  // mouse drag. Touch swipe and trackpad scroll work natively.
+  let statsSwipe = null;
+  let statsThumbDrag = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'today' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const thumb = t.closest('[data-dash-stats-thumb]');
+    if (thumb) {
+      const track = thumb.closest('[data-dash-stats-track]');
+      const view = document.querySelector('[data-dash-stats-view]');
+      if (!track || !view) return;
+      const max = Math.max(0, view.scrollWidth - view.clientWidth);
+      const thumbRect = thumb.getBoundingClientRect();
+      const trackRect = track.getBoundingClientRect();
+      const travel = Math.max(1, trackRect.width - thumbRect.width);
+      statsThumbDrag = { id: e.pointerId, view, max, travel, startX: e.clientX, startLeft: view.scrollLeft };
+      e.preventDefault();
+      return;
+    }
+    const track = t.closest('[data-dash-stats-track]');
+    if (track) {
+      const view = document.querySelector('[data-dash-stats-view]');
+      if (!view) return;
+      const rect = track.getBoundingClientRect();
+      const ratio = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+      const max = Math.max(0, view.scrollWidth - view.clientWidth);
+      view.scrollTo({ left: ratio * max, behavior: dashReduceMotion() ? 'auto' : 'smooth' });
+      return;
+    }
+    const view = t.closest('[data-dash-stats-view]');
+    if (view && e.pointerType === 'mouse') {
+      statsSwipe = { id: e.pointerId, view, startX: e.clientX, startLeft: view.scrollLeft, moved: false };
+    }
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (statsThumbDrag && e.pointerId === statsThumbDrag.id) {
+      const drag = statsThumbDrag;
+      const dx = e.clientX - drag.startX;
+      const next = clamp(drag.startLeft + (dx / drag.travel) * drag.max, 0, drag.max);
+      drag.view.scrollLeft = next;
+      return;
+    }
+    if (!statsSwipe || e.pointerId !== statsSwipe.id) return;
+    const swipe = statsSwipe;
+    const dx = e.clientX - swipe.startX;
+    if (!swipe.moved && Math.abs(dx) < 6) return;
+    if (!swipe.moved) {
+      swipe.moved = true;
+      swipe.view.classList.add('dragging');
+    }
+    if (e.cancelable) e.preventDefault();
+    swipe.view.scrollLeft = swipe.startLeft - dx;
+  });
+  function finishStatsPointer(e) {
+    if (statsThumbDrag && e.pointerId === statsThumbDrag.id) {
+      statsThumbDrag = null;
+      syncDashStatsScroll();
+      return;
+    }
+    if (!statsSwipe || e.pointerId !== statsSwipe.id) return;
+    const swipe = statsSwipe;
+    statsSwipe = null;
+    swipe.view.classList.remove('dragging');
+    if (swipe.moved) {
+      dashSuppressClickUntil = performance.now() + 80;
+      syncDashStatsScroll();
+    }
+  }
+  document.addEventListener('pointerup', finishStatsPointer);
+  document.addEventListener('pointercancel', finishStatsPointer);
+  document.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches('[data-dash-stats-view]')) syncDashStatsScroll();
+  }, true);
+
   // Trackpad or mouse horizontal swipe: follows the gesture and settles.
   function finishDashWheel() {
     if (!dashWheel) return;
@@ -1123,7 +1234,10 @@ function bindEvents() {
   }, { passive: false });
 
   window.addEventListener('resize', () => {
-    if (ui.view === 'today') applyDashSizes();
+    if (ui.view === 'today') {
+      applyDashSizes();
+      syncDashStatsScroll();
+    }
     sizeDashViewport();
   });
   document.addEventListener('toggle', (e) => {

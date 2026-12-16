@@ -1121,6 +1121,11 @@ export function handleClick(app, el) {
       app.setDashSlide(clamp((Number(ui.dashSlide) || 0) + 1, 0, slides - 1));
       break;
     }
+    case 'dash-stats-prev':
+    case 'dash-stats-next': {
+      app.scrollDashStats(act === 'dash-stats-prev' ? -1 : 1);
+      break;
+    }
     case 'dash-edit': {
       ui.dashEdit = !ui.dashEdit;
       app.render();

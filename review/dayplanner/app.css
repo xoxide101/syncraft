@@ -3502,3 +3502,72 @@ html[data-theme="ruby-red-dark"] {
 @media (prefers-reduced-motion: reduce) {
   .lib-ladder-tile { transition: none; }
 }
+
+/* --------------------------------------- stat strip with Microsoft-style bar */
+
+.dash-stats-scroll { min-width: 0; margin-bottom: 5px; }
+.dash-stats-view {
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y; border-radius: 7px; cursor: grab;
+}
+.dash-stats-view::-webkit-scrollbar { display: none; }
+.dash-stats-view.dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.dash-stats-view .ag-stats {
+  display: flex; flex-wrap: nowrap; align-items: stretch; width: max-content; min-width: 100%;
+  gap: 4px; margin: 0; padding: 0; grid-template-columns: none; grid-template-rows: none;
+  grid-auto-flow: row; grid-auto-columns: auto; overflow: visible;
+}
+.dash-stats-view .ag-stat {
+  flex: 0 0 114px; width: 114px; height: 48px; padding: 4px 7px; border-radius: 7px; gap: 0; overflow: hidden;
+}
+.dash-stats-view .ag-stat-label { font-size: 8.2px; gap: 3px; letter-spacing: 0.05em; padding-right: 11px; }
+.dash-stats-view .ag-stat-label .ico { display: inline-block; width: 11px; height: 11px; }
+.dash-stats-view .ag-stat-val { font-size: 14px; line-height: 1.1; }
+.dash-stats-view .ag-stat-val small { font-size: 8.5px; margin-left: 2px; }
+.dash-stats-view .ag-stat-val.title-val { font-size: 10px; line-height: 1.15; -webkit-line-clamp: 1; }
+.dash-stats-view .ag-stat-sub { display: block; font-size: 8.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-stats-view .ag-stat-go { top: 4px; right: 4px; }
+
+.dash-stats-bar { display: flex; align-items: center; height: 22px; margin-top: 3px; }
+.dash-stats-step {
+  flex: 0 0 24px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--card-line); background: var(--paper-2); color: var(--ink-soft);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.dash-stats-step.dash-stats-prev { border-radius: 5px 0 0 5px; border-right: 0; }
+.dash-stats-step.dash-stats-next { border-radius: 0 5px 5px 0; border-left: 0; }
+.dash-stats-step:hover:not(:disabled) { background: var(--card); color: var(--ink); border-color: var(--line-strong); }
+.dash-stats-step:active:not(:disabled) { background: var(--surface-2); }
+.dash-stats-step:disabled { opacity: 0.35; cursor: default; }
+.dash-stats-step:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 1px; z-index: 1; }
+.dash-stats-step .ico { width: 13px; height: 13px; }
+.dash-stats-track {
+  position: relative; flex: 1 1 auto; height: 22px; overflow: hidden; background: var(--surface-muted);
+  border-top: 1px solid var(--card-line); border-bottom: 1px solid var(--card-line);
+  cursor: pointer; touch-action: none;
+}
+.dash-stats-thumb {
+  position: absolute; top: 3px; left: 0; height: 14px; min-width: 30px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 3px;
+  background: linear-gradient(180deg, var(--card), var(--surface-2));
+  box-shadow: 0 1px 1px rgba(43, 33, 15, 0.12); cursor: grab; touch-action: none;
+}
+.dash-stats-thumb:active { cursor: grabbing; }
+.dash-stats-thumb::after {
+  content: ''; position: absolute; inset: 0; margin: auto; width: 12px; height: 7px;
+  background: repeating-linear-gradient(90deg, var(--ink-dim) 0 1px, transparent 1px 4px); opacity: 0.55;
+}
+@media (max-width: 1040px) {
+  .dash-stats-view .ag-stat { flex-basis: 106px; width: 106px; }
+  .dash-stats-view .ag-stat-label { font-size: 7.8px; }
+}
+@media (max-width: 760px) {
+  .dash-stats-view .ag-stat { flex-basis: 108px; width: 108px; height: 50px; }
+  .dash-stats-view .ag-stat-label { font-size: 8px; letter-spacing: 0.04em; }
+  .dash-stats-bar { height: 32px; margin-top: 4px; }
+  .dash-stats-step { flex-basis: 36px; height: 32px; }
+  .dash-stats-step .ico { width: 16px; height: 16px; }
+  .dash-stats-track { height: 32px; }
+  .dash-stats-thumb { top: 4px; height: 22px; min-width: 40px; }
+}
+
