@@ -4792,72 +4792,96 @@ html[data-theme="ruby-red-dark"] {
 .dash-weather-card { position: relative; }
 .dash-weather-card .tile-corner-tools { top: 4px; right: 4px; }
 .dash-weather-card .weather-top {
-  display: flex; align-items: center; gap: 5px; min-width: 0;
-  margin: 0 2px 5px; padding-right: 22px;
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+  margin: 0 1px 4px; padding-right: 20px;
 }
-.weather-top b { flex: 0 1 auto; min-width: 0; font-size: 11px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.weather-top .w-live-badge { flex: 0 0 auto; }
-.weather-top .weather-status { flex: 1 1 auto; min-width: 0; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weather-top b { flex: 0 1 auto; min-width: 0; font-size: 10.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weather-top .w-live-badge { flex: 0 0 auto; padding: 0 4px; font-size: 6.8px; }
+.weather-top .weather-status { flex: 1 1 auto; min-width: 0; font-size: 7.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-now {
-  display: flex; flex-direction: column; gap: 6px; padding: 9px 10px;
-  border: 1px solid var(--card-line-soft); border-radius: 13px;
+  display: flex; flex-direction: column; gap: 4px; padding: 7px 8px;
+  border: 1px solid var(--card-line-soft); border-radius: 11px;
   background: linear-gradient(135deg, var(--accent-soft), var(--surface-2) 62%, var(--card));
-  min-width: 0;
+  min-width: 0; cursor: pointer;
 }
-.w-now-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.w-now-icon { flex: 0 0 auto; width: 32px; text-align: center; font-size: 28px; line-height: 1; }
+.w-now-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.w-now-icon { flex: 0 0 auto; width: 28px; text-align: center; font-size: 25px; line-height: 1; }
 .w-now-temp { flex: 0 0 auto; display: flex; flex-direction: column; gap: 1px; line-height: 1; font-variant-numeric: tabular-nums; }
-.w-now-temp b { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
-.w-now-temp span { font-size: 9.5px; font-weight: 650; color: var(--ink-dim); white-space: nowrap; }
+.w-now-temp b { font-size: 32px; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
+.w-now-temp span { font-size: 9px; font-weight: 650; color: var(--ink-dim); white-space: nowrap; }
 .w-now-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .w-now-copy b { font-size: 11px; font-weight: 750; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-now-copy .hint { font-size: 8.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-now-copy .hint { font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-now-chips { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow: hidden; }
 .w-now-chips > span {
   display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 6px;
   background: var(--surface-3); border: 1px solid var(--card-line-soft); color: var(--ink-soft);
   font-size: 8.2px; font-weight: 650; line-height: 1.5; white-space: nowrap;
 }
-.w-strip { display: flex; gap: 5px; overflow-x: auto; padding: 5px 0 2px; scrollbar-width: none; }
-.w-strip::-webkit-scrollbar { display: none; }
+.dash-widget .w-now-chips { display: none; }
+.w-strip { display: grid; grid-template-columns: repeat(var(--w-cols, 7), minmax(0, 1fr)); gap: 4px; padding: 4px 0 0; overflow: visible; }
 .w-strip-day {
-  flex: 1 0 54px; max-width: 180px; min-width: 54px; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 5px 4px; border: 1px solid var(--card-line-soft); border-radius: 10px;
-  background: var(--surface-2); text-align: center;
+  min-width: 0; max-width: none; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 4px 2px; border: 1px solid var(--card-line-soft); border-radius: 8px;
+  background: var(--surface-2); text-align: center; cursor: pointer;
 }
 .w-strip-day.is-today { border-color: var(--accent-deep); background: var(--accent-soft); }
-.w-strip-name { font-size: 8.4px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); white-space: nowrap; }
-.w-strip-icon { font-size: 15px; line-height: 1.1; }
-.w-strip-temp { display: inline-flex; align-items: baseline; gap: 2px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.w-strip-name { font-size: 7.2px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-soft); white-space: nowrap; }
+.w-strip-icon { font-size: 16px; line-height: 1.05; }
+.w-strip-temp { display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .w-strip-temp b { font-size: 11px; font-weight: 800; color: var(--ink); }
 .w-strip-temp small { font-size: 8.5px; font-weight: 650; color: var(--ink-dim); }
 .w-strip-pop { font-size: 7.8px; font-weight: 700; color: var(--blue-ink); line-height: 1; }
 .w-strip-flag { font-size: 8px; line-height: 1; color: var(--amber-ink); }
-.dash-weather-card .dash-weather-sub.weather-top { margin: 0 2px 5px; }
+.dash-widget .w-strip-pop,
+.dash-widget .w-strip-flag { display: none; }
+.dash-weather-card .dash-weather-sub.weather-top { margin: 0 1px 4px; }
+@container tile (max-width: 360px) {
+  .today-page .dash-widget .w-strip-day { padding: 4px 1px; }
+  .today-page .dash-widget .w-strip-name { font-size: 6.9px; }
+  .today-page .dash-widget .w-strip-icon { font-size: 15px; }
+  .today-page .dash-widget .w-strip-temp b { font-size: 10.5px; }
+  .today-page .dash-widget .w-strip-temp small { font-size: 8px; }
+}
 @container tile (max-width: 290px) {
-  .today-page .dash-widget .w-now { padding: 7px 8px; gap: 5px; border-radius: 11px; }
-  .today-page .dash-widget .w-now-icon { font-size: 25px; width: 27px; }
-  .today-page .dash-widget .w-now-temp b { font-size: 30px; }
+  .today-page .dash-widget .weather-top { margin-bottom: 3px; padding-right: 19px; }
+  .today-page .dash-widget .w-now { padding: 6px 7px; gap: 3px; border-radius: 10px; }
+  .today-page .dash-widget .w-now-icon { font-size: 23px; width: 25px; }
+  .today-page .dash-widget .w-now-temp b { font-size: 29px; }
+  .today-page .dash-widget .w-strip { gap: 3px; }
+}
+@container tile (max-width: 240px) {
+  .today-page .dash-widget .w-now { padding: 5px 6px; gap: 2px; border-radius: 9px; }
+  .today-page .dash-widget .w-now-icon { font-size: 22px; width: 24px; }
+  .today-page .dash-widget .w-now-temp b { font-size: 27px; }
+  .today-page .dash-widget .w-now-copy b { font-size: 10px; }
   .today-page .dash-widget .w-now-copy .hint { display: none; }
-  .today-page .dash-widget .w-strip-day { flex-basis: 48px; padding: 4px 3px; }
 }
 @container tile (max-width: 220px) {
-  .today-page .dash-widget .w-now { padding: 6px 7px; gap: 4px; border-radius: 10px; }
-  .today-page .dash-widget .w-now-icon { font-size: 21px; width: 23px; }
-  .today-page .dash-widget .w-now-temp b { font-size: 26px; }
-  .today-page .dash-widget .w-now-copy b { font-size: 10px; }
-  .today-page .dash-widget .w-now-chips { display: none; }
-  .today-page .dash-widget .w-strip-day { flex-basis: 44px; min-width: 44px; padding: 4px 2px; border-radius: 8px; }
-  .today-page .dash-widget .w-strip-name { font-size: 7.8px; }
-  .today-page .dash-widget .w-strip-icon { font-size: 13px; }
-  .today-page .dash-widget .w-strip-temp b { font-size: 10px; }
+  .today-page .dash-widget .w-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding-top: 3px; }
+  .today-page .dash-widget .w-strip-day:nth-child(n+3) { display: none; }
+  .today-page .dash-widget .w-strip-day { padding: 6px 4px; gap: 2px; border-radius: 9px; }
+  .today-page .dash-widget .w-strip-name { font-size: 8px; }
+  .today-page .dash-widget .w-strip-icon { font-size: 22px; }
+  .today-page .dash-widget .w-strip-temp { flex-direction: row; gap: 3px; }
+  .today-page .dash-widget .w-strip-temp b { font-size: 13px; }
+  .today-page .dash-widget .w-strip-temp small { font-size: 10px; }
   .today-page .dash-widget .weather-top .weather-status { display: none; }
   .today-page .dash-widget .weather-top b { font-size: 10px; }
 }
 @container tile (max-width: 145px) {
-  .today-page .dash-widget .w-now-copy { display: none; }
-  .today-page .dash-widget .w-now-main { justify-content: center; }
-  .today-page .dash-widget .w-strip-day { flex-basis: 40px; min-width: 40px; }
+  .today-page .dash-widget .weather-top { padding-right: 18px; gap: 3px; }
+  .today-page .dash-widget .weather-top b { font-size: 9.5px; }
+  .today-page .dash-widget .weather-top .w-live-badge { font-size: 6.4px; padding: 0 3px; }
+  .today-page .dash-widget .w-now { padding: 4px 5px; }
+  .today-page .dash-widget .w-now-icon { font-size: 20px; width: 22px; }
+  .today-page .dash-widget .w-now-temp b { font-size: 24px; }
+  .today-page .dash-widget .w-now-temp span { font-size: 8px; }
+  .today-page .dash-widget .w-now-copy b { font-size: 9px; }
+  .today-page .dash-widget .w-strip-day { padding: 6px 3px; }
+  .today-page .dash-widget .w-strip-icon { font-size: 24px; }
+  .today-page .dash-widget .w-strip-temp b { font-size: 14px; }
+  .today-page .dash-widget .w-strip-temp small { font-size: 10.5px; }
 }
 
 /* ------------------------------------------- mini calculator tile */
@@ -4903,13 +4927,15 @@ html[data-theme="ruby-red-dark"] {
 .tile-zoom-stage .w-now-copy b { font-size: 16px; }
 .tile-zoom-stage .w-now-copy .hint { font-size: 11px; }
 .tile-zoom-stage .w-now-chips > span { font-size: 11px; padding: 2px 7px; }
-.tile-zoom-stage .w-strip { gap: 8px; padding-top: 8px; }
-.tile-zoom-stage .w-strip-day { flex: 1 0 76px; max-width: 160px; min-width: 76px; padding: 9px 6px; gap: 3px; border-radius: 12px; }
+.tile-zoom-stage .w-strip { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; padding-top: 8px; }
+.tile-zoom-stage .w-strip-day { padding: 9px 6px; gap: 3px; border-radius: 12px; }
 .tile-zoom-stage .w-strip-name { font-size: 10px; }
 .tile-zoom-stage .w-strip-icon { font-size: 22px; }
+.tile-zoom-stage .w-strip-temp { flex-direction: row; gap: 3px; }
 .tile-zoom-stage .w-strip-temp b { font-size: 14px; }
 .tile-zoom-stage .w-strip-temp small { font-size: 11px; }
 .tile-zoom-stage .w-strip-pop { font-size: 10px; }
+.tile-zoom-stage .w-now-chips { display: flex; }
 
 /* compact headers turn links into icons with tooltips before they squeeze */
 @container tile (max-width: 280px) {
@@ -4938,17 +4964,18 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .card-head > .lib-badge,
   .today-page .dash-widget .card-head > .dash-email-src { display: none; }
   /* Add a thought: four icon buttons with words on hover. */
-  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .today-page .dash-widget[data-widget="capture"] .dash-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
   .today-page .dash-widget .capture-tile {
-    flex-direction: column; padding: 5px 4px; gap: 2px; align-items: center; justify-content: center;
-    min-height: 44px; border-style: solid; border-radius: 8px;
+    flex-direction: column; padding: 3px 2px; gap: 1px; align-items: center; justify-content: center;
+    min-height: 30px; border-style: solid; border-radius: 7px;
   }
   .today-page .dash-widget .capture-tile b,
   .today-page .dash-widget .capture-tile .tile-hint { display: none; }
   .today-page .dash-widget .capture-tile .ico-wrap {
-    display: inline-flex; width: 30px; height: 30px; border-radius: 8px;
+    display: inline-flex; width: 24px; height: 24px; border-radius: 7px;
   }
-  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 18px; height: 18px; }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 15px; height: 15px; }
   /* Quick-add forms: keep the input, turn Add into its plus icon with a tooltip. */
   .today-page .dash-widget .dash-quick-add { gap: 3px; }
   .today-page .dash-widget .dash-quick-add .input { font-size: 10px; }
@@ -5055,3 +5082,11 @@ html[data-theme="ruby-red-dark"] {
 .tile-corner-tools[data-corner="bl"],
 .today-page .dash-widget .dash-clock-card .tile-corner-tools[data-corner="bl"],
 .today-page .dash-widget .dash-weather-card .tile-corner-tools[data-corner="bl"] { top: auto; right: auto; bottom: 4px; left: 4px; }
+
+@container tile (max-width: 145px) {
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+  .today-page .dash-widget .capture-tile { flex-direction: column; padding: 3px 2px; gap: 1px; justify-content: center; min-height: 28px; }
+  .today-page .dash-widget .capture-tile .ico-wrap { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 14px; height: 14px; }
+  .today-page .dash-widget .capture-tile b { display: none; }
+}

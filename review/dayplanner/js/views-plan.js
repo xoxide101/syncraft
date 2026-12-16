@@ -1141,7 +1141,7 @@ export function viewToday(ctx) {
     const feels = wNow && wNow.feels != null ? ` · feels ${wTemp(wNow.feels)}` : '';
     const cond = wNow ? wNow.text : d.text;
     const iconNow = wNow ? wNow.icon : d.icon;
-    return `<div class="w-now" title="${esc(tip)}">
+    return `<div class="w-now" title="${esc(tip)}" data-act="tile-zoom" data-widget="weather">
       <div class="w-now-main">
         <span class="w-now-icon" aria-hidden="true">${esc(iconNow)}</span>
         <span class="w-now-temp"><b>${wTemp(wNow ? wNow.temp : d.hi)}</b><span>${wTemp(d.hi)}/${wTemp(d.lo)}</span></span>
@@ -1153,7 +1153,7 @@ export function viewToday(ctx) {
   const wStripDayHtml = (d, idx) => {
     const rowTitle = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
     const name = idx === 0 ? 'Today' : weekdayName(d.date).slice(0, 3);
-    return `<div class="w-strip-day${idx === 0 ? ' is-today' : ''}" role="listitem" title="${esc(rowTitle)}">
+    return `<div class="w-strip-day${idx === 0 ? ' is-today' : ''}" role="listitem" title="${esc(rowTitle)}" data-act="tile-zoom" data-widget="weather">
       <span class="w-strip-name">${esc(name)}</span>
       <span class="w-strip-icon" aria-hidden="true">${esc(d.icon)}</span>
       <span class="w-strip-temp"><b>${wTemp(d.hi)}</b><small>${wTemp(d.lo)}</small></span>
@@ -1163,8 +1163,8 @@ export function viewToday(ctx) {
   };
   let weatherBodyHtml = '<div class="empty">No weather yet. Use the gear to pick a place.</div>';
   if (outlook.place && wHero) {
-    const stripDays = outlook.mode === 'today' ? [] : outlook.mode === 'todayTomorrow' ? wDays.slice(0, 2) : wDays;
-    const strip = stripDays.length ? `<div class="w-strip" role="list" aria-label="Daily forecast">${stripDays.map(wStripDayHtml).join('')}</div>` : '';
+    const stripDays = outlook.mode === 'today' ? [] : outlook.mode === 'todayTomorrow' ? wDays.slice(0, 2) : wDays.slice(0, 7);
+    const strip = stripDays.length ? `<div class="w-strip" style="--w-cols:${stripDays.length}" role="list" aria-label="Daily forecast">${stripDays.map(wStripDayHtml).join('')}</div>` : '';
     weatherBodyHtml = `${wNowHtml(wHero)}${strip}`;
   }
   const wUpdated = outlook.at ? timeAgo(new Date(outlook.at * 1000).toISOString()) : '';
