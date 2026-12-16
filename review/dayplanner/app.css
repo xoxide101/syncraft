@@ -1811,6 +1811,13 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 
 .cal-ev.ev-event { background: #e8f0fb; color: #2d5f96; border-left: 2px solid #4a8fd8; }
 .cal-event-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--card-line-soft); }
+.cal-row-cat {
+  margin: 3px 0; padding: 8px 10px; border: 1px solid var(--card-line-soft);
+  border-left: 3px solid var(--ev-c, var(--medium)); border-radius: 8px;
+  background: var(--ev-bg, var(--paper-2));
+}
+.task-row.cal-row-cat { border-bottom: 1px solid var(--card-line-soft); }
+.task-row.cal-row-cat:hover { filter: brightness(0.99); }
 .cal-event-time { flex: 0 0 86px; font-size: 11px; font-weight: 750; color: var(--ink-soft); white-space: nowrap; }
 .cal-event-row .icon-btn { flex: 0 0 auto; }
 .planner-form { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--card-line); }
@@ -3761,7 +3768,7 @@ html[data-theme="ruby-red-dark"] {
 .cal-legend { flex-wrap: wrap; row-gap: 4px; }
 .day-loose { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--card-line); }
 .day-loose-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 750; color: var(--ink-dim); text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 0; }
-.loose-row { border-left: 3px solid var(--ev-c, #5f6773); padding-left: 8px; border-radius: 6px; background: var(--surface-3); }
+.loose-row { border-left: 3px solid var(--ev-c, #5f6773); padding-left: 8px; border-radius: 6px; background: var(--ev-bg, var(--surface-3)); }
 .cal-loose-list { display: flex; flex-direction: column; gap: 8px; }
 .cal-loose-row { border: 1px solid var(--card-line-soft); border-radius: 9px; padding: 8px 9px; background: var(--surface-3); display: flex; flex-direction: column; gap: 5px; }
 .cal-loose-main { display: flex; flex-direction: column; gap: 2px; }

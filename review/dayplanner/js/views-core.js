@@ -113,7 +113,9 @@ export function taskRow(task, ctx, opts = {}) {
   const flash = opts.flash === task.id ? ' flash' : '';
   const priority = task.priority || 'medium';
   const span = task.start && task.due && task.start < task.due;
-  return `<div class="task-row${task.done ? ' done' : ''}${flash}" id="task-${esc(task.id)}">
+  const rowCat = opts.rowCat ? ` cal-row-cat` : '';
+  const rowStyle = opts.rowCat ? ` style="${calCatStyle(taskCategory(task))}"` : '';
+  return `<div class="task-row${task.done ? ' done' : ''}${flash}${rowCat}"${rowStyle} id="task-${esc(task.id)}">
     <button type="button" class="task-check${task.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(task.id)}" aria-pressed="${Boolean(task.done)}" aria-label="${task.done ? 'Mark as not done' : 'Mark as done'}: ${esc(task.title)}">${icon('check', 12)}</button>
     <div class="task-main">
       <div class="task-title">${esc(task.title)}</div>

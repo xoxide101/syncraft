@@ -1287,12 +1287,12 @@ export function viewCalendar(ctx) {
           <span class="hint" style="margin-left:auto">${pl(dayEvents.length, 'event')} · ${pl(dayTasks.length, 'task')}${dayLoose.length ? ` · ${pl(dayLoose.length, 'loose item')}` : ''}</span>
         </div>
         ${dayEventRows}
-        ${dayLoose.length ? `<div class="day-loose"><div class="day-loose-head">${icon('spark', 12)} Loose items created this day</div>${dayLoose.map((it) => `<div class="cal-event-row loose-row">
+        ${dayLoose.length ? `<div class="day-loose"><div class="day-loose-head">${icon('spark', 12)} Loose items created this day</div>${dayLoose.map((it) => `<div class="cal-event-row loose-row" style="${calCatStyle('loose')}">
           <span class="cal-event-time">${icon('spark', 12)}</span>
           <div class="task-main"><div class="task-title" style="font-size:12.5px">${esc(it.title)}</div><div class="task-meta" style="margin-top:2px"><span class="cat-chip" style="${calCatStyle('loose')}">Loose item</span>${it.subtitle ? `<span class="hint">${esc(it.subtitle)}</span>` : ''}</div></div>
           <button type="button" class="btn small" data-act="cal-open-loose">Open in library</button>
         </div>`).join('')}</div>` : ''}
-        ${dayTasks.map((t) => taskRow(t, ctx, { showCat: true })).join('')}
+        ${dayTasks.map((t) => taskRow(t, ctx, { showCat: true, rowCat: true })).join('')}
         ${dayEmpty}
         <form class="planner-form" data-form="planner-add">
           <div class="planner-form-head">
