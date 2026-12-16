@@ -53,6 +53,8 @@ const PATHS = {
   cloud: '<path d="M7 18.5h10a4.5 4.5 0 00.6-8.96A6.5 6.5 0 005.2 10.6 4 4 0 007 18.5z"/>',
   heart: '<path d="M12 20.2S4.2 15 4.2 9.4A4 4 0 0112 7a4 4 0 017.8 2.4c0 5.6-7.8 10.8-7.8 10.8z"/>',
   palette: '<path d="M12 3.5a8.5 8.5 0 100 17c1.4 0 2.1-.8 2.1-1.8 0-.8-.4-1.3-.4-2.1 0-1.1.9-1.9 2-1.9h1.3c1.6 0 2.9-1.3 2.9-2.9A8.6 8.6 0 0012 3.5z"/><circle cx="7.8" cy="10.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="14.2" cy="7.8" r="1"/><circle cx="16.4" cy="10.8" r="1"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.6 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.6-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.6V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.6h.1a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.6 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.6 1z"/>',
+  grip: '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
 };
 
 export function icon(name, size = 18) {

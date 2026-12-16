@@ -10,7 +10,7 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setSlideCount, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setSlideCount, setWidgetSize, shiftWidget, widgetDef } from './dashboard.js';
 import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
@@ -1281,12 +1281,30 @@ export function handleClick(app, el) {
     }
     case 'dash-edit': {
       ui.dashEdit = !ui.dashEdit;
+      if (!ui.dashEdit) ui.tileSetup = null;
       app.render();
       break;
     }
-    case 'clock-setup': {
-      ui.clockSetup = !ui.clockSetup;
+    case 'tile-setup': {
+      const widgetId = el.dataset.widget || '';
+      ui.tileSetup = ui.tileSetup === widgetId ? null : (widgetId || null);
       app.render();
+      break;
+    }
+    case 'dash-reset-size': {
+      const def = widgetDef(el.dataset.widget);
+      if (!def) return;
+      ui.dashLayout = setWidgetSize(ui.dashLayout, def.id, { w: def.span, h: 0 });
+      app.saveDash();
+      app.render();
+      break;
+    }
+    case 'weather-refresh': {
+      app.refreshWeather(null, { force: true });
+      break;
+    }
+    case 'weather-locate': {
+      app.locateWeather();
       break;
     }
     case 'dash-slides': {
@@ -1314,6 +1332,7 @@ export function handleClick(app, el) {
       const def = widgetDef(el.dataset.widget);
       if (!def) return;
       ui.dashLayout = removeWidget(ui.dashLayout, def.id);
+      if (ui.tileSetup === def.id) ui.tileSetup = null;
       app.saveDash();
       app.toast(`${def.title} widget removed · add it back from Edit layout`);
       app.render();
@@ -1341,10 +1360,11 @@ export function handleClick(app, el) {
       ui.dashCalMode = 'month';
       ui.dashSlide = 0;
       ui.dashEdit = true;
-      ui.clockSetup = false;
+      ui.tileSetup = null;
       app.saveDash();
       app.toast('Dashboard layout reset and saved');
       app.render();
+      app.refreshWeather(null, { force: true, silent: true });
       break;
     }
     case 'dash-cal-mode': {
@@ -1979,6 +1999,11 @@ export function handleSubmit(app, form) {
   if (!kind) return;
 
   switch (kind) {
+    case 'weather-place': {
+      const place = val(form, 'place');
+      if (place) app.findWeatherPlace(place);
+      break;
+    }
     case 'stat-add': {
       const label = val(form, 'label');
       const target = val(form, 'target');

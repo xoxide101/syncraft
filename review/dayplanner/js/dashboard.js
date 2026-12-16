@@ -1,20 +1,22 @@
 // Dashboard layout helpers for the day planner mockup.
-// The layout lives in localStorage so screen count, widget order, tile sizes,
-// clock settings, weather range and Mini calendar mode stay between visits.
+// Layouts save in localStorage: screen count, widget order, tile sizes,
+// clock settings, weather place and range, email count and calendar mode.
 
 import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktile.js';
-import { WEATHER_MODES } from './weather.js';
+import { WEATHER_MODES, DEFAULT_WEATHER_PLACE } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 4;
+export const DASH_VERSION = 5;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
-export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
+export const WIDGET_MIN_W = 2;
+export const WIDGET_MAX_W = 12;
+export const WIDTH_STEPS = [2, 3, 4, 6, 8, 9, 12];
 export const HEIGHT_MIN = -4;
 export const HEIGHT_MAX = 12;
-export const HEIGHT_STEP_PX = 40;
-export const TILE_MIN_H = 128;
+export const HEIGHT_STEP_PX = 24;
+export const TILE_MIN_H = 96;
 
 export const DASH_WIDGETS = [
   { id: 'ideas', title: 'Thought inbox', span: 3 },
@@ -32,8 +34,8 @@ export const DASH_WIDGETS = [
   { id: 'loose', title: 'Loose notes & scraps', span: 4 },
   { id: 'checklists', title: 'Checklists', span: 4 },
   { id: 'emails', title: 'Emails', span: 12 },
-  { id: 'timeDate', title: 'Time & date', span: 4 },
-  { id: 'weather', title: 'Weather', span: 8 },
+  { id: 'timeDate', title: 'Time & date', span: 6 },
+  { id: 'weather', title: 'Weather', span: 6 },
 ];
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
@@ -50,6 +52,7 @@ export const CLOCK_WEATHER_DEFAULTS = {
   clockDate: 'long',
   clockSeconds: false,
   weatherMode: 'todayTomorrow',
+  weatherPlace: { ...DEFAULT_WEATHER_PLACE },
 };
 
 function clonePages(pages) {
@@ -62,6 +65,18 @@ function defaultSizes() {
   return sizes;
 }
 
+function normalizePlace(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_WEATHER_PLACE };
+  const lat = Number(raw.lat);
+  const lon = Number(raw.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return { ...DEFAULT_WEATHER_PLACE };
+  }
+  const name = String(raw.name || '').trim().slice(0, 80) || 'My location';
+  const id = String(raw.id || '').trim().slice(0, 60) || `place-${lat.toFixed(3)},${lon.toFixed(3)}`;
+  return { id, name, lat: Math.round(lat * 10000) / 10000, lon: Math.round(lon * 10000) / 10000 };
+}
+
 export function defaultDashLayout() {
   return {
     slides: DEFAULT_PAGES.length,
@@ -70,11 +85,12 @@ export function defaultDashLayout() {
     calMode: 'month',
     emailCount: 10,
     ...CLOCK_WEATHER_DEFAULTS,
+    weatherPlace: { ...DEFAULT_WEATHER_PLACE },
   };
 }
 
 export function widthLabel(span) {
-  const map = { 3: '1/4', 4: '1/3', 6: '1/2', 8: '2/3', 9: '3/4', 12: 'Full' };
+  const map = { 2: '1/6', 3: '1/4', 4: '1/3', 5: '5/12', 6: '1/2', 7: '7/12', 8: '2/3', 9: '3/4', 10: '5/6', 11: '11/12', 12: 'Full' };
   return map[span] || `${span}/12`;
 }
 
@@ -113,6 +129,20 @@ export function resizeWidget(layout, widgetId, axis, dir) {
   return norm;
 }
 
+// Set a tile's exact width in columns (2–12) and height in 24px steps.
+export function setWidgetSize(layout, widgetId, patch = {}) {
+  const norm = normalizeDashLayout(layout);
+  if (!WIDGET_MAP.has(widgetId)) return norm;
+  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  const wRaw = Math.round(Number(patch.w));
+  const hRaw = Math.round(Number(patch.h));
+  norm.sizes[widgetId] = {
+    w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : cur.w,
+    h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : cur.h,
+  };
+  return norm;
+}
+
 export function widgetDef(id) {
   return WIDGET_MAP.get(id) || null;
 }
@@ -141,7 +171,7 @@ export function normalizeDashLayout(raw) {
     const wRaw = Math.round(Number(saved.w));
     const hRaw = Math.round(Number(saved.h));
     sizes[widget.id] = {
-      w: Number.isFinite(wRaw) ? Math.min(12, Math.max(3, wRaw)) : widget.span,
+      w: Number.isFinite(wRaw) ? Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, wRaw)) : widget.span,
       h: Number.isFinite(hRaw) ? Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, hRaw)) : 0,
     };
   }
@@ -153,7 +183,8 @@ export function normalizeDashLayout(raw) {
   const clockDate = CLOCK_DATE_FORMATS.includes(raw.clockDate) ? raw.clockDate : CLOCK_WEATHER_DEFAULTS.clockDate;
   const clockSeconds = raw.clockSeconds === true || raw.clockSeconds === 'true' || raw.clockSeconds === 1;
   const weatherMode = WEATHER_MODES.includes(raw.weatherMode) ? raw.weatherMode : CLOCK_WEATHER_DEFAULTS.weatherMode;
-  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode };
+  const weatherPlace = normalizePlace(raw.weatherPlace);
+  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode, weatherPlace };
 }
 
 export function setDashCalMode(layout, mode) {
@@ -183,6 +214,12 @@ export function setDashClock(layout, patch = {}) {
 export function setDashWeatherMode(layout, mode) {
   const norm = normalizeDashLayout(layout);
   norm.weatherMode = WEATHER_MODES.includes(mode) ? mode : CLOCK_WEATHER_DEFAULTS.weatherMode;
+  return norm;
+}
+
+export function setDashWeatherPlace(layout, place) {
+  const norm = normalizeDashLayout(layout);
+  norm.weatherPlace = normalizePlace(place);
   return norm;
 }
 
@@ -226,6 +263,7 @@ export function setSlideCount(layout, count) {
     clockDate: norm.clockDate,
     clockSeconds: norm.clockSeconds,
     weatherMode: norm.weatherMode,
+    weatherPlace: norm.weatherPlace,
   };
 }
 
@@ -247,6 +285,22 @@ export function moveWidget(layout, widgetId, dir) {
   const [item] = page.splice(found.index, 1);
   page.splice(next, 0, item);
   return found.layout;
+}
+
+// Drag placement: move a widget to a page, before another widget or at the end.
+export function placeWidget(layout, widgetId, pageIndex = 0, beforeId = null) {
+  const norm = normalizeDashLayout(layout);
+  if (!WIDGET_MAP.has(widgetId)) return norm;
+  for (const page of norm.pages) {
+    const idx = page.indexOf(widgetId);
+    if (idx >= 0) page.splice(idx, 1);
+  }
+  const target = Math.min(norm.slides - 1, Math.max(0, Math.floor(Number(pageIndex) || 0)));
+  const page = norm.pages[target];
+  const at = beforeId && beforeId !== widgetId ? page.indexOf(beforeId) : -1;
+  if (at >= 0) page.splice(at, 0, widgetId);
+  else page.push(widgetId);
+  return norm;
 }
 
 export function shiftWidget(layout, widgetId, dir) {

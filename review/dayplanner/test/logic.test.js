@@ -28,11 +28,15 @@ import {
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
+  setWidgetSize, placeWidget, setDashWeatherPlace, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
 } from '../js/clocktile.js';
-import { makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES } from '../js/weather.js';
+import {
+  makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES, DEFAULT_WEATHER_PLACE,
+  wmoInfo, buildWeatherFromOpenMeteo, fetchLiveWeather, searchWeatherPlace,
+} from '../js/weather.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
 import { updateLibraryCard } from '../js/library.js';
 import { makeEmailcraftSeed, normalizeEmailcraft, emailcraftInbox } from '../js/emailcraft.js';
@@ -589,18 +593,22 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.emailCount, 10);
   assert.deepEqual(DASH_EMAIL_COUNTS, [5, 10, 15, 20, 30]);
   assert.equal(widgetDef('timeDate').title, 'Time & date');
-  assert.equal(widgetDef('timeDate').span, 4);
+  assert.equal(widgetDef('timeDate').span, 6);
   assert.equal(widgetDef('weather').title, 'Weather');
-  assert.equal(widgetDef('weather').span, 8);
-  assert.deepEqual(base.sizes.timeDate, { w: 4, h: 0 });
-  assert.deepEqual(base.sizes.weather, { w: 8, h: 0 });
+  assert.equal(widgetDef('weather').span, 6);
+  assert.deepEqual(base.sizes.timeDate, { w: 6, h: 0 });
+  assert.deepEqual(base.sizes.weather, { w: 6, h: 0 });
+  assert.deepEqual(base.weatherPlace, DEFAULT_WEATHER_PLACE);
+  assert.equal(WIDGET_MIN_W, 2);
+  assert.equal(WIDGET_MAX_W, 12);
+  assert.equal(TILE_MIN_H, 96);
   assert.equal(base.clockStyle, 'ios');
   assert.equal(base.clockTime, '12h');
   assert.equal(base.clockDate, 'long');
   assert.equal(base.clockSeconds, false);
   assert.equal(base.weatherMode, 'todayTomorrow');
   assert.deepEqual(DASH_WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
-  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow' });
+  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow', weatherPlace: DEFAULT_WEATHER_PLACE });
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
@@ -616,6 +624,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
     clockDate: 'long',
     clockSeconds: false,
     weatherMode: 'todayTomorrow',
+    weatherPlace: DEFAULT_WEATHER_PLACE,
   });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
@@ -662,7 +671,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
 
   const rawSizes = normalizeDashLayout({ pages: base.pages, sizes: { ideas: { w: 99, h: 99 }, due: { w: 1, h: -99 } } });
   assert.deepEqual(rawSizes.sizes.ideas, { w: 12, h: HEIGHT_MAX });
-  assert.deepEqual(rawSizes.sizes.due, { w: 3, h: HEIGHT_MIN });
+  assert.deepEqual(rawSizes.sizes.due, { w: 2, h: HEIGHT_MIN });
   assert.deepEqual(rawSizes.sizes.timer, { w: 3, h: 0 });
 
   let resized = resizeWidget(base, 'timer', 'w', 1);
@@ -744,9 +753,30 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setSlideCount(withWeather, 1).clockSeconds, true);
   assert.equal(resizeWidget(withWeather, 'plan', 'w', 1).clockDate, 'mdy');
   assert.equal(setDashCalMode(withWeather, 'week').weatherMode, '14day');
+  // Corner-style exact sizes and drag placement.
+  const corner = setWidgetSize(base, 'weather', { w: 5, h: 2 });
+  assert.deepEqual(widgetSize(corner, 'weather'), { w: 5, h: 2 });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'weather', { w: 99, h: -99 }), 'weather'), { w: 12, h: HEIGHT_MIN });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'weather', { w: 1, h: 99 }), 'weather'), { w: 2, h: HEIGHT_MAX });
+  assert.deepEqual(widgetSize(setWidgetSize(corner, 'missing', { w: 5, h: 2 }), 'weather'), { w: 5, h: 2 });
+  assert.equal(widgetSize(setSlideCount(corner, 1), 'weather').w, 5);
+  assert.equal(widgetSize(resizeWidget(corner, 'plan', 'w', 1), 'plan').w, 8);
+  const placed = placeWidget(base, 'weather', 0, 'plan');
+  assert.equal(placed.pages[0].indexOf('weather'), placed.pages[0].indexOf('plan') - 1);
+  assert.equal(placed.pages[0].filter((id) => id === 'weather').length, 1);
+  const movedPage = placeWidget(placed, 'weather', 1, 'emails');
+  assert.ok(!movedPage.pages[0].includes('weather'));
+  assert.equal(movedPage.pages[1][movedPage.pages[1].indexOf('emails') - 1], 'weather');
+  assert.equal(placeWidget(movedPage, 'weather', 1, null).pages[1].slice(-1)[0], 'weather');
+  const denver = setDashWeatherPlace(base, { id: 'geo-1', name: 'Denver, Colorado', lat: 39.73915, lon: -104.9847 });
+  assert.equal(denver.weatherPlace.name, 'Denver, Colorado');
+  assert.equal(setDashWeatherPlace(base, { lat: 'bad', lon: 2 }).weatherPlace.id, DEFAULT_WEATHER_PLACE.id);
+  assert.equal(setDashWeatherPlace(base, { lat: 200, lon: 2 }).weatherPlace.name, DEFAULT_WEATHER_PLACE.name);
   assert.deepEqual(loadDashLayout(store), base);
   saveDashLayout(withEmails, store);
   assert.deepEqual(loadDashLayout(store), withEmails);
+  saveDashLayout(denver, store);
+  assert.equal(loadDashLayout(store).weatherPlace.name, 'Denver, Colorado');
   saveDashLayout(withMode, store);
   assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);
@@ -1501,6 +1531,87 @@ test('weather tile: PluginsCraft-shaped seed, outlook modes and normalization', 
   const empty = weatherOutlook({ places: { e: { place: { id: 'e', name: 'Empty' }, days: [] } } }, '5day');
   assert.equal(empty.place.name, 'Empty');
   assert.equal(empty.days.length, 0);
+});
+
+test('weather tile: live Open-Meteo data converts to the weather shape', async () => {
+  assert.deepEqual(wmoInfo(0, 1), { icon: '☀️', text: 'Clear' });
+  assert.deepEqual(wmoInfo(0, 0), { icon: '🌙', text: 'Clear' });
+  assert.deepEqual(wmoInfo(999, 1), { icon: '·', text: 'Weather' });
+  const sample = {
+    timezone: 'America/Denver',
+    current: { temperature_2m: 34.1, apparent_temperature: 22, relative_humidity_2m: 24, weather_code: 1, wind_speed_10m: 12.9, wind_gusts_10m: 26.6, precipitation: 0, is_day: 1 },
+    daily: {
+      time: ['2026-12-16', '2026-12-17', '2026-12-18'],
+      weather_code: [3, 71, 95],
+      temperature_2m_max: [36.3, 28.4, 44.2],
+      temperature_2m_min: [25, 10.2, 20.2],
+      precipitation_sum: [0, 0.449, 0.1],
+      snowfall_sum: [0, 3.142, 0],
+      precipitation_probability_max: [12, 67, 55],
+      wind_speed_10m_max: [22.2, 13.2, 30.7],
+      wind_gusts_10m_max: [40.5, 21, 45.2],
+    },
+  };
+  const live = buildWeatherFromOpenMeteo(sample, { id: 'denver', name: 'Denver, Colorado', lat: 39.7392, lon: -104.9847 });
+  const place = live.places.denver;
+  assert.equal(place.live, true);
+  assert.equal(place.provider, 'Open-Meteo');
+  assert.equal(place.timezone, 'America/Denver');
+  assert.equal(place.place.name, 'Denver, Colorado');
+  assert.equal(place.current.temp, 34.1);
+  assert.equal(place.current.feels, 22);
+  assert.equal(place.current.humidity, 24);
+  assert.equal(place.current.icon, '🌤');
+  assert.equal(place.current.text, 'Mainly clear');
+  assert.equal(place.days.length, 3);
+  assert.equal(place.days[0].hi, 36.3);
+  assert.equal(place.days[0].lo, 25);
+  assert.equal(place.days[0].conf, 'high');
+  assert.equal(place.days[1].icon, '🌨');
+  assert.equal(place.days[1].conf, 'high');
+  assert.equal(place.days[2].conf, 'good');
+  assert.ok(place.days[1].flags.some((f) => f.includes('snow')));
+  assert.equal(place.days[2].icon, '⛈');
+  assert.equal(place.sources.models, true);
+  assert.equal(place.alerts.length, 0);
+  const normalized = normalizeWeather(live, makeWeatherSeed(T));
+  assert.equal(normalized.places.denver.live, true);
+  assert.equal(normalized.places.denver.current.temp, 34.1);
+  assert.equal(normalized.places.denver.provider, 'Open-Meteo');
+  const outlook = weatherOutlook(normalized, '5day');
+  assert.equal(outlook.live, true);
+  assert.equal(outlook.provider, 'Open-Meteo');
+  assert.equal(outlook.current.temp, 34.1);
+  assert.equal(outlook.days.length, 3);
+
+  let called = '';
+  const mockFetch = async (url) => {
+    called = String(url);
+    return { ok: true, json: async () => sample };
+  };
+  const fetched = await fetchLiveWeather({ id: 'denver', name: 'Denver', lat: 39.74, lon: -104.98 }, { fetchImpl: mockFetch });
+  assert.ok(called.startsWith('https://api.open-meteo.com/v1/forecast?'));
+  assert.ok(called.includes('latitude=39.74'));
+  assert.ok(called.includes('longitude=-104.98'));
+  assert.ok(called.includes('forecast_days=14'));
+  assert.ok(called.includes('temperature_unit=fahrenheit'));
+  assert.equal(fetched.places.denver.live, true);
+  await assert.rejects(() => fetchLiveWeather({ id: 'x', name: 'X' }, { fetchImpl: mockFetch }));
+  await assert.rejects(() => fetchLiveWeather(DEFAULT_WEATHER_PLACE, { fetchImpl: async () => ({ ok: false, json: async () => ({}) }) }));
+  await assert.rejects(() => fetchLiveWeather(DEFAULT_WEATHER_PLACE, { fetchImpl: async () => ({ ok: true, json: async () => ({ daily: { time: [] } }) }) }));
+
+  let geoUrl = '';
+  const geoFetch = async (url) => {
+    geoUrl = String(url);
+    return { ok: true, json: async () => ({ results: [{ id: 5419384, name: 'Denver', admin1: 'Colorado', latitude: 39.73915, longitude: -104.9847 }] }) };
+  };
+  const found = await searchWeatherPlace('Denver', { fetchImpl: geoFetch });
+  assert.equal(found.name, 'Denver, Colorado');
+  assert.equal(found.lat, 39.73915);
+  assert.equal(found.lon, -104.9847);
+  assert.ok(geoUrl.startsWith('https://geocoding-api.open-meteo.com/v1/search?'));
+  assert.equal(await searchWeatherPlace('D', { fetchImpl: geoFetch }), null);
+  assert.equal(await searchWeatherPlace('Nowhere', { fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }), null);
 });
 
 test('dashboard pager: distance, flick speed and edge resistance targets', () => {

@@ -13,7 +13,7 @@ import {
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
 } from './library.js';
 import {
-  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX, DASH_EMAIL_COUNTS,
+  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, DASH_EMAIL_COUNTS,
 } from './dashboard.js';
 import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js';
 import {
@@ -124,6 +124,56 @@ function timelineHtml(items, days, opts = {}) {
     </div></div>
     ${conflictNote}
   </div>`;
+}
+
+// Compact settings panel shown inside a dashboard tile when its gear is clicked.
+export function tileSetupHtml(ctx, widgetId) {
+  const layout = normalizeDashLayout(ctx.ui.dashLayout);
+  const def = widgetDef(widgetId);
+  if (!def) return '';
+  const close = `<button type="button" class="tile-setup-close" data-act="tile-setup" data-widget="${widgetId}" aria-label="Close setup" title="Close">×</button>`;
+  const resetBtn = `<button type="button" class="tile-setup-btn" data-act="dash-reset-size" data-widget="${widgetId}" title="Reset this tile to its default size">Reset size</button>`;
+  const removeBtn = `<button type="button" class="tile-setup-btn danger" data-act="dash-remove" data-widget="${widgetId}" title="Remove this tile from the dashboard">Remove</button>`;
+  const foot = `<div class="tile-setup-foot">${resetBtn}${removeBtn}</div>`;
+  if (widgetId === 'timeDate') {
+    const styleOpts = CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('');
+    const timeOpts = CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('');
+    const dateOpts = CLOCK_DATE_FORMATS.map((f) => `<option value="${f}"${layout.clockDate === f ? ' selected' : ''}>${esc(CLOCK_DATE_LABELS[f])}</option>`).join('');
+    return `<div class="tile-setup-head"><b>Clock setup</b>${close}</div>
+      <div class="tile-setup-row">
+        <label>Style <select class="input small tile-setup-select" data-clock-style aria-label="Clock style">${styleOpts}</select></label>
+        <label>Time <select class="input small tile-setup-select" data-clock-time aria-label="Time format">${timeOpts}</select></label>
+        <label>Date <select class="input small tile-setup-select" data-clock-date aria-label="Date format">${dateOpts}</select></label>
+        <label class="tile-setup-check"><input type="checkbox" data-clock-seconds${layout.clockSeconds ? ' checked' : ''} /> Seconds</label>
+      </div>${foot}`;
+  }
+  if (widgetId === 'weather') {
+    const labels = { today: 'Today', todayTomorrow: 'Today + tomorrow', '5day': '5 days', '7day': '7 days', '14day': '14 days' };
+    const opts = WEATHER_MODES.map((m) => `<option value="${m}"${layout.weatherMode === m ? ' selected' : ''}>${labels[m]}</option>`).join('');
+    const place = layout.weatherPlace;
+    return `<div class="tile-setup-head"><b>Weather</b>${close}</div>
+      <div class="tile-setup-row">
+        <label>Show <select class="input small tile-setup-select" data-weather-mode aria-label="Weather outlook range">${opts}</select></label>
+        <button type="button" class="tile-setup-btn" data-act="weather-refresh"${ctx.ui.weatherBusy ? ' disabled' : ''}>${ctx.ui.weatherBusy ? 'Updating…' : 'Refresh'}</button>
+      </div>
+      <form class="tile-setup-row tile-setup-loc" data-form="weather-place">
+        <input class="input small" name="place" value="${esc(place.name)}" placeholder="City or town" aria-label="Weather place" maxlength="80" autocomplete="off" required />
+        <button type="submit" class="btn small">Find</button>
+        <button type="button" class="tile-setup-btn" data-act="weather-locate" title="Use this device’s location">My location</button>
+      </form>${foot}`;
+  }
+  if (widgetId === 'emails') {
+    const count = DASH_EMAIL_COUNTS.includes(Number(layout.emailCount)) ? Number(layout.emailCount) : 10;
+    const opts = DASH_EMAIL_COUNTS.map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>${n} emails</option>`).join('');
+    return `<div class="tile-setup-head"><b>Email setup</b>${close}</div>
+      <div class="tile-setup-row"><label>Show <select class="input small tile-setup-select" data-email-count aria-label="How many emails to show">${opts}</select></label></div>${foot}`;
+  }
+  if (widgetId === 'calendarMini') {
+    const mode = ['month', 'week', 'day'].includes(ctx.ui.dashCalMode) ? ctx.ui.dashCalMode : 'month';
+    return `<div class="tile-setup-head"><b>Mini calendar setup</b>${close}</div>
+      <div class="tile-setup-row"><div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">${['month', 'week', 'day'].map((m) => `<button type="button" class="${mode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>${foot}`;
+  }
+  return `<div class="tile-setup-head"><b>${esc(def.title)}</b>${close}</div>${foot}`;
 }
 
 /* -------------------------------------------------- at a glance day planner */
@@ -869,7 +919,6 @@ export function viewToday(ctx) {
 
   const layout = normalizeDashLayout(ui.dashLayout);
   const emailCount = DASH_EMAIL_COUNTS.includes(Number(layout.emailCount)) ? Number(layout.emailCount) : 10;
-  const emailSelect = () => `<select class="input small dash-email-select" data-email-count aria-label="How many emails to show">${DASH_EMAIL_COUNTS.map((n) => `<option value="${n}"${n === emailCount ? ' selected' : ''}>${n} emails</option>`).join('')}</select>`;
   const allEmails = emailcraftInbox(state.emailcraft, 0);
   const emails = emailcraftInbox(state.emailcraft, emailCount);
   const unreadEmails = allEmails.filter((msg) => msg.unread).length;
@@ -901,7 +950,6 @@ export function viewToday(ctx) {
     <div class="card-head">
       <span class="card-title">${icon('mail', 15)} Emails</span>
       <span class="dash-email-src" title="Emails come from Emailcraft">${icon('send', 10)} Emailcraft</span>
-      <label class="dash-email-pick">Show ${emailSelect()}</label>
     </div>
     <div class="dash-email-sub hint">${emails.length} shown from ${allEmails.length} · newest first${unreadEmails ? ` · ${unreadEmails} unread` : ''}</div>
     <div class="dash-scroll email-list">${emailRowsHtml || '<div class="empty">No emails from Emailcraft yet.</div>'}</div>
@@ -912,16 +960,6 @@ export function viewToday(ctx) {
   const clockParts = clockTimeParts(clockNow, layout.clockTime, layout.clockSeconds);
   const clockDateText = formatClockDate(clockNow, layout.clockDate);
   const clockZone = localZoneName();
-  const clockStyleSelect = () => `<select class="input small dash-clock-select" data-clock-style aria-label="Clock style">${CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('')}</select>`;
-  const clockTimeSelect = () => `<select class="input small dash-clock-select" data-clock-time aria-label="Time format">${CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('')}</select>`;
-  const clockDateSelect = () => `<select class="input small dash-clock-select" data-clock-date aria-label="Date format">${CLOCK_DATE_FORMATS.map((f) => `<option value="${f}"${layout.clockDate === f ? ' selected' : ''}>${esc(CLOCK_DATE_LABELS[f])}</option>`).join('')}</select>`;
-  const clockSecondsInput = () => `<label class="dash-clock-check"><input type="checkbox" data-clock-seconds${layout.clockSeconds ? ' checked' : ''} /> Seconds</label>`;
-  const clockOptionsHtml = `<div class="dash-clock-options" aria-label="Time and date setup">
-    <label>Style ${clockStyleSelect()}</label>
-    <label>Time ${clockTimeSelect()}</label>
-    <label>Date ${clockDateSelect()}</label>
-    ${clockSecondsInput()}
-  </div>`;
   const clockDateHtml = `<span class="dash-clock-date" data-clock-date-display data-clock-date-format="${esc(layout.clockDate)}">${esc(clockDateText)}</span>`;
   const clockTimeHtml = `<div class="dash-clock-time" data-clock-display data-clock-format="${esc(layout.clockTime)}" data-clock-show-seconds="${layout.clockSeconds ? '1' : '0'}">
       <span class="dash-clock-main" data-clock-main>${esc(clockParts.main)}</span>${layout.clockSeconds ? `<span class="dash-clock-sec" data-clock-sec>:${esc(clockParts.seconds)}</span>` : ''}${clockParts.period ? `<span class="dash-clock-period" data-clock-period>${esc(clockParts.period)}</span>` : ''}
@@ -943,19 +981,17 @@ export function viewToday(ctx) {
   const clockCard = `<section class="card dash-clock-card">
     <div class="card-head">
       <span class="card-title">${icon('clock', 15)} Time &amp; date</span>
-      <button type="button" class="btn small dash-clock-setup-btn${ui.clockSetup ? ' is-open' : ''}" data-act="clock-setup" aria-expanded="${ui.clockSetup ? 'true' : 'false'}">${icon('edit', 11)} Setup</button>
     </div>
-    ${ui.clockSetup ? clockOptionsHtml : ''}
     <div class="dash-clock-body style-${esc(layout.clockStyle)}" aria-live="off">${clockDisplayHtml}</div>
   </section>`;
 
-  /* Weather tile */
+  /* Weather tile: compact live outlook (Open-Meteo, PluginsCraft-shaped state) */
   const outlook = weatherOutlook(state.weather, layout.weatherMode);
-  const wModeLabels = { today: 'Today', todayTomorrow: 'Today + tomorrow', '5day': '5 day', '7day': '7 day', '14day': '14 day' };
   const wConfLabel = { high: 'High', good: 'Good', fair: 'Fair', low: 'Low', outlook: 'Outlook' };
-  const weatherSelect = () => `<select class="input small dash-weather-select" data-weather-mode aria-label="Weather outlook range">${WEATHER_MODES.map((m) => `<option value="${m}"${outlook.mode === m ? ' selected' : ''}>${wModeLabels[m]}</option>`).join('')}</select>`;
   const wTemp = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Math.round(Number(v))}°`);
   const wDays = outlook.days || [];
+  const wHero = wDays[0] || null;
+  const wNow = outlook.current;
   const wScaleVals = [];
   for (const d of wDays) {
     if (d.lo != null) wScaleVals.push(d.lo);
@@ -978,80 +1014,85 @@ export function viewToday(ctx) {
     const innerWidth = Math.max(3, wPct(hi) - innerLeft);
     return `<span class="w-range ${cls}" aria-hidden="true"><i class="w-range-outer" style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></i><i class="w-range-inner" style="left:${innerLeft.toFixed(1)}%;width:${innerWidth.toFixed(1)}%"></i></span>`;
   };
-  const wChipsHtml = (d) => {
-    const chips = [];
-    if (d.pop != null) chips.push(`<span class="w-chip" title="Chance of precipitation">💧 ${Math.round(d.pop)}%${d.precip > 0 ? ` · ${d.precip}″` : ''}</span>`);
-    if (d.snow > 0) chips.push(`<span class="w-chip" title="Snowfall">❄️ ${d.snow}″</span>`);
-    if (d.wind != null) chips.push(`<span class="w-chip" title="Wind${d.gust != null ? `, gusts ${Math.round(d.gust)} mph` : ''}">💨 ${Math.round(d.wind)}${d.gust != null ? `–${Math.round(d.gust)}` : ''} mph</span>`);
-    if (d.normal && d.normal.hi != null && d.normal.lo != null) chips.push(`<span class="w-chip" title="Usual high and low for this date">Usual ${wTemp(d.normal.hi)}/${wTemp(d.normal.lo)}</span>`);
-    if (d.hiR && d.loR) chips.push(`<span class="w-chip" title="Likely temperature range">Range ${wTemp(d.loR[0])}–${wTemp(d.hiR[1])}</span>`);
-    return chips.join('');
+  const wMetaHtml = (d, isNow) => {
+    const bits = [];
+    if (d.pop != null) bits.push(`<span title="Chance of precipitation">💧 ${Math.round(d.pop)}%</span>`);
+    if (isNow && wNow && wNow.humidity != null) bits.push(`<span title="Humidity">RH ${Math.round(wNow.humidity)}%</span>`);
+    if (d.snow > 0) bits.push(`<span title="Snowfall">❄️ ${d.snow}″</span>`);
+    else if (d.precip > 0) bits.push(`<span title="Precipitation">🌧 ${d.precip}″</span>`);
+    if (d.wind != null) bits.push(`<span title="Wind${d.gust != null ? `, gusts ${Math.round(d.gust)} mph` : ''}">💨 ${Math.round(d.wind)}${d.gust != null ? `–${Math.round(d.gust)}` : ''}</span>`);
+    return bits.join('');
   };
-  const wFlagsHtml = (d) => (d.flags && d.flags.length ? `<div class="w-flags">${d.flags.map((f) => `<span class="w-flag">${esc(f)}</span>`).join('')}</div>` : '');
-  const wDayCardHtml = (d, idx) => `<div class="w-day-card${idx === 0 ? ' is-today' : ''}">
+  const wDayCardHtml = (d, idx) => {
+    const isToday = idx === 0;
+    const mainTemp = isToday && wNow ? wNow.temp : d.hi;
+    const subTemp = isToday && wNow ? `${wTemp(d.hi)}/${wTemp(d.lo)}` : `/${wTemp(d.lo)}`;
+    const tip = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    return `<div class="w-day-card${isToday ? ' is-today' : ''}" title="${esc(tip)}">
       <div class="w-day-head">
-        <b>${idx === 0 ? 'Today' : 'Tomorrow'}</b>
-        <span class="w-day-date">${esc(`${weekdayName(d.date)} ${formatDayMonth(d.date)}`)}</span>
+        <b>${isToday ? 'Today' : 'Tomorrow'}</b>
+        <span class="w-day-date">${esc(`${weekdayName(d.date).slice(0, 3)} ${formatDayMonth(d.date)}`)}</span>
+        ${d.flags && d.flags.length ? '<span class="w-row-flag" title="Weather flag">⚠</span>' : ''}
         <span class="w-conf w-conf-${esc(d.conf)}" title="Forecast confidence">${esc(wConfLabel[d.conf] || d.conf)}</span>
       </div>
       <div class="w-day-main">
-        <span class="w-icon" aria-hidden="true">${esc(d.icon)}</span>
-        <span class="w-day-temp"><b>${wTemp(d.hi)}</b><span>${wTemp(d.lo)}</span></span>
-        <span class="w-day-text">${esc(d.text)}</span>
+        <span class="w-icon" aria-hidden="true">${esc(isToday && wNow ? wNow.icon : d.icon)}</span>
+        <span class="w-day-temp"><b>${wTemp(mainTemp)}</b><span>${subTemp}</span></span>
+        <span class="w-day-text">${esc(isToday && wNow ? wNow.text : d.text)}</span>
       </div>
       ${wRangeHtml(d, 'w-day-range')}
-      <div class="w-chips">${wChipsHtml(d)}</div>
-      ${wFlagsHtml(d)}
+      <div class="w-day-meta">${wMetaHtml(d, isToday)}</div>
     </div>`;
-  const wHeroHtml = (d, full) => `<div class="w-hero${full ? '' : ' compact'}">
+  };
+  const wHeroHtml = (d) => {
+    const tip = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    const feels = wNow && wNow.feels != null ? ` · feels ${wTemp(wNow.feels)}` : '';
+    const usual = d.normal && d.normal.hi != null && d.normal.lo != null ? ` · usual ${wTemp(d.normal.hi)}/${wTemp(d.normal.lo)}` : '';
+    return `<div class="w-hero" title="${esc(tip)}">
       <div class="w-hero-main">
-        <span class="w-hero-icon" aria-hidden="true">${esc(d.icon)}</span>
-        <span class="w-hero-temp"><b>${wTemp(d.hi)}</b><span>${wTemp(d.lo)}</span></span>
+        <span class="w-hero-icon" aria-hidden="true">${esc(wNow ? wNow.icon : d.icon)}</span>
+        <span class="w-hero-temp"><b>${wTemp(wNow ? wNow.temp : d.hi)}</b><span>${wTemp(d.hi)}/${wTemp(d.lo)}</span></span>
         <div class="w-hero-copy">
-          <b>${esc(d.text)}</b>
-          <span class="hint">Today · ${esc(formatDayMonth(d.date))}</span>
+          <b>${esc(wNow ? wNow.text : d.text)}</b>
+          <span class="hint">Today · ${esc(formatDayMonth(d.date))}${feels}${usual}</span>
         </div>
+        ${d.flags && d.flags.length ? '<span class="w-row-flag" title="Weather flag">⚠</span>' : ''}
         <span class="w-conf w-conf-${esc(d.conf)}" title="Forecast confidence">${esc(wConfLabel[d.conf] || d.conf)}</span>
       </div>
       ${wRangeHtml(d, 'w-hero-range')}
-      <div class="w-chips">${wChipsHtml(d)}</div>
-      ${wFlagsHtml(d)}
-      ${full && d.detail ? `<p class="w-detail">${esc(d.detail)}</p>` : ''}
+      <div class="w-chips">${wMetaHtml(d, true)}</div>
+      ${d.hiR && d.loR ? `<span class="w-likely">Likely ${wTemp(d.loR[0])}–${wTemp(d.hiR[1])}</span>` : ''}
     </div>`;
+  };
   const wRowHtml = (d, idx) => {
     const rowTitle = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
     return `<div class="w-row${idx === 0 ? ' is-today' : ''}" title="${esc(rowTitle)}">
-      <span class="w-row-day"><b>${idx === 0 ? 'Today' : esc(weekdayName(d.date))}</b><small>${esc(formatDayMonth(d.date))}</small></span>
+      <span class="w-row-day"><b>${idx === 0 ? 'Today' : esc(weekdayName(d.date).slice(0, 3))}</b><small>${esc(formatDayMonth(d.date))}</small></span>
       <span class="w-row-icon" aria-hidden="true">${esc(d.icon)}</span>
-      <span class="w-row-text">${esc(d.text)}</span>
       <span class="w-row-temp"><b>${wTemp(d.hi)}</b><small>${wTemp(d.lo)}</small></span>
       ${wRangeHtml(d, 'w-row-range')}
-      <span class="w-row-pop">${d.pop != null ? `💧 ${Math.round(d.pop)}%` : ''}</span>
-      <span class="w-row-wind">${d.wind != null ? `💨 ${Math.round(d.wind)}` : ''}${d.gust != null ? `<small> gust ${Math.round(d.gust)}</small>` : ''}</span>
-      <span class="w-conf w-conf-${esc(d.conf)}">${esc((wConfLabel[d.conf] || d.conf).slice(0, 3))}</span>
+      <span class="w-row-pop">${d.pop != null ? `💧${Math.round(d.pop)}%` : ''}</span>
+      <span class="w-row-wind">${d.wind != null ? `💨${Math.round(d.wind)}` : ''}</span>
       <span class="w-row-flag" title="${esc((d.flags || []).join('; '))}">${d.flags && d.flags.length ? '⚠' : ''}</span>
     </div>`;
   };
-  const wHero = wDays[0] || null;
-  let weatherBodyHtml = '<div class="empty">No weather from PluginsCraft yet.</div>';
+  let weatherBodyHtml = '<div class="empty">No weather yet. Use the gear to pick a place.</div>';
   if (outlook.place && wHero) {
-    if (outlook.mode === 'today') weatherBodyHtml = wHeroHtml(wHero, true);
+    if (outlook.mode === 'today') weatherBodyHtml = wHeroHtml(wHero);
     else if (outlook.mode === 'todayTomorrow') weatherBodyHtml = `<div class="w-duo">${wDays.slice(0, 2).map(wDayCardHtml).join('')}</div>`;
-    else weatherBodyHtml = `${wHeroHtml(wHero, false)}<div class="dash-scroll weather-list"><div class="w-list">${wDays.map(wRowHtml).join('')}</div></div>`;
+    else weatherBodyHtml = `${wHeroHtml(wHero)}<div class="dash-scroll weather-list"><div class="w-list">${wDays.map(wRowHtml).join('')}</div></div>`;
   }
-  const wSourceBits = [outlook.sources && outlook.sources.nws ? 'NWS' : '', outlook.sources && outlook.sources.models ? 'models' : '', outlook.sources && outlook.sources.ensemble ? 'ensemble' : '', outlook.sources && outlook.sources.history ? 'history' : ''].filter(Boolean);
   const wUpdated = outlook.at ? timeAgo(new Date(outlook.at * 1000).toISOString()) : '';
-  const wUpdatedLine = [wUpdated ? `Updated ${wUpdated}` : '', wSourceBits.length ? wSourceBits.join(' · ') : 'PluginsCraft'].filter(Boolean).join(' · ');
+  const wStatus = ui.weatherBusy ? 'Updating…' : ui.weatherError ? ui.weatherError : [wUpdated ? `Updated ${wUpdated}` : '', outlook.live ? (outlook.provider || 'Live') : 'Demo data'].filter(Boolean).join(' · ');
   const wAlertHtml = outlook.alerts && outlook.alerts.length
-    ? `<div class="w-alert" title="${esc(outlook.alerts.map((a) => a.headline).join(' | '))}">⚠ <b>${esc(outlook.alerts[0].event)}</b><span>${esc(cut(outlook.alerts[0].headline, 110))}</span></div>`
+    ? `<div class="w-alert" title="${esc(outlook.alerts.map((a) => a.headline).join(' | '))}">⚠ <b>${esc(outlook.alerts[0].event)}</b><span>${esc(cut(outlook.alerts[0].headline, 84))}</span></div>`
     : '';
   const weatherCard = `<section class="card dash-weather-card">
     <div class="card-head">
       <span class="card-title">${icon('cloud', 15)} Weather</span>
-      <span class="dash-weather-src" title="Weather comes from the PluginsCraft weather plugin">${icon('send', 10)} PluginsCraft</span>
-      <label class="dash-weather-pick">Show ${weatherSelect()}</label>
+      <span class="w-live-badge${outlook.live ? ' live' : ''}" title="${outlook.live ? 'Live weather from Open-Meteo' : 'Offline demo data'}"><i class="w-live-dot" aria-hidden="true"></i>${outlook.live ? 'Live' : 'Demo'}</span>
     </div>
-    ${outlook.place ? `<div class="dash-weather-sub"><b>${esc(outlook.place.name)}</b><span class="hint">${esc(wUpdatedLine)}</span></div>` : ''}
+    ${outlook.place ? `<div class="dash-weather-sub"><b>${esc(outlook.place.name)}</b><span class="hint">${esc(wStatus)}</span></div>` : ''}
     ${wAlertHtml}
     ${weatherBodyHtml}
   </section>`;
@@ -1082,43 +1123,7 @@ export function viewToday(ctx) {
     const ids = layout.pages[pageIndex] || [];
     const widgets = ids.map((id) => ({ def: widgetDef(id), size: widgetSize(layout, id), html: widgetMap[id] })).filter((w) => w.def && w.html);
     const gridHtml = widgets.length
-      ? widgets.map(({ def, size, html }, idx) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" style="--tile-w:${size.w}">
-        ${ui.dashEdit ? `<div class="dash-wedit">
-          <div class="dash-wedit-head">
-            <span class="dash-wedit-name">${esc(def.title)}</span>
-            <span class="hint">Screen ${pageIndex + 1} · ${idx + 1} of ${widgets.length}</span>
-            <div class="dash-wedit-btns">
-              <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="up" aria-label="Move ${esc(def.title)} earlier"${idx === 0 ? ' disabled' : ''}>↑ Earlier</button>
-              <button type="button" class="btn small" data-act="dash-move" data-widget="${def.id}" data-dir="down" aria-label="Move ${esc(def.title)} later"${idx === widgets.length - 1 ? ' disabled' : ''}>↓ Later</button>
-              <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="-1"${pageIndex === 0 ? ' disabled' : ''}>← Screen</button>
-              <button type="button" class="btn small" data-act="dash-shift" data-widget="${def.id}" data-dir="1"${pageIndex === slideCount - 1 ? ' disabled' : ''}>Screen →</button>
-              <button type="button" class="btn small danger" data-act="dash-remove" data-widget="${def.id}">Remove</button>
-            </div>
-          </div>
-          <div class="dash-wedit-size">
-            <span class="dash-wedit-size-label">${widthLabel(size.w)} wide · ${heightLabel(size.h)}</span>
-            <div class="dash-wedit-btns">
-              <button type="button" class="btn small dash-resize-w" data-act="dash-resize" data-widget="${def.id}" data-axis="w" data-dir="-1" aria-label="Make ${esc(def.title)} narrower"${size.w <= 3 ? ' disabled' : ''}>Narrower</button>
-              <button type="button" class="btn small dash-resize-w" data-act="dash-resize" data-widget="${def.id}" data-axis="w" data-dir="1" aria-label="Make ${esc(def.title)} wider"${size.w >= 12 ? ' disabled' : ''}>Wider</button>
-              <button type="button" class="btn small" data-act="dash-resize" data-widget="${def.id}" data-axis="h" data-dir="-1" aria-label="Make ${esc(def.title)} shorter"${size.h <= HEIGHT_MIN ? ' disabled' : ''}>Shorter</button>
-              <button type="button" class="btn small" data-act="dash-resize" data-widget="${def.id}" data-axis="h" data-dir="1" aria-label="Make ${esc(def.title)} longer"${size.h >= HEIGHT_MAX ? ' disabled' : ''}>Longer</button>
-            </div>
-          </div>
-          ${def.id === 'emails' ? `<div class="dash-wedit-size">
-            <span class="dash-wedit-size-label">Emails shown</span>
-            <label class="dash-email-pick">Show ${emailSelect()}</label>
-          </div>` : ''}
-          ${def.id === 'timeDate' ? `<div class="dash-wedit-size">
-            <span class="dash-wedit-size-label">Clock setup</span>
-            <div class="dash-edit-inline"><label>Style ${clockStyleSelect()}</label><label>Time ${clockTimeSelect()}</label><label>Date ${clockDateSelect()}</label>${clockSecondsInput()}</div>
-          </div>` : ''}
-          ${def.id === 'weather' ? `<div class="dash-wedit-size">
-            <span class="dash-wedit-size-label">Weather outlook</span>
-            <label class="dash-weather-pick">Show ${weatherSelect()}</label>
-          </div>` : ''}
-        </div>` : ''}
-        ${html}
-      </div>`).join('')
+      ? widgets.map(({ def, size, html }) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" style="--tile-w:${size.w}">${html}</div>`).join('')
       : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
     const on = pageIndex === slideIndex;
     return `<div class="dash-pane${on ? ' on' : ''}" id="dash-pane-${pageIndex}" data-pane="${pageIndex}" role="tabpanel" aria-labelledby="dash-dot-${pageIndex}"${on ? '' : ' aria-hidden="true" inert'}>
@@ -1158,7 +1163,7 @@ export function viewToday(ctx) {
       <span class="dash-edit-label">Add widgets</span>
       <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
     </div>
-    <p class="hint dash-edit-note">Use a widget’s buttons to change its order, send it to another screen or remove it. Use Narrower and Wider to change its width, and Shorter or Longer to change its height. Snug tiles fit their content and scroll inside when full. Tiles show in layout order while you edit. Layout is saved only for this browser session.</p>
+    <p class="hint dash-edit-note">Hold and drag any tile to place it. Drag the bottom-right corner to resize it. Hold a tile over a screen dot to move it to that screen. The gear on each tile opens its settings. Layout is saved for this browser.</p>
   </div>` : '';
 
   return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">
@@ -1203,7 +1208,7 @@ export function viewToday(ctx) {
     <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
       <div class="dash-track" style="--dash-index:${slideIndex}">${panesHtml}</div>
     </div>
-    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the arrows above the stats or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the arrows above the stats or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser.</span></div>
   </div>`;
 }
 

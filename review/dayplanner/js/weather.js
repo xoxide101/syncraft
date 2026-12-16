@@ -1,12 +1,57 @@
 // Weather outlook data shaped like the PluginsCraft weather plugin state
 // (weather.state: places -> { place, at, days, alerts, office, sources }).
-// The plugin blends NWS, Open-Meteo models, the GFS ensemble and 30 years of
-// history. Here the dashboard keeps a 30-day snapshot for one place.
+// Live data comes from Open-Meteo (no key, browser friendly) and is converted
+// into the same shape. The demo seed uses the same shape so the tile works
+// offline or when a request fails.
 
 import { addDays } from './logic.js';
 
 export const WEATHER_MODES = ['today', 'todayTomorrow', '5day', '7day', '14day'];
 export const WEATHER_CONF = ['high', 'good', 'fair', 'low', 'outlook'];
+export const DEFAULT_WEATHER_PLACE = Object.freeze({
+  id: 'castle-rock-co',
+  name: 'Castle Rock, CO',
+  lat: 39.3722,
+  lon: -104.8561,
+});
+
+const WMO = {
+  0: ['☀️', 'Clear'],
+  1: ['🌤', 'Mainly clear'],
+  2: ['⛅', 'Partly cloudy'],
+  3: ['☁️', 'Overcast'],
+  45: ['🌫', 'Fog'],
+  48: ['🌫', 'Rime fog'],
+  51: ['🌦', 'Light drizzle'],
+  53: ['🌦', 'Drizzle'],
+  55: ['🌦', 'Heavy drizzle'],
+  56: ['🌧', 'Freezing drizzle'],
+  57: ['🌧', 'Freezing drizzle'],
+  61: ['🌧', 'Light rain'],
+  63: ['🌧', 'Rain'],
+  65: ['🌧', 'Heavy rain'],
+  66: ['🌧', 'Freezing rain'],
+  67: ['🌧', 'Freezing rain'],
+  71: ['🌨', 'Light snow'],
+  73: ['🌨', 'Snow'],
+  75: ['❄️', 'Heavy snow'],
+  77: ['🌨', 'Snow grains'],
+  80: ['🌦', 'Rain showers'],
+  81: ['🌧', 'Rain showers'],
+  82: ['⛈', 'Heavy showers'],
+  85: ['🌨', 'Snow showers'],
+  86: ['🌨', 'Heavy snow showers'],
+  95: ['⛈', 'Thunderstorm'],
+  96: ['⛈', 'Thunderstorm'],
+  99: ['⛈', 'Thunderstorm'],
+};
+
+// Weather code to short icon and text. Night clear skies show a moon.
+export function wmoInfo(code, isDay = 1) {
+  const hit = WMO[Number(code)] || ['·', 'Weather'];
+  if (Number(isDay) === 0 && (Number(code) === 0 || Number(code) === 1)) return { icon: '🌙', text: Number(code) === 0 ? 'Clear' : 'Mostly clear' };
+  return { icon: hit[0], text: hit[1] };
+}
 
 function at(dayKey, hour, minute = 0) {
   const [y, m, d] = dayKey.split('-').map(Number);
@@ -92,6 +137,7 @@ export function makeWeatherSeed(today = new Date().toISOString().slice(0, 10)) {
       flags,
     };
   });
+  const first = days[0];
   const stamp = unix(at(addDays(t, 0), 7, 30));
   const day2 = addDays(t, 2);
   return {
@@ -100,6 +146,20 @@ export function makeWeatherSeed(today = new Date().toISOString().slice(0, 10)) {
       'castle-rock-co': {
         place: { id: 'castle-rock-co', name: 'Castle Rock, CO', lat: 39.3722, lon: -104.8561 },
         at: stamp,
+        live: false,
+        provider: 'Demo',
+        timezone: '',
+        current: first ? {
+          temp: first.hi,
+          feels: first.hi,
+          humidity: null,
+          pop: first.pop,
+          wind: first.wind,
+          gust: first.gust,
+          precip: first.precip,
+          icon: first.icon,
+          text: first.text,
+        } : null,
         days,
         alerts: [{
           event: 'Winter Weather Advisory',
@@ -162,6 +222,23 @@ function normalizeDay(raw, index) {
   };
 }
 
+function normalizeCurrent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const temp = cleanNum(raw.temp);
+  if (temp == null) return null;
+  return {
+    temp,
+    feels: cleanNum(raw.feels),
+    humidity: cleanNum(raw.humidity),
+    pop: cleanNum(raw.pop),
+    wind: cleanNum(raw.wind),
+    gust: cleanNum(raw.gust),
+    precip: cleanNum(raw.precip),
+    icon: String(raw.icon || '·').slice(0, 8),
+    text: String(raw.text || '').slice(0, 60),
+  };
+}
+
 export function normalizeWeather(raw, base) {
   const fallback = base && typeof base === 'object' ? base : makeWeatherSeed();
   const source = raw && typeof raw === 'object' ? raw : {};
@@ -193,6 +270,10 @@ export function normalizeWeather(raw, base) {
         lon: cleanNum(placeRaw.lon),
       },
       at: cleanNum(entry.at) ?? cleanNum(source.at) ?? 0,
+      live: entry.live === true,
+      provider: String(entry.provider || '').slice(0, 40),
+      timezone: String(entry.timezone || '').slice(0, 60),
+      current: normalizeCurrent(entry.current),
       days,
       alerts,
       office: String(entry.office || '').slice(0, 20),
@@ -213,6 +294,149 @@ export function normalizeWeather(raw, base) {
   return { at: cleanNum(source.at) || 0, places };
 }
 
+// Convert an Open-Meteo forecast response into the PluginsCraft weather shape.
+export function buildWeatherFromOpenMeteo(data, place = DEFAULT_WEATHER_PLACE) {
+  const src = data && typeof data === 'object' ? data : {};
+  const daily = src.daily && typeof src.daily === 'object' ? src.daily : {};
+  const currentRaw = src.current && typeof src.current === 'object' ? src.current : {};
+  const dates = Array.isArray(daily.time) ? daily.time.slice(0, 14) : [];
+  const arrAt = (key, i) => (Array.isArray(daily[key]) ? cleanNum(daily[key][i]) : null);
+  const days = dates.map((date, i) => {
+    const hi = arrAt('temperature_2m_max', i);
+    const lo = arrAt('temperature_2m_min', i);
+    const code = arrAt('weather_code', i);
+    const info = wmoInfo(code, 1);
+    const pop = arrAt('precipitation_probability_max', i);
+    const precip = arrAt('precipitation_sum', i);
+    const snow = arrAt('snowfall_sum', i);
+    const wind = arrAt('wind_speed_10m_max', i);
+    const gust = arrAt('wind_gusts_10m_max', i);
+    const spread = 3 + Math.floor(i * 0.7);
+    const conf = i < 2 ? 'high' : i < 4 ? 'good' : i < 8 ? 'fair' : i < 11 ? 'low' : 'outlook';
+    const flags = [];
+    if (pop != null && pop >= 50) flags.push(snow && snow > 0.1 ? `snow likely (${Math.round(pop)}%)` : `rain likely (${Math.round(pop)}%)`);
+    if (snow != null && snow >= 1) flags.push(`snow ${snow} in`);
+    if (gust != null && gust >= 40) flags.push(`gusts ${Math.round(gust)} mph`);
+    if (lo != null && lo <= 10) flags.push(`cold ${Math.round(lo)}°`);
+    const detail = `${info.text}, high ${hi == null ? '—' : Math.round(hi)}°, low ${lo == null ? '—' : Math.round(lo)}°${wind != null ? `, wind ${Math.round(wind)} mph` : ''}.`;
+    return {
+      date,
+      i,
+      hi,
+      lo,
+      hiR: hi != null ? [Math.round(hi - spread), Math.round(hi + spread)] : null,
+      loR: lo != null ? [Math.round(lo - spread), Math.round(lo + spread)] : null,
+      pop,
+      precip,
+      snow,
+      wind,
+      gust,
+      icon: info.icon,
+      text: info.text,
+      detail,
+      conf,
+      src: ['models'],
+      normal: null,
+      flags,
+    };
+  });
+  const curCode = cleanNum(currentRaw.weather_code);
+  const curInfo = wmoInfo(curCode, cleanNum(currentRaw.is_day) ?? 1);
+  const current = cleanNum(currentRaw.temperature_2m) == null ? null : {
+    temp: cleanNum(currentRaw.temperature_2m),
+    feels: cleanNum(currentRaw.apparent_temperature),
+    humidity: cleanNum(currentRaw.relative_humidity_2m),
+    pop: days[0] ? days[0].pop : null,
+    wind: cleanNum(currentRaw.wind_speed_10m) ?? (days[0] ? days[0].wind : null),
+    gust: cleanNum(currentRaw.wind_gusts_10m) ?? (days[0] ? days[0].gust : null),
+    precip: cleanNum(currentRaw.precipitation) ?? (days[0] ? days[0].precip : null),
+    icon: curInfo.icon,
+    text: curInfo.text,
+  };
+  const placeRaw = place && typeof place === 'object' ? place : {};
+  const id = String(placeRaw.id || 'weather-place').slice(0, 60);
+  const name = String(placeRaw.name || 'My location').slice(0, 80);
+  const lat = cleanNum(placeRaw.lat);
+  const lon = cleanNum(placeRaw.lon);
+  const stamp = Math.floor(Date.now() / 1000);
+  return {
+    at: stamp,
+    places: {
+      [id]: {
+        place: { id, name, lat, lon },
+        at: stamp,
+        live: true,
+        provider: 'Open-Meteo',
+        timezone: String(src.timezone || '').slice(0, 60),
+        current,
+        days,
+        alerts: [],
+        office: '',
+        sources: { nws: false, models: true, ensemble: false, history: false },
+      },
+    },
+  };
+}
+
+const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+
+async function getJson(url, options = {}) {
+  const fetchFn = options.fetchImpl || globalThis.fetch;
+  if (typeof fetchFn !== 'function') throw new Error('Network is not available');
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), options.timeoutMs || 12000) : null;
+  try {
+    const res = await fetchFn(url, { signal: controller ? controller.signal : undefined, headers: { Accept: 'application/json' } });
+    if (!res || !res.ok) throw new Error('Weather request failed');
+    return await res.json();
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+export async function fetchLiveWeather(place = DEFAULT_WEATHER_PLACE, options = {}) {
+  const p = place && typeof place === 'object' ? place : DEFAULT_WEATHER_PLACE;
+  const lat = cleanNum(p.lat);
+  const lon = cleanNum(p.lon);
+  if (lat == null || lon == null) throw new Error('Weather place is missing');
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max',
+    timezone: 'auto',
+    forecast_days: '14',
+    temperature_unit: 'fahrenheit',
+    wind_speed_unit: 'mph',
+    precipitation_unit: 'inch',
+  });
+  const data = await getJson(`${FORECAST_URL}?${params.toString()}`, options);
+  const out = buildWeatherFromOpenMeteo(data, p);
+  if (!out.places[p.id || 'weather-place'].days.length) throw new Error('Weather data was empty');
+  return out;
+}
+
+export async function searchWeatherPlace(query, options = {}) {
+  const name = String(query || '').trim().slice(0, 80);
+  if (name.length < 2) return null;
+  const params = new URLSearchParams({ name, count: '1', language: 'en', format: 'json' });
+  const data = await getJson(`${GEOCODE_URL}?${params.toString()}`, options);
+  const hit = data && Array.isArray(data.results) ? data.results[0] : null;
+  if (!hit) return null;
+  const lat = cleanNum(hit.latitude);
+  const lon = cleanNum(hit.longitude);
+  if (lat == null || lon == null) return null;
+  const region = String(hit.admin1 || '').trim();
+  const label = `${String(hit.name || name).trim()}${region ? `, ${region}` : ''}`;
+  return {
+    id: `geo-${String(hit.id || `${lat.toFixed(3)},${lon.toFixed(3)}`)}`,
+    name: label.slice(0, 80),
+    lat,
+    lon,
+  };
+}
+
 // The outlook for the chosen range. Days run from today forward; limit 1, 2, 5, 7 or 14.
 export function weatherOutlook(rawWeather, mode = 'todayTomorrow') {
   const data = normalizeWeather(rawWeather);
@@ -221,13 +445,17 @@ export function weatherOutlook(rawWeather, mode = 'todayTomorrow') {
   const ids = Object.keys(data.places);
   const state = ids.length ? data.places[ids[0]] : null;
   if (!state) {
-    return { mode: chosen, limit, place: null, at: 0, days: [], alerts: [], sources: {}, office: '' };
+    return { mode: chosen, limit, place: null, at: 0, live: false, provider: '', timezone: '', current: null, days: [], alerts: [], sources: {}, office: '' };
   }
   return {
     mode: chosen,
     limit,
     place: state.place,
     at: state.at || data.at || 0,
+    live: Boolean(state.live),
+    provider: state.provider || '',
+    timezone: state.timezone || '',
+    current: state.current || null,
     days: state.days.slice(0, limit),
     alerts: state.alerts,
     sources: state.sources,

@@ -10,8 +10,12 @@ import { objectInfo } from './objects.js';
 import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
-  loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, TILE_MIN_H,
+  loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
+  setWidgetSize, placeWidget, setDashWeatherPlace, widgetDef,
 } from './dashboard.js';
+import { icon } from './icons.js';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
+import { tileSetupHtml } from './views-plan.js';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
 } from './stat-links.js';
@@ -60,7 +64,9 @@ const ui = {
   statGroup: 'dash',
   dashSlide: 0,
   dashEdit: false,
-  clockSetup: false,
+  tileSetup: null,
+  weatherBusy: false,
+  weatherError: '',
   dashCalMonth: `${todayKey.slice(0, 7)}-01`,
   dashCalDay: todayKey,
   dashCalMode: normalizeDashLayout(bootDashLayout).calMode,
@@ -609,6 +615,7 @@ function render() {
   if (main && main.scrollTop !== scroll) main.scrollTop = scroll;
   if (ui.view === 'today') {
     syncDashChrome(ui.dashSlide, { moveTrack: true });
+    syncTileTools();
     applyDashSizes();
     syncDashStatsScroll();
     requestAnimationFrame(syncDashStatsScroll);
@@ -671,6 +678,138 @@ function toggleNav() {
 
 function saveDash() {
   saveDashLayout(ui.dashLayout);
+}
+
+// Add a tiny setup gear to every tile, and edit handles while laying out tiles.
+function syncTileTools() {
+  const page = document.querySelector('.dash-page');
+  if (!page) return;
+  const ctx = { state, ui, todayKey, timer, review: app.review };
+  page.querySelectorAll('.dash-pane').forEach((pane) => {
+    pane.querySelectorAll('.dash-widget').forEach((w) => {
+      const id = w.dataset.widget;
+      const card = w.querySelector(':scope > .card');
+      if (!card) return;
+      const head = card.querySelector(':scope > .card-head');
+      const title = (widgetDef(id) || {}).title || id;
+      if (head && !head.querySelector(':scope > .tile-gear')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `tile-gear${ui.tileSetup === id ? ' is-on' : ''}`;
+        btn.dataset.act = 'tile-setup';
+        btn.dataset.widget = id;
+        btn.title = `Set up ${title}`;
+        btn.setAttribute('aria-label', `Set up ${title}`);
+        btn.setAttribute('aria-expanded', ui.tileSetup === id ? 'true' : 'false');
+        btn.innerHTML = icon('settings', 12);
+        head.appendChild(btn);
+      }
+      if (ui.tileSetup === id && !card.querySelector(':scope > .tile-setup')) {
+        const panel = document.createElement('div');
+        panel.className = 'tile-setup';
+        panel.innerHTML = tileSetupHtml(ctx, id);
+        if (head) head.after(panel); else card.prepend(panel);
+      }
+      if (ui.dashEdit && !w.querySelector(':scope > .tile-edit-bar')) {
+        const h = Math.round(Number(w.dataset.h) || 0);
+        const bar = document.createElement('div');
+        bar.className = 'tile-edit-bar';
+        bar.innerHTML = `<button type="button" class="tile-drag" data-drag-widget="${id}" title="Hold and drag to move" aria-label="Move ${title}">${icon('grip', 12)}</button>
+          <span class="tile-size-badge" data-size-badge>${w.dataset.w || 4}/12${h ? ` · ${h > 0 ? '+' : ''}${h}` : ''}</span>
+          <button type="button" class="tile-remove" data-act="dash-remove" data-widget="${id}" title="Remove ${title}" aria-label="Remove ${title}">${icon('close', 10)}</button>`;
+        w.appendChild(bar);
+        const handle = document.createElement('span');
+        handle.className = 'tile-resize-handle';
+        handle.dataset.resizeWidget = id;
+        handle.title = 'Drag to resize';
+        handle.setAttribute('aria-hidden', 'true');
+        w.appendChild(handle);
+      }
+    });
+  });
+}
+
+let weatherReq = 0;
+
+async function refreshWeather(placeArg, opts = {}) {
+  const layout = normalizeDashLayout(ui.dashLayout);
+  const place = placeArg || layout.weatherPlace;
+  if (!place || !Number.isFinite(Number(place.lat)) || !Number.isFinite(Number(place.lon))) return false;
+  if (ui.weatherBusy && !opts.force) return false;
+  const reqId = ++weatherReq;
+  ui.weatherBusy = true;
+  ui.weatherError = '';
+  if (ui.view === 'today' && !opts.silent) render();
+  try {
+    const data = await fetchLiveWeather(place);
+    if (reqId !== weatherReq) return false;
+    state.weather = normalizeWeather(data, state.weather);
+    saveState(state);
+    ui.weatherBusy = false;
+    ui.weatherError = '';
+    if (ui.view === 'today') render();
+    return true;
+  } catch (err) {
+    if (reqId !== weatherReq) return false;
+    ui.weatherBusy = false;
+    ui.weatherError = 'Live weather needs a connection';
+    if (ui.view === 'today') render();
+    return false;
+  }
+}
+
+async function findWeatherPlace(query) {
+  const q = String(query || '').trim();
+  if (!q || ui.weatherBusy) return;
+  ui.weatherBusy = true;
+  ui.weatherError = '';
+  if (ui.view === 'today') render();
+  try {
+    const place = await searchWeatherPlace(q);
+    if (!place) {
+      ui.weatherBusy = false;
+      ui.weatherError = 'Place not found';
+      if (ui.view === 'today') render();
+      toast('Place not found. Try a city name.');
+      return;
+    }
+    ui.dashLayout = setDashWeatherPlace(ui.dashLayout, place);
+    saveDash();
+    ui.weatherBusy = false;
+    const ok = await refreshWeather(place, { force: true });
+    if (ok) toast(`Weather set to ${place.name}`);
+  } catch (err) {
+    ui.weatherBusy = false;
+    ui.weatherError = 'Place search failed';
+    if (ui.view === 'today') render();
+    toast('Could not search for that place. Check the connection.');
+  }
+}
+
+function locateWeather() {
+  const geo = navigator.geolocation;
+  if (!geo) {
+    toast('Location is not available in this browser.');
+    return;
+  }
+  if (ui.weatherBusy) return;
+  ui.weatherBusy = true;
+  if (ui.view === 'today') render();
+  geo.getCurrentPosition(async (pos) => {
+    const lat = Math.round(pos.coords.latitude * 10000) / 10000;
+    const lon = Math.round(pos.coords.longitude * 10000) / 10000;
+    const place = { id: `geo-${lat.toFixed(3)},${lon.toFixed(3)}`, name: 'My location', lat, lon };
+    ui.dashLayout = setDashWeatherPlace(ui.dashLayout, place);
+    saveDash();
+    ui.weatherBusy = false;
+    const ok = await refreshWeather(place, { force: true });
+    if (ok) toast('Weather set to your location');
+  }, (err) => {
+    ui.weatherBusy = false;
+    ui.weatherError = 'Location permission is off';
+    if (ui.view === 'today') render();
+    toast(err && err.code === 1 ? 'Location permission was denied.' : 'Could not get your location.');
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
 }
 
 let dashSettleCancel = null;
@@ -805,7 +944,6 @@ function applyDashSizes() {
   // Narrow tablets and unfolded foldables use two columns so tiles stay readable:
   // quarter, third and half tiles become half width, wider tiles become full width.
   const twoCol = tileMode && window.innerWidth < 900;
-  const editing = page.classList.contains('dash-editing');
   page.querySelectorAll('.dash-pane').forEach((pane) => {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
     widgets.forEach((w) => {
@@ -828,7 +966,7 @@ function applyDashSizes() {
       w.classList.add('has-custom-h');
       card.style.height = `${target}px`;
     });
-    if (!tileMode || editing) return;
+    if (!tileMode) return;
     widgets.forEach((w) => {
       const h = w.getBoundingClientRect().height;
       if (h > 0) w.style.gridRowEnd = `span ${Math.max(1, Math.ceil(h / 4))}`;
@@ -1012,7 +1150,9 @@ function resetDemo() {
     statGroup: 'dash',
     dashSlide: 0,
     dashEdit: false,
-    clockSetup: false,
+    tileSetup: null,
+    weatherBusy: false,
+    weatherError: '',
     dashCalMonth: `${todayKey.slice(0, 7)}-01`,
     dashCalDay: todayKey,
     dashCalMode: 'month',
@@ -1050,6 +1190,7 @@ function resetDemo() {
   setTimerMode('focus');
   toast('Demo data reset');
   go('today');
+  refreshWeather(null, { force: true, silent: true });
 }
 
 const app = {
@@ -1092,6 +1233,9 @@ const app = {
   setDashSlide,
   scrollDashStats,
   syncDashStatsScroll,
+  refreshWeather,
+  findWeatherPlace,
+  locateWeather,
 };
 
 /* ---------------------------------------------------------------- events */
@@ -1266,6 +1410,223 @@ function bindEvents() {
   let dashDrag = null;
   let dashWheel = null;
   let dashWheelTimer = null;
+  let tileHold = null;
+  let tileDrag = null;
+  let tileResize = null;
+
+  function clearTileHold() {
+    if (!tileHold) return;
+    clearTimeout(tileHold.timer);
+    tileHold = null;
+  }
+
+  function beginTileDrag(ev, widget) {
+    if (!widget || !widget.closest('.dash-pane')) return;
+    const rect = widget.getBoundingClientRect();
+    const ghost = widget.cloneNode(true);
+    ghost.classList.add('tile-drag-ghost');
+    ghost.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    ghost.querySelectorAll('.tile-edit-bar, .tile-resize-handle, .tile-setup').forEach((el) => el.remove());
+    ghost.style.width = `${rect.width}px`;
+    ghost.style.height = `${rect.height}px`;
+    ghost.style.left = `${rect.left}px`;
+    ghost.style.top = `${rect.top}px`;
+    document.body.appendChild(ghost);
+    widget.classList.add('tile-drag-source');
+    tileDrag = {
+      id: ev.pointerId, widget, ghost,
+      offX: ev.clientX - rect.left, offY: ev.clientY - rect.top,
+      startX: ev.clientX, startY: ev.clientY, moved: false,
+      targetWidget: null, beforeId: null, targetPage: null, dot: null,
+    };
+  }
+
+  function clearTileDropMarks(d) {
+    if (!d) return;
+    if (d.targetWidget) d.targetWidget.classList.remove('tile-drop-before', 'tile-drop-after');
+    if (d.dot) d.dot.classList.remove('tile-drop-dot');
+    d.targetWidget = null;
+    d.beforeId = null;
+    d.targetPage = null;
+    d.dot = null;
+  }
+
+  function finishTileDrag(e, cancelled) {
+    clearTileHold();
+    if (!tileDrag || (e && e.pointerId !== tileDrag.id)) return;
+    const d = tileDrag;
+    tileDrag = null;
+    if (d.ghost && d.ghost.parentNode) d.ghost.remove();
+    d.widget.classList.remove('tile-drag-source');
+    if (d.targetWidget) d.targetWidget.classList.remove('tile-drop-before', 'tile-drop-after');
+    if (d.dot) d.dot.classList.remove('tile-drop-dot');
+    if (!d.moved || cancelled) return;
+    dashSuppressClickUntil = performance.now() + 140;
+    const widgetId = d.widget.dataset.widget;
+    let next = null;
+    if (d.dot && d.targetPage != null) {
+      next = placeWidget(ui.dashLayout, widgetId, d.targetPage);
+      ui.dashSlide = d.targetPage;
+    } else if (d.targetWidget) {
+      next = placeWidget(ui.dashLayout, widgetId, d.targetPage || 0, d.beforeId);
+    }
+    if (!next) return;
+    ui.dashLayout = next;
+    saveDash();
+    render();
+  }
+
+  function startTileResize(e, handle) {
+    const widget = handle.closest('.dash-widget');
+    const pane = widget && widget.closest('.dash-pane');
+    const grid = pane && pane.querySelector('.dash-grid');
+    const card = widget && widget.querySelector(':scope > .card');
+    if (!widget || !grid || !card) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    clearTileHold();
+    const gridStyle = getComputedStyle(grid);
+    const gap = parseFloat(gridStyle.columnGap) || 8;
+    const gridRect = grid.getBoundingClientRect();
+    const colW = (gridRect.width - gap * 11) / 12;
+    const startW = Math.max(2, Math.min(12, Math.round(Number(widget.dataset.w) || 4)));
+    const startH = Math.round(Number(widget.dataset.h) || 0);
+    tileResize = {
+      id: e.pointerId, widget, handle,
+      startX: e.clientX, startY: e.clientY,
+      startW, startH, newW: startW, newH: startH,
+      startCardH: card.getBoundingClientRect().height,
+      colStep: colW + gap,
+      tileMode: window.innerWidth >= 761,
+      changed: false,
+    };
+    widget.classList.add('tile-resizing');
+  }
+
+  function updateTileResize(e) {
+    const r = tileResize;
+    if (!r) return;
+    const dx = e.clientX - r.startX;
+    const dy = e.clientY - r.startY;
+    const wSteps = r.colStep > 0 ? Math.round(dx / r.colStep) : 0;
+    const newW = r.tileMode ? Math.min(12, Math.max(2, r.startW + wSteps)) : r.startW;
+    const newH = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, r.startH + Math.round(dy / HEIGHT_STEP_PX)));
+    if (newW === r.newW && newH === r.newH) return;
+    r.newW = newW;
+    r.newH = newH;
+    r.changed = newW !== r.startW || newH !== r.startH;
+    if (r.tileMode) r.widget.style.gridColumn = `span ${newW}`;
+    const card = r.widget.querySelector(':scope > .card');
+    if (card) {
+      const targetH = Math.max(TILE_MIN_H, Math.round(r.startCardH + (newH - r.startH) * HEIGHT_STEP_PX));
+      r.widget.classList.add('has-custom-h');
+      card.style.height = `${targetH}px`;
+    }
+    const badge = r.widget.querySelector('[data-size-badge]');
+    if (badge) badge.textContent = `${newW}/12${newH ? ` · ${newH > 0 ? '+' : ''}${newH}` : ''}`;
+    if (e.cancelable) e.preventDefault();
+  }
+
+  function finishTileResize(e, cancelled) {
+    if (!tileResize || (e && e.pointerId !== tileResize.id)) return;
+    const r = tileResize;
+    tileResize = null;
+    r.widget.classList.remove('tile-resizing');
+    if (cancelled) {
+      applyDashSizes();
+      return;
+    }
+    if (!r.changed) return;
+    dashSuppressClickUntil = performance.now() + 140;
+    ui.dashLayout = setWidgetSize(ui.dashLayout, r.widget.dataset.widget, { w: r.newW, h: r.newH });
+    saveDash();
+    render();
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'today' || !ui.dashEdit) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const handle = t.closest('.tile-resize-handle');
+    if (handle) {
+      startTileResize(e, handle);
+      return;
+    }
+    const widget = t.closest('.dash-widget');
+    if (!widget) return;
+    if (t.closest('button, input, select, textarea, a, .tile-setup')) return;
+    const grip = t.closest('.tile-drag');
+    if (grip) {
+      if (e.cancelable) e.preventDefault();
+      beginTileDrag(e, widget);
+      return;
+    }
+    clearTileHold();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const pointerId = e.pointerId;
+    tileHold = {
+      pointerId,
+      startX,
+      startY,
+      timer: setTimeout(() => {
+        tileHold = null;
+        if (ui.view === 'today' && ui.dashEdit) beginTileDrag({ pointerId, clientX: startX, clientY: startY }, widget);
+      }, 220),
+    };
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (tileHold && e.pointerId === tileHold.pointerId) {
+      if (Math.hypot(e.clientX - tileHold.startX, e.clientY - tileHold.startY) > 7) clearTileHold();
+    }
+    if (tileResize && e.pointerId === tileResize.id) {
+      updateTileResize(e);
+      return;
+    }
+    if (!tileDrag || e.pointerId !== tileDrag.id) return;
+    const d = tileDrag;
+    if (e.cancelable) e.preventDefault();
+    if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4) d.moved = true;
+    if (!d.moved) return;
+    d.ghost.style.left = `${e.clientX - d.offX}px`;
+    d.ghost.style.top = `${e.clientY - d.offY}px`;
+    clearTileDropMarks(d);
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const dot = el && el.closest ? el.closest('.dash-dot') : null;
+    if (dot && !dot.disabled) {
+      d.dot = dot;
+      d.targetPage = Number(dot.dataset.slide);
+      dot.classList.add('tile-drop-dot');
+      return;
+    }
+    const under = el && el.closest ? el.closest('.dash-widget') : null;
+    const pane = under && under.closest('.dash-pane');
+    if (!under || under === d.widget || !pane || !pane.classList.contains('on')) return;
+    const r = under.getBoundingClientRect();
+    const before = e.clientY < r.top + r.height * 0.5;
+    d.targetWidget = under;
+    d.targetPage = Number(pane.dataset.pane) || 0;
+    under.classList.add(before ? 'tile-drop-before' : 'tile-drop-after');
+    if (before) {
+      d.beforeId = under.dataset.widget;
+    } else {
+      let next = under.nextElementSibling;
+      while (next && (!next.classList || !next.classList.contains('dash-widget') || next === d.widget)) next = next.nextElementSibling;
+      d.beforeId = next ? next.dataset.widget : null;
+    }
+  });
+  document.addEventListener('pointerup', (e) => {
+    clearTileHold();
+    if (tileResize) finishTileResize(e, false);
+    finishTileDrag(e, false);
+  });
+  document.addEventListener('pointercancel', (e) => {
+    clearTileHold();
+    if (tileResize) finishTileResize(e, true);
+    finishTileDrag(e, true);
+  });
 
   function endDashMotion(track, vp, index, slides, dx, vx, width, cancelled) {
     const target = cancelled ? index : pagerTarget({ index, slides, dx, vx, width });
@@ -1285,6 +1646,7 @@ function bindEvents() {
     const t = e.target;
     const vp = t && t.closest ? t.closest('[data-dash-viewport]') : null;
     if (!vp) return;
+    if (ui.dashEdit && t.closest('.dash-widget')) return;
     if (t.closest('input, select, textarea, option, [contenteditable="true"], [data-dash-noswipe]')) return;
     const layout = normalizeDashLayout(ui.dashLayout);
     if (layout.slides < 2) return;
@@ -1673,6 +2035,8 @@ function boot() {
   render();
   startDashAutoScroll();
   setInterval(syncClockDom, 1000);
+  refreshWeather(null, { silent: true });
+  setInterval(() => refreshWeather(null, { silent: true }), 15 * 60 * 1000);
   const main = document.getElementById('main');
   if (main) main.scrollTop = 0;
 }
