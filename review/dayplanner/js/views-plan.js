@@ -215,6 +215,9 @@ export function viewToday(ctx) {
     const joinOpen = ui.ideaJoinId === idea.id && !idea.noteId;
     const editOpen = ui.ideaEditId === idea.id;
     const moveOpen = ui.ideaMoveId === idea.id && Boolean(idea.noteId);
+    const roomList = state.rooms || [];
+    const boardRoom = idea.boardId ? roomList.find((r) => r.id === idea.boardId) : null;
+    const boardOpen = ui.ideaBoardId === idea.id;
     const carry = ideaCarryState(idea, todayKey);
     const updatedShown = idea.updatedAt && idea.updatedAt !== idea.createdAt;
     const focused = ui.ideaFocusId === idea.id;
@@ -231,6 +234,7 @@ export function viewToday(ctx) {
           ${carry.label ? `<span class="chip idea-carry ${carry.state}">${icon('calendar', 11)} ${esc(carry.label)}</span>` : ''}
           ${idea.where ? `<span class="chip idea-where">${icon('globe', 11)} ${esc(idea.where)}</span>` : ''}
           ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
+          ${boardRoom ? `<span class="chip idea-board-chip">${icon('board', 11)} ${esc(boardRoom.name)}</span>` : ''}
         </div>
         <p class="idea-text">${esc(idea.text)}</p>
         ${ideaFactsHtml(idea)}
@@ -242,11 +246,13 @@ export function viewToday(ctx) {
         </form>
         ${idea.noteId ? `<div class="idea-joined">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>` : ''}
         ${taskDone ? `<div class="idea-joined">${icon('tasks', 12)} <span>Added to today’s tasks</span></div>` : ''}
+        ${boardRoom ? `<div class="idea-joined">${icon('board', 12)} <span>On whiteboard: <b>${esc(boardRoom.name)}</b></span><button type="button" class="card-link" data-act="idea-open-board" data-room="${esc(boardRoom.id)}">Open whiteboard ${icon('right', 11)}</button></div>` : ''}
         <div class="idea-actions">
           ${!idea.noteId ? `<button type="button" class="btn small primary" data-act="idea-join-toggle" data-id="${esc(idea.id)}">${icon('link', 12)} ${joinOpen ? 'Close join' : 'Add to note'}</button>` : ''}
           ${idea.noteId ? `<button type="button" class="btn small" data-act="idea-move-toggle" data-id="${esc(idea.id)}">${icon('right', 12)} ${moveOpen ? 'Close move' : 'Move'}</button>
           <button type="button" class="btn small" data-act="idea-unjoin" data-id="${esc(idea.id)}">${icon('close', 12)} Unjoin</button>` : ''}
           ${!idea.noteId ? `<button type="button" class="btn small" data-act="idea-carry" data-id="${esc(idea.id)}" title="${carry.state === 'future' ? 'Bring this thought back to today' : 'Move this thought to tomorrow'}">${icon('calendar', 12)} ${carry.state === 'future' ? 'Bring to today' : 'Carry to tomorrow'}</button>` : ''}
+          <button type="button" class="btn small" data-act="idea-board-toggle" data-id="${esc(idea.id)}" title="Place this thought on a shared whiteboard">${icon('board', 12)} ${boardOpen ? 'Close board' : (boardRoom ? 'Move to board' : 'Whiteboard')}</button>
           <button type="button" class="btn small" data-act="idea-edit-toggle" data-id="${esc(idea.id)}">${icon('edit', 12)} ${editOpen ? 'Close details' : 'More info'}</button>
           ${!taskDone ? `<button type="button" class="btn small" data-act="idea-task" data-id="${esc(idea.id)}">${icon('plus', 12)} Add task</button>` : ''}
           <button type="button" class="icon-btn tiny idea-del" data-act="idea-del" data-id="${esc(idea.id)}" title="Delete thought" aria-label="Delete thought: ${esc(idea.text)}">${icon('trash', 12)}</button>
@@ -270,6 +276,16 @@ export function viewToday(ctx) {
               </select>
             </label>
             <button type="submit" class="btn small primary">${icon('right', 12)} Move thought</button>
+          </form>` : ''}
+        ${boardOpen ? `<form class="idea-join-form" data-form="idea-board">
+            <input type="hidden" name="idea" value="${esc(idea.id)}" />
+            ${roomList.length ? `<label class="field"><span class="field-label">Place this thought on a whiteboard</span>
+              <select class="input small" name="room" aria-label="Choose a whiteboard">
+                ${roomList.map((r) => `<option value="${esc(r.id)}"${r.id === idea.boardId ? ' selected' : ''}>${esc(r.name)} · ${(r.board || []).length} notes</option>`).join('')}
+              </select>
+            </label>
+            <button type="submit" class="btn small primary">${icon('board', 12)} ${boardRoom ? 'Move to whiteboard' : 'Place on whiteboard'}</button>`
+              : '<span class="hint">No shared rooms yet. Create a room in Shared rooms to get a whiteboard.</span>'}
           </form>` : ''}
         ${editOpen ? `<form class="idea-edit-form" data-form="idea-update">
             <input type="hidden" name="idea" value="${esc(idea.id)}" />
@@ -726,24 +742,32 @@ export function viewToday(ctx) {
           <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
         </div>
         <div class="dash-greeting" title="Your dashboard · ${esc(subBits.join(' · '))} · ${focusToday} focus min today">
-          <div class="eyebrow">Dashboard · ${esc(formatDayLong(todayKey))}</div>
           <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
-          <div class="ag-title-row">
-            <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
-            <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
-            <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
+          <div class="ag-info" role="group" aria-label="Today in short">
+            <div class="ag-info-col">
+              <span class="ag-info-label">Today</span>
+              <b class="ag-info-main">${doneToday}/${todays.length} done</b>
+              <span class="ag-info-sub">${overdue ? `${overdue} overdue` : 'none overdue'} · ${tomorrow} tomorrow</span>
+            </div>
+            <div class="ag-info-col">
+              <span class="ag-info-label">Study</span>
+              <b class="ag-info-main">${focusToday}m focus</b>
+              <span class="ag-info-sub">${focusPct}% goal · ${streak} ${streak === 1 ? 'day' : 'days'}</span>
+            </div>
+            <div class="ag-info-col">
+              <span class="ag-info-label">Library</span>
+              <b class="ag-info-main">${libSummary.cards} cards</b>
+              <span class="ag-info-sub">${libSummary.inbox} inbox · ${cardsDueTotal} due</span>
+            </div>
           </div>
         </div>
         ${dashHeadActions}
       </div>
       <div class="dash-stats-scroll" data-dash-stats data-stat-group="${statGroup}">
         <div class="dash-stats-view" id="dash-stats-view" data-dash-stats-view tabindex="0" role="group" aria-label="Stat tiles. Scroll or swipe left and right.">${stats}</div>
-        <div class="dash-stats-bar" role="group" aria-label="Stat tile scroll bar">
-          <button type="button" class="dash-stats-step dash-stats-prev" data-act="dash-stats-prev" aria-label="Scroll tiles left" title="Scroll tiles left">${icon('left', 13)}</button>
-          <div class="dash-stats-track" data-dash-stats-track role="scrollbar" aria-controls="dash-stats-view" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <button type="button" class="dash-stats-thumb" data-dash-stats-thumb aria-label="Drag to move the stat tiles" tabindex="-1"></button>
-          </div>
-          <button type="button" class="dash-stats-step dash-stats-next" data-act="dash-stats-next" aria-label="Scroll tiles right" title="Scroll tiles right">${icon('right', 13)}</button>
+        <div class="dash-stats-nav" role="group" aria-label="Stat tile pages">
+          <button type="button" class="dash-stats-step dash-stats-prev" data-act="dash-stats-prev" aria-label="Show earlier tiles" title="Show earlier tiles">${icon('left', 14)}</button>
+          <button type="button" class="dash-stats-step dash-stats-next" data-act="dash-stats-next" aria-label="Show more tiles" title="Show more tiles">${icon('right', 14)}</button>
         </div>
       </div>
       ${quickActions}

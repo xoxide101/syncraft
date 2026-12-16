@@ -69,6 +69,7 @@ export function normalizeIdeas(rawIdeas) {
       date,
       noteId: typeof raw.noteId === 'string' && raw.noteId ? raw.noteId : null,
       taskId: typeof raw.taskId === 'string' && raw.taskId ? raw.taskId : null,
+      boardId: typeof raw.boardId === 'string' && raw.boardId.trim() ? raw.boardId.trim() : null,
       checklist: normalizeChecklist(raw.checklist),
       carriedFrom: /^\d{4}-\d{2}-\d{2}$/.test(raw.carriedFrom || '') ? raw.carriedFrom : '',
       carryCount: Number.isFinite(Number(raw.carryCount)) && Number(raw.carryCount) > 0 ? Math.floor(Number(raw.carryCount)) : 0,

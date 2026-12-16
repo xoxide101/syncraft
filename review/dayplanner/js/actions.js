@@ -105,6 +105,19 @@ function activeRoom(state, ui) {
   return (state.rooms || []).find((r) => r.id === ui.roomId) || null;
 }
 
+function pushBoardSticky(state, room, text, ideaId) {
+  room.board = room.board || [];
+  const n = room.board.length;
+  const colors = ['yellow', 'blue', 'pink', 'green', 'orange', 'violet'];
+  const sticky = {
+    id: uid('st'), x: 6 + ((n * 23) % 56), y: 8 + ((n * 17) % 56), text: String(text || '').slice(0, 120),
+    author: (state.profile && state.profile.name) || 'You', color: colors[n % colors.length],
+  };
+  if (ideaId) sticky.ideaId = ideaId;
+  room.board.push(sticky);
+  return sticky;
+}
+
 function ensurePlanner(state) {
   state.planner = state.planner && typeof state.planner === 'object' ? state.planner : {};
   if (!state.planner.days || typeof state.planner.days !== 'object') state.planner.days = {};
@@ -1300,6 +1313,7 @@ export function handleClick(app, el) {
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
       ui.ideaEditId = null;
       ui.ideaMoveId = null;
+      ui.ideaBoardId = null;
       app.render();
       break;
     }
@@ -1308,6 +1322,7 @@ export function handleClick(app, el) {
       ui.ideaEditId = ui.ideaEditId === id ? null : id;
       ui.ideaJoinId = null;
       ui.ideaMoveId = null;
+      ui.ideaBoardId = null;
       app.render();
       break;
     }
@@ -1318,7 +1333,26 @@ export function handleClick(app, el) {
       ui.ideaMoveId = ui.ideaMoveId === id ? null : id;
       ui.ideaEditId = null;
       ui.ideaJoinId = null;
+      ui.ideaBoardId = null;
       app.render();
+      break;
+    }
+    case 'idea-board-toggle': {
+      const id = el.dataset.id;
+      ui.ideaBoardId = ui.ideaBoardId === id ? null : id;
+      ui.ideaEditId = null;
+      ui.ideaJoinId = null;
+      ui.ideaMoveId = null;
+      app.render();
+      break;
+    }
+    case 'idea-open-board': {
+      const room = (state.rooms || []).find((r) => r.id === el.dataset.room);
+      if (!room) { app.toast('That whiteboard no longer exists.'); break; }
+      ui.roomId = room.id;
+      ui.roomTab = 'board';
+      ui.docId = null;
+      app.go('rooms');
       break;
     }
     case 'idea-open-note': {
@@ -2277,6 +2311,28 @@ export function handleSubmit(app, form) {
       app.render();
       break;
     }
+    case 'idea-board': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      const room = (state.rooms || []).find((r) => r.id === val(form, 'room'));
+      if (!idea) return;
+      if (!room) { app.toast('Pick a whiteboard first.'); return; }
+      if (idea.boardId && idea.boardId !== room.id) {
+        const old = (state.rooms || []).find((r) => r.id === idea.boardId);
+        if (old) old.board = (old.board || []).filter((b) => b.ideaId !== idea.id);
+      }
+      if (!(room.board || []).some((b) => b.ideaId === idea.id)) {
+        pushBoardSticky(state, room, idea.text, idea.id);
+      }
+      idea.boardId = room.id;
+      touchIdea(idea);
+      ui.ideaBoardId = null;
+      addHistory(state, 'capture', `Placed thought on ${room.name} whiteboard · ${idea.text}`);
+      app.toast(`Placed on ${room.name} whiteboard`);
+      app.save();
+      app.render();
+      break;
+    }
     case 'capture': {
       const ctype = val(form, 'kind');
       const now = new Date().toISOString();
@@ -2297,6 +2353,21 @@ export function handleSubmit(app, form) {
         ui.noteId = note.id;
         addHistory(state, 'note', `Saved note · ${title}`);
         app.toast(`Note saved · ${title}`);
+      } else if (ctype === 'board') {
+        const text = val(form, 'text').slice(0, 120);
+        const room = (state.rooms || []).find((r) => r.id === val(form, 'board'));
+        if (!text) return;
+        if (!room) { app.toast('Create a shared room first to get a whiteboard.'); return; }
+        const ideas = ensureIdeas(state);
+        const idea = {
+          id: uid('idea'), text, subject: '', where: '', how: '', why: '', next: '',
+          checklist: [], carriedFrom: '', carryCount: 0,
+          createdAt: now, updatedAt: now, date: dateKey(new Date(now)), noteId: null, taskId: null, boardId: room.id,
+        };
+        ideas.unshift(idea);
+        pushBoardSticky(state, room, text, idea.id);
+        addHistory(state, 'capture', `Added whiteboard thought in ${room.name} · ${text}`);
+        app.toast(`Thought placed on ${room.name} whiteboard`);
       } else if (ctype === 'card') {
         const deck = (state.decks || []).find((d) => d.id === val(form, 'deck'));
         const front = val(form, 'front');
@@ -2467,13 +2538,7 @@ export function handleSubmit(app, form) {
       const room = activeRoom(state, ui);
       const text = val(form, 'text');
       if (!room || !text) return;
-      room.board = room.board || [];
-      const n = room.board.length;
-      const colors = ['yellow', 'blue', 'pink', 'green', 'orange', 'violet'];
-      room.board.push({
-        id: uid('st'), x: 6 + ((n * 23) % 56), y: 8 + ((n * 17) % 56), text,
-        author: (state.profile && state.profile.name) || 'You', color: colors[n % colors.length],
-      });
+      pushBoardSticky(state, room, text);
       addHistory(state, 'capture', `Sticky note in ${room.name} · ${text}`);
       app.save();
       app.render();

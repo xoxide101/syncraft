@@ -50,6 +50,7 @@ const ui = {
   ideaJoinId: null,
   ideaEditId: null,
   ideaMoveId: null,
+  ideaBoardId: null,
   ideaFocusId: null,
   dashLayout: loadDashLayout(),
   statLinks: loadStatLinks(),
@@ -623,27 +624,17 @@ function syncDashStatsScroll() {
   const view = wrap.querySelector('[data-dash-stats-view]');
   const prev = wrap.querySelector('.dash-stats-prev');
   const next = wrap.querySelector('.dash-stats-next');
-  const track = wrap.querySelector('[data-dash-stats-track]');
-  const thumb = wrap.querySelector('[data-dash-stats-thumb]');
-  if (!view || !track || !thumb) return;
+  if (!view) return;
   const max = Math.max(0, view.scrollWidth - view.clientWidth);
   if (prev) prev.disabled = view.scrollLeft <= 1 || max <= 1;
   if (next) next.disabled = view.scrollLeft >= max - 1 || max <= 1;
-  const trackW = track.clientWidth || 1;
-  const ratio = max > 1 ? view.clientWidth / Math.max(1, view.scrollWidth) : 1;
-  const thumbW = Math.max(max > 1 ? 30 : trackW, Math.round(trackW * ratio));
-  const travel = Math.max(0, trackW - thumbW);
-  const x = max > 1 ? Math.round((view.scrollLeft / max) * travel) : 0;
-  thumb.style.width = `${thumbW}px`;
-  thumb.style.transform = `translateX(${x}px)`;
-  track.setAttribute('aria-valuenow', max > 1 ? String(Math.round((view.scrollLeft / max) * 100)) : '0');
   wrap.classList.toggle('can-scroll', max > 1);
 }
 
 function scrollDashStats(dir) {
   const view = document.querySelector('[data-dash-stats-view]');
   if (!view) return;
-  const step = Math.max(170, Math.round(view.clientWidth * 0.72));
+  const step = Math.max(170, Math.round(view.clientWidth * 0.85));
   view.scrollBy({ left: (Number(dir) < 0 ? -1 : 1) * step, behavior: dashReduceMotion() ? 'auto' : 'smooth' });
 }
 
@@ -1126,50 +1117,19 @@ function bindEvents() {
   document.addEventListener('pointerup', (e) => finishPointerDrag(e, false));
   document.addEventListener('pointercancel', (e) => finishPointerDrag(e, true));
 
-  // Stat strip: Microsoft-style scroll bar (arrows, track and thumb) plus
-  // mouse drag. Touch swipe and trackpad scroll work natively.
+  // Stat strip: Office-style < > page arrows on the tiles line, plus mouse
+  // drag. Touch swipe and trackpad scroll work natively.
   let statsSwipe = null;
-  let statsThumbDrag = null;
   document.addEventListener('pointerdown', (e) => {
     if (ui.view !== 'today' || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const t = e.target;
     if (!t || !t.closest) return;
-    const thumb = t.closest('[data-dash-stats-thumb]');
-    if (thumb) {
-      const track = thumb.closest('[data-dash-stats-track]');
-      const view = document.querySelector('[data-dash-stats-view]');
-      if (!track || !view) return;
-      const max = Math.max(0, view.scrollWidth - view.clientWidth);
-      const thumbRect = thumb.getBoundingClientRect();
-      const trackRect = track.getBoundingClientRect();
-      const travel = Math.max(1, trackRect.width - thumbRect.width);
-      statsThumbDrag = { id: e.pointerId, view, max, travel, startX: e.clientX, startLeft: view.scrollLeft };
-      e.preventDefault();
-      return;
-    }
-    const track = t.closest('[data-dash-stats-track]');
-    if (track) {
-      const view = document.querySelector('[data-dash-stats-view]');
-      if (!view) return;
-      const rect = track.getBoundingClientRect();
-      const ratio = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-      const max = Math.max(0, view.scrollWidth - view.clientWidth);
-      view.scrollTo({ left: ratio * max, behavior: dashReduceMotion() ? 'auto' : 'smooth' });
-      return;
-    }
     const view = t.closest('[data-dash-stats-view]');
     if (view && e.pointerType === 'mouse') {
       statsSwipe = { id: e.pointerId, view, startX: e.clientX, startLeft: view.scrollLeft, moved: false };
     }
   });
   document.addEventListener('pointermove', (e) => {
-    if (statsThumbDrag && e.pointerId === statsThumbDrag.id) {
-      const drag = statsThumbDrag;
-      const dx = e.clientX - drag.startX;
-      const next = clamp(drag.startLeft + (dx / drag.travel) * drag.max, 0, drag.max);
-      drag.view.scrollLeft = next;
-      return;
-    }
     if (!statsSwipe || e.pointerId !== statsSwipe.id) return;
     const swipe = statsSwipe;
     const dx = e.clientX - swipe.startX;
@@ -1182,11 +1142,6 @@ function bindEvents() {
     swipe.view.scrollLeft = swipe.startLeft - dx;
   });
   function finishStatsPointer(e) {
-    if (statsThumbDrag && e.pointerId === statsThumbDrag.id) {
-      statsThumbDrag = null;
-      syncDashStatsScroll();
-      return;
-    }
     if (!statsSwipe || e.pointerId !== statsSwipe.id) return;
     const swipe = statsSwipe;
     statsSwipe = null;
@@ -1329,9 +1284,13 @@ function bindEvents() {
     if (!window.confirm('Remove this sticky note?')) return;
     const room = (app.state.rooms || []).find((r) => r.id === app.ui.roomId);
     if (!room) return;
-    const before = (room.board || []).length;
-    room.board = (room.board || []).filter((b) => b.id !== sticky.dataset.sticky);
-    if (room.board.length === before) return;
+    const removed = (room.board || []).find((b) => b.id === sticky.dataset.sticky);
+    if (!removed) return;
+    room.board = room.board.filter((b) => b.id !== removed.id);
+    if (removed.ideaId) {
+      const idea = (app.state.ideas || []).find((i) => i.id === removed.ideaId);
+      if (idea && idea.boardId === room.id) idea.boardId = null;
+    }
     app.save();
     render();
     toast('Sticky note removed');

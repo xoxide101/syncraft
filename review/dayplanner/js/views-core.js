@@ -194,6 +194,7 @@ const CAPTURE_HINT = {
   note: 'A thought to keep. It waits in Notes, tagged and searchable, with created and modified times.',
   card: 'A thought to learn. It joins a deck and returns on the SM-2 schedule.',
   log: 'Time you focused or worked. It counts toward today’s focus, goals and streak.',
+  board: 'A thought for a shared room whiteboard. It goes to Thought inbox and appears on that board as a sticky note.',
 };
 
 const CAPTURE_TABS = [
@@ -201,6 +202,7 @@ const CAPTURE_TABS = [
   ['note', 'Note', 'notes', 'tone-yellow'],
   ['card', 'Flashcard', 'cards', 'tone-violet'],
   ['log', 'Focus log', 'timer', 'tone-blue'],
+  ['board', 'Whiteboard', 'board', 'tone-pink'],
 ];
 
 export function captureDialogHtml(ctx) {
@@ -222,6 +224,13 @@ export function captureDialogHtml(ctx) {
       <div class="field full"><label for="cap-front">Front (question)</label><input class="input" id="cap-front" name="front" placeholder="e.g. What happens during anaphase?" maxlength="200" required></div>
       <div class="field full"><label for="cap-back">Back (answer)</label><textarea class="input" id="cap-back" name="back" rows="3" placeholder="The answer, in your own words" required></textarea></div>
       <div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. mitosis, unit 2"></div>`;
+  } else if (type === 'board') {
+    const rooms = state.rooms || [];
+    const roomField = rooms.length
+      ? `<select class="input" id="cap-board-room" name="board" required>${rooms.map((r) => `<option value="${esc(r.id)}">${esc(r.name)} · ${(r.board || []).length} notes</option>`).join('')}</select>`
+      : '<select class="input" id="cap-board-room" disabled><option value="">No shared rooms yet</option></select><span class="hint">Create a shared room in Shared rooms first.</span>';
+    fields = `<div class="field full"><label for="cap-board-room">Whiteboard</label>${roomField}</div>
+      <div class="field full"><label for="cap-board-text">Thought for the whiteboard</label><input class="input" id="cap-board-text" name="text" placeholder="e.g. Ask about the titration results" maxlength="120" required></div>`;
   } else if (type === 'log') {
     fields = `<div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
       <div class="field"><label for="cap-minutes">Minutes</label><input class="input" id="cap-minutes" name="minutes" type="number" min="1" max="600" step="1" value="25" required></div>
@@ -233,7 +242,8 @@ export function captureDialogHtml(ctx) {
       <div class="field"><label for="cap-due">Due date</label><input class="input" id="cap-due" name="due" type="date" value="${esc(todayKey)}"></div>
       <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>`;
   }
-  const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : 'Add task';
+  const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : type === 'board' ? 'Place on whiteboard' : 'Add task';
+  const submitDisabled = type === 'board' && !(state.rooms || []).length;
   return `<div class="dialog-inner">
     <div class="dialog-head">
       <div><h3>Add a thought</h3><p>${esc(CAPTURE_HINT[type] || CAPTURE_HINT.task)}</p></div>
@@ -248,7 +258,7 @@ export function captureDialogHtml(ctx) {
         ${fields}
         <div class="form-foot full">
           <button type="button" class="btn" data-act="close-dialog" data-dialog="capture-dialog">Cancel</button>
-          <button type="submit" class="btn primary">${esc(submitLabel)}</button>
+          <button type="submit" class="btn primary"${submitDisabled ? ' disabled' : ''}>${esc(submitLabel)}</button>
         </div>
       </form>
     </div>

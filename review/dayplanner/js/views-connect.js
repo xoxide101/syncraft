@@ -160,7 +160,8 @@ function roomBoardHtml(room) {
     const y = Math.max(2, Math.min(72, Number(s.y) || 8));
     const rot = (((i % 5) - 2) * 0.8).toFixed(1);
     const col = STICKY_COLORS[s.color] || STICKY_COLORS.yellow;
-    return `<div class="sticky" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${esc(s.text)}<small>${esc(s.author || '')}</small></div>`;
+    const byline = `${s.author || ''}${s.ideaId ? ' · thought' : ''}`;
+    return `<div class="sticky" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${esc(s.text)}<small>${esc(byline)}</small></div>`;
   }).join('');
   return `<p class="hint" style="margin-bottom:10px">Drag a note to move it. Double-click a note to remove it. Positions save in this browser.</p>
     <div class="wb-board" id="wb-board">
