@@ -1276,6 +1276,12 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'lib-ladder': {
+      const ladder = ['workbench', 'boards', 'loose', 'groups', 'folders', 'binders', 'shelves', 'resting'];
+      ui.libLadder = ladder.includes(el.dataset.ladder) ? el.dataset.ladder : 'workbench';
+      app.render();
+      break;
+    }
     case 'idea-join-toggle': {
       const id = el.dataset.id;
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;

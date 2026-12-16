@@ -7,9 +7,10 @@ import {
   relativeDue, weekdayShort, parseKey,
 } from './logic.js';
 import { THEMES, themeDef, normalizeTheme } from './theme.js';
+import { coverArtHtml, coverById } from './covers.js';
 
 export const VIEW_META = {
-  today: { title: 'At a glance day planner', icon: 'glance', group: 'Plan' },
+  today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
   daily: { title: 'Daily page', icon: 'sun', group: 'Plan' },
   weekly: { title: 'Weekly page', icon: 'calendar', group: 'Plan' },
   calendar: { title: 'Calendar', icon: 'calendar', group: 'Plan' },
@@ -161,7 +162,16 @@ export function topbarHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const meta = VIEW_META[ui.view] || VIEW_META.today;
   const streak = studyStreak(state.sessions, todayKey);
+  const onDash = ui.view === 'today';
+  const cardsDueTotal = (state.decks || []).reduce((n, deck) => n + dueCardsOf(deck.cards, todayKey).length, 0);
+  const cover = coverById(state.profile && state.profile.cover);
+  const dashActions = onDash ? `<div class="page-actions tb-dash-actions">
+      ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due" title="Review ${cardsDueTotal} due cards">${icon('cards', 13)} <span class="tb-act-label">Review ${cardsDueTotal} due</span></button>` : ''}
+      <button type="button" class="ag-cover-btn tb-cover-btn" data-nav="covers" title="Change planner cover: ${esc(cover.name)}"><span class="ag-cover-swatch" aria-hidden="true">${coverArtHtml(cover.id)}</span><span class="ag-cover-label tb-cover-label">${esc(cover.name)}</span></button>
+      <button type="button" class="btn small" data-act="open-history" title="Full history">${icon('clock', 13)} <span class="tb-act-label">Full history</span></button>
+    </div>` : '';
   return `<button type="button" class="icon-btn tb-nav-toggle" data-act="toggle-nav" aria-label="Open sections">${icon('menu', 18)}</button>
+    ${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
     <div class="tb-title-wrap">
       <span class="tb-title">${esc(meta.title)}</span>
       <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>
@@ -170,6 +180,7 @@ export function topbarHtml(ctx) {
       <button type="button" class="tb-search" data-act="open-search" aria-label="Search everything">
         ${icon('search', 15)}<span class="tb-search-text">Search everything…</span><kbd>Ctrl K</kbd>
       </button>
+      ${dashActions}
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
       <button type="button" class="icon-btn theme-top" data-act="open-theme" aria-label="Change theme" title="Theme: ${esc(themeDef(ui.theme).name)}">${icon('palette', 16)}</button>

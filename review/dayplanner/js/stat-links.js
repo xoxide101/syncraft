@@ -6,6 +6,7 @@ import { esc, uid } from './logic.js';
 import { icon } from './icons.js';
 import { VIEW_META } from './views-core.js';
 import { DASH_WIDGETS } from './dashboard.js';
+import { LIB_LADDER } from './library.js';
 
 export const STAT_KEY = 'studyplanner.mock.stats.v1';
 export const STAT_MAX = 24;
@@ -13,6 +14,11 @@ export const STAT_MAX = 24;
 const SPOT_ICONS = {
   ideas: 'spark', plan: 'tasks', due: 'flag', calendarMini: 'calendar', timer: 'timer', capture: 'spark',
   library: 'book', calendarMonth: 'calendar', history: 'clock', cards: 'cards', pulse: 'progress',
+};
+
+const LADDER_ICONS = {
+  workbench: 'glance', boards: 'board', loose: 'spark', groups: 'notes',
+  folders: 'book', binders: 'book', shelves: 'book', resting: 'clock',
 };
 
 export const STAT_TARGETS = [
@@ -28,6 +34,12 @@ export const STAT_TARGETS = [
     label: `${widget.title} tile`,
     icon: SPOT_ICONS[widget.id] || 'spark',
   })),
+  ...LIB_LADDER.map((item) => ({
+    id: `ladder:${item.key}`,
+    kind: 'ladder',
+    label: `Library · ${item.label}`,
+    icon: LADDER_ICONS[item.key] || 'book',
+  })),
 ];
 
 const TARGET_MAP = new Map(STAT_TARGETS.map((target) => [target.id, target]));
@@ -41,7 +53,16 @@ export const STAT_BUILTINS = [
   { id: 'todos', label: 'Open to-dos', icon: 'check', target: 'spot:library' },
   { id: 'flashcards', label: 'Flashcards due', icon: 'cards', target: 'view:flashcards' },
   { id: 'deadline', label: 'Next deadline', icon: 'flag', target: 'view:calendar' },
+  { id: 'workbench', label: 'Workbench', icon: 'glance', target: 'ladder:workbench' },
+  { id: 'boards', label: 'Boards', icon: 'board', target: 'ladder:boards' },
+  { id: 'loose', label: 'Loose', icon: 'spark', target: 'ladder:loose' },
+  { id: 'groups', label: 'Groups', icon: 'notes', target: 'ladder:groups' },
+  { id: 'folders', label: 'Folders', icon: 'book', target: 'ladder:folders' },
+  { id: 'binders', label: 'Binders', icon: 'book', target: 'ladder:binders' },
+  { id: 'shelves', label: 'Shelves', icon: 'book', target: 'ladder:shelves' },
+  { id: 'resting', label: 'Resting', icon: 'clock', target: 'ladder:resting' },
 ];
+const LADDER_IDS = new Set(LIB_LADDER.map((item) => item.key));
 
 const BUILTIN_MAP = new Map(STAT_BUILTINS.map((tile) => [tile.id, tile]));
 const CUSTOM_ID = /^[a-zA-Z0-9_-]{1,48}$/;
@@ -141,8 +162,17 @@ export function loadStatLinks(storage) {
     const raw = store.getItem(STAT_KEY);
     if (!raw) return defaultStatLinks();
     const parsed = JSON.parse(raw);
-    const list = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.tiles) ? parsed.tiles : null;
-    return list ? normalizeStatLinks(list) : defaultStatLinks();
+    const legacy = Array.isArray(parsed);
+    const list = legacy ? parsed : parsed && Array.isArray(parsed.tiles) ? parsed.tiles : null;
+    if (!list) return defaultStatLinks();
+    const out = normalizeStatLinks(list);
+    if (legacy) {
+      // Older saves have only the first eight tiles. Add the ladder tiles once.
+      for (const tile of defaultStatLinks()) {
+        if (LADDER_IDS.has(tile.id) && !out.some((row) => row.id === tile.id)) out.push(tile);
+      }
+    }
+    return normalizeStatLinks(out);
   } catch (err) {
     return defaultStatLinks();
   }
@@ -152,7 +182,7 @@ export function saveStatLinks(tiles, storage) {
   try {
     const store = storage || globalThis.localStorage;
     if (!store) return false;
-    store.setItem(STAT_KEY, JSON.stringify(normalizeStatLinks(tiles)));
+    store.setItem(STAT_KEY, JSON.stringify({ version: 2, tiles: normalizeStatLinks(tiles) }));
     return true;
   } catch (err) {
     return false;
@@ -164,7 +194,7 @@ function targetOptions(selected) {
     .filter((target) => target.kind === kind)
     .map((target) => `<option value="${esc(target.id)}"${target.id === selected ? ' selected' : ''}>${esc(target.label)}</option>`)
     .join('')}</optgroup>`;
-  return group('Pages', 'page') + group('Dashboard spots', 'spot');
+  return group('Pages', 'page') + group('Dashboard spots', 'spot') + group('Library ladder', 'ladder');
 }
 
 export function statDialogHtml(ctx) {

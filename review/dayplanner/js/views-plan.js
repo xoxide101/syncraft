@@ -8,7 +8,7 @@ import {
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
 } from './logic.js';
 import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js';
-import { librarySummary, libraryStructure, libraryCards } from './library.js';
+import { librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER } from './library.js';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX,
 } from './dashboard.js';
@@ -101,6 +101,9 @@ export function viewToday(ctx) {
 
   const libSummary = librarySummary(state.syncraft);
   const libStructure = libraryStructure(state.syncraft);
+  const libLadderData = libraryLadder(state.syncraft);
+  const libLadderDef = LIB_LADDER.find((item) => item.key === ui.libLadder) || LIB_LADDER[0];
+  const libLadderKey = libLadderDef.key;
   const libFilter = ['all', 'todo', 'resting', 'inbox'].includes(ui.libFilter) ? ui.libFilter : 'all';
   const libAll = libraryCards(state.syncraft, 'all', 0);
   const libCounts = {
@@ -150,6 +153,13 @@ export function viewToday(ctx) {
         <div class="ag-stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
         : '<div class="ag-stat-val title-val">All clear</div><div class="ag-stat-sub">No open tasks with a date</div>'}`,
   };
+  const ladderIcons = { workbench: 'glance', boards: 'board', loose: 'spark', groups: 'notes', folders: 'book', binders: 'book', shelves: 'book', resting: 'clock' };
+  const ladderNouns = { workbench: 'items', boards: 'boards', loose: 'cards', groups: 'groups', folders: 'folders', binders: 'binders', shelves: 'shelves', resting: 'cards' };
+  for (const step of LIB_LADDER) {
+    statText[step.key] = (label) => `<div class="ag-stat-label">${icon(ladderIcons[step.key] || 'book', 11)} ${esc(label)}</div>
+      <div class="ag-stat-val">${libLadderData.counts[step.key] || 0}<small>${ladderNouns[step.key]}</small></div>
+      <div class="ag-stat-sub">${step.rung ? `Rung ${step.rung} of 6` : step.key === 'workbench' ? 'Whole library' : 'Set to rest'}</div>`;
+  }
   const statTiles = normalizeStatLinks(ui.statLinks);
   const stats = `<div class="ag-stats">${statTiles.length ? statTiles.map((tile) => {
     const builtin = statBuiltin(tile.id);
@@ -437,16 +447,28 @@ export function viewToday(ctx) {
     ['Activity', libSummary.activity],
   ].map(([label, value]) => `<span class="lib-metric"><b>${value}</b><span>${label}</span></span>`).join('');
   const libFilterBtn = (key, label) => `<button type="button" class="${libFilter === key ? 'on' : ''}" aria-pressed="${libFilter === key ? 'true' : 'false'}" data-act="lib-filter" data-filter="${key}">${label} ${libCounts[key]}</button>`;
-
-  const libraryCard = `<section class="card lib-card" id="syncraft-library">
-    <div class="card-head lib-head">
-      <span class="card-title">${icon('book', 15)} Syncraft library</span>
-      <span class="lib-badge">Unified data</span>
-      <span class="hint lib-head-hint">${libSummary.updatedAt ? `Last change ${esc(timeAgo(libSummary.updatedAt))}` : 'No changes yet'}</span>
-      <a class="card-link" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener noreferrer">Open Syncraft ${icon('right', 13)}</a>
-    </div>
-    <div class="lib-metrics">${libMetricRows}</div>
-    <div class="lib-body">
+  const libLadderBar = `<div class="lib-ladder" role="tablist" aria-label="Syncraft library ladder">
+    ${LIB_LADDER.map((step) => {
+      const on = step.key === libLadderKey;
+      return `<button type="button" role="tab" aria-selected="${on ? 'true' : 'false'}" class="lib-ladder-tile${on ? ' on' : ''}" data-act="lib-ladder" data-ladder="${step.key}" style="--ladder-color:${step.color}" title="${esc(step.size)}${step.rung ? ` · Rung ${step.rung} of 6` : ''}">
+        <span class="lib-ladder-dot" aria-hidden="true"></span>
+        <span class="lib-ladder-name">${esc(step.label)}</span>
+        <b>${libLadderData.counts[step.key] || 0}</b>
+        <span class="lib-ladder-rung">${step.rung || '•'}</span>
+      </button>`;
+    }).join('')}
+  </div>`;
+  const libLadderRows = libLadderKey === 'workbench' ? [] : (libLadderData.lists[libLadderKey] || []);
+  const libLadderListHtml = libLadderRows.slice(0, 30).map((row) => `<div class="lib-ladder-row">
+      <span class="lib-ladder-rowdot" style="--dot:${esc(row.color)}"></span>
+      <div class="lib-ladder-rowmain">
+        <b title="${esc(row.title)}">${esc(cut(row.title, 52))}</b>
+        <span class="lib-ladder-rowpath" title="${esc(row.path || '')}">${esc(cut(row.path || 'Inbox', 96))}</span>
+      </div>
+      <span class="lib-ladder-rowmeta">${esc(row.meta || '')}</span>
+      ${row.detail ? `<span class="lib-ladder-rowdetail" title="${esc(row.detail)}">${esc(cut(row.detail, 130))}</span>` : ''}
+    </div>`).join('');
+  const libLadderPanel = libLadderKey === 'workbench' ? `<div class="lib-body">
       <div class="lib-pane lib-tree-pane">
         <div class="lib-pane-head"><span>Shelf → board</span><b>${libSummary.shelves} shelves · ${libSummary.boards} boards</b></div>
         <div class="lib-tree">${libTreeHtml}</div>
@@ -460,7 +482,21 @@ export function viewToday(ctx) {
         </div>
         <div class="lib-cards">${libCardRows || `<div class="empty">${libFilter === 'todo' ? 'No cards with open to-dos.' : libFilter === 'resting' ? 'No resting cards.' : libFilter === 'inbox' ? 'Inbox is empty.' : 'No cards in the library yet.'}</div>`}</div>
       </div>
+    </div>` : `<div class="lib-ladder-panel">
+      <div class="lib-pane-head"><span>${esc(libLadderDef.label)}${libLadderDef.rung ? ` · rung ${libLadderDef.rung} of 6` : ''}</span><b>${esc(libLadderDef.size)} · ${libLadderRows.length} ${libLadderRows.length === 1 ? 'item' : 'items'}</b></div>
+      <div class="lib-ladder-list">${libLadderListHtml || `<div class="empty">No ${esc(libLadderDef.label.toLowerCase())} in the library yet.</div>`}${libLadderRows.length > 30 ? `<span class="hint">and ${libLadderRows.length - 30} more</span>` : ''}</div>
+    </div>`;
+
+  const libraryCard = `<section class="card lib-card" id="syncraft-library">
+    <div class="card-head lib-head">
+      <span class="card-title">${icon('book', 15)} Syncraft library</span>
+      <span class="lib-badge">Unified data</span>
+      <span class="hint lib-head-hint">${libSummary.updatedAt ? `Last change ${esc(timeAgo(libSummary.updatedAt))}` : 'No changes yet'}</span>
+      <a class="card-link" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener noreferrer">Open Syncraft ${icon('right', 13)}</a>
     </div>
+    <div class="lib-metrics">${libMetricRows}</div>
+    ${libLadderBar}
+    ${libLadderPanel}
   </section>`;
 
   /* ------------------------------------------------ dashboard calendars */
@@ -634,25 +670,18 @@ export function viewToday(ctx) {
     const on = i === slideIndex;
     return `<button type="button" role="tab" id="dash-dot-${i}" aria-controls="dash-pane-${i}" aria-selected="${on ? 'true' : 'false'}" aria-label="Screen ${i + 1} of ${slideCount}" class="dash-dot${on ? ' on' : ''}" data-act="dash-slide" data-slide="${i}" tabindex="${on ? '0' : '-1'}"><span class="dash-dot-mark"></span></button>`;
   }).join('') : '';
-  const dashBar = `<div class="dash-bar">
-    <div class="dash-pager">
-      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow dash-inline-prev" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 14)}</button>` : ''}
-      ${slideCount > 1 ? `<div class="dash-dots" role="tablist" aria-label="Dashboard screens">${dashDots}</div>` : ''}
-      ${slideCount > 1 ? `<button type="button" class="icon-btn tiny dash-arrow dash-inline-next" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 14)}</button>` : ''}
-      <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
-    </div>
-    <div class="dash-greeting" title="Your dashboard · ${esc(subBits.join(' · '))} · ${focusToday} focus min today">
-      <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
-      <div class="ag-title-row">
-        <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
-        <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
-        <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
-      </div>
-    </div>
-    <div class="dash-nav">
-      <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
-      <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
-    </div>
+  const quickActions = `<div class="page-actions dash-quick-actions">
+    ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
+    ${coverButton}
+    <button type="button" class="btn small" data-act="open-history">${icon('clock', 13)} Full history</button>
+  </div>`;
+  const dashHeadActions = `<div class="dash-nav page-actions dash-head-actions">
+    ${slideCount > 1 ? `<div class="dash-step-btns" role="group" aria-label="Dashboard screens">
+      <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
+      <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
+    </div>` : ''}
+    <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
+    <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
   </div>`;
 
   const editPanel = ui.dashEdit ? `<div class="dash-edit-panel card">
@@ -661,7 +690,7 @@ export function viewToday(ctx) {
       <div class="seg dash-slide-count" role="group" aria-label="Number of dashboard screens">
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
-      <span class="hint">Swipe, tap a side arrow or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">
@@ -672,25 +701,31 @@ export function viewToday(ctx) {
   </div>` : '';
 
   return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">
-    <div class="page-head ag-head ag-head-slim">
-      <div class="page-head-main">
-        <div class="eyebrow">At a glance day planner · ${esc(formatDayLong(todayKey))}</div>
+    <div class="dash-head">
+      <div class="page-head ag-head ag-head-slim">
+        <div class="dash-pager">
+          ${slideCount > 1 ? `<div class="dash-dots" role="tablist" aria-label="Dashboard screens">${dashDots}</div>` : ''}
+          <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
+        </div>
+        <div class="dash-greeting" title="Your dashboard · ${esc(subBits.join(' · '))} · ${focusToday} focus min today">
+          <div class="eyebrow">Dashboard · ${esc(formatDayLong(todayKey))}</div>
+          <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
+          <div class="ag-title-row">
+            <span class="ag-head-tag">${icon('tasks', 11)} ${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</span>
+            <span class="ag-head-tag">${icon('spark', 11)} ${waitingIdeas.length} waiting thoughts</span>
+            <span class="ag-head-tag">${icon('book', 11)} ${libSummary.cards} cards · ${libSummary.inbox} inbox</span>
+          </div>
+        </div>
+        ${dashHeadActions}
       </div>
-      <div class="page-actions">
-        ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
-        ${coverButton}
-        <button type="button" class="btn small" data-act="open-history">${icon('clock', 13)} Full history</button>
-      </div>
+      ${stats}
+      ${quickActions}
     </div>
-    ${stats}
-    ${dashBar}
     ${editPanel}
     <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
-      ${slideCount > 1 ? `<button type="button" class="dash-edge dash-edge-prev" data-act="dash-prev" data-dash-noswipe aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 18)}</button>` : ''}
       <div class="dash-track" style="--dash-index:${slideIndex}">${panesHtml}</div>
-      ${slideCount > 1 ? `<button type="button" class="dash-edge dash-edge-next" data-act="dash-next" data-dash-noswipe aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 18)}</button>` : ''}
     </div>
-    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap a side arrow or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the arrows above the stats or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
   </div>`;
 }
 

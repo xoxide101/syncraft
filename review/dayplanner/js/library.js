@@ -574,3 +574,156 @@ export function libraryCards(rawLib, filter = 'all', limit = 24) {
   if (Number.isFinite(max) && max > 0) out = out.slice(0, Math.floor(max));
   return out;
 }
+
+// The Syncraft ladder, from small to big. Workbench is the whole library.
+// Resting is a filter, not a size, so it has no rung.
+export const LIB_LADDER = [
+  { key: 'workbench', label: 'Workbench', rung: 0, color: '#ffd166', size: 'The whole library' },
+  { key: 'boards', label: 'Boards', rung: 3, color: '#8ad07a', size: 'One page and its cards' },
+  { key: 'loose', label: 'Loose', rung: 1, color: '#ffd166', size: 'One idea on a board' },
+  { key: 'groups', label: 'Groups', rung: 2, color: '#f4a7b9', size: 'Ideas under one name' },
+  { key: 'folders', label: 'Folders', rung: 4, color: '#6fb3ff', size: 'A group of boards' },
+  { key: 'binders', label: 'Binders', rung: 5, color: '#ef6f6c', size: 'A group of folders' },
+  { key: 'shelves', label: 'Shelves', rung: 6, color: '#ffd166', size: 'A row of binders' },
+  { key: 'resting', label: 'Resting', rung: 0, color: '#9aa0aa', size: 'Work set to rest' },
+];
+
+// Build the rows for each ladder step in one pass. The day planner uses the
+// counts on the top tiles and the lists inside the Syncraft library block.
+export function libraryLadder(rawLib) {
+  const data = normalizeLibrary(rawLib);
+  const summary = librarySummary(data);
+  const shelfName = new Map(data.binders.map((shelf) => [shelf.id, shelf.name]));
+  const shelves = [];
+  const binders = [];
+  const folders = [];
+  const boards = [];
+  const groups = [];
+  const loose = [];
+  const resting = [];
+
+  const addCard = (card, path, kidsById) => {
+    const typeLabel = cardTypeLabel(card);
+    const checks = cardChecklist(card);
+    const detail = cardSnippet(card, 140) || card.info || '';
+    if (card.class === 'index') {
+      const kids = kidsById ? (kidsById.get(card.id) || 0) : 0;
+      groups.push({
+        id: card.id,
+        title: card.title,
+        path,
+        meta: `${card.subcategory || 'General'} · ${kids} ${kids === 1 ? 'card' : 'cards'}`,
+        detail,
+        color: '#f4a7b9',
+      });
+    } else if (!card.parentId) {
+      loose.push({
+        id: card.id,
+        title: card.title,
+        path,
+        meta: [typeLabel, checks.total ? `${checks.done}/${checks.total} to-dos` : '', card.restedAt ? 'Resting' : ''].filter(Boolean).join(' · '),
+        detail,
+        color: card.restedAt ? '#9aa0aa' : '#ffd166',
+      });
+    }
+    if (card.restedAt) {
+      resting.push({
+        id: card.id,
+        title: card.title,
+        path,
+        meta: `${typeLabel} · Resting`,
+        detail,
+        color: '#9aa0aa',
+      });
+    }
+  };
+
+  for (const shelf of data.binders) {
+    const shelfBinders = data.notebooks.filter((book) => book.binderId === shelf.id);
+    let boardCount = 0;
+    let cardCount = 0;
+    for (const book of shelfBinders) {
+      for (const section of book.sections) {
+        for (const page of section.pages) {
+          boardCount += 1;
+          cardCount += page.notes.filter((card) => card.class !== 'index').length;
+        }
+      }
+    }
+    shelves.push({
+      id: shelf.id,
+      title: shelf.name,
+      path: shelf.note || 'Shelf',
+      meta: `${shelfBinders.length} ${shelfBinders.length === 1 ? 'binder' : 'binders'} · ${boardCount} boards · ${cardCount} cards`,
+      detail: shelf.note || '',
+      color: shelf.color || '#ffd166',
+    });
+  }
+
+  for (const book of data.notebooks) {
+    const shelf = book.binderId ? shelfName.get(book.binderId) : '';
+    let bookBoards = 0;
+    let bookCards = 0;
+    for (const section of book.sections) {
+      const sectionBoards = section.pages.length;
+      let sectionCards = 0;
+      for (const page of section.pages) {
+        const path = [shelf, book.name, section.name].filter(Boolean).join(' / ');
+        const pageCards = page.notes.filter((card) => card.class !== 'index');
+        sectionCards += pageCards.length;
+        const kidsById = new Map();
+        for (const card of page.notes) {
+          if (card.parentId) kidsById.set(card.parentId, (kidsById.get(card.parentId) || 0) + 1);
+        }
+        boards.push({
+          id: page.id,
+          title: page.name,
+          path,
+          meta: `${pageCards.length} ${pageCards.length === 1 ? 'card' : 'cards'}`,
+          detail: page.updatedAt ? `Last change ${page.updatedAt.slice(0, 10)}` : '',
+          color: '#8ad07a',
+        });
+        for (const card of page.notes) addCard(card, `${path} / ${page.name}`, kidsById);
+      }
+      bookBoards += sectionBoards;
+      bookCards += sectionCards;
+      folders.push({
+        id: section.id,
+        title: section.name,
+        path: [shelf, book.name].filter(Boolean).join(' / '),
+        meta: `${sectionBoards} boards · ${sectionCards} cards`,
+        detail: '',
+        color: '#6fb3ff',
+      });
+    }
+    binders.push({
+      id: book.id,
+      title: book.name,
+      path: shelf ? `Shelf · ${shelf}` : 'No shelf',
+      meta: `${book.sections.length} folders · ${bookBoards} boards · ${bookCards} cards`,
+      detail: shelf ? '' : 'Loose binder',
+      color: book.color || '#ef6f6c',
+    });
+  }
+
+  const inboxKids = new Map();
+  for (const card of data.inbox.notes) {
+    if (card.parentId) inboxKids.set(card.parentId, (inboxKids.get(card.parentId) || 0) + 1);
+  }
+  for (const card of data.inbox.notes) addCard(card, 'Inbox', inboxKids);
+
+  const total = data.binders.length + data.notebooks.length + folders.length + boards.length + summary.cards + groups.length;
+  return {
+    counts: {
+      workbench: total,
+      boards: boards.length,
+      loose: loose.length,
+      groups: groups.length,
+      folders: folders.length,
+      binders: binders.length,
+      shelves: shelves.length,
+      resting: resting.length,
+    },
+    lists: { boards, loose, groups, folders, binders, shelves, resting },
+  };
+}

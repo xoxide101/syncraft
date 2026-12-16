@@ -18,7 +18,7 @@ import {
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
 import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay } from '../js/ideas.js';
-import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards } from '../js/library.js';
+import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER } from '../js/library.js';
 import {
   DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
@@ -657,13 +657,18 @@ test('dashboard layout: screens, widget moves, removal and session storage', () 
 test('stat tiles: clickable targets, edits, add and remove, and saved connections', () => {
   const base = defaultStatLinks();
   assert.equal(base.length, STAT_BUILTINS.length);
-  assert.equal(base.length, 8);
+  assert.equal(base.length, 16);
   assert.deepEqual(base[0], { id: 'focus', label: 'Focus today', target: 'view:timer' });
+  assert.deepEqual(base.find((t) => t.id === 'workbench'), { id: 'workbench', label: 'Workbench', target: 'ladder:workbench' });
+  assert.deepEqual(base.find((t) => t.id === 'boards'), { id: 'boards', label: 'Boards', target: 'ladder:boards' });
+  assert.deepEqual(base.find((t) => t.id === 'resting'), { id: 'resting', label: 'Resting', target: 'ladder:resting' });
   assert.deepEqual(base.find((t) => t.id === 'thoughts'), { id: 'thoughts', label: 'Thoughts', target: 'spot:ideas' });
   assert.deepEqual(base.find((t) => t.id === 'flashcards'), { id: 'flashcards', label: 'Flashcards due', target: 'view:flashcards' });
   for (const tile of base) assert.ok(statTarget(tile.target), `${tile.id} needs a valid target`);
   assert.ok(STAT_TARGETS.some((t) => t.id === 'view:tasks' && t.kind === 'page'));
   assert.ok(STAT_TARGETS.some((t) => t.id === 'spot:library' && t.kind === 'spot'));
+  assert.ok(STAT_TARGETS.some((t) => t.id === 'ladder:boards' && t.kind === 'ladder'));
+  assert.equal(statTargetLabel('ladder:shelves'), 'Library · Shelves');
   assert.equal(statTargetLabel('view:timer'), 'Focus timer');
   assert.equal(statTargetLabel('missing'), 'Not connected');
   assert.equal(statTarget('view:missing'), null);
@@ -698,8 +703,14 @@ test('stat tiles: clickable targets, edits, add and remove, and saved connection
   const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
   assert.deepEqual(loadStatLinks(store), base);
   saveStatLinks(norm, store);
-  assert.equal(store.data[STAT_KEY], JSON.stringify(norm));
+  assert.deepEqual(JSON.parse(store.data[STAT_KEY]).tiles, norm);
   assert.deepEqual(loadStatLinks(store), norm);
+  store.data[STAT_KEY] = JSON.stringify([{ id: 'focus', label: 'Mine', target: 'view:timer' }]);
+  const migrated = loadStatLinks(store);
+  assert.equal(migrated.length, 9);
+  assert.equal(migrated[0].label, 'Mine');
+  assert.ok(migrated.some((t) => t.id === 'workbench' && t.target === 'ladder:workbench'));
+  assert.ok(migrated.some((t) => t.id === 'resting' && t.target === 'ladder:resting'));
   store.data[STAT_KEY] = '{bad json';
   assert.deepEqual(loadStatLinks(store), base);
   store.data[STAT_KEY] = '{"nope":1}';
@@ -825,6 +836,19 @@ test('syncraft library: seed summary, tree and card filters', () => {
   const docRow = all.find((row) => row.title === 'Launch minutes');
   assert.equal(docRow.typeLabel, 'Document');
   assert.equal(docRow.formLabel, 'Collection');
+
+  const ladder = libraryLadder(lib);
+  assert.deepEqual(LIB_LADDER.map((step) => step.key), ['workbench', 'boards', 'loose', 'groups', 'folders', 'binders', 'shelves', 'resting']);
+  assert.deepEqual(ladder.counts, { workbench: 52, boards: 9, loose: 17, groups: 4, folders: 7, binders: 5, shelves: 3, resting: 4 });
+  assert.equal(ladder.lists.boards.length, 9);
+  assert.equal(ladder.lists.loose.length, 17);
+  assert.ok(ladder.lists.loose.every((row) => row.path && row.title));
+  assert.equal(ladder.lists.groups.length, 4);
+  assert.equal(ladder.lists.folders.length, 7);
+  assert.equal(ladder.lists.binders.length, 5);
+  assert.equal(ladder.lists.shelves.length, 3);
+  assert.equal(ladder.lists.resting.length, 4);
+  assert.ok(ladder.lists.shelves.every((row) => row.meta.includes('binder')));
 });
 
 test('syncraft library: state normalization fills old saves and keeps custom data', () => {

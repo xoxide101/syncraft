@@ -54,6 +54,7 @@ const ui = {
   dashCalDay: todayKey,
   dashCalThoughtId: null,
   libFilter: 'all',
+  libLadder: 'workbench',
   reminders: true,
   taskFilter: 'open',
   taskSubject: 'all',
@@ -368,6 +369,29 @@ function followStat(target) {
       const main = document.getElementById('main');
       if (main) main.scrollTop = 0;
     }
+    return;
+  }
+  if (spec.kind === 'ladder') {
+    const key = spec.id.slice(7);
+    const ladderLayout = normalizeDashLayout(ui.dashLayout);
+    const libSlide = ladderLayout.pages.findIndex((ids) => ids.includes('library'));
+    if (libSlide < 0) {
+      toast('Syncraft library is not on a dashboard screen. Open Edit layout to add it back.');
+      return;
+    }
+    ui.libLadder = key;
+    const wasToday = ui.view === 'today';
+    const sameSlide = wasToday && ui.dashSlide === libSlide;
+    if (!wasToday) {
+      go('today');
+      if (ui.dashSlide !== libSlide) setDashSlide(libSlide);
+    } else {
+      if (ui.dashEdit) ui.dashEdit = false;
+      render();
+      if (ui.dashSlide !== libSlide) setDashSlide(libSlide);
+    }
+    const libDelay = sameSlide ? 40 : dashReduceMotion() ? 60 : 460;
+    setTimeout(() => flashDashSpot('library', libSlide), libDelay);
     return;
   }
   const widgetId = spec.id.slice(5);
@@ -730,6 +754,7 @@ function resetDemo() {
     dashCalDay: todayKey,
     dashCalThoughtId: null,
     libFilter: 'all',
+    libLadder: 'workbench',
     reminders: true,
     taskFilter: 'open',
     taskSubject: 'all',
