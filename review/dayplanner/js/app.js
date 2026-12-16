@@ -914,6 +914,8 @@ const dashAutoScrollState = new WeakMap();
 let dashAutoScrollRaf = 0;
 let dashAutoScrollLast = 0;
 let dashAutoScrollHoldUntil = 0;
+let dashPointerActiveUntil = 0;
+let dashInputActiveUntil = 0;
 
 function dashReduceMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -959,7 +961,11 @@ function updateDashAutoScroll(now) {
       return;
     }
     const widget = el.closest('.dash-widget');
-    if (widget && (widget.matches(':hover') || widget.matches(':focus-within'))) {
+    const pointerBusy = now < dashPointerActiveUntil;
+    const inputBusy = now < dashInputActiveUntil;
+    // Pause only while the pointer is moving over the tile or the user is
+    // typing. A resting pointer or an idle focused field lets it resume.
+    if (widget && ((widget.matches(':hover') && pointerBusy) || (widget.matches(':focus-within') && (pointerBusy || inputBusy)))) {
       st.holdUntil = Math.max(st.holdUntil, now + 900);
       return;
     }
@@ -2007,7 +2013,25 @@ function bindEvents() {
   document.addEventListener('pointerdown', (e) => {
     if (ui.view !== 'today') return;
     const t = e.target;
-    if (t && t.closest && t.closest('.dash-page')) dashAutoScrollHoldUntil = performance.now() + 2500;
+    if (t && t.closest && t.closest('.dash-page')) {
+      dashAutoScrollHoldUntil = performance.now() + 2500;
+      dashPointerActiveUntil = performance.now() + 900;
+    }
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.dash-page')) dashPointerActiveUntil = performance.now() + 900;
+  }, { passive: true });
+  document.addEventListener('keydown', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.dash-page')) dashInputActiveUntil = performance.now() + 2500;
+  }, true);
+  document.addEventListener('input', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.dash-page')) dashInputActiveUntil = performance.now() + 2500;
   }, true);
 
   // Trackpad or mouse horizontal swipe: follows the gesture and settles.
