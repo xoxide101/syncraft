@@ -65,7 +65,7 @@ Global pieces:
 
 - **Mini calendar** on the Dashboard has Month, Week and Day modes. Week and Day use the same hour-column timeline as the Calendar, with side-by-side lanes and a red outline when items overlap. Week and Day step by week or day with the arrows; Today returns to the current date. Month keeps the thought pills and the selected-day list.
 - **Today's plan count** uses every task that is due today or spans today, so the Dashboard info line, the Tasks stat tile and the Plan list show the same done and total numbers.
-- **Themes** in the topbar (palette button) offers six saved palettes: Light, Dark, Grey Slate, Night Slate, Blue Sapphire and Ruby Red Dark. The choice is stored in `localStorage` under `studyplanner.mock.theme.v1` and applies to every view, dialog and panel.
+- **Themes** in the topbar (palette button) offers six saved palettes: Light, Dark, Grey Slate, Night Slate, Blue Sapphire and Ruby Red Dark. The choice is stored in `localStorage` under `studyplanner.mock.theme.v1` and applies to every view, dialog and panel. Calendar category tints, day-card rows and Daily page tasks use each palette's own colours, so text stays readable on dark themes and on phone and foldable screens.
 - **Add a thought** in the topbar opens a dialog with five entry points: task, note,
   flashcard, focus log and whiteboard. The whiteboard entry adds the thought to Thought inbox and places it as a sticky note on a chosen Shared rooms whiteboard. Each save adds a line to the history with a date and time.
 - **Search** in the topbar (or `Ctrl/Cmd + K`) searches sections, tasks, notes,

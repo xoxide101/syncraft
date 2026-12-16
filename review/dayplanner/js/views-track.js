@@ -52,7 +52,7 @@ function viewTrackOverview(ctx, state, todayKey) {
     const to = (acc / total) * 360;
     segs.push(`${s.color} ${from}deg ${to}deg`);
   }
-  const donutStyle = segs.length ? `background: conic-gradient(${segs.join(', ')})` : 'background:#e9e0cf';
+  const donutStyle = segs.length ? `background: conic-gradient(${segs.join(', ')})` : 'background:var(--rule)';
   const legendHtml = stageCounts.map((s) => `<div class="stage-legend-row">
       <span class="stage-dot" style="background:${s.color}"></span>
       <span class="stage-name">${esc(s.label)}</span>
@@ -162,7 +162,7 @@ function viewTrackOverview(ctx, state, todayKey) {
           <span class="hint" style="margin-left:auto">${done} of ${total} tasks done</span>
         </div>
         <div class="ring-row">
-          <div class="ring-donut" style="background: conic-gradient(var(--accent-deep) 0 ${pct}%, #ece3d2 ${pct}% 100%)">
+          <div class="ring-donut" style="background: conic-gradient(var(--accent-deep) 0 ${pct}%, var(--rule) ${pct}% 100%)">
             <div class="ring-hole"><b>${pct}%</b><span>complete</span></div>
           </div>
           <div class="ring-info">

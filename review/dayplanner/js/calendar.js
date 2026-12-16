@@ -44,12 +44,12 @@ export function calCatShort(key) {
 }
 
 export function calCatColor(key) {
-  return (CAL_CATS[key] || CAL_CATS.work).color;
+  return `var(--cat-${CAL_CATS[key] ? key : 'work'})`;
 }
 
 export function calCatStyle(key) {
-  const c = CAL_CATS[key] || CAL_CATS.work;
-  return `--ev-bg:${c.bg};--ev-c:${c.color}`;
+  const k = CAL_CATS[key] ? key : 'work';
+  return `--ev-bg:var(--cat-${k}-bg);--ev-c:var(--cat-${k})`;
 }
 
 export function taskCategory(task) {

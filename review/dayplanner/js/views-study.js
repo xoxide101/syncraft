@@ -184,9 +184,9 @@ export function viewProgress(ctx) {
   const donutOff = donutC * (1 - rate / 100);
   const donut = `<div class="donut-wrap">
     <svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="${rate}% of tasks complete">
-      <circle cx="60" cy="60" r="46" fill="none" stroke="#e9e0cf" stroke-width="12"></circle>
-      <circle cx="60" cy="60" r="46" fill="none" stroke="#e6b23a" stroke-width="12" stroke-linecap="round" stroke-dasharray="${donutC.toFixed(2)}" stroke-dashoffset="${donutOff.toFixed(2)}" transform="rotate(-90 60 60)"></circle>
-      <text x="60" y="66" text-anchor="middle" class="donut-center" fill="#2b251d">${rate}%</text>
+      <circle cx="60" cy="60" r="46" fill="none" class="donut-ring-bg" stroke-width="12"></circle>
+      <circle cx="60" cy="60" r="46" fill="none" class="donut-ring-fg" stroke-width="12" stroke-linecap="round" stroke-dasharray="${donutC.toFixed(2)}" stroke-dashoffset="${donutOff.toFixed(2)}" transform="rotate(-90 60 60)"></circle>
+      <text x="60" y="66" text-anchor="middle" class="donut-center">${rate}%</text>
     </svg>
     <div class="context-list">
       <div><span class="dot" style="--dot-color:var(--low)"></span>${doneAll} done</div>

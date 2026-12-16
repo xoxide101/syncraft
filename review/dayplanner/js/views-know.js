@@ -240,7 +240,7 @@ export function viewGrades(ctx) {
       </div>
       <div class="bar"><i style="width:${clamp(s.gradedWeight, 0, 100)}%;background:var(--accent-deep)"></i></div>
       <p class="hint" style="margin-top:5px">${s.gradedWeight}% of ${s.totalWeight}% weight is marked${s.remaining > 0 ? ` · ${s.remaining}% still to come` : ''}.</p>
-      ${weightBad ? `<p class="hint" style="color:#a5302c;font-weight:700;margin-top:4px">Weights add up to ${s.totalWeight}%. They should total 100%.</p>` : ''}
+      ${weightBad ? `<p class="hint" style="color:var(--red-ink);font-weight:700;margin-top:4px">Weights add up to ${s.totalWeight}%. They should total 100%.</p>` : ''}
       <div class="assess-wrap">
         <table class="assess-table">
           <thead><tr><th>Assessment</th><th>Type</th><th>Weight</th><th>Mark / 100</th><th></th></tr></thead>

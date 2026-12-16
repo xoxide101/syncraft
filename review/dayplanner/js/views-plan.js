@@ -1260,7 +1260,7 @@ export function viewCalendar(ctx) {
       </div>
       <div class="page-actions">
         <span class="legend cal-legend">
-          ${CAL_LEGEND.map((key) => `<span><span class="dot" style="--dot-color:${CAL_CATS[key].color}"></span>${esc(CAL_CATS[key].short)}</span>`).join('')}
+          ${CAL_LEGEND.map((key) => `<span><span class="dot" style="--dot-color:${calCatColor(key)}"></span>${esc(CAL_CATS[key].short)}</span>`).join('')}
         </span>
       </div>
     </div>

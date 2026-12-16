@@ -220,7 +220,7 @@ function roomDocsHtml(room, state, ui) {
       ${docs.length ? docs.map((d) => `<button type="button" class="doc-row" data-act="room-doc" data-id="${esc(d.id)}">
           <span class="ico-wrap tone-blue">${icon('doc', 15)}</span>
           <span class="doc-main">
-            <span class="doc-title"${d.id === (selected && selected.id) ? ' style="color:#8a5e0e"' : ''}>${esc(d.title)}</span>
+            <span class="doc-title${d.id === (selected && selected.id) ? ' on' : ''}">${esc(d.title)}</span>
             <span class="doc-sub">${esc(d.author || 'Someone')} · ${esc(timeAgo(d.updatedAt))}</span>
           </span>
         </button>`).join('') : '<div class="empty">No shared docs yet. Add the first one below.</div>'}
