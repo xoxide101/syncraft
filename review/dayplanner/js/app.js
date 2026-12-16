@@ -199,7 +199,12 @@ function syncTimerDom() {
   document.querySelectorAll('[data-timer-display]').forEach((el) => { el.textContent = formatClock(timer.leftSec); });
   document.querySelectorAll('[data-timer-ring]').forEach((el) => { el.setAttribute('stroke-dashoffset', (TIMER_RING_C * (1 - frac)).toFixed(2)); });
   document.querySelectorAll('[data-timer-state]').forEach((el) => { el.textContent = timerStateLabel(); });
-  document.querySelectorAll('[data-timer-start]').forEach((el) => { el.textContent = timerStartLabel(); });
+  document.querySelectorAll('[data-timer-start]').forEach((el) => {
+    const label = el.querySelector('[data-timer-label]') || el;
+    label.textContent = timerStartLabel();
+    el.setAttribute('aria-label', timerStartLabel());
+    el.setAttribute('title', timerStartLabel());
+  });
 }
 
 // Live clock tile: update the time, date, week and analog hands each second.
@@ -368,7 +373,7 @@ function closeDialog(id) {
 // Clone a dashboard card for the zoom dialog without its layout controls.
 function cleanTileZoomCard(card) {
   const clone = card.cloneNode(true);
-  clone.querySelectorAll('.tile-gear, .tile-setup, .tile-edit-bar, .tile-resize-handle, .tile-remove, .tile-drag').forEach((el) => el.remove());
+  clone.querySelectorAll('.tile-gear, .tile-setup, .tile-corner-tools, .tile-edit-bar, .tile-resize-handle, .tile-remove, .tile-drag').forEach((el) => el.remove());
   clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
   clone.classList.remove('tile-drop-before', 'tile-drop-after');
   return clone;
@@ -776,8 +781,10 @@ function syncTileTools() {
       const card = w.querySelector(':scope > .card');
       if (!card) return;
       const head = card.querySelector(':scope > .card-head');
+      const corner = card.querySelector(':scope > .tile-corner-tools');
+      const toolsSlot = corner || head;
       const title = (widgetDef(id) || {}).title || id;
-      if (head && !head.querySelector(':scope > .tile-gear')) {
+      if (toolsSlot && !toolsSlot.querySelector(':scope > .tile-gear')) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `tile-gear${ui.tileSetup === id ? ' is-on' : ''}`;
@@ -787,13 +794,15 @@ function syncTileTools() {
         btn.setAttribute('aria-label', `Set up ${title}`);
         btn.setAttribute('aria-expanded', ui.tileSetup === id ? 'true' : 'false');
         btn.innerHTML = icon('settings', 12);
-        head.appendChild(btn);
+        toolsSlot.appendChild(btn);
       }
       if (ui.tileSetup === id && !card.querySelector(':scope > .tile-setup')) {
         const panel = document.createElement('div');
         panel.className = 'tile-setup';
         panel.innerHTML = tileSetupHtml(ctx, id);
-        if (head) head.after(panel); else card.prepend(panel);
+        if (head) head.after(panel);
+        else if (corner) corner.after(panel);
+        else card.prepend(panel);
       }
       if (ui.dashEdit && !w.querySelector(':scope > .tile-edit-bar')) {
         const h = Math.round(Number(w.dataset.h) || 0);

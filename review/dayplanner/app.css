@@ -4678,3 +4678,299 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .calc-tile-screen .calc-result.error { font-size: 12px; }
   .today-page .dash-widget .calc-tile-screen .calc-tile-cta { display: none; }
 }
+/* ------------------------------------------- tile template shell helpers */
+.tile-corner-tools {
+  position: absolute; z-index: 4; top: 5px; right: 5px;
+  display: flex; align-items: center; gap: 2px;
+}
+.tile-head-links {
+  margin-left: auto; flex: 0 0 auto; min-width: 0;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.tile-head-links .card-link { margin-left: 0; white-space: nowrap; }
+.tile-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-widget[data-tile-template] { min-width: 0; }
+
+/* ------------------------------------------- content-first clock tile */
+.dash-clock-card { position: relative; }
+.dash-clock-card .tile-corner-tools { top: 4px; right: 4px; }
+.dash-clock-card .tile-corner-tools .tile-gear {
+  width: 22px; height: 22px; background: var(--card); border-color: var(--card-line-soft); opacity: 0.82;
+  box-shadow: 0 1px 3px rgba(43, 33, 15, 0.12);
+}
+.dash-clock-card .tile-corner-tools .tile-gear:hover,
+.dash-clock-card .tile-corner-tools .tile-gear.is-on { opacity: 1; }
+.dash-clock-card .dash-clock-body {
+  width: 100%; min-height: 108px; padding: 12px 14px; gap: 12px; border-radius: 14px;
+}
+.dash-clock-main { font-size: 48px; }
+.style-ios .dash-clock-main { font-size: 56px; }
+.style-android .dash-clock-main { font-size: 51px; }
+.style-minimal .dash-clock-main { font-size: 36px; }
+.style-analog .dash-clock-face { width: 104px; height: 104px; }
+.style-analog .dash-clock-main { font-size: 28px; }
+.dash-clock-body.style-ios { min-height: 114px; }
+.dash-clock-body.style-android { min-height: 118px; }
+.dash-clock-body.style-minimal { min-height: 106px; }
+.dash-clock-body.style-analog { min-height: 116px; }
+.dash-clock-date {
+  font-size: 11.5px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; max-width: 100%;
+}
+.dash-clock-digital { min-width: 0; max-width: 100%; }
+.style-ios .dash-clock-digital { align-items: center; text-align: center; }
+.style-android .dash-clock-date { max-width: 100%; }
+@container tile (max-width: 290px) {
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 88px; padding: 8px 10px; gap: 7px; border-radius: 11px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 38px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 44px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 40px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 29px; }
+  .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 22px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 82px; height: 82px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 10px; }
+}
+@container tile (max-width: 220px) {
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 78px; padding: 7px 8px; gap: 6px; border-radius: 9px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 33px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 37px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 35px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 26px; }
+  .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 19px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 68px; height: 68px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 9.5px; }
+}
+@container tile (max-width: 145px) {
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 70px; padding: 6px 7px; gap: 4px; border-radius: 8px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 28px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 31px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 29px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 22px; }
+  .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 17px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 48px; height: 48px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.8px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sub { display: none; }
+}
+/* ------------------------------------------- content-first focus timer tile */
+.dash-widget[data-widget="timer"] .timer-compact {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 3px; flex: 1 1 auto; padding: 3px 2px 1px;
+}
+.dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 9.5px; gap: 4px; }
+.dash-widget[data-widget="timer"] .timer-big { font-size: 48px; line-height: 1.04; margin: 1px 0; }
+.dash-widget[data-widget="timer"] .timer-note { font-size: 10.5px; line-height: 1.25; margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dash-widget[data-widget="timer"] .timer-actions { margin-top: 6px; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.timer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+@container tile (max-width: 290px) {
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 40px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-note { font-size: 9.8px; }
+}
+@container tile (max-width: 220px) {
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 35px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-mode-chip { font-size: 8.5px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn { padding: 4px 7px; font-size: 10px; }
+}
+@container tile (max-width: 145px) {
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 29px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-note { display: none; }
+}
+/* ------------------------------------------- compact Android-style weather tile */
+.dash-weather-card { position: relative; }
+.dash-weather-card .tile-corner-tools { top: 4px; right: 4px; }
+.dash-weather-card .weather-top {
+  display: flex; align-items: center; gap: 5px; min-width: 0;
+  margin: 0 2px 5px; padding-right: 22px;
+}
+.weather-top b { flex: 0 1 auto; min-width: 0; font-size: 11px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weather-top .w-live-badge { flex: 0 0 auto; }
+.weather-top .weather-status { flex: 1 1 auto; min-width: 0; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-now {
+  display: flex; flex-direction: column; gap: 6px; padding: 9px 10px;
+  border: 1px solid var(--card-line-soft); border-radius: 13px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2) 62%, var(--card));
+  min-width: 0;
+}
+.w-now-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.w-now-icon { flex: 0 0 auto; width: 36px; text-align: center; font-size: 32px; line-height: 1; }
+.w-now-temp { flex: 0 0 auto; display: flex; flex-direction: column; gap: 1px; line-height: 1; font-variant-numeric: tabular-nums; }
+.w-now-temp b { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
+.w-now-temp span { font-size: 9.5px; font-weight: 650; color: var(--ink-dim); white-space: nowrap; }
+.w-now-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.w-now-copy b { font-size: 11px; font-weight: 750; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-now-copy .hint { font-size: 8.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-now-chips { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; overflow: hidden; }
+.w-now-chips > span {
+  display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 6px;
+  background: var(--surface-3); border: 1px solid var(--card-line-soft); color: var(--ink-soft);
+  font-size: 8.2px; font-weight: 650; line-height: 1.5; white-space: nowrap;
+}
+.w-strip { display: flex; gap: 5px; overflow-x: auto; padding: 5px 0 2px; scrollbar-width: none; }
+.w-strip::-webkit-scrollbar { display: none; }
+.w-strip-day {
+  flex: 1 0 54px; max-width: 180px; min-width: 54px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 5px 4px; border: 1px solid var(--card-line-soft); border-radius: 10px;
+  background: var(--surface-2); text-align: center;
+}
+.w-strip-day.is-today { border-color: var(--accent-deep); background: var(--accent-soft); }
+.w-strip-name { font-size: 8.4px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); white-space: nowrap; }
+.w-strip-icon { font-size: 17px; line-height: 1.1; }
+.w-strip-temp { display: inline-flex; align-items: baseline; gap: 2px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.w-strip-temp b { font-size: 11px; font-weight: 800; color: var(--ink); }
+.w-strip-temp small { font-size: 8.5px; font-weight: 650; color: var(--ink-dim); }
+.w-strip-pop { font-size: 7.8px; font-weight: 700; color: var(--blue-ink); line-height: 1; }
+.w-strip-flag { font-size: 8px; line-height: 1; color: var(--amber-ink); }
+.dash-weather-card .dash-weather-sub.weather-top { margin: 0 2px 5px; }
+@container tile (max-width: 290px) {
+  .today-page .dash-widget .w-now { padding: 7px 8px; gap: 5px; border-radius: 11px; }
+  .today-page .dash-widget .w-now-icon { font-size: 28px; width: 30px; }
+  .today-page .dash-widget .w-now-temp b { font-size: 30px; }
+  .today-page .dash-widget .w-now-copy .hint { display: none; }
+  .today-page .dash-widget .w-strip-day { flex-basis: 48px; padding: 4px 3px; }
+}
+@container tile (max-width: 220px) {
+  .today-page .dash-widget .w-now { padding: 6px 7px; gap: 4px; border-radius: 10px; }
+  .today-page .dash-widget .w-now-icon { font-size: 24px; width: 26px; }
+  .today-page .dash-widget .w-now-temp b { font-size: 26px; }
+  .today-page .dash-widget .w-now-copy b { font-size: 10px; }
+  .today-page .dash-widget .w-now-chips { display: none; }
+  .today-page .dash-widget .w-strip-day { flex-basis: 44px; min-width: 44px; padding: 4px 2px; border-radius: 8px; }
+  .today-page .dash-widget .w-strip-name { font-size: 7.8px; }
+  .today-page .dash-widget .w-strip-icon { font-size: 15px; }
+  .today-page .dash-widget .w-strip-temp b { font-size: 10px; }
+  .today-page .dash-widget .weather-top .weather-status { display: none; }
+  .today-page .dash-widget .weather-top b { font-size: 10px; }
+}
+@container tile (max-width: 145px) {
+  .today-page .dash-widget .w-now-copy { display: none; }
+  .today-page .dash-widget .w-now-main { justify-content: center; }
+  .today-page .dash-widget .w-strip-day { flex-basis: 40px; min-width: 40px; }
+}
+
+/* ------------------------------------------- mini calculator tile */
+.calc-mini { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.calc-mini .calc-tile-screen { min-height: 54px; padding: 6px 9px; gap: 1px; border-radius: 10px; }
+.calc-screen-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%; min-width: 0; }
+.calc-screen-top .calc-expression { flex: 1 1 auto; min-width: 0; }
+.calc-expand { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--ink-dim); }
+.calc-mini .calc-tile-screen .calc-expression { min-height: 11px; font-size: 9px; }
+.calc-mini .calc-tile-screen .calc-result { font-size: 25px; }
+.calc-mini-pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.calc-mini-key {
+  display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0;
+  border: 1px solid var(--card-line-soft); border-radius: 8px; background: var(--surface-2); color: var(--ink);
+  font-family: inherit; font-size: 11.5px; font-weight: 650; line-height: 1; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.calc-mini-key:hover { background: var(--surface-muted); border-color: var(--card-line); }
+.calc-mini-key:active { transform: scale(0.94); }
+.calc-mini-key:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+.calc-mini-key.fn { background: var(--chip-bg); color: var(--ink-soft); font-size: 10.5px; }
+.calc-mini-key.fn.clear { color: var(--warn-ink); }
+.calc-mini-key.op { background: var(--accent-soft); border-color: transparent; font-size: 13px; }
+.calc-mini-key.eq { background: var(--accent-deep); border-color: transparent; font-weight: 800; }
+/* ------------------------------------------- zoomed headless and weather cards */
+.tile-zoom-stage .dash-clock-card { padding: 17px 19px; }
+.tile-zoom-stage .dash-clock-card .tile-corner-tools { display: none; }
+.tile-zoom-stage .dash-clock-card .dash-clock-body { min-height: 158px; padding: 18px 20px; gap: 18px; border-radius: 16px; width: 100%; }
+.tile-zoom-stage .dash-clock-card .dash-clock-body.style-ios { min-height: 168px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-body.style-android { min-height: 168px; padding: 18px 22px; border-radius: 24px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-body.style-minimal { min-height: 148px; padding: 14px 18px; border-left-width: 4px; border-radius: 10px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-body.style-analog { min-height: 168px; padding: 14px 18px; gap: 18px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-main { font-size: 58px; }
+.tile-zoom-stage .dash-clock-card .style-ios .dash-clock-main { font-size: 60px; }
+.tile-zoom-stage .dash-clock-card .style-android .dash-clock-main { font-size: 58px; }
+.tile-zoom-stage .dash-clock-card .style-minimal .dash-clock-main { font-size: 44px; }
+.tile-zoom-stage .dash-clock-card .style-analog .dash-clock-main { font-size: 38px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-face { width: 124px; height: 124px; }
+.tile-zoom-stage .dash-clock-card .dash-clock-date { font-size: 14px; }
+.tile-zoom-stage .w-now { padding: 16px 18px; gap: 10px; border-radius: 16px; }
+.tile-zoom-stage .w-now-icon { font-size: 46px; width: 52px; }
+.tile-zoom-stage .w-now-temp b { font-size: 50px; }
+.tile-zoom-stage .w-now-temp span { font-size: 12px; }
+.tile-zoom-stage .w-now-copy b { font-size: 16px; }
+.tile-zoom-stage .w-now-copy .hint { font-size: 11px; }
+.tile-zoom-stage .w-now-chips > span { font-size: 11px; padding: 2px 7px; }
+.tile-zoom-stage .w-strip { gap: 8px; padding-top: 8px; }
+.tile-zoom-stage .w-strip-day { flex: 1 0 76px; max-width: 160px; min-width: 76px; padding: 9px 6px; gap: 3px; border-radius: 12px; }
+.tile-zoom-stage .w-strip-name { font-size: 10px; }
+.tile-zoom-stage .w-strip-icon { font-size: 24px; }
+.tile-zoom-stage .w-strip-temp b { font-size: 14px; }
+.tile-zoom-stage .w-strip-temp small { font-size: 11px; }
+.tile-zoom-stage .w-strip-pop { font-size: 10px; }
+
+/* compact headers turn links into icons with tooltips before they squeeze */
+@container tile (max-width: 280px) {
+  .today-page .dash-widget .tile-head-links { gap: 1px; }
+  .today-page .dash-widget .tile-head-links .tile-link-label { display: none; }
+  .today-page .dash-widget .tile-head-links .card-link {
+    width: 23px; height: 23px; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-soft);
+  }
+  .today-page .dash-widget .tile-head-links .card-link .ico { width: 14px; height: 14px; }
+}
+
+/* icon-first micro view when a tile is physically small (about 190px or less) */
+@container tile (max-width: 190px) {
+  .today-page .dash-widget .card-title { flex: 0 0 auto; gap: 0; }
+  .today-page .dash-widget .card-title .tile-title-text { display: none; }
+  .today-page .dash-widget .card-title .ico { display: inline-block; width: 15px; height: 15px; }
+  .today-page .dash-widget .card-head { gap: 3px; }
+  .today-page .dash-widget .tile-head-links { gap: 1px; }
+  .today-page .dash-widget .tile-head-links .tile-link-label { display: none; }
+  .today-page .dash-widget .tile-head-links .card-link {
+    width: 23px; height: 23px; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-soft);
+  }
+  .today-page .dash-widget .tile-head-links .card-link .ico { width: 14px; height: 14px; }
+  .today-page .dash-widget .card-head > .hint,
+  .today-page .dash-widget .card-head > .dash-widget-count,
+  .today-page .dash-widget .card-head > .lib-badge,
+  .today-page .dash-widget .card-head > .dash-email-src { display: none; }
+  /* Add a thought: four icon buttons with words on hover. */
+  .today-page .dash-widget .capture-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .today-page .dash-widget .capture-tile {
+    padding: 3px 2px; gap: 0; align-items: center; justify-content: center;
+    min-height: 30px; border-style: solid; border-radius: 7px;
+  }
+  .today-page .dash-widget .capture-tile b,
+  .today-page .dash-widget .capture-tile .tile-hint { display: none; }
+  .today-page .dash-widget .capture-tile .ico-wrap {
+    display: inline-flex; width: 24px; height: 24px; border-radius: 6px;
+  }
+  .today-page .dash-widget .capture-tile .ico-wrap .ico { width: 14px; height: 14px; }
+  /* Quick-add forms: keep the input, turn Add into its plus icon with a tooltip. */
+  .today-page .dash-widget .dash-quick-add { gap: 3px; }
+  .today-page .dash-widget .dash-quick-add .input { font-size: 10px; }
+  .today-page .dash-widget .dash-quick-add .btn {
+    flex: 0 0 auto; width: 26px; height: 26px; min-height: 26px; padding: 0; justify-content: center; margin-left: auto;
+  }
+  .today-page .dash-widget .dash-quick-add .btn .btn-label { display: none; }
+  .today-page .dash-widget .dash-check-text,
+  .today-page .dash-widget .dash-loose-title,
+  .today-page .dash-widget .dash-checklist-title { font-size: 10px; line-height: 1.3; }
+  /* Clock */
+  .today-page .dash-widget .dash-clock-card .tile-corner-tools { top: 3px; right: 3px; }
+  .today-page .dash-widget .dash-clock-card .tile-corner-tools .tile-gear { width: 19px; height: 19px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-body { min-height: 66px; padding: 6px 7px; gap: 4px; border-radius: 8px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-main { font-size: 28px; }
+  .today-page .dash-widget .dash-clock-card .style-ios .dash-clock-main { font-size: 31px; }
+  .today-page .dash-widget .dash-clock-card .style-android .dash-clock-main { font-size: 29px; }
+  .today-page .dash-widget .dash-clock-card .style-minimal .dash-clock-main { font-size: 22px; }
+  .today-page .dash-widget .dash-clock-card .style-analog .dash-clock-main { font-size: 17px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-face { width: 48px; height: 48px; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-date { font-size: 8.8px; line-height: 1.15; }
+  .today-page .dash-widget .dash-clock-card .dash-clock-sub { display: none; }
+  /* Timer */
+  .today-page .dash-widget[data-widget="timer"] .timer-compact { gap: 2px; padding: 2px 0 0; }
+  .today-page .dash-widget[data-widget="timer"] .timer-mode-chip,
+  .today-page .dash-widget[data-widget="timer"] .timer-note { display: none; }
+  .today-page .dash-widget[data-widget="timer"] .timer-big { font-size: 29px; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions { margin-top: 5px; gap: 4px; flex-wrap: nowrap; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn {
+    width: 27px; height: 27px; min-height: 27px; padding: 0; gap: 0; border-radius: 50%;
+  }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn .btn-label { display: none; }
+  .today-page .dash-widget[data-widget="timer"] .timer-actions .btn .ico { width: 13px; height: 13px; }
+  /* Mini calculator */
+  .today-page .dash-widget .calc-mini-pad { display: none; }
+  .today-page .dash-widget .calc-mini .calc-tile-screen { min-height: 44px; padding: 5px 6px; border-radius: 8px; }
+  .today-page .dash-widget .calc-mini .calc-tile-screen .calc-expression { font-size: 7.8px; min-height: 10px; }
+  .today-page .dash-widget .calc-mini .calc-tile-screen .calc-result { font-size: 20px; }
+  .today-page .dash-widget .calc-mini .calc-tile-screen .calc-result.error { font-size: 12px; }
+}

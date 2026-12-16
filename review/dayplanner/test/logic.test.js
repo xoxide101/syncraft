@@ -51,6 +51,7 @@ import {
 import {
   calcInitial, calcPress, formatCalcNumber, normalizeCalcState, calcKeyFromKeyboard, CALC_KEYS,
 } from '../js/calculator.js';
+import { TILE_TEMPLATES, TILE_TEMPLATE_VARIABLES, tileDensity, resolveTileTemplate, tileCard } from '../js/tile-templates.js';
 
 const T = '2026-12-15';
 
@@ -1800,4 +1801,70 @@ test('dashboard pager: distance, flick speed and edge resistance targets', () =>
   assert.equal(pagerTarget({ index: 2, slides: 3, dx: -140, vx: -1.2, width: 390 }), 2);
   assert.equal(pagerTarget({ index: 1, slides: 3, dx: 16, vx: 0.9, width: 390 }), 0);
   assert.equal(pagerTarget({ index: 1, slides: 3, dx: -16, vx: -0.9, width: 390 }), 2);
+});
+
+test('tile templates: every widget has defaults, variables merge, and cards build from templates', () => {
+  assert.deepEqual(Object.keys(TILE_TEMPLATES).sort(), DASH_WIDGETS.map((w) => w.id).sort());
+  for (const w of DASH_WIDGETS) {
+    const tpl = TILE_TEMPLATES[w.id];
+    assert.ok(tpl.title, `${w.id} has a title`);
+    assert.ok(tpl.icon, `${w.id} has an icon`);
+  }
+  assert.equal(tileDensity(3), 'micro');
+  assert.equal(tileDensity(4), 'micro');
+  assert.equal(tileDensity(6), 'compact');
+  assert.equal(tileDensity(8), 'regular');
+  assert.equal(tileDensity(12), 'regular');
+  assert.equal(tileDensity(15), 'wide');
+  assert.equal(tileDensity(24), 'wide');
+
+  // Variables can override one tile without touching template defaults.
+  const custom = resolveTileTemplate('capture', { title: 'Quick add', icon: 'notes' });
+  assert.equal(custom.title, 'Quick add');
+  assert.equal(custom.icon, 'notes');
+  assert.equal(custom.tools, 'head');
+  assert.equal(TILE_TEMPLATES.capture.title, 'Add a thought');
+  assert.equal(TILE_TEMPLATES.capture.icon, 'spark');
+  assert.ok(TILE_TEMPLATE_VARIABLES.includes('body'));
+
+  const plan = tileCard('plan', {
+    meta: '<span class="hint">2 open</span>',
+    links: [
+      { label: 'Calendar', icon: 'calendar', nav: 'calendar', title: 'Open the calendar' },
+      { label: 'Open Syncraft', icon: 'external', href: 'https://example.com', external: true },
+    ],
+    body: '<div class="plan-body">x</div>',
+  });
+  assert.match(plan, /<section class="card" data-tile-template="plan">/);
+  assert.match(plan, /class="card-title" title="Today’s plan"/);
+  assert.match(plan, /class="tile-title-text">Today’s plan<\/span>/);
+  assert.match(plan, /class="hint">2 open<\/span>/);
+  assert.match(plan, /class="tile-head-links"/);
+  assert.match(plan, /<span class="tile-link-label">Calendar<\/span>/);
+  assert.match(plan, /data-nav="calendar" title="Open the calendar"/);
+  assert.match(plan, /<a class="card-link" href="https:\/\/example.com" target="_blank" rel="noopener noreferrer" title="Open Syncraft"/);
+  assert.match(plan, /<div class="plan-body">x<\/div>/);
+
+  const library = tileCard('library', { attrs: 'id="syncraft-library"', body: '' });
+  assert.match(library, /class="card lib-card" data-tile-template="library" id="syncraft-library"/);
+  assert.match(library, /class="card-head lib-head"/);
+
+  // Headless content-first tiles put their gear slot in the corner.
+  const clock = tileCard('timeDate', { body: '<div class="dash-clock-body">clock</div>' });
+  assert.match(clock, /class="card dash-clock-card" data-tile-template="timeDate"/);
+  assert.doesNotMatch(clock, /card-head/);
+  assert.match(clock, /class="tile-corner-tools" data-tile-tools/);
+  assert.match(clock, /dash-clock-body/);
+  const timer = tileCard('timer', { body: '<div class="timer-compact">25:00</div>' });
+  assert.doesNotMatch(timer, /card-head/);
+  assert.match(timer, /data-tile-tools/);
+
+  // Any template can switch back to a head row or custom title.
+  const withHead = tileCard('timer', { head: true, tools: 'head', title: 'Timer', meta: 'hi', body: '<div>t</div>' });
+  assert.match(withHead, /class="card-head"/);
+  assert.doesNotMatch(withHead, /data-tile-tools/);
+  assert.match(withHead, /tile-title-text">Timer<\/span>/);
+  const escaped = tileCard('ideas', { title: 'A <b> & "B"', body: '' });
+  assert.match(escaped, /title="A &lt;b&gt; &amp; &quot;B&quot;"/);
+  assert.match(escaped, /class="tile-title-text">A &lt;b&gt; &amp; &quot;B&quot;<\/span>/);
 });

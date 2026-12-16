@@ -31,6 +31,7 @@ import {
 } from './clocktile.js';
 import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
 import { normalizeCalcState, CALC_KEYS } from './calculator.js';
+import { tileCard, tileDensity } from './tile-templates.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -332,13 +333,12 @@ export function viewToday(ctx) {
     <button type="button" class="dash-stats-group${statGroup === 'boards' ? ' on' : ''}" data-act="stat-group" data-group="boards" aria-pressed="${statGroup === 'boards' ? 'true' : 'false'}" title="Board shortcuts">${icon('board', 11)}<span>Boards</span></button>
   </div>`;
 
-  const planCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('tasks', 15)} Today’s plan</span>
-      <button type="button" class="card-link" style="margin-left:auto" data-nav="calendar" title="Open the calendar">Calendar ${icon('right', 13)}</button>
-      <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
-    </div>
-    <div class="dash-scroll plan-list">${(planEvents.length || todaysPlan.length) ? `${planEvents.map((it) => `<button type="button" class="plan-event" data-act="item-open" data-id="${esc(it.id)}" style="${calCatStyle(it.cat)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}">
+  const planCard = tileCard('plan', {
+    links: [
+      { label: 'Calendar', icon: 'calendar', nav: 'calendar', title: 'Open the calendar' },
+      { label: 'All tasks', icon: 'tasks', nav: 'tasks', title: 'Open all tasks' },
+    ],
+    body: `<div class="dash-scroll plan-list">${(planEvents.length || todaysPlan.length) ? `${planEvents.map((it) => `<button type="button" class="plan-event" data-act="item-open" data-id="${esc(it.id)}" style="${calCatStyle(it.cat)}" title="Edit ${esc(it.title)} · ${esc(calCatLabel(it.cat))}">
         <span class="plan-ev-time">${it.time ? esc(it.time) : 'All day'}</span>
         <span class="plan-ev-main"><b>${esc(cut(it.title, 40))}</b><small>${esc(calCatLabel(it.cat))}${isSpan(it) ? ` · ${esc(rangeLabel(it))}` : ''}${it.item.location ? ` · ${esc(it.item.location)}` : ''}</small></span>
       </button>`).join('')}${todaysPlan.map((t) => taskRow(t, ctx, { showCat: true })).join('')}` : '<div class="empty">Nothing on today’s plan yet. Add a task or an event in the Calendar.</div>'}</div>
@@ -347,39 +347,36 @@ export function viewToday(ctx) {
       <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubject)}</select>
       <select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select>
       <button type="submit" class="btn small primary">Add</button>
-    </form>
-  </section>`;
+    </form>`,
+  });
 
-  const captureCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('spark', 15)} Add a thought</span>
-      <span class="hint">Start here, shape it later</span>
-    </div>
-    <div class="dash-scroll">
+  const captureCard = tileCard('capture', {
+    meta: '<span class="hint">Start here, shape it later</span>',
+    body: `<div class="dash-scroll">
       <div class="capture-grid">
-        ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}">
+        ${CAPTURE_TILES.map(([type, label, ic, tone, hint]) => `<button type="button" class="capture-tile" data-act="open-capture" data-type="${type}" title="${esc(label)} — ${esc(hint)}" aria-label="${esc(label)}: ${esc(hint)}">
           <span class="ico-wrap ${tone}">${icon(ic, 16)}</span>
           <b>${esc(label)}</b>
           <span class="tile-hint">${esc(hint)}</span>
         </button>`).join('')}
       </div>
       <p class="hint" style="margin-top:10px">Every thought keeps its created and modified time, a subject and a line in your history. Find it again in the calendars.</p>
-    </div>
-  </section>`;
+    </div>`,
+  });
 
   const calcState = normalizeCalcState(ui.calculator);
-  const calculatorCard = `<section class="card dash-calc-card">
-    <div class="card-head">
-      <span class="card-title">${icon('calculator', 15)} Calculator</span>
-      <span class="hint">Google style</span>
-      <button type="button" class="card-link" data-act="calc-open">Popup ${icon('expand', 12)}</button>
-    </div>
-    <button type="button" class="calc-tile-screen" data-act="calc-open" aria-label="Open calculator. Current result ${esc(calcState.display)}">
-      <span class="calc-expression" data-calc-expression>${calcState.expression ? esc(calcState.expression) : '&nbsp;'}</span>
-      <span class="calc-result${calcState.error ? ' error' : ''}" data-calc-display>${esc(calcState.display)}</span>
-      <span class="calc-tile-cta">${icon('calculator', 12)} Open calculator</span>
-    </button>
-  </section>`;
+  const calcMiniKeys = CALC_KEYS.map((k) => `<button type="button" class="calc-mini-key${k.cls ? ` ${k.cls}` : ''}" data-act="calc-key" data-key="${esc(k.key)}" title="${esc(k.aria || k.label)}" aria-label="${esc(k.aria || k.label)}">${esc(k.label)}</button>`).join('');
+  const calculatorCard = tileCard('calculator', {
+    meta: '<span class="hint">Mini</span>',
+    links: [{ label: 'Expand', icon: 'expand', act: 'calc-open', title: 'Open the large calculator' }],
+    body: `<div class="calc-mini">
+      <button type="button" class="calc-tile-screen" data-act="calc-open" title="Open the large calculator" aria-label="Open the large calculator. Current result ${esc(calcState.display)}">
+        <span class="calc-screen-top"><span class="calc-expression" data-calc-expression>${calcState.expression ? esc(calcState.expression) : '&nbsp;'}</span><span class="calc-expand" aria-hidden="true">${icon('expand', 11)}</span></span>
+        <span class="calc-result${calcState.error ? ' error' : ''}" data-calc-display>${esc(calcState.display)}</span>
+      </button>
+      <div class="calc-mini-pad" role="group" aria-label="Mini calculator keypad">${calcMiniKeys}</div>
+    </div>`,
+  });
 
   const subjectOptions = (selected) => `<option value="">No subject</option>${(state.subjects || []).map((s) => `<option value="${esc(s.id)}"${s.id === selected ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}`;
 
@@ -477,12 +474,10 @@ export function viewToday(ctx) {
       </article>`;
   }).join('');
 
-  const ideasCard = `<section class="card idea-inbox-card" id="idea-inbox">
-    <div class="card-head">
-      <span class="card-title">${icon('spark', 15)} Thought inbox</span>
-      <span class="hint" style="margin-left:auto">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>
-    </div>
-    <p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Add a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
+  const ideasCard = tileCard('ideas', {
+    attrs: 'id="idea-inbox"',
+    meta: `<span class="hint">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>`,
+    body: `<p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Add a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
     <form class="idea-capture" data-form="idea-add">
       <div class="idea-capture-main">
         <input class="input" name="text" placeholder="Type a thought before it slips away…" aria-label="New thought" required maxlength="240" autocomplete="off" />
@@ -507,66 +502,50 @@ export function viewToday(ctx) {
       <button type="button" class="card-link" data-nav="notes">Open notes ${icon('right', 13)}</button>
     </div>
     <div class="idea-list" id="idea-list">${ideaRows || (ideaView === 'joined' ? '<div class="empty">No thoughts joined yet. Add one above, then join it to a note.</div>' : '<div class="empty">No thoughts yet. Add one above and it stays here with its time.</div>')}</div>
-    <p class="hint">You do not need to keep it all in your head. Every thought keeps its created and modified time, where, how and why. Join it to a note when it grows.</p>
-  </section>`;
+    <p class="hint">You do not need to keep it all in your head. Every thought keeps its created and modified time, where, how and why. Join it to a note when it grows.</p>`,
+  });
 
-  const historyCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('clock', 15)} Today’s history</span>
-      <button type="button" class="card-link" data-act="open-history">Full history ${icon('right', 13)}</button>
-    </div>
-    ${todayEvents.length ? `<div class="trail dash-scroll">${todayEvents.map(trailItem).join('')}</div>` : '<div class="empty">Nothing logged yet today. Your actions will show up here.</div>'}
-  </section>`;
+  const historyCard = tileCard('history', {
+    links: [{ label: 'Full history', icon: 'clock', act: 'open-history', title: 'Open full history' }],
+    body: `${todayEvents.length ? `<div class="trail dash-scroll">${todayEvents.map(trailItem).join('')}</div>` : '<div class="empty">Nothing logged yet today. Your actions will show up here.</div>'}`,
+  });
 
-  const timerCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('timer', 15)} Focus timer</span>
-      <button type="button" class="card-link" data-nav="timer">Open timer ${icon('right', 13)}</button>
-    </div>
-    <div class="timer-compact">
+  const timerCard = tileCard('timer', {
+    body: `<div class="timer-compact" title="${esc(modeLabel)} · ${state.timer.focusMin} min · ${esc(timerSubject.name)}">
       <span class="timer-mode-chip"><span class="dot"></span>${esc(modeLabel)} · ${state.timer.focusMin} min</span>
       <div class="timer-big" data-timer-display>${clock(timer.leftSec)}</div>
       <div class="timer-note">${esc(timerSubject.name)} · focus time logs to Progress</div>
       <div class="timer-actions">
-        <button type="button" class="btn primary" data-act="timer-start">${esc(startLabel)}</button>
-        <button type="button" class="btn" data-act="timer-reset">${icon('reset', 14)} Reset</button>
+        <button type="button" class="btn primary timer-btn" data-act="timer-start" title="${esc(startLabel)}" aria-label="${esc(startLabel)}">${icon(timer.running ? 'pause' : 'play', 14)}<span class="btn-label" data-timer-label>${esc(startLabel)}</span></button>
+        <button type="button" class="btn timer-btn" data-act="timer-reset" title="Reset timer" aria-label="Reset timer">${icon('reset', 14)}<span class="btn-label">Reset</span></button>
       </div>
-    </div>
-  </section>`;
+    </div>`,
+  });
 
-  const dueNextCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('flag', 15)} Due next</span>
-      <button type="button" class="card-link" data-nav="calendar">Calendar ${icon('right', 13)}</button>
-    </div>
-    <div class="dash-scroll due-list">${upcoming.length ? upcoming.map((t) => taskRow(t, ctx, { noDelete: true })).join('') : '<div class="empty">Nothing else is due soon. Add a task when you think of it.</div>'}</div>
-    <p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('bell', 13)} Deadline reminders are ${ui.reminders === false ? 'off' : 'on'} · change in Calendar</p>
-  </section>`;
+  const dueNextCard = tileCard('due', {
+    links: [{ label: 'Calendar', icon: 'calendar', nav: 'calendar', title: 'Open the calendar' }],
+    body: `<div class="dash-scroll due-list">${upcoming.length ? upcoming.map((t) => taskRow(t, ctx, { noDelete: true })).join('') : '<div class="empty">Nothing else is due soon. Add a task when you think of it.</div>'}</div>
+    <p class="hint" style="display:flex;align-items:center;gap:5px;margin-top:8px">${icon('bell', 13)} Deadline reminders are ${ui.reminders === false ? 'off' : 'on'} · change in Calendar</p>`,
+  });
 
-  const cardsCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('cards', 15)} Flashcards ready</span>
-      <button type="button" class="card-link" data-nav="flashcards">All decks ${icon('right', 13)}</button>
-    </div>
-    <div class="dash-scroll">${cardsDueTotal ? `<div class="stack" style="gap:8px">
+  const cardsCard = tileCard('cards', {
+    links: [{ label: 'All decks', icon: 'cards', nav: 'flashcards', title: 'Open all decks' }],
+    body: `<div class="dash-scroll">${cardsDueTotal ? `<div class="stack" style="gap:8px">
         <div class="stat-val">${cardsDueTotal}<small>${cardsDueTotal === 1 ? 'card' : 'cards'} due</small></div>
         ${dueDecks.map((d) => `<div class="goal-top" style="margin-bottom:0"><button type="button" class="item-open-btn" data-act="obj-open" data-object="deck" data-id="${esc(d.id)}" title="View and edit deck"><b>${esc(d.name)}</b></button><span class="goal-val">${d.due} due</span></div>`).join('')}
         <button type="button" class="btn primary block" data-act="review-due">${icon('cards', 15)} Review now</button>
       </div>`
-      : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}</div>
-  </section>`;
+      : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}</div>`,
+  });
 
-  const pulseCard = `<section class="card">
-    <div class="card-head">
-      <span class="card-title">${icon('progress', 15)} Subject pulse</span>
-      <span class="hint">Focus time this week</span>
-    </div>
-    <div class="dash-scroll">${pulse.length ? pulse.map((s) => `<button type="button" class="sb-row" data-act="obj-open" data-object="subject" data-id="${esc(s.id)}" title="View and edit subject" style="border:0;background:none;padding:0;text-align:left;font-family:inherit;color:inherit;width:100%;cursor:pointer">
+  const pulseCard = tileCard('pulse', {
+    meta: '<span class="hint">Focus time this week</span>',
+    body: `<div class="dash-scroll">${pulse.length ? pulse.map((s) => `<button type="button" class="sb-row" data-act="obj-open" data-object="subject" data-id="${esc(s.id)}" title="${esc(s.name)} · ${s.mins} min · view and edit subject" style="border:0;background:none;padding:0;text-align:left;font-family:inherit;color:inherit;width:100%;cursor:pointer">
         <span class="sb-label"><span class="dot" style="--dot-color:${esc(s.color)}"></span>${esc(s.name)}</span>
         <div class="bar"><i style="width:${Math.round((s.mins / pulseMax) * 100)}%"></i></div>
         <span class="sb-val">${s.mins} min</span>
-      </button>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
-  </section>`;
+      </button>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>`,
+  });
 
   const dashDue = (due) => {
     if (!due) return '';
@@ -590,18 +569,15 @@ export function viewToday(ctx) {
   };
   const todoItems = libraryTodoItems(state.syncraft, 120, true);
   const todoRowsHtml = todoItems.map((item) => checkRowHtml(item, item.cardId)).join('');
-  const todosCard = `<section class="card dash-todos-card">
-    <div class="card-head">
-      <span class="card-title">${icon('check', 15)} To-dos</span>
-      <span class="hint dash-widget-count">${libSummary.checksOpen} open</span>
-      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
-    </div>
-    <div class="dash-scroll todo-list">${todoRowsHtml || '<div class="empty">No to-dos yet. Add one below or in the Syncraft library.</div>'}</div>
+  const todosCard = tileCard('todos', {
+    meta: `<span class="hint dash-widget-count">${libSummary.checksOpen} open</span>`,
+    links: [{ label: 'Library', icon: 'book', nav: 'library', title: 'Open the library' }],
+    body: `<div class="dash-scroll todo-list">${todoRowsHtml || '<div class="empty">No to-dos yet. Add one below or in the Syncraft library.</div>'}</div>
     <form class="quick-add dash-quick-add" data-form="dash-todo-add">
       <input class="input" name="text" placeholder="Add a to-do…" aria-label="New to-do" autocomplete="off" required maxlength="140" />
-      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
-    </form>
-  </section>`;
+      <button type="submit" class="btn small primary" title="Add to-do" aria-label="Add to-do">${icon('plus', 12)}<span class="btn-label">Add</span></button>
+    </form>`,
+  });
 
   const looseNotes = libraryLooseNotes(state.syncraft);
   const looseRowsHtml = looseNotes.map((row) => `<div class="dash-loose-row">
@@ -613,18 +589,15 @@ export function viewToday(ctx) {
       </div>
       ${row.snippet ? `<p class="dash-loose-snippet">${esc(cut(row.snippet, 96))}</p>` : ''}
     </div>`).join('');
-  const looseCard = `<section class="card dash-loose-card">
-    <div class="card-head">
-      <span class="card-title">${icon('spark', 15)} Loose notes &amp; scraps</span>
-      <span class="hint dash-widget-count">${looseNotes.length}</span>
-      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
-    </div>
-    <div class="dash-scroll loose-list">${looseRowsHtml || '<div class="empty">No loose notes or scraps yet. Add one below.</div>'}</div>
+  const looseCard = tileCard('loose', {
+    meta: `<span class="hint dash-widget-count">${looseNotes.length}</span>`,
+    links: [{ label: 'Library', icon: 'book', nav: 'library', title: 'Open the library' }],
+    body: `<div class="dash-scroll loose-list">${looseRowsHtml || '<div class="empty">No loose notes or scraps yet. Add one below.</div>'}</div>
     <form class="quick-add dash-quick-add" data-form="dash-loose-add">
       <input class="input" name="text" placeholder="Add a loose note or scrap…" aria-label="New loose note or scrap" autocomplete="off" required maxlength="160" />
-      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
-    </form>
-  </section>`;
+      <button type="submit" class="btn small primary" title="Add loose note" aria-label="Add loose note">${icon('plus', 12)}<span class="btn-label">Add</span></button>
+    </form>`,
+  });
 
   const checklists = libraryChecklists(state.syncraft);
   const checklistRowsHtml = checklists.map((row) => {
@@ -641,18 +614,15 @@ export function viewToday(ctx) {
       ${items.length ? `<div class="dash-checklist-items">${items.map((item) => checkRowHtml(item, row.id, true)).join('')}</div>` : '<div class="hint dash-checklist-done">Open to add items</div>'}
     </div>`;
   }).join('');
-  const checklistsCard = `<section class="card dash-checklists-card">
-    <div class="card-head">
-      <span class="card-title">${icon('notes', 15)} Checklists</span>
-      <span class="hint dash-widget-count">${checklists.length}</span>
-      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
-    </div>
-    <div class="dash-scroll checklist-list">${checklistRowsHtml || '<div class="empty">No checklists yet. Add one below.</div>'}</div>
+  const checklistsCard = tileCard('checklists', {
+    meta: `<span class="hint dash-widget-count">${checklists.length}</span>`,
+    links: [{ label: 'Library', icon: 'book', nav: 'library', title: 'Open the library' }],
+    body: `<div class="dash-scroll checklist-list">${checklistRowsHtml || '<div class="empty">No checklists yet. Add one below.</div>'}</div>
     <form class="quick-add dash-quick-add" data-form="dash-checklist-add">
       <input class="input" name="text" placeholder="New checklist…" aria-label="New checklist name" autocomplete="off" required maxlength="160" />
-      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
-    </form>
-  </section>`;
+      <button type="submit" class="btn small primary" title="Add checklist" aria-label="Add checklist">${icon('plus', 12)}<span class="btn-label">Add</span></button>
+    </form>`,
+  });
 
   const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
   const boardTreeRow = (board) => `<button type="button" class="lib-row lib-board lib-row-btn" data-act="obj-open" data-object="board" data-id="${esc(board.id)}" title="View and edit board">
@@ -770,17 +740,15 @@ export function viewToday(ctx) {
       <div class="lib-ladder-list">${libLadderListHtml || `<div class="empty">No ${esc(libLadderDef.label.toLowerCase())} in the library yet.</div>`}${libLadderRows.length > 30 ? `<span class="hint">and ${libLadderRows.length - 30} more</span>` : ''}</div>
     </div>`;
 
-  const libraryCard = `<section class="card lib-card" id="syncraft-library">
-    <div class="card-head lib-head">
-      <span class="card-title">${icon('book', 15)} Syncraft library</span>
-      <span class="lib-badge">Unified data</span>
-      <span class="hint lib-head-hint">${libSummary.updatedAt ? `Last change ${esc(timeAgo(libSummary.updatedAt))}` : 'No changes yet'}</span>
-      <a class="card-link" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener noreferrer">Open Syncraft ${icon('right', 13)}</a>
-    </div>
-    <div class="lib-metrics">${libMetricRows}</div>
+  const libraryCard = tileCard('library', {
+    attrs: 'id="syncraft-library"',
+    meta: `<span class="lib-badge">Unified data</span>
+      <span class="hint lib-head-hint">${libSummary.updatedAt ? `Last change ${esc(timeAgo(libSummary.updatedAt))}` : 'No changes yet'}</span>`,
+    links: [{ label: 'Open Syncraft', icon: 'external', iconSize: 13, href: 'https://xoxide101.github.io/syncraft/', external: true, title: 'Open Syncraft in a new tab' }],
+    body: `<div class="lib-metrics">${libMetricRows}</div>
     ${libLadderBar}
-    ${libLadderPanel}
-  </section>`;
+    ${libLadderPanel}`,
+  });
 
   if (ui.libFocus) {
     return `<div class="today-page lib-focus-page">
@@ -861,12 +829,9 @@ export function viewToday(ctx) {
       mini: true, todayKey, selected: calDay, dayAct: 'dash-cal-day',
       dayLabel: (d) => formatDayMonth(d, true), includeSpans: true,
     });
-  const miniCard = `<section class="card dash-cal-mini">
-    <div class="card-head">
-      <span class="card-title">${icon('calendar', 15)} Mini calendar</span>
-      <button type="button" class="card-link" data-act="dash-cal-open-month">Open month ${icon('right', 12)}</button>
-    </div>
-    <div class="mini-cal-modes-row">
+  const miniCard = tileCard('calendarMini', {
+    links: [{ label: 'Open month', icon: 'calendar', act: 'dash-cal-open-month', title: 'Open the month calendar' }],
+    body: `<div class="mini-cal-modes-row">
       <div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">
         ${['month', 'week', 'day'].map((m) => `<button type="button" class="${calMode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${calMode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}
       </div>
@@ -884,8 +849,8 @@ export function viewToday(ctx) {
         ${miniDayCal.length + miniDayIdeas.length > 4 ? `<span class="hint">+${miniDayCal.length + miniDayIdeas.length - 4} more in the month calendar</span>` : ''}
         ${miniDayCal.length === 0 && miniDayIdeas.length === 0 ? '<span class="hint">Pick a day to see its items and thoughts.</span>' : ''}
       </div>` : miniTimeline}
-    </div>
-  </section>`;
+    </div>`,
+  });
 
   const monthWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const monthWeeksHtml = monthWeekRows(calGrid).map((days) => {
@@ -944,18 +909,15 @@ export function viewToday(ctx) {
       </div>
     </div>`;
   }
-  const monthCard = `<section class="card dash-cal-month">
-    <div class="card-head">
-      <span class="card-title">${icon('calendar', 15)} Month calendar</span>
-      <div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav}</div>
-    </div>
-    <div class="dash-scroll">
+  const monthCard = tileCard('calendarMonth', {
+    headExtra: `<div class="dash-cal-month-nav"><b class="dash-cal-month-label">${esc(calMonthLabel)}</b>${calNav}</div>`,
+    body: `<div class="dash-scroll">
       <div class="dash-cal-weekdays">${monthWeekdays.map((d) => `<span>${d}</span>`).join('')}</div>
       <div class="dash-cal-weeks">${monthWeeksHtml}</div>
       ${calDayListHtml}
       ${calDetailHtml}
-    </div>
-  </section>`;
+    </div>`,
+  });
 
   const layout = normalizeDashLayout(ui.dashLayout);
   const emailCount = DASH_EMAIL_COUNTS.includes(Number(layout.emailCount)) ? Number(layout.emailCount) : 10;
@@ -986,14 +948,11 @@ export function viewToday(ctx) {
         ${msg.preview ? `<div class="dash-email-preview" title="${esc(msg.preview)}">${esc(msg.preview)}</div>` : ''}
       </div>
     </div>`).join('');
-  const emailsCard = `<section class="card dash-emails-card">
-    <div class="card-head">
-      <span class="card-title">${icon('mail', 15)} Emails</span>
-      <span class="dash-email-src" title="Emails come from Emailcraft">${icon('send', 10)} Emailcraft</span>
-    </div>
-    <div class="dash-email-sub hint">${emails.length} shown from ${allEmails.length} · newest first${unreadEmails ? ` · ${unreadEmails} unread` : ''}</div>
-    <div class="dash-scroll email-list">${emailRowsHtml || '<div class="empty">No emails from Emailcraft yet.</div>'}</div>
-  </section>`;
+  const emailsCard = tileCard('emails', {
+    meta: `<span class="dash-email-src" title="Emails come from Emailcraft">${icon('send', 10)} Emailcraft</span>`,
+    body: `<div class="dash-email-sub hint">${emails.length} shown from ${allEmails.length} · newest first${unreadEmails ? ` · ${unreadEmails} unread` : ''}</div>
+    <div class="dash-scroll email-list">${emailRowsHtml || '<div class="empty">No emails from Emailcraft yet.</div>'}</div>`,
+  });
 
   /* Time & date tile */
   const clockNow = new Date();
@@ -1018,12 +977,9 @@ export function viewToday(ctx) {
   const clockDisplayHtml = layout.clockStyle === 'analog'
     ? `${analogFaceHtml}<div class="dash-clock-digital">${clockDateHtml}${clockTimeHtml}${clockSubHtml}</div>`
     : `<div class="dash-clock-digital">${layout.clockStyle === 'android' ? `${clockTimeHtml}${clockDateHtml}${clockSubHtml}` : `${clockDateHtml}${clockTimeHtml}${clockSubHtml}`}</div>`;
-  const clockCard = `<section class="card dash-clock-card">
-    <div class="card-head">
-      <span class="card-title">${icon('clock', 15)} Time &amp; date</span>
-    </div>
-    <div class="dash-clock-body style-${esc(layout.clockStyle)}" aria-live="off">${clockDisplayHtml}</div>
-  </section>`;
+  const clockCard = tileCard('timeDate', {
+    body: `<div class="dash-clock-body style-${esc(layout.clockStyle)}" aria-live="off">${clockDisplayHtml}</div>`,
+  });
 
   /* Weather tile: compact live outlook (Open-Meteo, PluginsCraft-shaped state) */
   const outlook = weatherOutlook(state.weather, layout.weatherMode);
@@ -1125,26 +1081,47 @@ export function viewToday(ctx) {
       <span class="w-row-flag" title="${esc((d.flags || []).map(wFlagText).join('; '))}">${d.flags && d.flags.length ? '⚠' : ''}</span>
     </div>`;
   };
+  const wNowHtml = (d) => {
+    const tip = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
+    const feels = wNow && wNow.feels != null ? ` · feels ${wTemp(wNow.feels)}` : '';
+    const cond = wNow ? wNow.text : d.text;
+    const iconNow = wNow ? wNow.icon : d.icon;
+    return `<div class="w-now" title="${esc(tip)}">
+      <div class="w-now-main">
+        <span class="w-now-icon" aria-hidden="true">${esc(iconNow)}</span>
+        <span class="w-now-temp"><b>${wTemp(wNow ? wNow.temp : d.hi)}</b><span>${wTemp(d.hi)}/${wTemp(d.lo)}</span></span>
+        <span class="w-now-copy"><b>${esc(cond)}</b><span class="hint">${esc(formatDayMonth(d.date))}${feels}</span></span>
+      </div>
+      <div class="w-chips w-now-chips">${wMetaHtml(d, true)}</div>
+    </div>`;
+  };
+  const wStripDayHtml = (d, idx) => {
+    const rowTitle = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
+    const name = idx === 0 ? 'Today' : weekdayName(d.date).slice(0, 3);
+    return `<div class="w-strip-day${idx === 0 ? ' is-today' : ''}" role="listitem" title="${esc(rowTitle)}">
+      <span class="w-strip-name">${esc(name)}</span>
+      <span class="w-strip-icon" aria-hidden="true">${esc(d.icon)}</span>
+      <span class="w-strip-temp"><b>${wTemp(d.hi)}</b><small>${wTemp(d.lo)}</small></span>
+      ${d.pop != null ? `<span class="w-strip-pop">${Math.round(d.pop)}%</span>` : ''}
+      ${d.flags && d.flags.length ? '<span class="w-strip-flag" aria-label="Weather flag">⚠</span>' : ''}
+    </div>`;
+  };
   let weatherBodyHtml = '<div class="empty">No weather yet. Use the gear to pick a place.</div>';
   if (outlook.place && wHero) {
-    if (outlook.mode === 'today') weatherBodyHtml = wHeroHtml(wHero);
-    else if (outlook.mode === 'todayTomorrow') weatherBodyHtml = `<div class="w-duo">${wDays.slice(0, 2).map(wDayCardHtml).join('')}</div>`;
-    else weatherBodyHtml = `${wHeroHtml(wHero)}<div class="dash-scroll weather-list"><div class="w-list">${wDays.map(wRowHtml).join('')}</div></div>`;
+    const stripDays = outlook.mode === 'today' ? [] : outlook.mode === 'todayTomorrow' ? wDays.slice(0, 2) : wDays;
+    const strip = stripDays.length ? `<div class="w-strip" role="list" aria-label="Daily forecast">${stripDays.map(wStripDayHtml).join('')}</div>` : '';
+    weatherBodyHtml = `${wNowHtml(wHero)}${strip}`;
   }
   const wUpdated = outlook.at ? timeAgo(new Date(outlook.at * 1000).toISOString()) : '';
   const wStatus = ui.weatherBusy ? 'Updating…' : ui.weatherError ? ui.weatherError : [wUpdated ? `Updated ${wUpdated}` : '', outlook.live ? (outlook.provider || 'Live') : 'Demo data'].filter(Boolean).join(' · ');
   const wAlertHtml = outlook.alerts && outlook.alerts.length
     ? `<div class="w-alert" title="${esc(outlook.alerts.map((a) => a.headline).join(' | '))}">⚠ <b>${esc(outlook.alerts[0].event)}</b><span>${esc(cut(outlook.alerts[0].headline, 84))}</span></div>`
     : '';
-  const weatherCard = `<section class="card dash-weather-card">
-    <div class="card-head">
-      <span class="card-title">${icon('cloud', 15)} Weather</span>
-      <span class="w-live-badge${outlook.live ? ' live' : ''}" title="${outlook.live ? 'Live weather from Open-Meteo' : 'Offline demo data'}"><i class="w-live-dot" aria-hidden="true"></i>${outlook.live ? 'Live' : 'Demo'}</span>
-    </div>
-    ${outlook.place ? `<div class="dash-weather-sub"><b>${esc(outlook.place.name)}</b><span class="hint">${esc(wStatus)}</span></div>` : ''}
-    ${wAlertHtml}
-    ${weatherBodyHtml}
-  </section>`;
+  const weatherCard = tileCard('weather', {
+    body: `${outlook.place ? `<div class="dash-weather-sub weather-top"><b>${esc(outlook.place.name)}</b><span class="w-live-badge${outlook.live ? ' live' : ''}" title="${outlook.live ? 'Live weather from Open-Meteo' : 'Offline demo data'}"><i class="w-live-dot" aria-hidden="true"></i>${outlook.live ? 'Live' : 'Demo'}</span><span class="hint weather-status" title="${esc(wStatus)}">${esc(wStatus)}</span></div>` : ''}
+      ${wAlertHtml}
+      ${weatherBodyHtml}`,
+  });
 
   const widgetMap = {
     library: libraryCard,
@@ -1173,7 +1150,7 @@ export function viewToday(ctx) {
     const ids = layout.pages[pageIndex] || [];
     const widgets = ids.map((id) => ({ def: widgetDef(id), size: widgetSize(layout, id), html: widgetMap[id] })).filter((w) => w.def && w.html);
     const gridHtml = widgets.length
-      ? widgets.map(({ def, size, html }) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" style="--tile-w:${size.w}">${html}</div>`).join('')
+      ? widgets.map(({ def, size, html }) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" data-density="${tileDensity(size.w)}" style="--tile-w:${size.w}">${html}</div>`).join('')
       : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
     const on = pageIndex === slideIndex;
     return `<div class="dash-pane${on ? ' on' : ''}" id="dash-pane-${pageIndex}" data-pane="${pageIndex}" role="tabpanel" aria-labelledby="dash-dot-${pageIndex}"${on ? '' : ' aria-hidden="true" inert'}>
