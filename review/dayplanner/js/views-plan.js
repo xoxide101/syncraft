@@ -124,41 +124,31 @@ export function viewToday(ctx) {
   const ideaView = ui.ideaView === 'joined' ? 'joined' : 'waiting';
   const shownIdeas = ideaView === 'joined' ? joinedIdeas : waitingIdeas;
 
+  const statSplit = (ic, label, main, small, sideTop, sideBottom) => `<div class="ag-stat-label">${icon(ic, 11)} ${esc(label)}</div>
+    <div class="ag-stat-body">
+      <div class="ag-stat-main">${main}${small ? `<small>${small}</small>` : ''}</div>
+      <div class="ag-stat-side"><b>${sideTop}</b><span>${sideBottom}</span></div>
+    </div>`;
+  const deckTotal = (state.decks || []).length;
   const statText = {
-    focus: (label) => `<div class="ag-stat-label">${icon('timer', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${focusToday}<small>min</small></div>
-      <div class="bar accent ag-bar"><i style="width:${focusPct}%"></i></div>
-      <div class="ag-stat-sub">${focusPct}% of ${goalTarget} min goal</div>`,
-    tasks: (label) => `<div class="ag-stat-label">${icon('tasks', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${doneToday}<small>of ${todays.length} done</small></div>
-      <div class="bar green ag-bar"><i style="width:${taskPct}%"></i></div>
-      <div class="ag-stat-sub">${pl(open.length, 'open task')}${overdue ? ` · ${overdue} overdue` : ''}</div>`,
-    streak: (label) => `<div class="ag-stat-label">${icon('flame', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${streak}<small>${streak === 1 ? 'day' : 'days'}</small></div>
-      <div class="ag-stat-sub">${streak ? `Best run ${best} days` : 'Start with one session'}</div>`,
-    thoughts: (label) => `<div class="ag-stat-label">${icon('spark', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${waitingIdeas.length}<small>waiting</small></div>
-      <div class="ag-stat-sub">${joinedIdeas.length} joined · ${ideaTaskCount} with tasks</div>`,
-    cards: (label) => `<div class="ag-stat-label">${icon('book', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${libSummary.cards}<small>cards</small></div>
-      <div class="ag-stat-sub" title="${libSummary.shelves} shelves · ${libSummary.binders} binders · ${libSummary.folders} folders · ${libSummary.groups} groups">${libSummary.boards} boards · ${libSummary.groups} groups</div>`,
-    todos: (label) => `<div class="ag-stat-label">${icon('check', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${libSummary.checksOpen}<small>open</small></div>
-      <div class="ag-stat-sub" title="${libSummary.inbox} inbox · ${libSummary.resting} resting · ${libSummary.lists} lists · ${libSummary.docs} docs">${libSummary.checksDone}/${libSummary.checksTotal} done · ${libSummary.inbox} inbox</div>`,
-    flashcards: (label) => `<div class="ag-stat-label">${icon('cards', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${cardsDueTotal}<small>due</small></div>
-      <div class="ag-stat-sub">${dueDecks.length ? `${pl(dueDecks.length, 'deck')} due` : 'All caught up'} · ${pl((state.decks || []).length, 'deck')}</div>`,
+    focus: (label) => statSplit('timer', label, `${focusToday}`, 'm', `${focusPct}%`, `of ${goalTarget}`),
+    tasks: (label) => statSplit('tasks', label, `${doneToday}/${todays.length}`, 'done', `${open.length} open`, overdue ? `${overdue} overdue` : 'none overdue'),
+    streak: (label) => statSplit('flame', label, `${streak}`, streak === 1 ? 'day' : 'days', 'Best run', `${best} days`),
+    thoughts: (label) => statSplit('spark', label, `${waitingIdeas.length}`, 'waiting', `${joinedIdeas.length} joined`, `${ideaTaskCount} with tasks`),
+    cards: (label) => statSplit('book', label, `${libSummary.cards}`, 'cards', `${libSummary.boards} boards`, `${libSummary.groups} groups`),
+    todos: (label) => statSplit('check', label, `${libSummary.checksOpen}`, 'open', `${libSummary.checksDone}/${libSummary.checksTotal} done`, `${libSummary.inbox} inbox`),
+    flashcards: (label) => statSplit('cards', label, `${cardsDueTotal}`, 'due', dueDecks.length ? `${dueDecks.length} ${dueDecks.length === 1 ? 'deck' : 'decks'}` : 'Caught up', `${deckTotal} total`),
     deadline: (label) => `<div class="ag-stat-label">${icon('flag', 11)} ${esc(label)}</div>
-      ${next ? `<div class="ag-stat-val title-val" title="${esc(next.title)}">${esc(cut(next.title, 46))}</div>
-        <div class="ag-stat-sub">${esc(subjectOf(state, next.subject).name)} · ${esc(relativeDue(next.due, todayKey))}${next.time ? ` · ${esc(next.time)}` : ''}</div>`
-        : '<div class="ag-stat-val title-val">All clear</div><div class="ag-stat-sub">No open tasks with a date</div>'}`,
+      ${next ? `<div class="ag-stat-next-title" title="${esc(next.title)}">${esc(cut(next.title, 46))}</div>
+        <div class="ag-stat-next-side"><span>${esc(subjectOf(state, next.subject).name)}</span><b>${esc(relativeDue(next.due, todayKey))}</b></div>`
+        : '<div class="ag-stat-next-title">All clear</div><div class="ag-stat-next-side"><span>No dated tasks</span><b>Free</b></div>'}`,
   };
   const ladderIcons = { workbench: 'glance', boards: 'board', loose: 'spark', groups: 'notes', folders: 'book', binders: 'book', shelves: 'book', resting: 'clock' };
   const ladderNouns = { workbench: 'items', boards: 'boards', loose: 'cards', groups: 'groups', folders: 'folders', binders: 'binders', shelves: 'shelves', resting: 'cards' };
   for (const step of LIB_LADDER) {
-    statText[step.key] = (label) => `<div class="ag-stat-label">${icon(ladderIcons[step.key] || 'book', 11)} ${esc(label)}</div>
-      <div class="ag-stat-val">${libLadderData.counts[step.key] || 0}<small>${ladderNouns[step.key]}</small></div>
-      <div class="ag-stat-sub">${step.rung ? `Rung ${step.rung} of 6` : step.key === 'workbench' ? 'Whole library' : 'Set to rest'}</div>`;
+    const top = step.rung ? `Rung ${step.rung}` : step.key === 'workbench' ? 'Whole' : 'Set';
+    const bottom = step.rung ? 'of 6' : step.key === 'workbench' ? 'library' : 'to rest';
+    statText[step.key] = (label) => statSplit(ladderIcons[step.key] || 'book', label, `${libLadderData.counts[step.key] || 0}`, ladderNouns[step.key], top, bottom);
   }
   const statTiles = normalizeStatLinks(ui.statLinks);
   const stats = `<div class="ag-stats">${statTiles.length ? statTiles.map((tile) => {
@@ -166,8 +156,10 @@ export function viewToday(ctx) {
     const inner = builtin && statText[tile.id]
       ? statText[tile.id](tile.label)
       : `<div class="ag-stat-label">${icon(statTileIcon(tile), 11)} ${esc(tile.label)}</div>
-        <div class="ag-stat-val title-val">${esc(statTargetLabel(tile.target))}</div>
-        <div class="ag-stat-sub">Shortcut · tap to follow</div>`;
+        <div class="ag-stat-body">
+          <div class="ag-stat-main link-main">${esc(statTargetLabel(tile.target))}</div>
+          <div class="ag-stat-side"><b>Shortcut</b><span>tap to open</span></div>
+        </div>`;
     return `<button type="button" class="ag-stat ag-stat-link" data-act="stat-follow" data-stat="${esc(tile.id)}" title="${esc(tile.label)} → ${esc(statTargetLabel(tile.target))}">
       ${inner}
       <span class="ag-stat-go" aria-hidden="true">${icon('right', 11)}</span>
