@@ -571,7 +571,7 @@ export function viewBackup(ctx) {
 
       <section class="card">
         <div class="card-head"><span class="card-title">${icon('download', 15)} Export &amp; import</span></div>
-        <p class="hint" style="margin-bottom:10px">Download a JSON backup to move your planner to another device. Backup includes planner data and your dashboard layout. Import replaces all current data and layout settings.</p>
+        <p class="hint" style="margin-bottom:10px">Download a JSON backup to move your planner to another device. Backup includes planner data, your dashboard layout and your tile templates. Import replaces all current data, layout settings and tile templates.</p>
         <div class="backup-actions">
           <button type="button" class="btn small primary" data-act="export-backup">${icon('download', 14)} Export backup</button>
           <label class="backup-import">

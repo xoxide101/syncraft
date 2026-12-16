@@ -20,6 +20,7 @@ import { GOAL_TEMPLATES } from './views-life.js';
 import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js';
 import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js';
 import { objectInfo, applyObjectField } from './objects.js';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js';
 
 let aiTimer = null;
 
@@ -1156,7 +1157,7 @@ export function handleClick(app, el) {
     case 'export-backup': {
       try {
         const layout = setDashCalMode(ui.dashLayout, ui.dashCalMode);
-        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode } }, null, 2);
+        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode, tileTemplates: getTileTemplateStore() } }, null, 2);
         const blob = new Blob([payload], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1293,6 +1294,39 @@ export function handleClick(app, el) {
     }
     case 'tile-zoom': app.openTileZoom(el.dataset.widget || ''); break;
     case 'tile-zoom-close': app.closeDialog('tile-zoom-dialog'); break;
+    case 'tile-templates-open': app.openTileTemplates(); break;
+    case 'tile-template-close': app.closeDialog('tile-templates-dialog'); break;
+    case 'tile-template-new': ui.tileTemplateEdit = '__new'; app.renderTileTemplates(); break;
+    case 'tile-template-edit': ui.tileTemplateEdit = el.dataset.id || ''; app.renderTileTemplates(); break;
+    case 'tile-template-duplicate': {
+      const sourceId = el.dataset.id || '';
+      if (!sourceId) return;
+      const newId = duplicateTileTemplate(sourceId);
+      ui.tileTemplateEdit = newId;
+      app.toast('Template copied');
+      app.renderTileTemplates();
+      break;
+    }
+    case 'tile-template-delete': {
+      const templateId = el.dataset.id || '';
+      if (!templateId) return;
+      if (!window.confirm('Delete this template? Tiles that use it go back to their default template.')) return;
+      deleteTileTemplate(templateId);
+      if (ui.tileTemplateEdit === templateId) ui.tileTemplateEdit = '';
+      app.toast('Template removed');
+      app.render();
+      app.renderTileTemplates();
+      break;
+    }
+    case 'tile-template-reset': {
+      if (!window.confirm('Reset all tile templates? Custom templates and edits are removed.')) return;
+      resetTileTemplates();
+      ui.tileTemplateEdit = '';
+      app.toast('Tile templates reset');
+      app.render();
+      app.renderTileTemplates();
+      break;
+    }
     case 'calc-open': app.openCalculator(); break;
     case 'calc-close': app.closeDialog('calc-dialog'); break;
     case 'calc-key': app.calcKey(el.dataset.key || ''); break;
@@ -2024,6 +2058,30 @@ export function handleSubmit(app, form) {
       app.saveStats();
       app.render();
       app.openStatEditor();
+      break;
+    }
+    case 'tile-template': {
+      const id = val(form, 'id');
+      const title = val(form, 'title').slice(0, 60);
+      if (!title) return;
+      const headBox = form.querySelector('[name="head"]');
+      const def = {
+        title,
+        icon: val(form, 'icon') || 'spark',
+        head: headBox ? headBox.checked : true,
+        tools: val(form, 'tools') || 'head',
+        cardClass: val(form, 'cardClass'),
+        headClass: val(form, 'headClass'),
+        className: val(form, 'className'),
+        meta: val(form, 'meta'),
+        attrs: val(form, 'attrs'),
+        body: val(form, 'body'),
+      };
+      const savedId = saveTileTemplate(id, def);
+      ui.tileTemplateEdit = savedId;
+      app.toast(id ? 'Template saved' : 'Template created');
+      app.render();
+      app.renderTileTemplates();
       break;
     }
     case 'quick-capture': {
@@ -3277,6 +3335,14 @@ export async function handleChange(app, target) {
     app.render();
     return;
   }
+  if (target.matches('[data-tile-template-select]')) {
+    const widgetId = target.dataset.widget || '';
+    const templateId = target.value || '';
+    assignTileTemplate(widgetId, templateId === widgetId ? '' : templateId);
+    app.render();
+    app.toast(templateId === widgetId ? 'Tile uses its default template' : 'Tile template changed');
+    return;
+  }
   if (target.matches('[data-clock-style],[data-clock-time],[data-clock-date],[data-clock-seconds]')) {
     const patch = {};
     if (target.matches('[data-clock-style]')) patch.style = target.value;
@@ -3419,6 +3485,8 @@ export async function handleChange(app, target) {
         ui.dashSlide = 0;
         app.saveDash();
       }
+      if (data.settings && data.settings.tileTemplates) saveTileTemplateStore(data.settings.tileTemplates);
+      else resetTileTemplates();
       ui.itemId = null;
       ui.tlNotice = '';
       addHistory(state, 'capture', 'Restored planner from a backup');

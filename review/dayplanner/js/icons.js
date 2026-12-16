@@ -59,6 +59,8 @@ const PATHS = {
   expand: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
 };
 
+export const ICON_NAMES = Object.keys(PATHS);
+
 export function icon(name, size = 18) {
   const body = PATHS[name] || PATHS.info;
   return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

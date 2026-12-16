@@ -65,6 +65,8 @@ On small tiles, text that would become unreadable turns into icons with hover to
 
 Every dashboard card is built from a named template in `js/tile-templates.js`. A template holds default variables such as `title`, `icon`, `meta`, `links`, `body`, `head`, `tools`, `cardClass` and `attrs`. Change a default in `TILE_TEMPLATES` to update that tile everywhere, or pass the same variable to `tileCard('plan', { title: '…', links: [...], body: '…' })` to change one use. `tileDensity(columns)` sets `data-density` on each tile as `micro` (up to 4/24), `compact` (up to 6/24), `regular` (up to 12/24) or `wide`. Tile bodies stay in `js/views-plan.js` and are passed into the template as the `body` variable.
 
+Custom templates and per-tile template choices save in `localStorage` under `studyplanner.mock.tiles.v1`. Open **Edit layout → Tile templates**, or the **Templates** button in any tile gear panel, to create, edit, copy, reset or delete templates. Each tile gear panel has a **Template** picker that calls any built-in or custom template for that tile. A custom template can change the title, icon, header row, gear position, classes, meta, attributes and optional body HTML; tile content stays with the widget when the body is empty. `tileCard('plan', { template: 'my-template', body: '…' })` calls a template directly in code. Backup export and import include the saved templates and assignments.
+
 Global pieces:
 
 - **Mini calendar** on the Dashboard has Month, Week and Day modes. Week and Day use the same hour-column timeline as the Calendar, with side-by-side lanes and a red outline when items overlap. Week and Day step by week or day with the arrows; Today returns to the current date. Month keeps the thought pills and the selected-day list.
@@ -106,7 +108,7 @@ js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
 js/ideas.js           thought inbox helpers: normalize, link cleanup, timestamps, note blocks
 js/dashboard.js       dashboard layout helpers: screens, widgets, move, Mini calendar mode, email count, clock and weather settings and local storage
 js/calculator.js      Google-style calculator state: keys, arithmetic, percent, sign, repeat equals, backspace and keyboard mapping
-js/tile-templates.js  named tile templates and variables: shell, header, links, corner tools and tile density
+js/tile-templates.js  named tile templates, variables, saved custom templates, per-tile assignment and tile density
 js/emailcraft.js      Emailcraft mailbox data: seed messages, normalization and newest-first inbox list
 js/clocktile.js       clock tile helpers: 12/24 hour time, date formats, analog hand angles and ISO week
 js/weather.js         Live Open-Meteo weather fetch, geocoding, PluginsCraft-shaped data, normalization and outlook ranges

@@ -1,6 +1,6 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon } from './icons.js';
+import { icon, ICON_NAMES } from './icons.js';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
@@ -31,7 +31,7 @@ import {
 } from './clocktile.js';
 import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
 import { normalizeCalcState, CALC_KEYS } from './calculator.js';
-import { tileCard, tileDensity } from './tile-templates.js';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -135,9 +135,13 @@ export function tileSetupHtml(ctx, widgetId) {
   if (!def) return '';
   const close = `<button type="button" class="tile-setup-close" data-act="tile-setup" data-widget="${widgetId}" aria-label="Close setup" title="Close">×</button>`;
   const zoomBtn = `<button type="button" class="tile-setup-btn" data-act="tile-zoom" data-widget="${widgetId}" title="Open this tile in a large popup">Zoom</button>`;
+  const tplBtn = `<button type="button" class="tile-setup-btn" data-act="tile-templates-open" title="Create and edit tile templates">Templates</button>`;
   const resetBtn = `<button type="button" class="tile-setup-btn" data-act="dash-reset-size" data-widget="${widgetId}" title="Reset this tile to its default size">Reset size</button>`;
   const removeBtn = `<button type="button" class="tile-setup-btn danger" data-act="dash-remove" data-widget="${widgetId}" title="Remove this tile from the dashboard">Remove</button>`;
-  const foot = `<div class="tile-setup-foot">${zoomBtn}${resetBtn}${removeBtn}</div>`;
+  const foot = `<div class="tile-setup-foot">${zoomBtn}${tplBtn}${resetBtn}${removeBtn}</div>`;
+  const assigned = getAssignedTemplate(widgetId);
+  const tplOpts = listTileTemplates().map((t) => `<option value="${esc(t.id)}"${t.id === (assigned || widgetId) ? ' selected' : ''}>${esc(t.title)}${t.builtin ? '' : ' · custom'}</option>`).join('');
+  const tplRow = `<div class="tile-setup-row"><label>Template <select class="input small tile-setup-select" data-tile-template-select data-widget="${widgetId}" aria-label="Tile template">${tplOpts}</select></label></div>`;
   if (widgetId === 'timeDate') {
     const styleOpts = CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('');
     const timeOpts = CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('');
@@ -148,7 +152,7 @@ export function tileSetupHtml(ctx, widgetId) {
         <label>Time <select class="input small tile-setup-select" data-clock-time aria-label="Time format">${timeOpts}</select></label>
         <label>Date <select class="input small tile-setup-select" data-clock-date aria-label="Date format">${dateOpts}</select></label>
         <label class="tile-setup-check"><input type="checkbox" data-clock-seconds${layout.clockSeconds ? ' checked' : ''} /> Seconds</label>
-      </div>${foot}`;
+      </div>${tplRow}${foot}`;
   }
   if (widgetId === 'weather') {
     const labels = { today: 'Today', todayTomorrow: 'Today + tomorrow', '5day': '5 days', '7day': '7 days', '14day': '14 days' };
@@ -169,20 +173,20 @@ export function tileSetupHtml(ctx, widgetId) {
         <input class="input small" name="place" value="${esc(place.name)}" placeholder="City or town" aria-label="Weather place" maxlength="80" autocomplete="off" required />
         <button type="submit" class="btn small">Find</button>
         <button type="button" class="tile-setup-btn" data-act="weather-locate" title="Use this device’s location">My location</button>
-      </form>${foot}`;
+      </form>${tplRow}${foot}`;
   }
   if (widgetId === 'emails') {
     const count = DASH_EMAIL_COUNTS.includes(Number(layout.emailCount)) ? Number(layout.emailCount) : 10;
     const opts = DASH_EMAIL_COUNTS.map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>${n} emails</option>`).join('');
     return `<div class="tile-setup-head"><b>Email setup</b>${close}</div>
-      <div class="tile-setup-row"><label>Show <select class="input small tile-setup-select" data-email-count aria-label="How many emails to show">${opts}</select></label></div>${foot}`;
+      <div class="tile-setup-row"><label>Show <select class="input small tile-setup-select" data-email-count aria-label="How many emails to show">${opts}</select></label></div>${tplRow}${foot}`;
   }
   if (widgetId === 'calendarMini') {
     const mode = ['month', 'week', 'day'].includes(ctx.ui.dashCalMode) ? ctx.ui.dashCalMode : 'month';
     return `<div class="tile-setup-head"><b>Mini calendar setup</b>${close}</div>
-      <div class="tile-setup-row"><div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">${['month', 'week', 'day'].map((m) => `<button type="button" class="${mode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>${foot}`;
+      <div class="tile-setup-row"><div class="seg mini-cal-modes" role="group" aria-label="Mini calendar view">${['month', 'week', 'day'].map((m) => `<button type="button" class="${mode === m ? 'on' : ''}" data-act="dash-cal-mode" data-mode="${m}" aria-pressed="${mode === m}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>${tplRow}${foot}`;
   }
-  return `<div class="tile-setup-head"><b>${esc(def.title)}</b>${close}</div>${foot}`;
+  return `<div class="tile-setup-head"><b>${esc(def.title)}</b>${close}</div>${tplRow}${foot}`;
 }
 
 // Google-style calculator popup. The same state keeps the dashboard tile live.
@@ -200,6 +204,54 @@ export function calculatorDialogHtml(ctx) {
     </div>
     <div class="calc-keypad" role="group" aria-label="Calculator keypad">${keysHtml}</div>
     <p class="calc-foot hint">Use the keys or your keyboard. Tap outside or press Esc to close.</p>
+  </div>`;
+}
+
+// Tile template manager: create, edit, copy and delete tile shells.
+export function tileTemplatesDialogHtml(ctx) {
+  const ui = ctx.ui || {};
+  const editId = ui.tileTemplateEdit === '__new' ? '' : String(ui.tileTemplateEdit || '');
+  const isNew = ui.tileTemplateEdit === '__new' || !editId;
+  const current = editId ? resolveTileTemplate(editId) : { title: '', icon: 'spark', head: true, tools: 'head' };
+  const templates = listTileTemplates();
+  const iconOpts = ICON_NAMES.map((name) => `<option value="${esc(name)}"${(current.icon || 'spark') === name ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  const toolsOpts = [['head', 'Header gear'], ['corner', 'Corner gear'], ['none', 'No gear']].map(([value, label]) => `<option value="${value}"${(current.tools || 'head') === value ? ' selected' : ''}>${label}</option>`).join('');
+  const listHtml = templates.map((t) => `<div class="tpl-row${t.id === editId ? ' is-on' : ''}" role="listitem">
+      <span class="tpl-row-icon" aria-hidden="true">${icon(t.icon || 'info', 14)}</span>
+      <span class="tpl-row-main"><b>${esc(t.title)}</b><small>${esc(t.id)} · ${t.builtin ? 'built-in' : 'custom'}${t.overridden ? ' · edited' : ''}</small></span>
+      <button type="button" class="tile-setup-btn" data-act="tile-template-edit" data-id="${esc(t.id)}" title="Edit this template">Edit</button>
+      <button type="button" class="tile-setup-btn" data-act="tile-template-duplicate" data-id="${esc(t.id)}" title="Make a custom copy">Copy</button>
+      ${t.custom ? `<button type="button" class="tile-setup-btn danger" data-act="tile-template-delete" data-id="${esc(t.id)}" title="${t.builtin ? 'Remove this edit and use the built-in template' : 'Delete this custom template'}">${t.builtin ? 'Reset' : 'Delete'}</button>` : ''}
+    </div>`).join('');
+  return `<div class="tpl-shell">
+    <div class="tpl-head">
+      <div class="tpl-heading"><span class="tpl-kicker">Dashboard</span><b>Tile templates</b></div>
+      <button type="button" class="icon-btn" data-act="tile-template-close" aria-label="Close tile templates" title="Close">${icon('close', 16)}</button>
+    </div>
+    <p class="hint tpl-intro">Templates control the tile shell: title, icon, header, gear position and classes. Tile content stays with each widget. Pick a template for a tile in its gear setup.</p>
+    <div class="tpl-layout">
+      <div class="tpl-list" role="list" aria-label="Tile templates">${listHtml}</div>
+      <form class="tpl-form" data-form="tile-template">
+        <input type="hidden" name="id" value="${esc(editId)}" />
+        <div class="tpl-form-head"><b>${isNew ? 'New template' : `Edit ${esc(current.title || editId)}`}</b><button type="button" class="tile-setup-btn" data-act="tile-template-new">New</button></div>
+        <div class="tpl-grid">
+          <label>Name <input class="input small" name="title" value="${esc(current.title || '')}" placeholder="Compact tile" maxlength="60" required /></label>
+          <label>Icon <select class="input small" name="icon">${iconOpts}</select></label>
+          <label>Gear <select class="input small" name="tools">${toolsOpts}</select></label>
+          <label class="tpl-check"><input type="checkbox" name="head"${current.head !== false ? ' checked' : ''} /> Show title row</label>
+          <label>Card class <input class="input small" name="cardClass" value="${esc(current.cardClass || '')}" placeholder="optional" /></label>
+          <label>Head class <input class="input small" name="headClass" value="${esc(current.headClass || '')}" placeholder="optional" /></label>
+          <label>Extra classes <input class="input small" name="className" value="${esc(current.className || '')}" placeholder="optional" /></label>
+          <label>Meta <input class="input small" name="meta" value="${esc(current.meta || '')}" placeholder="optional" /></label>
+          <label class="tpl-wide">Attrs <input class="input small" name="attrs" value="${esc(current.attrs || '')}" placeholder='e.g. id="my-tile"' /></label>
+          <label class="tpl-wide">Body HTML <textarea class="input small" name="body" rows="2" placeholder="Leave empty to keep the widget content">${esc(current.body || '')}</textarea></label>
+        </div>
+        <div class="tpl-form-foot">
+          <button type="button" class="tile-setup-btn danger" data-act="tile-template-reset">Reset all</button>
+          <button type="submit" class="btn small primary">Save template</button>
+        </div>
+      </form>
+    </div>
   </div>`;
 }
 
@@ -1186,6 +1238,7 @@ export function viewToday(ctx) {
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
       <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <button type="button" class="card-link dash-reset" data-act="tile-templates-open">Tile templates</button>
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">

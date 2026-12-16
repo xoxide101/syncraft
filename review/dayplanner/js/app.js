@@ -15,12 +15,13 @@ import {
 } from './dashboard.js';
 import { icon } from './icons.js';
 import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
-import { tileSetupHtml, calculatorDialogHtml } from './views-plan.js';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js';
 import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
 } from './stat-links.js';
 import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
+import { resetTileTemplates } from './tile-templates.js';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -68,6 +69,7 @@ const ui = {
   dashEdit: false,
   tileSetup: null,
   tileZoom: null,
+  tileTemplateEdit: null,
   calculator: calcInitial(),
   weatherBusy: false,
   weatherError: '',
@@ -425,6 +427,20 @@ function openCalculator() {
   ui.tileZoom = null;
   dlg.innerHTML = calculatorDialogHtml({ state, ui, todayKey, timer, review: app.review });
   openDialog('calc-dialog');
+}
+
+function renderTileTemplates() {
+  const dlg = document.getElementById('tile-templates-dialog');
+  if (!dlg) return;
+  dlg.innerHTML = tileTemplatesDialogHtml({ state, ui, todayKey, timer, review: app.review });
+}
+
+function openTileTemplates() {
+  const dlg = document.getElementById('tile-templates-dialog');
+  if (!dlg) return;
+  if (!ui.tileTemplateEdit) ui.tileTemplateEdit = '';
+  renderTileTemplates();
+  openDialog('tile-templates-dialog');
 }
 
 function updateCalcDom() {
@@ -1273,6 +1289,7 @@ function resetDemo() {
     dashEdit: false,
     tileSetup: null,
     tileZoom: null,
+    tileTemplateEdit: null,
     calculator: calcInitial(),
     weatherBusy: false,
     weatherError: '',
@@ -1307,6 +1324,7 @@ function resetDemo() {
   });
   saveDash();
   saveStats();
+  resetTileTemplates();
   app.review = null;
   undoStack.length = 0;
   timer.subject = (state.subjects[0] && state.subjects[0].id) || '';
@@ -1361,6 +1379,8 @@ const app = {
   locateWeather,
   openTileZoom,
   openCalculator,
+  openTileTemplates,
+  renderTileTemplates,
   calcKey,
 };
 
@@ -2295,7 +2315,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
@@ -2303,6 +2323,7 @@ function bindEvents() {
     });
     if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
     if (id === 'tile-zoom-dialog') dlg.addEventListener('close', () => { ui.tileZoom = null; });
+    if (id === 'tile-templates-dialog') dlg.addEventListener('close', () => { ui.tileTemplateEdit = null; });
     if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
     if (id === 'object-dialog') dlg.addEventListener('close', () => { ui.objectType = null; ui.objectId = null; });
   }

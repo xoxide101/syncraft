@@ -51,7 +51,11 @@ import {
 import {
   calcInitial, calcPress, formatCalcNumber, normalizeCalcState, calcKeyFromKeyboard, CALC_KEYS,
 } from '../js/calculator.js';
-import { TILE_TEMPLATES, TILE_TEMPLATE_VARIABLES, tileDensity, resolveTileTemplate, tileCard } from '../js/tile-templates.js';
+import {
+  TILE_TEMPLATES, TILE_TEMPLATE_VARIABLES, TILE_TEMPLATE_KEY, tileDensity, resolveTileTemplate, tileCard,
+  createTileTemplate, saveTileTemplate, duplicateTileTemplate, deleteTileTemplate, resetTileTemplates,
+  listTileTemplates, assignTileTemplate, getAssignedTemplate, loadTileTemplateStore, getTileTemplateStore,
+} from '../js/tile-templates.js';
 
 const T = '2026-12-15';
 
@@ -1867,4 +1871,65 @@ test('tile templates: every widget has defaults, variables merge, and cards buil
   const escaped = tileCard('ideas', { title: 'A <b> & "B"', body: '' });
   assert.match(escaped, /title="A &lt;b&gt; &amp; &quot;B&quot;"/);
   assert.match(escaped, /class="tile-title-text">A &lt;b&gt; &amp; &quot;B&quot;<\/span>/);
+});
+
+
+test('tile templates: custom templates save, load, assign and call by id', () => {
+  const data = new Map();
+  const storage = {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => { data.set(key, String(value)); },
+    removeItem: (key) => { data.delete(key); },
+  };
+  resetTileTemplates(storage);
+
+  // Create a custom shell and store it.
+  const id = createTileTemplate({ title: 'Compact shell', icon: 'notes', head: false, tools: 'corner', className: 'my-shell' }, storage);
+  assert.equal(id, 'custom-1');
+  assert.ok(data.has(TILE_TEMPLATE_KEY));
+  const saved = loadTileTemplateStore(storage);
+  assert.equal(saved.templates[id].title, 'Compact shell');
+  assert.equal(saved.templates[id].head, false);
+  assert.equal(saved.templates[id].tools, 'corner');
+  assert.ok(listTileTemplates().some((t) => t.id === id && !t.builtin && t.title === 'Compact shell'));
+
+  // Call the template directly for one tile.
+  const direct = tileCard('plan', { template: id, body: '<div class="plan-body">x</div>' });
+  assert.match(direct, /class="card my-shell" data-tile-template="custom-1" data-tile-widget="plan"/);
+  assert.doesNotMatch(direct, /card-head/);
+  assert.match(direct, /class="tile-corner-tools" data-tile-tools/);
+  assert.match(direct, /class="plan-body">x<\/div>/);
+
+  // Assign it to a widget, then reset the assignment.
+  assignTileTemplate('plan', id, storage);
+  assert.equal(getAssignedTemplate('plan'), id);
+  const assigned = tileCard('plan', { body: '<div>y</div>' });
+  assert.match(assigned, /data-tile-template="custom-1" data-tile-widget="plan"/);
+  assignTileTemplate('plan', '', storage);
+  assert.equal(getAssignedTemplate('plan'), '');
+  assert.match(tileCard('plan', { body: '' }), /data-tile-template="plan"/);
+
+  // Override a built-in template, then remove the override.
+  saveTileTemplate('ideas', { title: 'Inbox' }, storage);
+  assert.equal(resolveTileTemplate('ideas').title, 'Inbox');
+  assert.equal(TILE_TEMPLATES.ideas.title, 'Thought inbox');
+  assert.ok(listTileTemplates().some((t) => t.id === 'ideas' && t.overridden));
+  assert.equal(deleteTileTemplate('ideas', storage), true);
+  assert.equal(resolveTileTemplate('ideas').title, 'Thought inbox');
+
+  // Copy a built-in into a new custom template.
+  const copyId = duplicateTileTemplate('timer', storage);
+  assert.equal(copyId, 'timer-copy');
+  assert.equal(resolveTileTemplate(copyId).title, 'Focus timer copy');
+  assert.equal(resolveTileTemplate(copyId).head, false);
+  assert.equal(deleteTileTemplate(copyId, storage), true);
+
+  // Stored templates load back into a fresh store.
+  const loaded = loadTileTemplateStore(storage);
+  assert.equal(loaded.templates['custom-1'].title, 'Compact shell');
+  assert.equal(getTileTemplateStore().templates['custom-1'].title, 'Compact shell');
+
+  resetTileTemplates(storage);
+  assert.equal(data.has(TILE_TEMPLATE_KEY), false);
+  assert.equal(resolveTileTemplate('plan').title, 'Today’s plan');
 });
