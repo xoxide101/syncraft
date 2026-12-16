@@ -4790,7 +4790,7 @@ html[data-theme="ruby-red-dark"] {
   min-width: 0;
 }
 .w-now-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.w-now-icon { flex: 0 0 auto; width: 36px; text-align: center; font-size: 32px; line-height: 1; }
+.w-now-icon { flex: 0 0 auto; width: 32px; text-align: center; font-size: 28px; line-height: 1; }
 .w-now-temp { flex: 0 0 auto; display: flex; flex-direction: column; gap: 1px; line-height: 1; font-variant-numeric: tabular-nums; }
 .w-now-temp b { font-size: 34px; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
 .w-now-temp span { font-size: 9.5px; font-weight: 650; color: var(--ink-dim); white-space: nowrap; }
@@ -4812,7 +4812,7 @@ html[data-theme="ruby-red-dark"] {
 }
 .w-strip-day.is-today { border-color: var(--accent-deep); background: var(--accent-soft); }
 .w-strip-name { font-size: 8.4px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); white-space: nowrap; }
-.w-strip-icon { font-size: 17px; line-height: 1.1; }
+.w-strip-icon { font-size: 15px; line-height: 1.1; }
 .w-strip-temp { display: inline-flex; align-items: baseline; gap: 2px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .w-strip-temp b { font-size: 11px; font-weight: 800; color: var(--ink); }
 .w-strip-temp small { font-size: 8.5px; font-weight: 650; color: var(--ink-dim); }
@@ -4821,20 +4821,20 @@ html[data-theme="ruby-red-dark"] {
 .dash-weather-card .dash-weather-sub.weather-top { margin: 0 2px 5px; }
 @container tile (max-width: 290px) {
   .today-page .dash-widget .w-now { padding: 7px 8px; gap: 5px; border-radius: 11px; }
-  .today-page .dash-widget .w-now-icon { font-size: 28px; width: 30px; }
+  .today-page .dash-widget .w-now-icon { font-size: 25px; width: 27px; }
   .today-page .dash-widget .w-now-temp b { font-size: 30px; }
   .today-page .dash-widget .w-now-copy .hint { display: none; }
   .today-page .dash-widget .w-strip-day { flex-basis: 48px; padding: 4px 3px; }
 }
 @container tile (max-width: 220px) {
   .today-page .dash-widget .w-now { padding: 6px 7px; gap: 4px; border-radius: 10px; }
-  .today-page .dash-widget .w-now-icon { font-size: 24px; width: 26px; }
+  .today-page .dash-widget .w-now-icon { font-size: 21px; width: 23px; }
   .today-page .dash-widget .w-now-temp b { font-size: 26px; }
   .today-page .dash-widget .w-now-copy b { font-size: 10px; }
   .today-page .dash-widget .w-now-chips { display: none; }
   .today-page .dash-widget .w-strip-day { flex-basis: 44px; min-width: 44px; padding: 4px 2px; border-radius: 8px; }
   .today-page .dash-widget .w-strip-name { font-size: 7.8px; }
-  .today-page .dash-widget .w-strip-icon { font-size: 15px; }
+  .today-page .dash-widget .w-strip-icon { font-size: 13px; }
   .today-page .dash-widget .w-strip-temp b { font-size: 10px; }
   .today-page .dash-widget .weather-top .weather-status { display: none; }
   .today-page .dash-widget .weather-top b { font-size: 10px; }
@@ -4882,7 +4882,7 @@ html[data-theme="ruby-red-dark"] {
 .tile-zoom-stage .dash-clock-card .dash-clock-face { width: 124px; height: 124px; }
 .tile-zoom-stage .dash-clock-card .dash-clock-date { font-size: 14px; }
 .tile-zoom-stage .w-now { padding: 16px 18px; gap: 10px; border-radius: 16px; }
-.tile-zoom-stage .w-now-icon { font-size: 46px; width: 52px; }
+.tile-zoom-stage .w-now-icon { font-size: 42px; width: 48px; }
 .tile-zoom-stage .w-now-temp b { font-size: 50px; }
 .tile-zoom-stage .w-now-temp span { font-size: 12px; }
 .tile-zoom-stage .w-now-copy b { font-size: 16px; }
@@ -4891,7 +4891,7 @@ html[data-theme="ruby-red-dark"] {
 .tile-zoom-stage .w-strip { gap: 8px; padding-top: 8px; }
 .tile-zoom-stage .w-strip-day { flex: 1 0 76px; max-width: 160px; min-width: 76px; padding: 9px 6px; gap: 3px; border-radius: 12px; }
 .tile-zoom-stage .w-strip-name { font-size: 10px; }
-.tile-zoom-stage .w-strip-icon { font-size: 24px; }
+.tile-zoom-stage .w-strip-icon { font-size: 22px; }
 .tile-zoom-stage .w-strip-temp b { font-size: 14px; }
 .tile-zoom-stage .w-strip-temp small { font-size: 11px; }
 .tile-zoom-stage .w-strip-pop { font-size: 10px; }
