@@ -4974,3 +4974,21 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .calc-mini .calc-tile-screen .calc-result { font-size: 20px; }
   .today-page .dash-widget .calc-mini .calc-tile-screen .calc-result.error { font-size: 12px; }
 }
+
+/* smallest calculator tile: a tiny calculator picture, not working keys */
+.calc-mini-art { display: none; }
+@container tile (max-width: 190px) {
+  .today-page .dash-widget .calc-mini .calc-tile-screen { min-height: 0; padding: 5px 6px 6px; gap: 3px; border-radius: 8px; }
+  .today-page .dash-widget .calc-mini .calc-tile-screen .calc-expand { display: none; }
+  .today-page .dash-widget .calc-mini-art {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+    width: 100%; margin-top: 2px;
+  }
+  .today-page .dash-widget .calc-mini-art i {
+    display: block; height: 7px; border-radius: 2px;
+    background: var(--surface-2); border: 1px solid var(--card-line-soft);
+  }
+  .today-page .dash-widget .calc-mini-art i.fn { background: var(--chip-bg); }
+  .today-page .dash-widget .calc-mini-art i.op { background: var(--accent-soft); border-color: transparent; }
+  .today-page .dash-widget .calc-mini-art i.eq { background: var(--accent-deep); border-color: transparent; }
+}

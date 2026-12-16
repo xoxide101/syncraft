@@ -366,6 +366,7 @@ export function viewToday(ctx) {
 
   const calcState = normalizeCalcState(ui.calculator);
   const calcMiniKeys = CALC_KEYS.map((k) => `<button type="button" class="calc-mini-key${k.cls ? ` ${k.cls}` : ''}" data-act="calc-key" data-key="${esc(k.key)}" title="${esc(k.aria || k.label)}" aria-label="${esc(k.aria || k.label)}">${esc(k.label)}</button>`).join('');
+  const calcMiniArt = CALC_KEYS.map((k) => `<i class="${k.cls || ''}"></i>`).join('');
   const calculatorCard = tileCard('calculator', {
     meta: '<span class="hint">Mini</span>',
     links: [{ label: 'Expand', icon: 'expand', act: 'calc-open', title: 'Open the large calculator' }],
@@ -373,6 +374,7 @@ export function viewToday(ctx) {
       <button type="button" class="calc-tile-screen" data-act="calc-open" title="Open the large calculator" aria-label="Open the large calculator. Current result ${esc(calcState.display)}">
         <span class="calc-screen-top"><span class="calc-expression" data-calc-expression>${calcState.expression ? esc(calcState.expression) : '&nbsp;'}</span><span class="calc-expand" aria-hidden="true">${icon('expand', 11)}</span></span>
         <span class="calc-result${calcState.error ? ' error' : ''}" data-calc-display>${esc(calcState.display)}</span>
+        <span class="calc-mini-art" aria-hidden="true">${calcMiniArt}</span>
       </button>
       <div class="calc-mini-pad" role="group" aria-label="Mini calculator keypad">${calcMiniKeys}</div>
     </div>`,
