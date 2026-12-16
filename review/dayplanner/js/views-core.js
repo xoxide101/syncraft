@@ -221,12 +221,13 @@ export function captureDialogHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const type = ui.captureType || 'task';
   const defaultSubject = (state.subjects[0] && state.subjects[0].id) || '';
+  const more = (inner) => `<details class="cap-more"><summary>More options</summary><div class="cap-more-grid">${inner}</div></details>`;
   let fields = '';
   if (type === 'note') {
     fields = `<div class="field full"><label for="cap-title">Title</label><input class="input" id="cap-title" name="title" placeholder="e.g. Osmosis in one minute" maxlength="120" required></div>
-      <div class="field full"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
-      <div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. unit 2, revision"></div>
-      <div class="field full"><label for="cap-body">Note</label><textarea class="input" id="cap-body" name="body" rows="5" placeholder="Write what you want to remember. Keep it short." required></textarea></div>`;
+      <div class="field full"><label for="cap-body">Note</label><textarea class="input" id="cap-body" name="body" rows="4" placeholder="Write what you want to remember. Keep it short." required></textarea></div>
+      ${more(`<div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+        <div class="field"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. unit 2, revision"></div>`)}`;
   } else if (type === 'card') {
     const decks = state.decks || [];
     const deckField = decks.length
@@ -235,7 +236,7 @@ export function captureDialogHtml(ctx) {
     fields = `<div class="field full"><label for="cap-deck">Deck</label>${deckField}${decks.length ? '' : '<span class="hint">Make a deck in Flashcards first.</span>'}</div>
       <div class="field full"><label for="cap-front">Front (question)</label><input class="input" id="cap-front" name="front" placeholder="e.g. What happens during anaphase?" maxlength="200" required></div>
       <div class="field full"><label for="cap-back">Back (answer)</label><textarea class="input" id="cap-back" name="back" rows="3" placeholder="The answer, in your own words" required></textarea></div>
-      <div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. mitosis, unit 2"></div>`;
+      ${more(`<div class="field full"><label for="cap-tags">Tags (comma separated)</label><input class="input" id="cap-tags" name="tags" placeholder="e.g. mitosis, unit 2"></div>`)}`;
   } else if (type === 'board') {
     const rooms = state.rooms || [];
     const roomField = rooms.length
@@ -246,14 +247,14 @@ export function captureDialogHtml(ctx) {
   } else if (type === 'log') {
     fields = `<div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
       <div class="field"><label for="cap-minutes">Minutes</label><input class="input" id="cap-minutes" name="minutes" type="number" min="1" max="600" step="1" value="25" required></div>
-      <div class="field full"><label for="cap-note">What did you work on? (optional)</label><input class="input" id="cap-note" name="note" placeholder="e.g. Reading and practice questions" maxlength="120"></div>`;
+      ${more(`<div class="field full"><label for="cap-note">What did you work on? (optional)</label><input class="input" id="cap-note" name="note" placeholder="e.g. Reading and practice questions" maxlength="120"></div>`)}`;
   } else {
-    fields = `<div class="field full"><label for="cap-title">Task</label><input class="input" id="cap-title" name="title" placeholder="e.g. Revise osmosis for Friday" maxlength="160" required></div>
-      <div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
-      <div class="field"><label for="cap-priority">Priority</label><select class="input" id="cap-priority" name="priority">${optionsPriority('medium')}</select></div>
-      <div class="field"><label for="cap-due">Due date</label><input class="input" id="cap-due" name="due" type="date" value="${esc(todayKey)}"></div>
-      <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>
-      <div class="field full"><label for="cap-cat">Calendar class</label><select class="input" id="cap-cat" name="cat">${optionsCalCats('', 'Auto from type')}</select></div>`;
+    fields = `<div class="field full"><label for="cap-title">Task</label><input class="input" id="cap-title" name="title" placeholder="What needs doing?" maxlength="160" required></div>
+      ${more(`<div class="field"><label for="cap-subject">Subject</label><select class="input" id="cap-subject" name="subject">${optionsSubjects(state, defaultSubject)}</select></div>
+        <div class="field"><label for="cap-priority">Priority</label><select class="input" id="cap-priority" name="priority">${optionsPriority('medium')}</select></div>
+        <div class="field"><label for="cap-due">Due date</label><input class="input" id="cap-due" name="due" type="date" value="${esc(todayKey)}"></div>
+        <div class="field"><label for="cap-type">Type</label><select class="input" id="cap-type" name="type">${optionsTaskType('assignment')}</select></div>
+        <div class="field full"><label for="cap-cat">Calendar class</label><select class="input" id="cap-cat" name="cat">${optionsCalCats('', 'Auto from type')}</select></div>`)}`;
   }
   const submitLabel = type === 'log' ? 'Save focus log' : type === 'card' ? 'Add flashcard' : type === 'note' ? 'Save note' : type === 'board' ? 'Place on whiteboard' : 'Add task';
   const submitDisabled = type === 'board' && !(state.rooms || []).length;
@@ -284,30 +285,27 @@ export function quickCaptureDialogHtml(ctx) {
     <div class="dialog-head">
       <div>
         <div class="eyebrow">Quick capture · Alt Q</div>
-        <h3>Capture a scrap or to-do</h3>
-        <p>Save it to the Syncraft Inbox from any page. It shows on the dashboard.</p>
+        <h3>Quick capture</h3>
+        <p>Type it now. Sort it later. It saves to the Syncraft Inbox.</p>
       </div>
       <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="quick-dialog" aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="dialog-body">
-      <form class="form-grid" data-form="quick-capture">
-        <label class="field full"><span class="field-label">Text</span>
-          <input class="input" name="text" placeholder="Type a scrap or a to-do…" aria-label="Quick capture text" maxlength="160" required autocomplete="off" />
-        </label>
-        <label class="field"><span class="field-label">Type</span>
-          <select class="input" name="type" aria-label="Scrap or to-do">
-            <option value="scrap"${type === 'scrap' ? ' selected' : ''}>Scrap (loose note)</option>
-            <option value="todo"${type === 'todo' ? ' selected' : ''}>To-do</option>
-          </select>
-        </label>
-        <label class="field"><span class="field-label">Due date (to-do only)</span>
-          <input class="input" type="date" name="due" aria-label="Due date for a to-do" />
-        </label>
-        <div class="form-foot full">
-          <span class="hint quick-shortcut-hint">Shortcut: Alt+Q on any page. Esc closes this box.</span>
-          <button type="button" class="btn" data-act="close-dialog" data-dialog="quick-dialog">Cancel</button>
-          <button type="submit" class="btn primary">${icon('plus', 13)} Save to Inbox</button>
+      <form class="quick-capture-form" data-form="quick-capture">
+        <input class="input quick-capture-input" name="text" placeholder="Type a scrap or a to-do…" aria-label="Quick capture text" maxlength="160" required autocomplete="off" />
+        <div class="quick-capture-row">
+          <label><span>Save as</span>
+            <select class="input small" name="type" aria-label="Scrap or to-do">
+              <option value="scrap"${type === 'scrap' ? ' selected' : ''}>Scrap</option>
+              <option value="todo"${type === 'todo' ? ' selected' : ''}>To-do</option>
+            </select>
+          </label>
+          <label><span>Due (to-do)</span>
+            <input class="input small" type="date" name="due" aria-label="Due date for a to-do" />
+          </label>
+          <button type="submit" class="btn primary">${icon('plus', 13)} Save</button>
         </div>
+        <span class="hint quick-shortcut-hint">Alt+Q on any page · Esc closes this box.</span>
       </form>
     </div>
   </div>`;

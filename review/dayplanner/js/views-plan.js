@@ -398,9 +398,7 @@ export function viewToday(ctx) {
       </button>`).join('')}${todaysPlan.map((t) => taskRow(t, ctx, { showCat: true })).join('')}` : '<div class="empty">Nothing on today’s plan yet. Add a task or an event in the Calendar.</div>'}</div>
     <form class="quick-add" data-form="quick-task">
       <input class="input" name="title" placeholder="Add a task for today…" aria-label="Task title" autocomplete="off" required maxlength="160" />
-      <select class="input small" name="subject" aria-label="Subject">${optionsSubjects(state, defaultSubject)}</select>
-      <select class="input small" name="priority" aria-label="Priority">${optionsPriority('medium')}</select>
-      <button type="submit" class="btn small primary">Add</button>
+      <button type="submit" class="btn small primary" title="Add task" aria-label="Add task">${icon('plus', 12)}<span class="btn-label">Add</span></button>
     </form>`,
   });
 
@@ -533,22 +531,12 @@ export function viewToday(ctx) {
   const ideasCard = tileCard('ideas', {
     attrs: 'id="idea-inbox"',
     meta: `<span class="hint">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>`,
-    body: `<p class="hint idea-intro">Your day planner starts here. Keep notes, to-dos and thoughts in one place. Add a thought as it comes, add where, how and why, then turn it into a task or join it to a note.</p>
+    body: `<p class="hint idea-intro">Add a thought as it comes. Open it later to add where, how, why and next step, turn it into a task or join it to a note.</p>
     <form class="idea-capture" data-form="idea-add">
       <div class="idea-capture-main">
-        <input class="input" name="text" placeholder="Type a thought before it slips away…" aria-label="New thought" required maxlength="240" autocomplete="off" />
-        <select class="input small" name="subject" aria-label="Thought subject">${subjectOptions('')}</select>
-        <button type="submit" class="btn primary">${icon('plus', 14)} Add thought</button>
+        <input class="input" name="text" placeholder="Type a thought…" aria-label="New thought" required maxlength="240" autocomplete="off" />
+        <button type="submit" class="btn primary" title="Add thought" aria-label="Add thought">${icon('plus', 14)}<span class="btn-label">Add</span></button>
       </div>
-      <details class="idea-more">
-        <summary>Add where, how, why and next step</summary>
-        <div class="idea-more-grid">
-          <label class="field"><span class="field-label">Where are you?</span><input class="input small" name="where" placeholder="Library, bus, class…" maxlength="60" aria-label="Where are you" autocomplete="off" /></label>
-          <label class="field"><span class="field-label">How did it come up?</span><input class="input small" name="how" placeholder="While reading, in a lecture…" maxlength="120" aria-label="How did it come up" autocomplete="off" /></label>
-          <label class="field"><span class="field-label">Why does it matter?</span><input class="input small" name="why" placeholder="Why keep this thought?" maxlength="160" aria-label="Why does it matter" autocomplete="off" /></label>
-          <label class="field"><span class="field-label">Next small step</span><input class="input small" name="next" placeholder="e.g. Ask Priya in class" maxlength="140" aria-label="Next small step" autocomplete="off" /></label>
-        </div>
-      </details>
     </form>
     <div class="idea-inbox-tabs">
       <div class="seg idea-tabs" role="group" aria-label="Thought inbox views">
