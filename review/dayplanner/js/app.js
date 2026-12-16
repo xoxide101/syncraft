@@ -552,9 +552,99 @@ function saveDash() {
 let dashSettleCancel = null;
 let dashSuppressClickUntil = 0;
 let dashResizeObserver = null;
+const dashAutoScrollState = new WeakMap();
+let dashAutoScrollRaf = 0;
+let dashAutoScrollLast = 0;
 
 function dashReduceMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+// Slowly scroll overflowing dashboard tiles, pause while the tile is hovered,
+// focused or scrolled by hand, then loop back to the top and start again.
+function updateDashAutoScroll(now) {
+  if (ui.view !== 'today' || document.hidden) {
+    dashAutoScrollLast = 0;
+    return;
+  }
+  const dt = dashAutoScrollLast ? Math.min(0.08, Math.max(0, (now - dashAutoScrollLast) / 1000)) : 0;
+  dashAutoScrollLast = now;
+  const page = document.querySelector('.dash-page');
+  if (!page || page.classList.contains('dash-editing') || document.querySelector('dialog[open]')) return;
+  if (dashReduceMotion()) return;
+  const els = page.querySelectorAll([
+    '.dash-pane.on .dash-widget .dash-scroll',
+    '.dash-pane.on .dash-widget .idea-list',
+    '.dash-pane.on .dash-widget .trail',
+    '.dash-pane.on .dash-widget .lib-tree',
+    '.dash-pane.on .dash-widget .lib-cards',
+    '.dash-pane.on .dash-widget .lib-ladder-list',
+  ].join(','));
+  els.forEach((el) => {
+    const max = el.scrollHeight - el.clientHeight;
+    let st = dashAutoScrollState.get(el);
+    if (!st) {
+      if (max <= 2) return;
+      st = { expected: el.scrollTop, holdUntil: now + 2200, phase: 'down', retFrom: 0, retStart: 0, retDur: 0 };
+      dashAutoScrollState.set(el, st);
+      el.classList.add('dash-auto-moving');
+    }
+    if (max <= 2) return;
+    if (st.expected > max + 0.5) st.expected = max;
+    const top = el.scrollTop;
+    if (Math.abs(top - st.expected) > 1.5) {
+      st.expected = top;
+      st.phase = 'down';
+      st.holdUntil = now + 3200;
+      return;
+    }
+    const widget = el.closest('.dash-widget');
+    if (widget && (widget.matches(':hover') || widget.matches(':focus-within'))) {
+      st.holdUntil = Math.max(st.holdUntil, now + 900);
+      return;
+    }
+    if (st.phase === 'returning') {
+      const t = Math.min(1, (now - st.retStart) / st.retDur);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const next = st.retFrom * (1 - eased);
+      el.scrollTop = next;
+      st.expected = next;
+      if (t >= 1) {
+        el.scrollTop = 0;
+        st.expected = 0;
+        st.phase = 'down';
+        st.holdUntil = now + 1600;
+      }
+      return;
+    }
+    if (now < st.holdUntil) return;
+    if (st.phase === 'bottom') {
+      st.phase = 'returning';
+      st.retFrom = max;
+      st.retStart = now;
+      st.retDur = 650;
+      return;
+    }
+    if (top >= max - 0.75) {
+      el.scrollTop = max;
+      st.expected = max;
+      st.phase = 'bottom';
+      st.holdUntil = now + 1800;
+      return;
+    }
+    const next = Math.min(max, top + 24 * dt);
+    el.scrollTop = next;
+    st.expected = next;
+  });
+}
+
+function startDashAutoScroll() {
+  if (dashAutoScrollRaf) return;
+  const step = (now) => {
+    updateDashAutoScroll(now);
+    dashAutoScrollRaf = requestAnimationFrame(step);
+  };
+  dashAutoScrollRaf = requestAnimationFrame(step);
 }
 
 function sizeDashViewport() {
@@ -1319,6 +1409,7 @@ function boot() {
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();
   render();
+  startDashAutoScroll();
   const main = document.getElementById('main');
   if (main) main.scrollTop = 0;
 }

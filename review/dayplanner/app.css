@@ -2916,6 +2916,7 @@ html[data-theme="ruby-red-dark"] {
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     -webkit-overflow-scrolling: touch; padding-right: 3px;
   }
+  .dash-widget .dash-auto-moving { scroll-behavior: auto !important; }
   .dash-widget .idea-list, .dash-widget .trail {
     flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
     overscroll-behavior: contain; scroll-behavior: smooth; touch-action: pan-y;
