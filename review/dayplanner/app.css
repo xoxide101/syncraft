@@ -2924,10 +2924,10 @@ html[data-theme="ruby-red-dark"] {
   .dash-nav .icon-btn { width: 27px; height: 27px; }
   .dash-count { font-size: 10px; }
   .dash-edit-btn { min-height: 27px; padding: 3px 8px; font-size: 11px; }
-  .dash-edit-panel { flex: 0 0 auto; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+  .dash-edit-panel { flex: 0 0 auto; max-height: 34vh; overflow-y: auto; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
   .dash-viewport {
     flex: 1 1 0; min-height: 0; display: flex; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; scroll-behavior: smooth;
+    scroll-behavior: smooth;
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     padding-right: 2px; -webkit-overflow-scrolling: touch;
   }
@@ -2947,14 +2947,14 @@ html[data-theme="ruby-red-dark"] {
   .dash-widget .card-head { flex: 0 0 auto; }
   .dash-widget .dash-scroll {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; scroll-behavior: smooth; touch-action: pan-y;
+    scroll-behavior: smooth; touch-action: pan-y;
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     -webkit-overflow-scrolling: touch; padding-right: 3px;
   }
   .dash-widget .dash-auto-moving { scroll-behavior: auto !important; }
   .dash-widget .idea-list, .dash-widget .trail {
     flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; scroll-behavior: smooth; touch-action: pan-y;
+    scroll-behavior: smooth; touch-action: pan-y;
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     -webkit-overflow-scrolling: touch; padding-right: 3px;
   }
@@ -2965,7 +2965,7 @@ html[data-theme="ruby-red-dark"] {
   .dash-widget .lib-pane { display: flex; flex-direction: column; min-height: 0; height: 100%; }
   .dash-widget .lib-tree, .dash-widget .lib-cards {
     flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; scroll-behavior: smooth; touch-action: pan-y;
+    scroll-behavior: smooth; touch-action: pan-y;
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     -webkit-overflow-scrolling: touch; padding-right: 2px;
   }
@@ -3043,7 +3043,7 @@ html[data-theme="ruby-red-dark"] {
   .dash-track { height: 100%; align-items: stretch; }
   .dash-pane {
     height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain; scroll-behavior: smooth;
+    scroll-behavior: smooth;
     scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
     padding-right: 2px; -webkit-overflow-scrolling: touch; touch-action: pan-y;
   }
@@ -3081,7 +3081,7 @@ html[data-theme="ruby-red-dark"] {
 .dash-widget.has-custom-h .lib-tree,
 .dash-widget.has-custom-h .lib-cards {
   flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
-  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
 }
 .dash-widget.has-custom-h .lib-body {
   flex: 1 1 auto; min-height: 0; overflow: hidden; grid-auto-rows: minmax(0, 1fr); align-items: stretch;
@@ -3484,7 +3484,7 @@ html[data-theme="ruby-red-dark"] {
 .lib-ladder-panel { border: 1px solid var(--card-line-soft); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .lib-ladder-list { max-height: 264px; overflow-y: auto; padding: 3px 5px; display: flex; flex-direction: column; gap: 1px; }
 .dash-widget .lib-ladder-panel { flex: 1 1 auto; min-height: 0; }
-.dash-widget .lib-ladder-list { flex: 1 1 auto; max-height: none; min-height: 0; overscroll-behavior: contain; }
+.dash-widget .lib-ladder-list { flex: 1 1 auto; max-height: none; min-height: 0; }
 .lib-ladder-row {
   display: grid; grid-template-columns: 8px minmax(0, 1.35fr) auto minmax(0, 1fr); align-items: center; gap: 6px;
   padding: 4px 5px; border-bottom: 1px dashed var(--card-line-soft); border-radius: 4px; font-size: 10px; line-height: 1.25;
