@@ -773,7 +773,11 @@ export function initDiagnostics(opts = {}) {
   document.addEventListener('pointerleave', hideTip);
   document.documentElement.addEventListener('mouseleave', hideTip);
   window.addEventListener('blur', hideTip);
-  document.addEventListener('scroll', hideTip, true);
+  document.addEventListener('scroll', (e) => {
+    // Lists that scroll by themselves must not hide a hover read-out.
+    if (e.target && e.target.closest && e.target.closest('.dash-auto-moving')) return;
+    hideTip();
+  }, true);
   window.addEventListener('resize', () => { hideTip(); scheduleRefresh(100); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => scheduleRefresh(100));
   document.addEventListener('click', (e) => {

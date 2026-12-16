@@ -22,7 +22,7 @@ import {
 } from './stat-links.js';
 import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
 import { resetTileTemplates } from './tile-templates.js';
-import { initDiagnostics } from './diagnostics.js';
+import { initDiagnostics } from './diagnostics.js?v=20261216i';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
