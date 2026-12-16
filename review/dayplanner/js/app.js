@@ -377,29 +377,18 @@ function followStat(target) {
     return;
   }
   if (spec.kind === 'ladder') {
-    const key = spec.id.slice(7);
-    const ladderLayout = normalizeDashLayout(ui.dashLayout);
-    const libSlide = ladderLayout.pages.findIndex((ids) => ids.includes('library'));
-    if (libSlide < 0) {
-      toast('Syncraft library is not on a dashboard screen. Open Edit layout to add it back.');
-      return;
-    }
-    ui.libLadder = key;
-    const wasToday = ui.view === 'today';
-    const sameSlide = wasToday && ui.dashSlide === libSlide;
-    if (!wasToday) {
-      go('today');
-      if (ui.dashSlide !== libSlide) setDashSlide(libSlide);
-    } else {
-      if (ui.dashEdit) ui.dashEdit = false;
-      render();
-      if (ui.dashSlide !== libSlide) setDashSlide(libSlide);
-    }
-    const libDelay = sameSlide ? 40 : dashReduceMotion() ? 60 : 460;
-    setTimeout(() => flashDashSpot('library', libSlide), libDelay);
+    ui.libLadder = spec.id.slice(7);
+    if (ui.dashEdit) ui.dashEdit = false;
+    go('library');
     return;
   }
   const widgetId = spec.id.slice(5);
+  if (widgetId === 'library') {
+    ui.libLadder = 'workbench';
+    if (ui.dashEdit) ui.dashEdit = false;
+    go('library');
+    return;
+  }
   const layout = normalizeDashLayout(ui.dashLayout);
   const slide = layout.pages.findIndex((ids) => ids.includes(widgetId));
   if (slide < 0) {

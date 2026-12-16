@@ -20,6 +20,7 @@ export const VIEW_META = {
   progress: { title: 'Progress', icon: 'progress', group: 'Study' },
   flashcards: { title: 'Flashcards', icon: 'cards', group: 'Study' },
   notes: { title: 'Notes', icon: 'notes', group: 'Know' },
+  library: { title: 'Syncraft library', icon: 'book', group: 'Plan' },
   grades: { title: 'Grade calculator', icon: 'grades', group: 'Know' },
   videos: { title: 'Video learning', icon: 'video', group: 'Know' },
   ai: { title: 'AI helper', icon: 'ai', group: 'Connect' },

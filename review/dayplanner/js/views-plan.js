@@ -491,6 +491,22 @@ export function viewToday(ctx) {
     ${libLadderPanel}
   </section>`;
 
+  if (ui.libFocus) {
+    return `<div class="today-page lib-focus-page">
+      <div class="page-head lib-focus-head">
+        <div class="lib-focus-title">
+          <div class="eyebrow">Library · ${esc(formatDayLong(todayKey))}</div>
+          <h1 class="page-title">Syncraft library</h1>
+          <p class="page-sub">Cards, boards, shelves and folders in one place.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn small" data-nav="today">${icon('left', 13)} Back to Dashboard</button>
+        </div>
+      </div>
+      ${libraryCard}
+    </div>`;
+  }
+
   /* ------------------------------------------------ dashboard calendars */
   const thoughtByDay = new Map();
   for (const idea of allIdeas) {
@@ -728,6 +744,10 @@ export function viewToday(ctx) {
     </div>
     <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the arrows above the stats or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser session.</span></div>
   </div>`;
+}
+
+export function viewLibrary(ctx) {
+  return viewToday({ ...ctx, ui: { ...ctx.ui, libFocus: true } });
 }
 
 /* ------------------------------------------------------------- daily page */

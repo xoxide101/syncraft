@@ -3659,3 +3659,16 @@ html[data-theme="ruby-red-dark"] {
   .sidebar { padding-top: 8px; }
   .topbar { padding-left: 60px; }
 }
+
+/* ------------------------------------------- focused Syncraft library page */
+.lib-focus-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.lib-focus-title { min-width: 0; }
+.lib-focus-head .page-title { margin-top: 2px; }
+.lib-focus-head .page-sub { margin-top: 4px; }
+.lib-focus-page .lib-card { padding: 16px 18px 18px; }
+.lib-focus-page .lib-cards, .lib-focus-page .lib-tree, .lib-focus-page .lib-ladder-list { max-height: min(62vh, 560px); }
+@media (max-width: 760px) {
+  .lib-focus-head { align-items: flex-start; margin-bottom: 10px; }
+  .lib-focus-page .lib-card { padding: 12px 12px 14px; }
+  .lib-focus-page .lib-cards, .lib-focus-page .lib-tree, .lib-focus-page .lib-ladder-list { max-height: 52vh; }
+}
