@@ -19,6 +19,7 @@ import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
 import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js';
 import { updateLibraryCard } from './library.js';
+import { objectInfo, applyObjectField } from './objects.js';
 
 let aiTimer = null;
 
@@ -677,6 +678,19 @@ export function handleClick(app, el) {
     case 'item-open': {
       const id = el.dataset.id || '';
       if (id) app.openItem(id);
+      break;
+    }
+    case 'obj-open': {
+      const type = el.dataset.object || '';
+      const id = el.dataset.id || '';
+      if (type && id) app.openObject(type, id);
+      break;
+    }
+    case 'item-open-storage':
+    case 'obj-open-storage': {
+      const type = el.dataset.object || '';
+      const id = el.dataset.id || '';
+      if (type && id) app.focusObject(type, id);
       break;
     }
     case 'item-open-library': {
@@ -2190,6 +2204,40 @@ export function handleSubmit(app, form) {
       app.toast(`Habit added · ${name}`);
       app.save();
       app.render();
+      break;
+    }
+    case 'obj-edit': {
+      const type = val(form, 'object');
+      const id = val(form, 'id');
+      const info = objectInfo(state, type, id);
+      if (!info) {
+        app.toast('Item not found.');
+        return;
+      }
+      let error = '';
+      for (const field of info.fields) {
+        const input = form.querySelector(`[name="${field.name}"]`);
+        const raw = field.kind === 'checkbox'
+          ? (input && input.checked ? '1' : '')
+          : (input ? input.value : '');
+        const res = applyObjectField(state, type, id, field.name, raw);
+        if (!res.ok) {
+          error = res.error || 'Could not save this field.';
+          break;
+        }
+      }
+      if (error) {
+        app.toast(error);
+        return;
+      }
+      const after = objectInfo(state, type, id);
+      addHistory(state, 'capture', `Edited ${info.label.toLowerCase()} · ${after ? after.title : info.title}`);
+      if (form.closest('dialog')) app.closeDialog('object-dialog');
+      ui.objectId = null;
+      ui.objectType = null;
+      app.save();
+      app.render();
+      app.toast(`${info.label} saved`);
       break;
     }
     case 'item-edit': {

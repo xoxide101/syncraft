@@ -66,7 +66,7 @@ export function viewHabits(ctx) {
     return `<div class="hm-row" style="grid-template-columns:190px repeat(${days.length}, 24px) 56px">
         <div class="hm-label">
           <span class="dot" style="--dot-color:${esc(color)}"></span>
-          <div class="hm-label-main"><b>${esc(h.name)}</b><span>${esc(h.category || 'Health')}${h.target ? ` · ${esc(h.target)}` : ''}</span></div>
+          <div class="hm-label-main"><button type="button" class="item-open-btn" data-act="obj-open" data-object="habit" data-id="${esc(h.id)}" title="View and edit habit"><b>${esc(h.name)}</b></button><span>${esc(h.category || 'Health')}${h.target ? ` · ${esc(h.target)}` : ''}</span></div>
           <button type="button" class="icon-btn tiny hm-del" data-act="habit-del" data-id="${esc(h.id)}" title="Delete habit" aria-label="Delete habit: ${esc(h.name)}">${icon('trash', 11)}</button>
         </div>
         ${cells}

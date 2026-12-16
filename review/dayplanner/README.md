@@ -73,7 +73,7 @@ Global pieces:
 - **Full history** groups every thought, addition, completed task, note, card review,
   focus session and mark edit by month and day. On the Dashboard it sits in the
   topbar on web (or the sticky header on tablet and phone) next to Search.
-- **Undo for deletes** appears as an Undo button on the delete toast. It restores the item and any linked data, such as a note with its joined thoughts or a thought removed from a note.
+- **Content detail sheet** opens from active points on tasks, events, loose cards, thoughts, checklists, goals, notes, modules, assessments, videos, bookmarks, flashcards, decks, subjects, projects, phases, life items, habits, health items, productive to-dos, routines and shared-room content. Every sheet shows the item's main storage place and record path, edits the real saved object, and has an **Open in ...** button that jumps back to the owning view and highlights the item. Existing task, event and loose-item sheets also show their storage reference.
 - **Reset demo data** in the sidebar restores the sample state.
 
 ## Mock and real build
@@ -104,10 +104,12 @@ js/stat-links.js      clickable stat tiles: targets, edit/add/remove helpers and
 js/theme.js           theme list, normalization, apply and localStorage persistence
 js/library.js         unified Syncraft library helpers: normalize, summary, tree, card rows and ladder
 js/calendar.js        unified calendar items, colour classes, day lookup, week span bars and hour-scale timeline lanes
+js/objects.js         content object registry: storage paths, owning views, editable fields and field updates
 js/icons.js           inline SVG icon set
 js/seed.js            sample data with dates relative to today, including Syncraft library data
 js/store.js           localStorage load, save and reset
-js/views-core.js      sidebar, topbar, rows, add-thought/history/search dialogs
+js/views-core.js      sidebar, topbar, rows, item detail sheet, add-thought/history/search dialogs
+js/views-object.js    shared content detail/editor sheet for every registered object type
 js/covers.js          patterned cover list and small cover art helper
 js/views-plan.js      Dashboard, Daily page, Weekly page, Calendar, Tasks
 js/views-more.js      Productivity, Health & fitness, Covers
@@ -117,7 +119,7 @@ js/views-habits.js    Habit tracker: monthly grid, streaks and consistency
 js/views-study.js     Focus timer, Progress, Flashcards (Learn group)
 js/views-know.js      Notes, Grade calculator, Videos
 js/views-connect.js   AI helper, Shared rooms
-js/views.js           view index and renderView(ctx)
+js/views.js           view index, dialog helpers and renderView(ctx)
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
 test/logic.test.js    pure-logic tests

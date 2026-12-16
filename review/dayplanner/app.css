@@ -3955,6 +3955,15 @@ html[data-theme="ruby-red-dark"] {
   display: block; width: 100%; border: none; background: none; padding: 0; margin: 0;
   text-align: left; font-family: inherit; color: inherit; cursor: pointer; overflow-wrap: anywhere;
 }
+.obj-storage {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 9px 10px; border: 1px solid var(--card-line-soft); border-radius: 9px; background: var(--surface-3);
+}
+.obj-storage-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.obj-storage-main b { font-size: 12.5px; color: var(--ink); }
+.obj-storage-main code { font-size: 10.5px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.obj-dialog .dialog-head .eyebrow { margin-bottom: 2px; }
+.obj-flash { animation: flash-row 1.6s ease; }
 .item-open-btn:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .item-open-btn:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 2px; border-radius: 3px; }
 .cal-event-row[data-act], .loose-row[data-act] { cursor: pointer; }

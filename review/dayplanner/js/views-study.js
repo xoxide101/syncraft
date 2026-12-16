@@ -106,7 +106,7 @@ export function viewTimer(ctx) {
       return `<div class="trail-item">
         <span class="trail-time">${esc(formatTime(s.at))}</span>
         <span class="trail-dot k-focus"></span>
-        <span class="trail-text"><b>${esc(subjectOf(state, s.subject).name)}</b> · ${Number(s.minutes) || 0} min <span class="hint">· ${esc(dayLabel(key, todayKey))}</span></span>
+        <button type="button" class="item-open-btn trail-text" style="flex:1 1 auto;width:auto;min-width:0" data-act="obj-open" data-object="focus-session" data-id="${esc(s.id)}" title="View and edit focus session"><b>${esc(subjectOf(state, s.subject).name)}</b> · ${Number(s.minutes) || 0} min <span class="hint">· ${esc(dayLabel(key, todayKey))}</span></button>
       </div>`;
     }).join('')}</div>` : '<div class="empty">No sessions yet. Start a focus session to log your first one.</div>'}
   </section>`;
@@ -212,7 +212,7 @@ export function viewProgress(ctx) {
     const pct = clamp(Math.round((val / target) * 100), 0, 100);
     return `<div class="goal-row">
       <div class="goal-top">
-        <b>${esc(g.label || meta.label)}</b>
+        <button type="button" class="item-open-btn" style="flex:0 1 auto;width:auto;min-width:0" data-act="obj-open" data-object="goal" data-id="${esc(g.id)}" title="View and edit study goal"><b>${esc(g.label || meta.label)}</b></button>
         <span class="goal-val">${val} / ${target} ${esc(meta.unit)} · ${pct}%</span>
         <button type="button" class="icon-btn tiny" data-act="del-goal" data-id="${esc(g.id)}" title="Delete goal" aria-label="Delete goal: ${esc(g.label || meta.label)}">${icon('trash', 13)}</button>
       </div>
@@ -439,9 +439,9 @@ export function viewFlashcards(ctx) {
             <span class="card-title">${icon('book', 15)} Cards in this deck</span>
             <span class="hint" style="margin-left:auto">${pl(cards.length, 'card')}</span>
           </div>
-          ${cards.length ? `<div class="fc-list">${cards.map((c) => `<div class="fc-row">
+          ${cards.length ? `<div class="fc-list">${cards.map((c) => `<div class="fc-row" data-act="obj-open" data-object="flashcard" data-id="${esc(c.id)}">
               <div class="task-main">
-                <div class="fc-row-front">${esc(c.front)}</div>
+                <button type="button" class="item-open-btn fc-row-front" data-act="obj-open" data-object="flashcard" data-id="${esc(c.id)}" title="View and edit flashcard">${esc(c.front)}</button>
                 <div class="fc-row-back">${esc(c.back)}</div>
                 <div class="fc-row-meta">
                   <span class="due-chip ${c.due && c.due <= todayKey ? 'today' : ''}">${icon('clock', 12)} ${c.due ? esc(relativeDue(c.due, todayKey)) : 'New'}</span>
@@ -459,7 +459,7 @@ export function viewFlashcards(ctx) {
     return `<div class="page-head">
         <div class="page-head-main">
           <div class="eyebrow">Learn · Flashcards</div>
-          <h1 class="page-title">${esc(deck.name)}</h1>
+          <h1 class="page-title"><button type="button" class="item-open-btn" style="width:auto" data-act="obj-open" data-object="deck" data-id="${esc(deck.id)}" title="View and edit deck">${esc(deck.name)}</button></h1>
           <p class="page-sub">${esc(counts)}</p>
         </div>
         <div class="page-actions">
@@ -489,7 +489,7 @@ export function viewFlashcards(ctx) {
         ${subjChip(state, deck.subject)}
         <span class="deck-due${due ? '' : ' zero'}">${due ? `${due} due` : 'Caught up'}</span>
       </div>
-      <h3>${esc(deck.name)}</h3>
+      <h3><button type="button" class="item-open-btn" data-act="obj-open" data-object="deck" data-id="${esc(deck.id)}" title="View and edit deck">${esc(deck.name)}</button></h3>
       <div class="deck-meta">
         ${(deck.tags || []).slice(0, 3).map((t) => `<span class="tag-chip">${esc(t)}</span>`).join('')}
         <span>${pl(list.length, 'card')} · ${learned} learned</span>

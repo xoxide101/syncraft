@@ -146,7 +146,7 @@ function goalsTab(life, todayKey) {
 
     const rows = items.map((m) => `<div class="check-item${m.done ? ' done' : ''}">
         <button type="button" class="task-check${m.done ? ' on' : ''}" data-act="life-goal-toggle" data-goal="${esc(g.id)}" data-id="${esc(m.id)}" aria-label="${m.done ? 'Mark not done' : 'Mark done'}: ${esc(m.text)}" aria-pressed="${m.done ? 'true' : 'false'}">${icon('check', 11)}</button>
-        <span class="check-item-text">${esc(m.text)}</span>
+        <button type="button" class="check-item-text item-open-btn" style="width:auto;flex:1" data-act="obj-open" data-object="life-milestone" data-id="${esc(m.id)}" title="View and edit milestone">${esc(m.text)}</button>
         ${m.due ? `<span class="life-mini-due">${esc(formatDayMonth(m.due))}</span>` : ''}
       </div>`).join('');
 
@@ -155,7 +155,7 @@ function goalsTab(life, todayKey) {
       const label = status === 'done' ? 'Done' : status === 'doing' ? 'Doing' : 'To do';
       return `<div class="step-row${status === 'done' ? ' done' : ''}">
         <button type="button" class="step-pill step-${status}" data-act="life-step-toggle" data-goal="${esc(g.id)}" data-id="${esc(st.id)}" title="Change status" aria-label="Change status for ${esc(st.text)}">${status === 'done' ? icon('check', 11) : status === 'doing' ? icon('right', 11) : icon('clock', 11)} ${esc(label)}</button>
-        <span class="step-text">${esc(st.text)}</span>
+        <button type="button" class="step-text item-open-btn" style="width:auto;flex:1;min-width:0" data-act="obj-open" data-object="life-step" data-id="${esc(st.id)}" title="View and edit action step">${esc(st.text)}</button>
         ${st.due ? `<span class="life-mini-due">${esc(formatDayMonth(st.due))}</span>` : ''}
         <button type="button" class="icon-btn tiny" data-act="life-step-del" data-goal="${esc(g.id)}" data-id="${esc(st.id)}" title="Delete action step" aria-label="Delete action step: ${esc(st.text)}">${icon('trash', 11)}</button>
       </div>`;
@@ -163,7 +163,7 @@ function goalsTab(life, todayKey) {
 
     const supportRows = support.map((s) => `<div class="check-item${s.done ? ' done' : ''}">
         <button type="button" class="task-check${s.done ? ' on' : ''}" data-act="life-support-toggle" data-goal="${esc(g.id)}" data-id="${esc(s.id)}" aria-label="${s.done ? 'Mark not done' : 'Mark done'}: ${esc(s.text)}" aria-pressed="${s.done ? 'true' : 'false'}">${icon('check', 11)}</button>
-        <span class="check-item-text">${esc(s.text)}</span>
+        <button type="button" class="check-item-text item-open-btn" style="width:auto;flex:1" data-act="obj-open" data-object="life-support" data-id="${esc(s.id)}" title="View and edit support habit">${esc(s.text)}</button>
       </div>`).join('');
 
     return `<section class="card life-goal-card" style="--area:${esc(area.color)}">
@@ -174,7 +174,7 @@ function goalsTab(life, todayKey) {
         ${complete ? `<span class="gantt-badge done">Complete</span>` : ''}
         <button type="button" class="icon-btn tiny life-goal-del" data-act="life-goal-del" data-id="${esc(g.id)}" title="Delete goal" aria-label="Delete goal: ${esc(g.title)}">${icon('trash', 12)}</button>
       </div>
-      <h3 class="life-goal-title">${esc(g.title)}</h3>
+      <h3 class="life-goal-title"><button type="button" class="item-open-btn" style="font:inherit" data-act="obj-open" data-object="life-goal" data-id="${esc(g.id)}" title="View and edit life goal">${esc(g.title)}</button></h3>
       ${g.target ? `<div class="life-goal-target">${icon('target', 13)} Target: ${esc(g.target)}</div>` : ''}
       ${dateRange ? `<div class="life-goal-dates">${icon('calendar', 12)} ${esc(dateRange)}${dueText ? ` · <b>${esc(dueText)}</b>` : ''}</div>` : ''}
       ${g.motivation ? `<p class="life-goal-motivation">“${esc(g.motivation)}”</p>` : ''}
@@ -273,7 +273,7 @@ function visionTab(life, ui) {
     const art = hasImage
       ? `<div class="vision-art vision-photo"><img src="${esc(v.image)}" alt="${esc(v.title)}" /></div>`
       : `<div class="vision-art vision-${esc(theme)}"><span class="vision-icon">${icon(meta.ic, 22)}</span><span class="vision-theme">${esc(meta.label)}</span></div>`;
-    return `<article class="vision-card">
+    return `<article class="vision-card" data-act="obj-open" data-object="life-vision" data-id="${esc(v.id)}" style="cursor:pointer">
       ${art}
       <div class="vision-body">
         <div class="vision-tags">
@@ -281,7 +281,7 @@ function visionTab(life, ui) {
           ${v.year ? `<span class="chip">${esc(v.year)}</span>` : ''}
           <span class="chip">${esc(GOAL_PRIORITY[priority])}</span>
         </div>
-        <h3>${esc(v.title)}</h3>
+        <h3><button type="button" class="item-open-btn" style="font:inherit" data-act="obj-open" data-object="life-vision" data-id="${esc(v.id)}" title="View and edit vision item">${esc(v.title)}</button></h3>
         ${v.caption ? `<p class="vision-caption">“${esc(v.caption)}”</p>` : ''}
         ${v.note ? `<p>${esc(v.note)}</p>` : ''}
       </div>
@@ -319,11 +319,11 @@ function journalTab(life, todayKey) {
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const quote = QUOTES[(Number(String(todayKey).slice(8, 10)) || 1) % QUOTES.length];
 
-  const rows = entries.map((e) => `<article class="card journal-entry">
+  const rows = entries.map((e) => `<article class="card journal-entry" data-act="obj-open" data-object="life-journal" data-id="${esc(e.id)}" style="cursor:pointer">
       <div class="journal-head">
         <div>
           <span class="eyebrow">${e.date ? esc(formatDayLong(e.date)) : 'No date'}</span>
-          <h3>${esc(e.title || 'Journal entry')}</h3>
+          <h3><button type="button" class="item-open-btn" style="font:inherit" data-act="obj-open" data-object="life-journal" data-id="${esc(e.id)}" title="View and edit journal entry">${esc(e.title || 'Journal entry')}</button></h3>
         </div>
         <div class="journal-head-right">
           ${e.mood ? `<span class="chip">${esc(e.mood)}</span>` : ''}
@@ -363,13 +363,13 @@ function travelTab(life) {
     const nights = tr.start && tr.end ? Math.max(0, dayDiff(tr.start, tr.end)) : 0;
     const badge = status === 'booked' ? 'ok' : status === 'done' ? 'done' : 'soon';
     const nextLabel = status === 'planning' ? 'Mark booked' : status === 'booked' ? 'Mark done' : 'Plan again';
-    return `<article class="card trip-card trip-${esc(status)}">
+    return `<article class="card trip-card trip-${esc(status)}" data-act="obj-open" data-object="life-trip" data-id="${esc(tr.id)}" style="cursor:pointer">
       <div class="trip-banner">
         <span class="trip-icon">${icon('globe', 22)}</span>
         <span class="gantt-badge ${badge}">${esc(statusLabel(status))}</span>
       </div>
       <div class="trip-body">
-        <h3>${esc(tr.place)}</h3>
+        <h3><button type="button" class="item-open-btn" style="font:inherit" data-act="obj-open" data-object="life-trip" data-id="${esc(tr.id)}" title="View and edit trip">${esc(tr.place)}</button></h3>
         <div class="trip-dates">${icon('calendar', 13)} ${tr.start && tr.end ? `${esc(formatDayMonth(tr.start, true))} – ${esc(formatDayMonth(tr.end, true))}` : 'Add dates'}${nights ? ` · ${pl(nights, 'night')}` : ''}</div>
         ${tr.note ? `<p class="trip-note">${esc(tr.note)}</p>` : ''}
         <div class="trip-actions">
@@ -404,13 +404,13 @@ function learningTab(life) {
   const cards = skills.map((s) => {
     const items = Array.isArray(s.items) ? s.items : [];
     const pct = goalProgressPct({ milestones: items });
-    const rows = items.map((it) => `<div class="check-item${it.done ? ' done' : ''}">
+    const rows = items.map((it) => `      <div class="check-item${it.done ? ' done' : ''}">
         <button type="button" class="task-check${it.done ? ' on' : ''}" data-act="life-skill-toggle" data-skill="${esc(s.id)}" data-id="${esc(it.id)}" aria-label="${it.done ? 'Mark not done' : 'Mark done'}: ${esc(it.text)}" aria-pressed="${it.done ? 'true' : 'false'}">${icon('check', 11)}</button>
-        <span class="check-item-text">${esc(it.text)}</span>
+        <button type="button" class="check-item-text item-open-btn" style="width:auto;flex:1" data-act="obj-open" data-object="life-skill-item" data-id="${esc(it.id)}" title="View and edit learning step">${esc(it.text)}</button>
       </div>`).join('');
     return `<section class="card life-skill-card">
       <div class="card-head">
-        <span class="card-title">${icon('teacher', 15)} ${esc(s.title)}</span>
+        <button type="button" class="card-title item-open-btn" style="width:auto;display:inline-flex;align-items:center;gap:6px" data-act="obj-open" data-object="life-skill" data-id="${esc(s.id)}" title="View and edit learning skill">${icon('teacher', 15)} ${esc(s.title)}</button>
         <span class="hint" style="margin-left:auto">${pct}%</span>
         <button type="button" class="icon-btn tiny" data-act="life-skill-del" data-id="${esc(s.id)}" title="Delete skill" aria-label="Delete skill: ${esc(s.title)}">${icon('trash', 12)}</button>
       </div>
@@ -461,7 +461,7 @@ function financeTab(life, todayKey) {
 
   const expenseRows = expenses.map((e) => `<div class="fin-expense-row">
       <div class="fin-expense-main">
-        <b>${esc(e.label)}</b>
+        <button type="button" class="item-open-btn" data-act="obj-open" data-object="life-expense" data-id="${esc(e.id)}" title="View and edit expense"><b>${esc(e.label)}</b></button>
         <span class="chip">${esc(e.category || 'Other')}</span>
       </div>
       <b class="fin-expense-amount">${esc(money(e.amount))}</b>

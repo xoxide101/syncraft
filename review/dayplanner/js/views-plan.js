@@ -145,7 +145,7 @@ export function viewToday(ctx) {
   const best = Math.max(bestStreak(state.sessions), streak);
 
   const dueDecks = (state.decks || [])
-    .map((d) => ({ name: d.name, due: dueCards(d.cards, todayKey).length }))
+    .map((d) => ({ id: d.id, name: d.name, due: dueCards(d.cards, todayKey).length }))
     .filter((d) => d.due > 0);
   const cardsDueTotal = dueDecks.reduce((n, d) => n + d.due, 0);
 
@@ -155,7 +155,7 @@ export function viewToday(ctx) {
 
   const weekBySubject = minutesBySubject(state.sessions, week);
   const pulse = state.subjects
-    .map((s) => ({ name: s.name, color: s.color, mins: weekBySubject.get(s.id) || 0 }))
+    .map((s) => ({ id: s.id, name: s.name, color: s.color, mins: weekBySubject.get(s.id) || 0 }))
     .filter((s) => s.mins > 0)
     .sort((a, b) => b.mins - a.mins);
   const pulseMax = Math.max(1, ...pulse.map((s) => s.mins));
@@ -300,7 +300,7 @@ export function viewToday(ctx) {
     const checklist = Array.isArray(idea.checklist) ? idea.checklist : [];
     const checklistHtml = checklist.map((item) => `<li class="${item.done ? 'done' : ''}">
         <button type="button" class="idea-check${item.done ? ' on' : ''}" data-act="idea-check-toggle" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Reopen' : 'Complete'} checklist item: ${esc(item.text)}">${icon('check', 10)}</button>
-        <span class="idea-check-text">${esc(item.text)}</span>
+        <button type="button" class="idea-check-text item-open-btn" data-act="obj-open" data-object="idea-check" data-id="${esc(item.id)}" title="View and edit checklist item">${esc(item.text)}</button>
         <button type="button" class="idea-check-x" data-act="idea-check-del" data-id="${esc(idea.id)}" data-check="${esc(item.id)}" title="Remove checklist item" aria-label="Remove checklist item: ${esc(item.text)}">${icon('close', 10)}</button>
       </li>`).join('');
     return `<article class="idea-card${idea.noteId ? ' joined' : ''}${carry.state ? ` carried-${carry.state}` : ''}${focused ? ' focus' : ''}" id="idea-${esc(idea.id)}">
@@ -312,7 +312,7 @@ export function viewToday(ctx) {
           ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
           ${boardRoom ? `<span class="chip idea-board-chip">${icon('board', 11)} ${esc(boardRoom.name)}</span>` : ''}
         </div>
-        <p class="idea-text">${esc(idea.text)}</p>
+        <button type="button" class="idea-text item-open-btn" data-act="obj-open" data-object="idea" data-id="${esc(idea.id)}" title="View and edit thought">${esc(idea.text)}</button>
         ${ideaFactsHtml(idea)}
         ${checklist.length ? `<ul class="idea-checklist">${checklistHtml}</ul>` : ''}
         <form class="idea-check-add" data-form="idea-check-add">
@@ -451,7 +451,7 @@ export function viewToday(ctx) {
     </div>
     <div class="dash-scroll">${cardsDueTotal ? `<div class="stack" style="gap:8px">
         <div class="stat-val">${cardsDueTotal}<small>${cardsDueTotal === 1 ? 'card' : 'cards'} due</small></div>
-        ${dueDecks.map((d) => `<div class="goal-top" style="margin-bottom:0"><b>${esc(d.name)}</b><span class="goal-val">${d.due} due</span></div>`).join('')}
+        ${dueDecks.map((d) => `<div class="goal-top" style="margin-bottom:0"><button type="button" class="item-open-btn" data-act="obj-open" data-object="deck" data-id="${esc(d.id)}" title="View and edit deck"><b>${esc(d.name)}</b></button><span class="goal-val">${d.due} due</span></div>`).join('')}
         <button type="button" class="btn primary block" data-act="review-due">${icon('cards', 15)} Review now</button>
       </div>`
       : '<div class="empty">All caught up. New cards return on their SM-2 schedule.</div>'}</div>
@@ -462,11 +462,11 @@ export function viewToday(ctx) {
       <span class="card-title">${icon('progress', 15)} Subject pulse</span>
       <span class="hint">Focus time this week</span>
     </div>
-    <div class="dash-scroll">${pulse.length ? pulse.map((s) => `<div class="sb-row">
+    <div class="dash-scroll">${pulse.length ? pulse.map((s) => `<button type="button" class="sb-row" data-act="obj-open" data-object="subject" data-id="${esc(s.id)}" title="View and edit subject" style="border:0;background:none;padding:0;text-align:left;font-family:inherit;color:inherit;width:100%;cursor:pointer">
         <span class="sb-label"><span class="dot" style="--dot-color:${esc(s.color)}"></span>${esc(s.name)}</span>
         <div class="bar"><i style="width:${Math.round((s.mins / pulseMax) * 100)}%"></i></div>
         <span class="sb-val">${s.mins} min</span>
-      </div>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
+      </button>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
   </section>`;
 
   const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
@@ -501,7 +501,7 @@ export function viewToday(ctx) {
 
   const libCardRows = libCards.map((card) => {
     const typeClass = String(card.typeLabel || 'note').toLowerCase().replace(/[^a-z]+/g, '-');
-    return `<div class="lib-card-row">
+    return `<button type="button" class="lib-card-row" data-act="obj-open" data-object="card" data-id="${esc(card.id)}" title="View and edit card" style="border-top:0;border-right:0;border-left:0;background:none;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer">
       <div class="lib-card-main">
         <span class="lib-type t-${esc(typeClass)}">${esc(card.typeLabel)}</span>
         <b title="${esc(card.title)}">${esc(cut(card.title, 62))}</b>
@@ -518,7 +518,7 @@ export function viewToday(ctx) {
         ${card.tags.length > 4 ? `<span class="lib-tag">+${card.tags.length - 4}</span>` : ''}
       </div>
       ${(card.snippet || card.nextTask) ? `<div class="lib-card-info">${card.snippet ? esc(cut(card.snippet, 126)) : ''}${card.snippet && card.nextTask ? ' · ' : ''}${card.nextTask ? `<span class="lib-next">Next: ${esc(cut(card.nextTask, 46))}${card.checkOpen > 1 ? ` +${card.checkOpen - 1}` : ''}</span>` : ''}</div>` : ''}
-    </div>`;
+    </button>`;
   }).join('');
 
   const libMetricRows = [
@@ -552,15 +552,20 @@ export function viewToday(ctx) {
     }).join('')}
   </div>`;
   const libLadderRows = libLadderKey === 'workbench' ? [] : (libLadderData.lists[libLadderKey] || []);
-  const libLadderListHtml = libLadderRows.slice(0, 30).map((row) => `<div class="lib-ladder-row">
-      <span class="lib-ladder-rowdot" style="--dot:${esc(row.color)}"></span>
+  const libLadderRowIsCard = libLadderKey === 'loose' || libLadderKey === 'resting';
+  const libLadderListHtml = libLadderRows.slice(0, 30).map((row) => {
+    const inner = `<span class="lib-ladder-rowdot" style="--dot:${esc(row.color)}"></span>
       <div class="lib-ladder-rowmain">
         <b title="${esc(row.title)}">${esc(cut(row.title, 52))}</b>
         <span class="lib-ladder-rowpath" title="${esc(row.path || '')}">${esc(cut(row.path || 'Inbox', 96))}</span>
       </div>
       <span class="lib-ladder-rowmeta">${esc(row.meta || '')}</span>
-      ${row.detail ? `<span class="lib-ladder-rowdetail" title="${esc(row.detail)}">${esc(cut(row.detail, 130))}</span>` : ''}
-    </div>`).join('');
+      ${row.detail ? `<span class="lib-ladder-rowdetail" title="${esc(row.detail)}">${esc(cut(row.detail, 130))}</span>` : ''}`;
+    if (libLadderRowIsCard && row.id) {
+      return `<button type="button" class="lib-ladder-row" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="View and edit card" style="border-top:0;border-right:0;border-left:0;background:none;text-align:left;font:inherit;color:inherit;width:100%;cursor:pointer">${inner}</button>`;
+    }
+    return `<div class="lib-ladder-row">${inner}</div>`;
+  }).join('');
   const libLadderPanel = libLadderKey === 'workbench' ? `<div class="lib-body">
       <div class="lib-pane lib-tree-pane">
         <div class="lib-pane-head"><span>Shelf → board</span><b>${libSummary.shelves} shelves · ${libSummary.boards} boards</b></div>
@@ -749,6 +754,7 @@ export function viewToday(ctx) {
       ${ideaChecklistReadHtml(calThought)}
       <div class="dash-cal-detail-foot">
         <span class="hint">${calThought.noteId ? 'Joined to a note' : (Number(calThought.carryCount) > 0 ? 'Carried forward' : 'In Waiting')} · shown on ${esc(formatDayMonth(ideaCalendarDay(calThought) || todayKey, true))}</span>
+        <button type="button" class="btn small" data-act="obj-open" data-object="idea" data-id="${esc(calThought.id)}">${icon('edit', 11)} Edit thought</button>
         <button type="button" class="btn small primary" data-act="dash-cal-open-inbox" data-id="${esc(calThought.id)}">Open in thought inbox ${icon('right', 11)}</button>
       </div>
     </div>`;
@@ -1085,7 +1091,7 @@ export function viewWeekly(ctx) {
       const subj = subjectOf(state, t.subject);
       return `<div class="wk-line${t.done ? ' done' : ''}">
         <button type="button" class="task-check tiny${t.done ? ' on' : ''}" data-act="toggle-task" data-id="${esc(t.id)}" aria-label="${t.done ? 'Reopen' : 'Complete'} task: ${esc(t.title)}">${icon('check', 10)}</button>
-        <span class="wk-line-title">${esc(t.title)}${t.time ? `<small>${esc(t.time)}</small>` : ''}</span>
+        <button type="button" class="wk-line-title item-open-btn" data-act="item-open" data-id="task:${esc(t.id)}" title="View and edit task">${esc(t.title)}${t.time ? `<small>${esc(t.time)}</small>` : ''}</button>
         <span class="dot" style="--dot-color:${esc(subj.color)}" title="${esc(subj.name)}"></span>
       </div>`;
     }).join('');

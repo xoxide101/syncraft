@@ -378,12 +378,27 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
       ${foot(`<button type="button" class="btn" data-act="item-open-library" data-id="${esc(itemId)}">Open in library</button>`)}
     </form>`;
   }
+  const storage = calItem.refType === 'task'
+    ? { kind: 'task', place: 'Tasks', path: 'state.tasks', view: 'Tasks' }
+    : calItem.refType === 'event'
+      ? { kind: 'event', place: 'Calendar · Planner events', path: 'state.planner.events', view: 'Calendar' }
+      : { kind: 'loose', place: 'Syncraft library · Loose card', path: 'state.syncraft', view: 'Syncraft library' };
   return `<div class="dialog-inner">
     <div class="dialog-head">
       <div><h3>${esc(heading)}</h3><p>${esc(sub)}</p></div>
       ${closeBtn}
     </div>
-    <div class="dialog-body">${form}</div>
+    <div class="dialog-body">
+      <div class="obj-storage">
+        <div class="obj-storage-main">
+          <span class="field-label">Main storage</span>
+          <b>${esc(storage.place)}</b>
+          <code>${esc(storage.path)} · ${esc(raw.id || '')}</code>
+        </div>
+        <button type="button" class="btn small" data-act="item-open-storage" data-object="${storage.kind}" data-id="${esc(raw.id || '')}">Open in ${esc(storage.view)} ${icon('right', 12)}</button>
+      </div>
+      ${form}
+    </div>
   </div>`;
 }
 

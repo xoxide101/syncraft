@@ -14,6 +14,7 @@ export { viewProductivity, viewHealth, viewCovers } from './views-more.js';
 export { viewTrack } from './views-track.js';
 export { viewLife, viewBackup } from './views-life.js';
 export { viewHabits } from './views-habits.js';
+export { objectDialogHtml } from './views-object.js';
 
 import { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks } from './views-plan.js';
 import { viewTrack } from './views-track.js';

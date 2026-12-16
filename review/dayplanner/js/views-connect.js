@@ -141,7 +141,7 @@ function roomChatHtml(room, state) {
         ${avatar(m.who, me)}
         <div class="room-msg-main">
           <div class="room-msg-head"><b>${esc(m.who)}${mine ? ' (you)' : ''}</b><span>${esc(timeAgo(m.at))}</span></div>
-          <div class="room-msg-bubble">${esc(m.text)}</div>
+          <button type="button" class="room-msg-bubble" data-act="obj-open" data-object="room-msg" data-id="${esc(m.id)}" title="View and edit message" style="text-align:left">${esc(m.text)}</button>
         </div>
       </div>`;
     }).join('')
@@ -167,7 +167,8 @@ function roomBoardHtml(room, state, todayKey) {
     const col = STICKY_COLORS[s.color] || STICKY_COLORS.yellow;
     const byline = `${s.author || ''}${s.ideaId ? ' · thought' : ''}${isTodo ? (task ? ' · linked task' : ' · to-do') : s.kind === 'item' ? ` · ${s.refType || 'dashboard'} item` : ''}`;
     const check = isTodo ? `<button type="button" class="sticky-check${done ? ' on' : ''}" data-act="wb-todo-toggle" data-id="${esc(s.id)}" aria-pressed="${done}" aria-label="${done ? 'Reopen to-do' : 'Complete to-do'}: ${esc(s.text)}">${icon('check', 11)}</button>` : '';
-    return `<div class="sticky${isTodo ? ' sticky-todo' : ''}${done ? ' done' : ''}" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${check}<span class="sticky-text">${esc(s.text)}</span><small>${esc(byline)}</small></div>`;
+    const edit = `<button type="button" class="icon-btn tiny" data-act="obj-open" data-object="room-sticky" data-id="${esc(s.id)}" title="View and edit note" aria-label="View and edit note: ${esc(s.text)}" style="position:absolute;top:3px;right:3px;width:20px;height:20px;background:transparent">${icon('edit', 11)}</button>`;
+    return `<div class="sticky${isTodo ? ' sticky-todo' : ''}${done ? ' done' : ''}" data-sticky="${esc(s.id)}" style="left:${x}%;top:${y}%;--sticky:${col};--rot:${rot}deg">${check}${edit}<span class="sticky-text">${esc(s.text)}</span><small>${esc(byline)}</small></div>`;
   }).join('');
 
   const items = calendarItems(state);
@@ -217,13 +218,16 @@ function roomDocsHtml(room, state, ui) {
         <span class="card-title">${icon('doc', 15)} Shared docs</span>
         <span class="hint" style="margin-left:auto">${pl(docs.length, 'file')}</span>
       </div>
-      ${docs.length ? docs.map((d) => `<button type="button" class="doc-row" data-act="room-doc" data-id="${esc(d.id)}">
-          <span class="ico-wrap tone-blue">${icon('doc', 15)}</span>
-          <span class="doc-main">
-            <span class="doc-title${d.id === (selected && selected.id) ? ' on' : ''}">${esc(d.title)}</span>
-            <span class="doc-sub">${esc(d.author || 'Someone')} · ${esc(timeAgo(d.updatedAt))}</span>
-          </span>
-        </button>`).join('') : '<div class="empty">No shared docs yet. Add the first one below.</div>'}
+            ${docs.length ? docs.map((d) => `<div style="display:flex;align-items:center;gap:4px">
+          <button type="button" class="doc-row" data-act="room-doc" data-id="${esc(d.id)}">
+            <span class="ico-wrap tone-blue">${icon('doc', 15)}</span>
+            <span class="doc-main">
+              <span class="doc-title${d.id === (selected && selected.id) ? ' on' : ''}">${esc(d.title)}</span>
+              <span class="doc-sub">${esc(d.author || 'Someone')} · ${esc(timeAgo(d.updatedAt))}</span>
+            </span>
+          </button>
+          <button type="button" class="icon-btn tiny" data-act="obj-open" data-object="room-doc" data-id="${esc(d.id)}" title="View and edit doc" aria-label="View and edit doc: ${esc(d.title)}">${icon('edit', 12)}</button>
+        </div>`).join('') : '<div class="empty">No shared docs yet. Add the first one below.</div>'} 
       <form class="quick-add" data-form="room-doc-add">
         <input class="input" name="title" placeholder="New doc title…" aria-label="New document title" autocomplete="off" required maxlength="80" />
         <button class="btn small primary" type="submit">${icon('plus', 13)} Create doc</button>
@@ -231,7 +235,7 @@ function roomDocsHtml(room, state, ui) {
     </div>
     <div>
       ${selected ? `<div class="card-head">
-          <span class="card-title">${icon('edit', 15)} ${esc(selected.title)}</span>
+          <span class="card-title">${icon('edit', 15)} <button type="button" class="item-open-btn" data-act="obj-open" data-object="room-doc" data-id="${esc(selected.id)}" title="View and edit doc">${esc(selected.title)}</button></span>
           <span class="hint" style="margin-left:auto">by ${esc(selected.author || 'Someone')}</span>
         </div>
         <textarea class="input doc-preview" data-room-doc-body="${esc(selected.id)}" rows="10" style="width:100%;min-height:210px;resize:vertical" aria-label="Edit ${esc(selected.title)}">${esc(selected.body || '')}</textarea>
@@ -249,7 +253,7 @@ function roomCalendarHtml(room, todayKey) {
       return `<div class="event-row">
         <div class="event-date"><b>${esc(String(Number(e.date.slice(8, 10))))}</b><span>${esc(monthShort(e.date).split(' ')[0])}</span></div>
         <div class="task-main">
-          <div class="task-title" style="font-size:13px">${esc(e.title)}</div>
+          <button type="button" class="task-title item-open-btn" style="font-size:13px" data-act="obj-open" data-object="room-event" data-id="${esc(e.id)}" title="View and edit room event">${esc(e.title)}</button>
           <div class="task-meta" style="margin-top:3px">
             <span>Added by ${esc(e.by || 'Someone')}</span>
             <span class="due-chip${diff === 0 ? ' today' : ''}">${icon('clock', 12)} ${esc(rel)}</span>
@@ -297,7 +301,7 @@ export function viewRooms(ctx) {
     return `<div class="page-head">
         <div class="page-head-main">
           <div class="eyebrow">Connect · Shared rooms</div>
-          <h1 class="page-title">${esc(room.name)}</h1>
+          <h1 class="page-title"><button type="button" class="item-open-btn" data-act="obj-open" data-object="room" data-id="${esc(room.id)}" title="View and edit room">${esc(room.name)}</button></h1>
         </div>
         <div class="page-actions">
           <button type="button" class="btn small" data-act="room-back">${icon('left', 14)} All rooms</button>
@@ -307,7 +311,7 @@ export function viewRooms(ctx) {
         <div class="room-head">
           <span class="ico-wrap lg" style="background:${esc(subj.color)}1f;color:${esc(subj.color)}">${icon('rooms', 20)}</span>
           <div class="task-main">
-            <h2>${esc(room.name)}</h2>
+            <h2><button type="button" class="item-open-btn" data-act="obj-open" data-object="room" data-id="${esc(room.id)}" title="View and edit room">${esc(room.name)}</button></h2>
             <div class="room-head-sub">
               ${subjChip(state, room.subject)}
               <span class="status-chip">${icon(room.isPublic ? 'globe' : 'lock', 12)} ${room.isPublic ? 'Public room' : 'Private room'}</span>
@@ -334,7 +338,7 @@ export function viewRooms(ctx) {
     return `<article class="card room-card">
       <div class="room-strip" style="--room-c:${esc(subj.color)}"></div>
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-        <h3>${esc(room.name)}</h3>
+        <h3><button type="button" class="item-open-btn" data-act="obj-open" data-object="room" data-id="${esc(room.id)}" title="View and edit room">${esc(room.name)}</button></h3>
         <span class="status-chip">${icon(room.isPublic ? 'globe' : 'lock', 12)} ${room.isPublic ? 'Public' : 'Private'}</span>
       </div>
       <p class="room-desc">${esc(room.desc || '')}</p>

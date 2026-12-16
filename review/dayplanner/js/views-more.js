@@ -77,7 +77,7 @@ export function viewProductivity(ctx) {
 
   const toDoHtml = toDo.length ? toDo.map((item) => `<div class="check-item${item.done ? ' done' : ''}">
       <button type="button" class="task-check${item.done ? ' on' : ''}" data-act="prod-toggle" data-list="todo" data-id="${esc(item.id)}" aria-label="${item.done ? 'Reopen' : 'Complete'} to-do: ${esc(item.text)}">${icon('check', 11)}</button>
-      <span class="check-item-text">${esc(item.text)}</span>
+      <button type="button" class="item-open-btn check-item-text" data-act="obj-open" data-object="prod-todo" data-id="${esc(item.id)}" title="View and edit to-do">${esc(item.text)}</button>
       <button type="button" class="icon-btn tiny" data-act="prod-del" data-list="todo" data-id="${esc(item.id)}" title="Remove to-do" aria-label="Remove to-do: ${esc(item.text)}">${icon('trash', 12)}</button>
     </div>`).join('') : '<div class="empty">No to-dos yet. Add the next small step below.</div>';
 
@@ -85,7 +85,7 @@ export function viewProductivity(ctx) {
     const list = Array.isArray(routines[period]) ? routines[period] : [];
     const items = list.length ? list.map((item) => `<div class="check-item${item.done ? ' done' : ''}">
         <button type="button" class="task-check${item.done ? ' on' : ''}" data-act="prod-toggle" data-list="${period}" data-id="${esc(item.id)}" aria-label="${item.done ? 'Reopen' : 'Complete'} routine step: ${esc(item.text)}">${icon('check', 11)}</button>
-        <span class="check-item-text">${esc(item.text)}</span>
+        <button type="button" class="item-open-btn check-item-text" data-act="obj-open" data-object="prod-routine" data-id="${esc(item.id)}" title="View and edit routine step">${esc(item.text)}</button>
         <button type="button" class="icon-btn tiny" data-act="prod-del" data-list="${period}" data-id="${esc(item.id)}" title="Remove step" aria-label="Remove routine step: ${esc(item.text)}">${icon('trash', 12)}</button>
       </div>`).join('') : '<div class="hint" style="padding:4px 0">No steps yet.</div>';
     return `<div class="routine-block">
@@ -105,7 +105,7 @@ export function viewProductivity(ctx) {
     const val = goalValue(g, state, todayKey);
     const pct = Math.min(100, Math.round((val / target) * 100));
     return `<div class="prod-goal">
-        <div class="prod-goal-top"><b>${esc(g.label || meta.label)}</b><span>${val} / ${target} ${esc(meta.unit)}</span></div>
+        <div class="prod-goal-top"><button type="button" class="item-open-btn" data-act="obj-open" data-object="goal" data-id="${esc(g.id)}" title="View and edit goal" style="flex:1;width:auto"><b>${esc(g.label || meta.label)}</b></button><span>${val} / ${target} ${esc(meta.unit)}</span></div>
         <div class="bar ${pct >= 100 ? 'green' : 'accent'}"><i style="width:${pct}%"></i></div>
       </div>`;
   }).join('') : '<div class="empty">No goals yet. Add one in Progress.</div>';
@@ -252,7 +252,7 @@ export function viewHealth(ctx) {
     </div>`;
 
   const measureRows = measurements.map((m) => `<tr>
-      <td>${esc(m.label || '')}</td>
+      <td><button type="button" class="item-open-btn" data-act="obj-open" data-object="measurement" data-id="${esc(m.id)}" title="View and edit measurement">${esc(m.label || 'Untitled')}</button></td>
       ${['weight', 'chest', 'waist', 'hip', 'thigh'].map((metric) => `<td><input class="measure-input" inputmode="decimal" data-health-measure="${esc(m.id)}:${metric}" value="${esc(m[metric] ?? '')}" aria-label="${esc((m.label || 'Week') + ' ' + metric)}" maxlength="10" /></td>`).join('')}
     </tr>`).join('');
 
@@ -260,14 +260,14 @@ export function viewHealth(ctx) {
     const key = week[i] || todayKey;
     return `<div class="workout-row${w.done ? ' done' : ''}">
         <button type="button" class="task-check${w.done ? ' on' : ''}" data-act="health-workout-done" data-id="${esc(w.id)}" aria-label="${w.done ? 'Reopen' : 'Complete'} workout: ${esc(w.plan || w.label || '')}">${icon('check', 11)}</button>
-        <span class="workout-day">${esc(w.day || weekdayShort(key))}<small>${esc(formatDayMonth(key))}</small></span>
+        <span class="workout-day"><button type="button" class="item-open-btn" data-act="obj-open" data-object="workout" data-id="${esc(w.id)}" title="View and edit workout">${esc(w.day || weekdayShort(key))}<small>${esc(formatDayMonth(key))}</small></button></span>
         <input class="workout-plan" data-health-workout="${esc(w.id)}" value="${esc(w.plan || '')}" placeholder="Plan or rest…" aria-label="Workout for ${esc(w.label || w.day || '')}" maxlength="80" autocomplete="off" />
       </div>`;
   }).join('');
 
   const vitaminHtml = vitamins.length ? vitamins.map((v) => `<div class="check-item${v.done ? ' done' : ''}">
       <button type="button" class="task-check${v.done ? ' on' : ''}" data-act="health-vitamin" data-id="${esc(v.id)}" aria-label="${v.done ? 'Mark not taken' : 'Mark taken'}: ${esc(v.name)}">${icon('check', 11)}</button>
-      <span class="check-item-text">${esc(v.name)}</span>
+      <button type="button" class="item-open-btn check-item-text" data-act="obj-open" data-object="vitamin" data-id="${esc(v.id)}" title="View and edit supplement">${esc(v.name)}</button>
     </div>`).join('') : '<div class="empty">No supplements added yet.</div>';
 
   const fastDays = week.map((k) => {
@@ -280,7 +280,7 @@ export function viewHealth(ctx) {
   const sortedRuns = runs.slice().sort((a, b) => String((b && b.date) || '').localeCompare(String((a && a.date) || '')));
   const runsHtml = sortedRuns.length ? sortedRuns.map((r) => `<div class="run-row">
       <span class="run-date">${r.date ? esc(formatDayMonth(r.date)) : '—'}</span>
-      <div class="run-main"><b>${r.km ? `${esc(r.km)} km` : 'Run'}${r.minutes ? ` · ${esc(r.minutes)} min` : ''}</b>${r.note ? `<span>${esc(r.note)}</span>` : ''}</div>
+      <div class="run-main"><button type="button" class="item-open-btn" data-act="obj-open" data-object="run" data-id="${esc(r.id)}" title="View and edit run"><b>${r.km ? `${esc(r.km)} km` : 'Run'}${r.minutes ? ` · ${esc(r.minutes)} min` : ''}</b>${r.note ? `<span>${esc(r.note)}</span>` : ''}</button></div>
       <button type="button" class="icon-btn tiny" data-act="run-del" data-id="${esc(r.id)}" title="Delete run" aria-label="Delete run on ${esc(r.date ? formatDayMonth(r.date) : 'unknown date')}">${icon('trash', 12)}</button>
     </div>`).join('') : '<div class="empty">No runs logged yet. Add one below.</div>';
 
@@ -402,6 +402,7 @@ export function viewHealth(ctx) {
         <div class="card-head">
           <span class="card-title">${icon('spark', 15)} Fitness journey</span>
           <span class="hint" style="margin-left:auto">monthly check-in</span>
+          <button type="button" class="card-link" data-act="obj-open" data-object="health-journey" data-id="journey" title="View and edit health journey">Edit journey ${icon('right', 11)}</button>
         </div>
         <div class="journey-grid">
           ${journeyField('monthlyGoal', 'Monthly goal', 'What do you want this month?')}

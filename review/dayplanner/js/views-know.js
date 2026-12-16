@@ -103,7 +103,7 @@ export function noteEditorHtml(ctx) {
               <span class="idea-when">${icon('clock', 12)} ${esc(ideaWhen(idea, ctx.todayKey) || 'No time')}</span>
               ${subj ? `<span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>` : ''}
             </div>
-            <b>${esc(idea.text)}</b>
+            <button type="button" class="item-open-btn" data-act="obj-open" data-object="idea" data-id="${esc(idea.id)}" title="View and edit thought"><b>${esc(idea.text)}</b></button>
             ${ideaFactsHtml(idea)}
             ${ideaChecklistReadHtml(idea)}
           </div>`;
@@ -118,6 +118,7 @@ export function noteEditorHtml(ctx) {
       </form>
       <span class="note-save-state" id="note-saved">Auto-saved in this browser</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn small" data-act="obj-open" data-object="note" data-id="${esc(note.id)}" title="View and edit note details">${icon('edit', 13)} Details</button>
         <button type="button" class="btn small" data-act="note-syncraft" title="Put a copy of this note on a Syncraft board">${icon('link', 13)} Send to Syncraft</button>
         <button type="button" class="btn small danger" data-act="note-del" data-id="${esc(note.id)}">${icon('trash', 13)} Delete</button>
       </span>
@@ -214,7 +215,7 @@ export function viewGrades(ctx) {
     const proj = s.projected;
     const weightBad = Math.abs(s.totalWeight - 100) > 0.01;
     const rows = (m.assessments || []).map((a) => `<tr>
-        <td>${esc(a.name)}</td>
+        <td><button type="button" class="item-open-btn" data-act="obj-open" data-object="assessment" data-id="${esc(a.id)}" title="View and edit ${esc(a.name)}">${esc(a.name)}</button></td>
         <td><span class="type-chip">${esc(ASSESS_TYPES[a.type] || a.type || 'Task')}</span></td>
         <td>${Number(a.weight) || 0}%</td>
         <td><input class="mark" type="number" min="0" max="100" step="0.5" value="${a.mark ?? ''}" data-assess-mark="${esc(a.id)}" data-module="${esc(m.id)}" placeholder="—" aria-label="Mark for ${esc(a.name)} out of 100" /></td>
@@ -223,7 +224,7 @@ export function viewGrades(ctx) {
     return `<section class="card" id="module-${esc(m.id)}">
       <div class="module-top">
         <div>
-          <div class="module-name">${esc(m.name)}</div>
+          <button type="button" class="module-name item-open-btn" data-act="obj-open" data-object="module" data-id="${esc(m.id)}" title="View and edit module">${esc(m.name)}</button>
           <div class="module-code">${esc(m.code || 'No code')} · ${Number(m.credits) || 0} credits</div>
         </div>
         <button type="button" class="icon-btn tiny" data-act="del-module" data-id="${esc(m.id)}" title="Delete module" aria-label="Delete module ${esc(m.name)}">${icon('trash', 14)}</button>
@@ -315,8 +316,7 @@ export function videoGridHtml(ctx) {
     const tone = VIDEO_TONES[subj.id] || ['#4a8fd8', '#8a72df'];
     const pct = v.watched ? 100 : Math.round((Number(v.progress) || 0) * 100);
     const bms = (v.bookmarks || []).map((b) => `<div class="bm">
-        <span class="bm-time">${esc(b.time)}</span>
-        <span style="flex:1;min-width:0">${esc(b.label || 'Bookmark')}</span>
+        <button type="button" class="item-open-btn" style="flex:1;min-width:0;display:flex;align-items:center;gap:6px" data-act="obj-open" data-object="bookmark" data-id="${esc(b.id)}" title="View and edit bookmark"><span class="bm-time">${esc(b.time)}</span><span>${esc(b.label || 'Bookmark')}</span></button>
         <button type="button" class="icon-btn tiny" data-act="del-bookmark" data-video="${esc(v.id)}" data-id="${esc(b.id)}" title="Remove bookmark" aria-label="Remove bookmark ${esc(b.label || b.time)}">${icon('close', 12)}</button>
       </div>`).join('');
     return `<article class="card video-card" id="video-${esc(v.id)}">
@@ -327,7 +327,7 @@ export function videoGridHtml(ctx) {
       </div>
       ${pct > 0 ? `<div class="video-progress"><i style="width:${pct}%"></i></div>` : ''}
       <div class="video-body">
-        <div class="video-title">${esc(v.title)}</div>
+        <button type="button" class="video-title item-open-btn" data-act="obj-open" data-object="video" data-id="${esc(v.id)}" title="View and edit video">${esc(v.title)}</button>
         <div class="video-sub">
           <span>${esc(v.channel || 'Unknown channel')}</span>
           <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>

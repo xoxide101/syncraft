@@ -4,8 +4,9 @@ import { dateKey, clamp, uid, startOfWeek } from './logic.js';
 import { loadState, saveState, resetState } from './store.js';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, historyDialogHtml, searchDialogHtml,
-  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml,
+  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
 } from './views.js';
+import { objectInfo } from './objects.js';
 import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
@@ -82,6 +83,8 @@ const ui = {
   roomTab: 'chat',
   docId: null,
   itemId: null,
+  objectType: null,
+  objectId: null,
   tlNotice: '',
 };
 
@@ -377,6 +380,64 @@ function openNewItem(day, hour) {
     const first = dlg.querySelector('input[name="title"]');
     if (first) first.focus();
   }, 30);
+}
+
+function openObject(type, id) {
+  const dlg = document.getElementById('object-dialog');
+  if (!dlg || !type || !id) return;
+  const html = objectDialogHtml({ state, ui, todayKey, timer, review: app.review }, type, id);
+  if (!html) {
+    toast('Item not found.');
+    return;
+  }
+  ui.objectType = type;
+  ui.objectId = id;
+  dlg.innerHTML = html;
+  openDialog('object-dialog');
+}
+
+function focusObject(type, id) {
+  if (!type || !id) return;
+  closeDialog('object-dialog');
+  closeDialog('item-dialog');
+  let target = null;
+  if (type === 'task') {
+    target = { view: 'tasks', ui: { taskFilter: 'all', taskSubject: 'all' }, selector: `[data-act="item-open"][data-id="task:${id}"]` };
+  } else if (type === 'event') {
+    const ev = ensurePlannerEvent(id);
+    if (!ev) return;
+    const day = ev.date || todayKey;
+    target = { view: 'calendar', ui: { calSelected: day, calMonth: `${day.slice(0, 7)}-01`, calMode: 'day' }, selector: `.cal-event-row[data-id="event:${id}"]` };
+  } else if (type === 'loose') {
+    target = { view: 'library', ui: { libLadder: 'loose', libFilter: 'all' }, selector: `[data-act="obj-open"][data-id="${id}"]` };
+  } else {
+    const info = objectInfo(state, type, id);
+    if (!info) {
+      toast('Item not found.');
+      return;
+    }
+    target = info.target;
+  }
+  if (!target) return;
+  if (target.ui) Object.assign(ui, target.ui);
+  if (target.view === 'flashcards') app.review = null;
+  ui.itemId = null;
+  ui.objectType = null;
+  ui.objectId = null;
+  go(target.view);
+  if (target.selector) {
+    setTimeout(() => {
+      const el = document.querySelector(target.selector);
+      if (!el) return;
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+      el.classList.add('obj-flash');
+      setTimeout(() => el.classList.remove('obj-flash'), 1500);
+    }, 70);
+  }
+}
+
+function ensurePlannerEvent(id) {
+  return ((state.planner && state.planner.events) || []).find((e) => e && e.id === id) || null;
 }
 
 function flashDashSpot(widgetId, slide) {
@@ -911,6 +972,8 @@ function resetDemo() {
     dashCalMode: 'month',
     dashCalThoughtId: null,
     itemId: null,
+    objectType: null,
+    objectId: null,
     tlNotice: '',
     libFilter: 'all',
     libLadder: 'workbench',
@@ -960,6 +1023,8 @@ const app = {
   setTheme,
   openItem,
   openNewItem,
+  openObject,
+  focusObject,
   openStatEditor,
   saveStats,
   followStat,
@@ -1489,6 +1554,7 @@ function bindEvents() {
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
       if (!moved) return;
+      dashSuppressClickUntil = performance.now() + 80;
       const room = (app.state.rooms || []).find((r) => r.id === app.ui.roomId);
       const note = room && (room.board || []).find((b) => b.id === sticky.dataset.sticky);
       if (!note) return;
@@ -1520,7 +1586,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog']) {
+  for (const id of ['capture-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
@@ -1528,6 +1594,7 @@ function bindEvents() {
     });
     if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
     if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
+    if (id === 'object-dialog') dlg.addEventListener('close', () => { ui.objectType = null; ui.objectId = null; });
   }
 
   window.addEventListener('hashchange', () => {

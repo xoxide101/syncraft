@@ -26,6 +26,7 @@ import {
 } from '../js/dashboard.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
 import { updateLibraryCard } from '../js/library.js';
+import { objectTypes, objectInfo, applyObjectField, plainTextFromHtml } from '../js/objects.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
 import {
@@ -972,6 +973,75 @@ test('themes: six palettes, normalization and persistence', () => {
   assert.equal(applyTheme('nonsense', root), 'light');
   assert.equal(attrs['data-theme'], 'light');
   assert.equal(loadTheme({ getItem: () => { throw new Error('blocked'); } }), 'light');
+});
+
+test('objects: registry resolves top-level and nested records with storage', () => {
+  const state = makeSeed(T);
+  assert.ok(objectTypes().includes('idea'));
+  const idea = objectInfo(state, 'idea', 'id1');
+  assert.equal(idea.path, 'state.ideas');
+  assert.equal(idea.place, 'Thought inbox · Dashboard');
+  assert.equal(idea.obj, state.ideas.find((i) => i.id === 'id1'));
+  const check = objectInfo(state, 'idea-check', 'chk-2');
+  assert.equal(check.parent.id, 'id1');
+  assert.equal(check.refId, 'id1 · chk-2');
+  assert.ok(check.parentLabel.includes('Priya'));
+  const phase = objectInfo(state, 'phase', 'ph-l2');
+  assert.equal(phase.path, 'state.projects[].phases');
+  assert.equal(phase.parentLabel, 'Cell division lab report');
+  assert.equal(phase.refId, 'proj-lab · ph-l2');
+  assert.equal(objectInfo(state, 'idea', 'missing'), null);
+  assert.equal(objectInfo(state, 'not-a-type', 'id1'), null);
+});
+
+test('objects: applyObjectField updates the real record and normalizes values', () => {
+  const state = makeSeed(T);
+  let res = applyObjectField(state, 'idea', 'id1', 'text', '  New thought  ');
+  assert.equal(res.ok, true);
+  assert.equal(state.ideas.find((i) => i.id === 'id1').text, 'New thought');
+  res = applyObjectField(state, 'idea', 'id1', 'text', '   ');
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'Thought is required.');
+  res = applyObjectField(state, 'idea', 'id1', 'date', '2026-12-30');
+  assert.equal(state.ideas.find((i) => i.id === 'id1').date, '2026-12-30');
+  const mod = state.modules[0];
+  const a = () => state.modules[0].assessments.find((x) => x.id === 'a-b4');
+  res = applyObjectField(state, 'assessment', 'a-b4', 'mark', '77.5');
+  assert.equal(res.ok, true);
+  assert.equal(a().mark, 77.5);
+  res = applyObjectField(state, 'assessment', 'a-b4', 'mark', '');
+  assert.equal(res.ok, true);
+  assert.equal(a().mark, null);
+  res = applyObjectField(state, 'assessment', 'a-b4', 'mark', 'nope');
+  assert.equal(res.ok, false);
+  assert.ok(mod);
+  res = applyObjectField(state, 'life-goal', 'lg1', 'area', 'money');
+  assert.equal(res.ok, true);
+  assert.equal(state.life.goals.find((g) => g.id === 'lg1').area, 'money');
+  res = applyObjectField(state, 'note', 'n1', 'tags', ' exam, revision, exam , ');
+  assert.deepEqual(state.notes.find((n) => n.id === 'n1').tags, ['exam', 'revision']);
+  res = applyObjectField(state, 'video', 'v1', 'watched', '1');
+  assert.equal(state.videos.find((v) => v.id === 'v1').watched, true);
+  res = applyObjectField(state, 'idea', 'id1', 'nope', 'x');
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'Field not found.');
+  res = applyObjectField(state, 'idea', 'missing', 'text', 'x');
+  assert.equal(res.ok, false);
+});
+
+test('objects: note html body keeps unchanged HTML and saves changed text', () => {
+  const state = makeSeed(T);
+  const note = () => state.notes.find((n) => n.id === 'n1');
+  const original = note().body;
+  let res = applyObjectField(state, 'note', 'n1', 'body', plainTextFromHtml(original));
+  assert.equal(res.ok, true);
+  assert.equal(note().body, original);
+  res = applyObjectField(state, 'note', 'n1', 'body', 'Line one\n\nLine two');
+  assert.equal(res.ok, true);
+  assert.equal(note().body, '<p>Line one</p><p>Line two</p>');
+  res = applyObjectField(state, 'note', 'n1', 'body', '');
+  assert.equal(res.ok, true);
+  assert.equal(note().body, '');
 });
 
 test('dashboard pager: distance, flick speed and edge resistance targets', () => {

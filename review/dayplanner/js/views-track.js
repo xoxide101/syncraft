@@ -76,7 +76,7 @@ function viewTrackOverview(ctx, state, todayKey) {
     return `<div class="upcoming-row">
         <span class="upcoming-date${t.due === todayKey ? ' today' : ''}">${esc(relativeDue(t.due, todayKey))}</span>
         <div class="upcoming-main">
-          <b>${esc(t.title)}</b>
+          <button type="button" class="item-open-btn" data-act="item-open" data-id="task:${esc(t.id)}" title="View and edit task"><b>${esc(t.title)}</b></button>
           <span><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)} · ${esc(pr)} priority</span>
         </div>
       </div>`;
@@ -91,7 +91,7 @@ function viewTrackOverview(ctx, state, todayKey) {
   const decisionHtml = DECISION_QUADRANTS.map((q) => {
     const list = quad[q.id];
     const qpct = Math.round((list.length / denom) * 100);
-    const samples = list.slice(0, 2).map((t) => `<li>${esc(t.title)}</li>`).join('');
+    const samples = list.slice(0, 2).map((t) => `<li><button type="button" class="item-open-btn" style="width:auto" data-act="item-open" data-id="task:${esc(t.id)}" title="View and edit task">${esc(t.title)}</button></li>`).join('');
     return `<div class="decision-cell dq-${q.id}">
         <div class="decision-head"><span class="decision-label">${esc(q.label)}</span><span class="decision-pct">${qpct}%</span></div>
         <div class="decision-count">${pl(list.length, 'task')} · ${esc(q.hint)}</div>
@@ -247,7 +247,7 @@ function viewTrackKanban(ctx, state, todayKey) {
             <span class="prio ${esc(t.priority || 'medium')}">${esc(pr)}</span>
             ${t.due ? `<span class="kb-due${lateDue ? ' late' : ''}">${icon('calendar', 11)} ${esc(formatDayMonth(t.due))}</span>` : ''}
           </div>
-          <div class="kb-card-title">${esc(t.title)}</div>
+          <button type="button" class="item-open-btn kb-card-title" data-act="item-open" data-id="task:${esc(t.id)}" title="View and edit task">${esc(t.title)}</button>
           <div class="kb-card-foot">
             <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
             <span class="kb-moves">
@@ -346,7 +346,7 @@ function viewTrackTimeline(ctx, state, todayKey) {
       return `<div class="gantt-row">
           <div class="gantt-label">
             <div class="gantt-label-top">
-              <span class="gantt-phase-name">${esc(ph.title)}</span>
+              <button type="button" class="item-open-btn gantt-phase-name" style="width:auto;text-align:left" data-act="obj-open" data-object="phase" data-id="${esc(ph.id)}" title="View and edit phase">${esc(ph.title)}</button>
               ${status === 'late' ? '<span class="gantt-late-tag">Late</span>' : status === 'done' ? '<span class="gantt-done-tag">Done</span>' : ''}
             </div>
             <div class="gantt-label-sub">
@@ -372,7 +372,7 @@ function viewTrackTimeline(ctx, state, todayKey) {
         <div class="gantt-proj-head">
           <div class="gantt-proj-title">
             <span class="dot" style="--dot-color:${esc(color)}"></span>
-            <b>${esc(p.title)}</b>
+            <button type="button" class="item-open-btn" style="width:auto;flex:0 1 auto;min-width:0" data-act="obj-open" data-object="project" data-id="${esc(p.id)}" title="View and edit project"><b>${esc(p.title)}</b></button>
             <span class="chip">${esc(subj.name)}</span>
           </div>
           <div class="gantt-proj-meta">
