@@ -32,7 +32,7 @@ import {
   DASH_COLUMNS, widgetMinW,
 } from '../js/dashboard.js';
 import {
-  clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
+  clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
 } from '../js/clocktile.js';
 import {
   makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE, convertTempF,
@@ -631,7 +631,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.weatherMode, 'todayTomorrow');
   assert.equal(base.weatherUnit, 'f');
   assert.deepEqual(DASH_WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
-  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow', weatherPlace: DEFAULT_WEATHER_PLACE, weatherUnit: 'f' });
+  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, clockFont: 'default', weatherMode: 'todayTomorrow', weatherPlace: DEFAULT_WEATHER_PLACE, weatherUnit: 'f' });
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
@@ -646,6 +646,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
     clockTime: '12h',
     clockDate: 'long',
     clockSeconds: false,
+    clockFont: 'default',
     weatherMode: 'todayTomorrow',
     weatherPlace: DEFAULT_WEATHER_PLACE,
     weatherUnit: 'f',
@@ -750,42 +751,49 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setDashCalMode(withEmails, 'week').emailCount, 30);
 
   // Clock and weather settings validate, persist and survive other layout edits.
-  const rawSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'android', clockTime: '24h', clockDate: 'dmy', clockSeconds: true, weatherMode: '14day', weatherUnit: 'c' });
+  const rawSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'android', clockTime: '24h', clockDate: 'dmy', clockSeconds: true, clockFont: 'serif', weatherMode: '14day', weatherUnit: 'c' });
   assert.equal(rawSettings.clockStyle, 'android');
   assert.equal(rawSettings.clockTime, '24h');
   assert.equal(rawSettings.clockDate, 'dmy');
   assert.equal(rawSettings.clockSeconds, true);
+  assert.equal(rawSettings.clockFont, 'serif');
   assert.equal(rawSettings.weatherMode, '14day');
   assert.equal(rawSettings.weatherUnit, 'c');
-  const badSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'bad', clockTime: 'bad', weatherUnit: 'kelvin', clockDate: 'bad', clockSeconds: 'yes', weatherMode: 'bad' });
+  const badSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'bad', clockTime: 'bad', weatherUnit: 'kelvin', clockDate: 'bad', clockSeconds: 'yes', clockFont: 'bad', weatherMode: 'bad' });
   assert.equal(badSettings.clockStyle, 'ios');
   assert.equal(badSettings.clockTime, '12h');
   assert.equal(badSettings.clockDate, 'long');
   assert.equal(badSettings.clockSeconds, false);
+  assert.equal(badSettings.clockFont, 'default');
   assert.equal(badSettings.weatherMode, 'todayTomorrow');
   assert.equal(badSettings.weatherUnit, 'f');
-  const withClock = setDashClock(withEmails, { style: 'analog', time: '24h', date: 'mdy', seconds: true });
-  assert.equal(withClock.clockStyle, 'analog');
+  const withClock = setDashClock(withEmails, { style: 'analogLarge', time: '24h', date: 'mdy', seconds: true, font: 'hand' });
+  assert.equal(withClock.clockStyle, 'analogLarge');
   assert.equal(withClock.clockTime, '24h');
   assert.equal(withClock.clockDate, 'mdy');
   assert.equal(withClock.clockSeconds, true);
+  assert.equal(withClock.clockFont, 'hand');
   assert.equal(withClock.emailCount, 30);
   assert.equal(withClock.weatherMode, 'todayTomorrow');
-  assert.equal(setDashClock(withClock, { style: 'bogus', time: 'bogus', date: 'bogus' }).clockStyle, 'analog');
+  assert.equal(setDashClock(withClock, { style: 'bogus', time: 'bogus', date: 'bogus', font: 'bogus' }).clockStyle, 'analogLarge');
+  assert.equal(setDashClock(withClock, { style: 'bogus', font: 'bogus' }).clockFont, 'hand');
   assert.equal(setDashClock(withClock, { seconds: false }).clockSeconds, false);
   const withWeather = setDashWeatherMode(withClock, '14day');
   assert.equal(withWeather.weatherMode, '14day');
-  assert.equal(withWeather.clockStyle, 'analog');
+  assert.equal(withWeather.clockStyle, 'analogLarge');
+  assert.equal(withWeather.clockFont, 'hand');
   assert.equal(setDashWeatherMode(withWeather, 'bogus').weatherMode, 'todayTomorrow');
   assert.equal(setSlideCount(withWeather, 1).weatherMode, '14day');
-  assert.equal(setSlideCount(withWeather, 1).clockStyle, 'analog');
+  assert.equal(setSlideCount(withWeather, 1).clockStyle, 'analogLarge');
+  assert.equal(setSlideCount(withWeather, 1).clockFont, 'hand');
   assert.equal(setSlideCount(withWeather, 1).clockSeconds, true);
   assert.equal(resizeWidget(withWeather, 'plan', 'w', 1).clockDate, 'mdy');
   assert.equal(setDashCalMode(withWeather, 'week').weatherMode, '14day');
   const withUnit = setDashWeatherUnit(withWeather, 'c');
   assert.equal(withUnit.weatherUnit, 'c');
   assert.equal(withUnit.weatherMode, '14day');
-  assert.equal(withUnit.clockStyle, 'analog');
+  assert.equal(withUnit.clockStyle, 'analogLarge');
+  assert.equal(withUnit.clockFont, 'hand');
   assert.equal(setSlideCount(withUnit, 1).weatherUnit, 'c');
   assert.equal(resizeWidget(withUnit, 'plan', 'w', 1).weatherUnit, 'c');
   assert.equal(setDashWeatherMode(withUnit, '5day').weatherUnit, 'c');
@@ -1616,9 +1624,10 @@ test('objects: note html body keeps formatting and saves changed HTML', () => {
 
 test('clock tile: 12h/24h time, date formats, analog angles and ISO week', () => {
   const d = new Date(2026, 11, 16, 21, 5, 9);
-  assert.deepEqual(CLOCK_STYLES, ['ios', 'android', 'minimal', 'analog']);
+  assert.deepEqual(CLOCK_STYLES, ['ios', 'android', 'minimal', 'bold', 'serif', 'analog', 'analogLarge']);
   assert.deepEqual(CLOCK_TIME_FORMATS, ['12h', '24h']);
   assert.deepEqual(CLOCK_DATE_FORMATS, ['long', 'medium', 'dmy', 'mdy']);
+  assert.deepEqual(CLOCK_FONTS, ['default', 'rounded', 'serif', 'hand', 'mono', 'condensed']);
   assert.deepEqual(clockTimeParts(d, '12h', false), { main: '9:05', seconds: '', period: 'PM', text: '9:05 PM' });
   assert.deepEqual(clockTimeParts(d, '12h', true), { main: '9:05', seconds: '09', period: 'PM', text: '9:05:09 PM' });
   assert.deepEqual(clockTimeParts(d, '24h', true), { main: '21:05', seconds: '09', period: '', text: '21:05:09' });

@@ -2,7 +2,7 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktile.js';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js';
 import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
@@ -55,6 +55,7 @@ export const CLOCK_WEATHER_DEFAULTS = {
   clockTime: '12h',
   clockDate: 'long',
   clockSeconds: false,
+  clockFont: 'default',
   weatherMode: 'todayTomorrow',
   weatherPlace: { ...DEFAULT_WEATHER_PLACE },
   weatherUnit: 'f',
@@ -209,10 +210,11 @@ export function normalizeDashLayout(raw) {
   const clockTime = CLOCK_TIME_FORMATS.includes(raw.clockTime) ? raw.clockTime : CLOCK_WEATHER_DEFAULTS.clockTime;
   const clockDate = CLOCK_DATE_FORMATS.includes(raw.clockDate) ? raw.clockDate : CLOCK_WEATHER_DEFAULTS.clockDate;
   const clockSeconds = raw.clockSeconds === true || raw.clockSeconds === 'true' || raw.clockSeconds === 1;
+  const clockFont = CLOCK_FONTS.includes(raw.clockFont) ? raw.clockFont : CLOCK_WEATHER_DEFAULTS.clockFont;
   const weatherMode = WEATHER_MODES.includes(raw.weatherMode) ? raw.weatherMode : CLOCK_WEATHER_DEFAULTS.weatherMode;
   const weatherPlace = normalizePlace(raw.weatherPlace);
   const weatherUnit = WEATHER_UNITS.includes(raw.weatherUnit) ? raw.weatherUnit : CLOCK_WEATHER_DEFAULTS.weatherUnit;
-  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode, weatherPlace, weatherUnit };
+  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, clockFont, weatherMode, weatherPlace, weatherUnit };
 }
 
 export function setDashCalMode(layout, mode) {
@@ -233,6 +235,7 @@ export function setDashClock(layout, patch = {}) {
   if (CLOCK_STYLES.includes(patch.style)) norm.clockStyle = patch.style;
   if (CLOCK_TIME_FORMATS.includes(patch.time)) norm.clockTime = patch.time;
   if (CLOCK_DATE_FORMATS.includes(patch.date)) norm.clockDate = patch.date;
+  if (CLOCK_FONTS.includes(patch.font)) norm.clockFont = patch.font;
   if (patch.seconds !== undefined) {
     norm.clockSeconds = patch.seconds === true || patch.seconds === 'true' || patch.seconds === 1 || patch.seconds === '1';
   }
@@ -296,6 +299,7 @@ export function setSlideCount(layout, count) {
     clockTime: norm.clockTime,
     clockDate: norm.clockDate,
     clockSeconds: norm.clockSeconds,
+    clockFont: norm.clockFont,
     weatherMode: norm.weatherMode,
     weatherPlace: norm.weatherPlace,
     weatherUnit: norm.weatherUnit,

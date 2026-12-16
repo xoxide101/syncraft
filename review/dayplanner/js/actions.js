@@ -3343,9 +3343,10 @@ export async function handleChange(app, target) {
     app.toast(templateId === widgetId ? 'Tile uses its default template' : 'Tile template changed');
     return;
   }
-  if (target.matches('[data-clock-style],[data-clock-time],[data-clock-date],[data-clock-seconds]')) {
+  if (target.matches('[data-clock-style],[data-clock-font],[data-clock-time],[data-clock-date],[data-clock-seconds]')) {
     const patch = {};
     if (target.matches('[data-clock-style]')) patch.style = target.value;
+    if (target.matches('[data-clock-font]')) patch.font = target.value;
     if (target.matches('[data-clock-time]')) patch.time = target.value;
     if (target.matches('[data-clock-date]')) patch.date = target.value;
     if (target.matches('[data-clock-seconds]')) patch.seconds = target.checked;

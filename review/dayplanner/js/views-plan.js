@@ -27,7 +27,7 @@ import { coverArtHtml, coverById } from './covers.js';
 import { emailcraftInbox } from './emailcraft.js';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
-  CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS,
+  CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
 } from './clocktile.js';
 import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
 import { normalizeCalcState, CALC_KEYS } from './calculator.js';
@@ -146,9 +146,11 @@ export function tileSetupHtml(ctx, widgetId) {
     const styleOpts = CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('');
     const timeOpts = CLOCK_TIME_FORMATS.map((f) => `<option value="${f}"${layout.clockTime === f ? ' selected' : ''}>${f === '12h' ? '12 hour' : '24 hour'}</option>`).join('');
     const dateOpts = CLOCK_DATE_FORMATS.map((f) => `<option value="${f}"${layout.clockDate === f ? ' selected' : ''}>${esc(CLOCK_DATE_LABELS[f])}</option>`).join('');
+    const fontOpts = CLOCK_FONTS.map((f) => `<option value="${f}"${layout.clockFont === f ? ' selected' : ''}>${esc(CLOCK_FONT_LABELS[f])}</option>`).join('');
     return `<div class="tile-setup-head"><b>Clock setup</b>${close}</div>
       <div class="tile-setup-row">
         <label>Style <select class="input small tile-setup-select" data-clock-style aria-label="Clock style">${styleOpts}</select></label>
+        <label>Font <select class="input small tile-setup-select" data-clock-font aria-label="Clock display font">${fontOpts}</select></label>
         <label>Time <select class="input small tile-setup-select" data-clock-time aria-label="Time format">${timeOpts}</select></label>
         <label>Date <select class="input small tile-setup-select" data-clock-date aria-label="Date format">${dateOpts}</select></label>
         <label class="tile-setup-check"><input type="checkbox" data-clock-seconds${layout.clockSeconds ? ' checked' : ''} /> Seconds</label>
@@ -1015,7 +1017,8 @@ export function viewToday(ctx) {
   const clockZone = localZoneName();
   const clockDateHtml = `<span class="dash-clock-date" data-clock-date-display data-clock-date-format="${esc(layout.clockDate)}">${esc(clockDateText)}</span>`;
   const [clockHour, clockMinute] = String(clockParts.main || '').split(':');
-  const clockTimeHtml = `<div class="dash-clock-time" data-clock-display data-clock-format="${esc(layout.clockTime)}" data-clock-show-seconds="${layout.clockSeconds ? '1' : '0'}">
+  const isAnalogClock = layout.clockStyle === 'analog' || layout.clockStyle === 'analogLarge';
+  const clockTimeHtml = `<div class="dash-clock-time${layout.clockSeconds ? ' has-seconds' : ''}" data-clock-display data-clock-format="${esc(layout.clockTime)}" data-clock-show-seconds="${layout.clockSeconds ? '1' : '0'}">
       <span class="dash-clock-main" data-clock-main><span class="dash-clock-hm"><span data-clock-hour>${esc(clockHour || '')}</span><span class="dash-clock-colon">:</span><span data-clock-minute>${esc(clockMinute || '')}</span></span>${layout.clockSeconds ? `<span class="dash-clock-sec" data-clock-sec>:${esc(clockParts.seconds)}</span>` : ''}</span>${clockParts.period ? `<span class="dash-clock-period" data-clock-period>${esc(clockParts.period)}</span>` : ''}
     </div>`;
   const clockSubHtml = `<span class="dash-clock-sub"><span data-clock-week>Week ${clockWeek(clockNow)}</span> · ${esc(clockZone)}</span>`;
@@ -1029,11 +1032,11 @@ export function viewToday(ctx) {
       ${layout.clockSeconds ? `<line class="clock-hand clock-second" data-clock-hand="second" x1="50" y1="55" x2="50" y2="17" transform="rotate(${analogAngles.second} 50 50)"/>` : ''}
       <circle class="clock-pin" cx="50" cy="50" r="2.6"/>
     </svg>`;
-  const clockDisplayHtml = layout.clockStyle === 'analog'
+  const clockDisplayHtml = isAnalogClock
     ? `${analogFaceHtml}<div class="dash-clock-digital">${clockDateHtml}${clockTimeHtml}${clockSubHtml}</div>`
     : `<div class="dash-clock-digital">${layout.clockStyle === 'android' ? `${clockTimeHtml}${clockDateHtml}${clockSubHtml}` : `${clockDateHtml}${clockTimeHtml}${clockSubHtml}`}</div>`;
   const clockCard = tileCard('timeDate', {
-    body: `<div class="dash-clock-body style-${esc(layout.clockStyle)}" aria-live="off">${clockDisplayHtml}</div>`,
+    body: `<div class="dash-clock-body style-${esc(layout.clockStyle)} font-${esc(layout.clockFont || 'default')}" aria-live="off">${clockDisplayHtml}</div>`,
   });
 
   /* Weather tile: compact live outlook (Open-Meteo, PluginsCraft-shaped state) */

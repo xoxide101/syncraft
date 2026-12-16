@@ -1,11 +1,13 @@
 // Time and date formats for the dashboard clock tile.
 // The styles follow common iOS, Android, minimal and analog clock widgets.
 
-export const CLOCK_STYLES = ['ios', 'android', 'minimal', 'analog'];
+export const CLOCK_STYLES = ['ios', 'android', 'minimal', 'bold', 'serif', 'analog', 'analogLarge'];
 export const CLOCK_TIME_FORMATS = ['12h', '24h'];
 export const CLOCK_DATE_FORMATS = ['long', 'medium', 'dmy', 'mdy'];
+export const CLOCK_FONTS = ['default', 'rounded', 'serif', 'hand', 'mono', 'condensed'];
 
-export const CLOCK_STYLE_LABELS = { ios: 'iOS', android: 'Android', minimal: 'Minimal', analog: 'Analog' };
+export const CLOCK_STYLE_LABELS = { ios: 'iOS', android: 'Android', minimal: 'Minimal', bold: 'Bold', serif: 'Serif', analog: 'Analog', analogLarge: 'Analog big' };
+export const CLOCK_FONT_LABELS = { default: 'Default', rounded: 'Rounded', serif: 'Serif', hand: 'Hand', mono: 'Mono', condensed: 'Condensed' };
 export const CLOCK_DATE_LABELS = {
   long: 'Long date',
   medium: 'Short date',
