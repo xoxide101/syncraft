@@ -10,7 +10,7 @@ import {
   noteTitleFromIdea,
 } from './logic.js';
 import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setSlideCount, setWidgetSize, shiftWidget, widgetDef } from './dashboard.js';
+import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef } from './dashboard.js';
 import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js';
 import { subjectOf } from './views-core.js';
 import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js';
@@ -1301,6 +1301,13 @@ export function handleClick(app, el) {
     }
     case 'weather-refresh': {
       app.refreshWeather(null, { force: true });
+      break;
+    }
+    case 'weather-unit': {
+      ui.dashLayout = setDashWeatherUnit(ui.dashLayout, el.dataset.unit === 'c' ? 'c' : 'f');
+      app.saveDash();
+      app.toast(`Temperature unit set to ${el.dataset.unit === 'c' ? '°C' : '°F'}`);
+      app.render();
       break;
     }
     case 'weather-locate': {

@@ -28,13 +28,13 @@ import {
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
-  setWidgetSize, placeWidget, setDashWeatherPlace, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
+  setWidgetSize, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS,
 } from '../js/clocktile.js';
 import {
-  makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES, DEFAULT_WEATHER_PLACE,
+  makeWeatherSeed, normalizeWeather, weatherOutlook, WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE, convertTempF,
   wmoInfo, buildWeatherFromOpenMeteo, fetchLiveWeather, searchWeatherPlace,
 } from '../js/weather.js';
 import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendarItems, itemTimeRange } from '../js/calendar.js';
@@ -607,8 +607,9 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.clockDate, 'long');
   assert.equal(base.clockSeconds, false);
   assert.equal(base.weatherMode, 'todayTomorrow');
+  assert.equal(base.weatherUnit, 'f');
   assert.deepEqual(DASH_WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
-  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow', weatherPlace: DEFAULT_WEATHER_PLACE });
+  assert.deepEqual(CLOCK_WEATHER_DEFAULTS, { clockStyle: 'ios', clockTime: '12h', clockDate: 'long', clockSeconds: false, weatherMode: 'todayTomorrow', weatherPlace: DEFAULT_WEATHER_PLACE, weatherUnit: 'f' });
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
@@ -625,6 +626,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
     clockSeconds: false,
     weatherMode: 'todayTomorrow',
     weatherPlace: DEFAULT_WEATHER_PLACE,
+    weatherUnit: 'f',
   });
   assert.deepEqual(normalizeDashLayout(null), base);
   assert.equal(normalizeDashLayout({ slides: 9, pages: [['ideas']] }).slides, 1);
@@ -723,18 +725,20 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setDashCalMode(withEmails, 'week').emailCount, 30);
 
   // Clock and weather settings validate, persist and survive other layout edits.
-  const rawSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'android', clockTime: '24h', clockDate: 'dmy', clockSeconds: true, weatherMode: '14day' });
+  const rawSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'android', clockTime: '24h', clockDate: 'dmy', clockSeconds: true, weatherMode: '14day', weatherUnit: 'c' });
   assert.equal(rawSettings.clockStyle, 'android');
   assert.equal(rawSettings.clockTime, '24h');
   assert.equal(rawSettings.clockDate, 'dmy');
   assert.equal(rawSettings.clockSeconds, true);
   assert.equal(rawSettings.weatherMode, '14day');
-  const badSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'bad', clockTime: 'bad', clockDate: 'bad', clockSeconds: 'yes', weatherMode: 'bad' });
+  assert.equal(rawSettings.weatherUnit, 'c');
+  const badSettings = normalizeDashLayout({ pages: base.pages, clockStyle: 'bad', clockTime: 'bad', weatherUnit: 'kelvin', clockDate: 'bad', clockSeconds: 'yes', weatherMode: 'bad' });
   assert.equal(badSettings.clockStyle, 'ios');
   assert.equal(badSettings.clockTime, '12h');
   assert.equal(badSettings.clockDate, 'long');
   assert.equal(badSettings.clockSeconds, false);
   assert.equal(badSettings.weatherMode, 'todayTomorrow');
+  assert.equal(badSettings.weatherUnit, 'f');
   const withClock = setDashClock(withEmails, { style: 'analog', time: '24h', date: 'mdy', seconds: true });
   assert.equal(withClock.clockStyle, 'analog');
   assert.equal(withClock.clockTime, '24h');
@@ -753,6 +757,15 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(setSlideCount(withWeather, 1).clockSeconds, true);
   assert.equal(resizeWidget(withWeather, 'plan', 'w', 1).clockDate, 'mdy');
   assert.equal(setDashCalMode(withWeather, 'week').weatherMode, '14day');
+  const withUnit = setDashWeatherUnit(withWeather, 'c');
+  assert.equal(withUnit.weatherUnit, 'c');
+  assert.equal(withUnit.weatherMode, '14day');
+  assert.equal(withUnit.clockStyle, 'analog');
+  assert.equal(setSlideCount(withUnit, 1).weatherUnit, 'c');
+  assert.equal(resizeWidget(withUnit, 'plan', 'w', 1).weatherUnit, 'c');
+  assert.equal(setDashWeatherMode(withUnit, '5day').weatherUnit, 'c');
+  assert.equal(setDashWeatherPlace(withUnit, { id: 'geo-2', name: 'Austin, Texas', lat: 30.27, lon: -97.74 }).weatherUnit, 'c');
+  assert.equal(setDashWeatherUnit(withUnit, 'kelvin').weatherUnit, 'f');
   // Corner-style exact sizes and drag placement.
   const corner = setWidgetSize(base, 'weather', { w: 5, h: 2 });
   assert.deepEqual(widgetSize(corner, 'weather'), { w: 5, h: 2 });
@@ -777,6 +790,8 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.deepEqual(loadDashLayout(store), withEmails);
   saveDashLayout(denver, store);
   assert.equal(loadDashLayout(store).weatherPlace.name, 'Denver, Colorado');
+  saveDashLayout(withUnit, store);
+  assert.equal(loadDashLayout(store).weatherUnit, 'c');
   saveDashLayout(withMode, store);
   assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);
@@ -1486,6 +1501,16 @@ test('weather tile: PluginsCraft-shaped seed, outlook modes and normalization', 
   assert.ok(place.days.some((d) => d.conf === 'outlook'));
   assert.ok(place.days[0].flags.length > 0);
   assert.deepEqual(WEATHER_MODES, ['today', 'todayTomorrow', '5day', '7day', '14day']);
+  assert.deepEqual(WEATHER_UNITS, ['f', 'c']);
+  assert.equal(convertTempF(32, 'c'), 0);
+  assert.equal(convertTempF(212, 'c'), 100);
+  assert.equal(convertTempF(0, 'c'), (-32 * 5) / 9);
+  assert.equal(Math.round(convertTempF(0, 'c')), -18);
+  assert.equal(convertTempF(72), 72);
+  assert.equal(Math.round(convertTempF(36.3, 'c')), 2);
+  assert.equal(Math.round(convertTempF(-40, 'c')), -40);
+  assert.equal(convertTempF(null, 'c'), null);
+  assert.equal(convertTempF('bad', 'c'), null);
   for (const [mode, limit] of [['today', 1], ['todayTomorrow', 2], ['5day', 5], ['7day', 7], ['14day', 14]]) {
     const o = weatherOutlook(seed, mode);
     assert.equal(o.mode, mode);

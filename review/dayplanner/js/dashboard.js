@@ -3,7 +3,7 @@
 // clock settings, weather place and range, email count and calendar mode.
 
 import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS } from './clocktile.js';
-import { WEATHER_MODES, DEFAULT_WEATHER_PLACE } from './weather.js';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 5;
@@ -53,6 +53,7 @@ export const CLOCK_WEATHER_DEFAULTS = {
   clockSeconds: false,
   weatherMode: 'todayTomorrow',
   weatherPlace: { ...DEFAULT_WEATHER_PLACE },
+  weatherUnit: 'f',
 };
 
 function clonePages(pages) {
@@ -184,7 +185,8 @@ export function normalizeDashLayout(raw) {
   const clockSeconds = raw.clockSeconds === true || raw.clockSeconds === 'true' || raw.clockSeconds === 1;
   const weatherMode = WEATHER_MODES.includes(raw.weatherMode) ? raw.weatherMode : CLOCK_WEATHER_DEFAULTS.weatherMode;
   const weatherPlace = normalizePlace(raw.weatherPlace);
-  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode, weatherPlace };
+  const weatherUnit = WEATHER_UNITS.includes(raw.weatherUnit) ? raw.weatherUnit : CLOCK_WEATHER_DEFAULTS.weatherUnit;
+  return { slides, pages, sizes, calMode, emailCount, clockStyle, clockTime, clockDate, clockSeconds, weatherMode, weatherPlace, weatherUnit };
 }
 
 export function setDashCalMode(layout, mode) {
@@ -220,6 +222,12 @@ export function setDashWeatherMode(layout, mode) {
 export function setDashWeatherPlace(layout, place) {
   const norm = normalizeDashLayout(layout);
   norm.weatherPlace = normalizePlace(place);
+  return norm;
+}
+
+export function setDashWeatherUnit(layout, unit) {
+  const norm = normalizeDashLayout(layout);
+  norm.weatherUnit = WEATHER_UNITS.includes(unit) ? unit : CLOCK_WEATHER_DEFAULTS.weatherUnit;
   return norm;
 }
 
@@ -264,6 +272,7 @@ export function setSlideCount(layout, count) {
     clockSeconds: norm.clockSeconds,
     weatherMode: norm.weatherMode,
     weatherPlace: norm.weatherPlace,
+    weatherUnit: norm.weatherUnit,
   };
 }
 

@@ -29,7 +29,7 @@ import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS,
 } from './clocktile.js';
-import { weatherOutlook, WEATHER_MODES } from './weather.js';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -151,10 +151,16 @@ export function tileSetupHtml(ctx, widgetId) {
     const labels = { today: 'Today', todayTomorrow: 'Today + tomorrow', '5day': '5 days', '7day': '7 days', '14day': '14 days' };
     const opts = WEATHER_MODES.map((m) => `<option value="${m}"${layout.weatherMode === m ? ' selected' : ''}>${labels[m]}</option>`).join('');
     const place = layout.weatherPlace;
+    const unit = layout.weatherUnit === 'c' ? 'c' : 'f';
+    const unitBtn = (u, label) => `<button type="button" class="${unit === u ? 'on' : ''}" data-act="weather-unit" data-unit="${u}" aria-pressed="${unit === u}">${label}</button>`;
     return `<div class="tile-setup-head"><b>Weather</b>${close}</div>
       <div class="tile-setup-row">
         <label>Show <select class="input small tile-setup-select" data-weather-mode aria-label="Weather outlook range">${opts}</select></label>
         <button type="button" class="tile-setup-btn" data-act="weather-refresh"${ctx.ui.weatherBusy ? ' disabled' : ''}>${ctx.ui.weatherBusy ? 'Updating…' : 'Refresh'}</button>
+      </div>
+      <div class="tile-setup-row">
+        <span class="tile-setup-label">Temperature</span>
+        <div class="seg mini-cal-modes" role="group" aria-label="Temperature unit">${unitBtn('f', '°F')}${unitBtn('c', '°C')}</div>
       </div>
       <form class="tile-setup-row tile-setup-loc" data-form="weather-place">
         <input class="input small" name="place" value="${esc(place.name)}" placeholder="City or town" aria-label="Weather place" maxlength="80" autocomplete="off" required />
@@ -988,7 +994,16 @@ export function viewToday(ctx) {
   /* Weather tile: compact live outlook (Open-Meteo, PluginsCraft-shaped state) */
   const outlook = weatherOutlook(state.weather, layout.weatherMode);
   const wConfLabel = { high: 'High', good: 'Good', fair: 'Fair', low: 'Low', outlook: 'Outlook' };
-  const wTemp = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Math.round(Number(v))}°`);
+  const wUnit = layout.weatherUnit === 'c' ? 'c' : 'f';
+  const wTemp = (v) => {
+    const n = convertTempF(v, wUnit);
+    return n == null ? '—' : `${Math.round(n)}°`;
+  };
+  const wFlagText = (flag) => (wUnit === 'c'
+    ? String(flag).replace(/(-?\d+(?:\.\d+)?)°/g, (m, num) => `${Math.round(convertTempF(Number(num), 'c'))}°`)
+    : String(flag));
+  const wFlagLine = (d) => (d.flags && d.flags.length ? ` · ${d.flags.map(wFlagText).join('; ')}` : '');
+  const wDetailText = (d) => `${d.text}, high ${wTemp(d.hi)}, low ${wTemp(d.lo)}${d.wind != null ? `, wind ${Math.round(d.wind)} mph` : ''}.`;
   const wDays = outlook.days || [];
   const wHero = wDays[0] || null;
   const wNow = outlook.current;
@@ -1027,7 +1042,7 @@ export function viewToday(ctx) {
     const isToday = idx === 0;
     const mainTemp = isToday && wNow ? wNow.temp : d.hi;
     const subTemp = isToday && wNow ? `${wTemp(d.hi)}/${wTemp(d.lo)}` : `/${wTemp(d.lo)}`;
-    const tip = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    const tip = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
     return `<div class="w-day-card${isToday ? ' is-today' : ''}" title="${esc(tip)}">
       <div class="w-day-head">
         <b>${isToday ? 'Today' : 'Tomorrow'}</b>
@@ -1045,7 +1060,7 @@ export function viewToday(ctx) {
     </div>`;
   };
   const wHeroHtml = (d) => {
-    const tip = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    const tip = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
     const feels = wNow && wNow.feels != null ? ` · feels ${wTemp(wNow.feels)}` : '';
     const usual = d.normal && d.normal.hi != null && d.normal.lo != null ? ` · usual ${wTemp(d.normal.hi)}/${wTemp(d.normal.lo)}` : '';
     return `<div class="w-hero" title="${esc(tip)}">
@@ -1065,7 +1080,7 @@ export function viewToday(ctx) {
     </div>`;
   };
   const wRowHtml = (d, idx) => {
-    const rowTitle = `${formatDayLong(d.date)} · ${d.detail || d.text}${d.flags && d.flags.length ? ` · ${d.flags.join('; ')}` : ''}`;
+    const rowTitle = `${formatDayLong(d.date)} · ${wDetailText(d)}${wFlagLine(d)}`;
     return `<div class="w-row${idx === 0 ? ' is-today' : ''}" title="${esc(rowTitle)}">
       <span class="w-row-day"><b>${idx === 0 ? 'Today' : esc(weekdayName(d.date).slice(0, 3))}</b><small>${esc(formatDayMonth(d.date))}</small></span>
       <span class="w-row-icon" aria-hidden="true">${esc(d.icon)}</span>
@@ -1073,7 +1088,7 @@ export function viewToday(ctx) {
       ${wRangeHtml(d, 'w-row-range')}
       <span class="w-row-pop">${d.pop != null ? `💧${Math.round(d.pop)}%` : ''}</span>
       <span class="w-row-wind">${d.wind != null ? `💨${Math.round(d.wind)}` : ''}</span>
-      <span class="w-row-flag" title="${esc((d.flags || []).join('; '))}">${d.flags && d.flags.length ? '⚠' : ''}</span>
+      <span class="w-row-flag" title="${esc((d.flags || []).map(wFlagText).join('; '))}">${d.flags && d.flags.length ? '⚠' : ''}</span>
     </div>`;
   };
   let weatherBodyHtml = '<div class="empty">No weather yet. Use the gear to pick a place.</div>';

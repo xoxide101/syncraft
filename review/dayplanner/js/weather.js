@@ -7,7 +7,16 @@
 import { addDays } from './logic.js';
 
 export const WEATHER_MODES = ['today', 'todayTomorrow', '5day', '7day', '14day'];
+export const WEATHER_UNITS = ['f', 'c'];
 export const WEATHER_CONF = ['high', 'good', 'fair', 'low', 'outlook'];
+
+// Stored weather temperatures are Fahrenheit. Convert only for display.
+export function convertTempF(value, unit = 'f') {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return unit === 'c' ? ((n - 32) * 5) / 9 : n;
+}
 export const DEFAULT_WEATHER_PLACE = Object.freeze({
   id: 'castle-rock-co',
   name: 'Castle Rock, CO',
