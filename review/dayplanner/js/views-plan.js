@@ -693,6 +693,7 @@ export function viewToday(ctx) {
     <button type="button" class="btn small" data-act="open-history">${icon('clock', 13)} Full history</button>
   </div>`;
   const dashHeadActions = `<div class="dash-nav page-actions dash-head-actions">
+    ${statGroupToggle}
     ${slideCount > 1 ? `<div class="dash-step-btns" role="group" aria-label="Dashboard screens">
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
@@ -743,7 +744,6 @@ export function viewToday(ctx) {
             <button type="button" class="dash-stats-thumb" data-dash-stats-thumb aria-label="Drag to move the stat tiles" tabindex="-1"></button>
           </div>
           <button type="button" class="dash-stats-step dash-stats-next" data-act="dash-stats-next" aria-label="Scroll tiles right" title="Scroll tiles right">${icon('right', 13)}</button>
-          ${statGroupToggle}
         </div>
       </div>
       ${quickActions}
