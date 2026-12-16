@@ -642,6 +642,7 @@ let dashResizeObserver = null;
 const dashAutoScrollState = new WeakMap();
 let dashAutoScrollRaf = 0;
 let dashAutoScrollLast = 0;
+let dashAutoScrollHoldUntil = 0;
 
 function dashReduceMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -656,6 +657,7 @@ function updateDashAutoScroll(now) {
   }
   const dt = dashAutoScrollLast ? Math.min(0.08, Math.max(0, (now - dashAutoScrollLast) / 1000)) : 0;
   dashAutoScrollLast = now;
+  if (now < dashAutoScrollHoldUntil) return;
   const page = document.querySelector('.dash-page');
   if (!page || page.classList.contains('dash-editing') || document.querySelector('dialog[open]')) return;
   if (dashReduceMotion()) return;
@@ -737,10 +739,6 @@ function startDashAutoScroll() {
 function sizeDashViewport() {
   const vp = document.querySelector('.dash-page [data-dash-viewport]');
   if (!vp) return;
-  if (window.innerWidth >= 1041) {
-    vp.style.height = '';
-    return;
-  }
   const pane = vp.querySelector('.dash-pane.on') || vp.querySelector('.dash-pane');
   if (!pane) {
     vp.style.height = '';
@@ -766,11 +764,15 @@ function applyDashSizes() {
   const page = document.querySelector('.dash-page');
   if (!page) return;
   const tileMode = window.innerWidth >= 761;
+  // Narrow tablets and unfolded foldables use two columns so tiles stay readable:
+  // quarter, third and half tiles become half width, wider tiles become full width.
+  const twoCol = tileMode && window.innerWidth < 900;
   const editing = page.classList.contains('dash-editing');
   page.querySelectorAll('.dash-pane').forEach((pane) => {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
     widgets.forEach((w) => {
-      const span = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
+      const baseSpan = clamp(Math.round(Number(w.dataset.w) || 4), 3, 12);
+      const span = twoCol ? (baseSpan <= 6 ? 6 : 12) : baseSpan;
       w.style.gridColumn = tileMode ? `span ${span}` : '';
       w.style.gridRow = '';
       w.style.gridRowEnd = '';
@@ -1349,6 +1351,12 @@ function bindEvents() {
     if (t && t.matches && t.matches('[data-dash-stats-view]')) syncDashStatsScroll();
   }, true);
 
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'today') return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.dash-page')) dashAutoScrollHoldUntil = performance.now() + 2500;
+  }, true);
+
   // Trackpad or mouse horizontal swipe: follows the gesture and settles.
   function finishDashWheel() {
     if (!dashWheel) return;
@@ -1360,6 +1368,8 @@ function bindEvents() {
 
   document.addEventListener('wheel', (e) => {
     if (ui.view !== 'today') return;
+    // A hand scroll or trackpad swipe wins over the slow tile auto-scroll.
+    dashAutoScrollHoldUntil = performance.now() + 2500;
     const t = e.target;
     const vp = t && t.closest ? t.closest('[data-dash-viewport]') : null;
     if (!vp) return;

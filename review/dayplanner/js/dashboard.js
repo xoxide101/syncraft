@@ -3,6 +3,7 @@
 // and Mini calendar mode stay between browser visits.
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
+export const DASH_VERSION = 2;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const WIDTH_STEPS = [3, 4, 6, 8, 9, 12];
 export const HEIGHT_MIN = -4;
@@ -22,13 +23,17 @@ export const DASH_WIDGETS = [
   { id: 'history', title: 'Today’s history', span: 4 },
   { id: 'cards', title: 'Flashcards ready', span: 6 },
   { id: 'pulse', title: 'Subject pulse', span: 6 },
+  { id: 'todos', title: 'To-dos', span: 4 },
+  { id: 'loose', title: 'Loose notes & scraps', span: 4 },
+  { id: 'checklists', title: 'Checklists', span: 4 },
 ];
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'todos', 'loose', 'checklists'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse'],
 ];
+const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
 
 function clonePages(pages) {
   return pages.map((page) => page.slice());
@@ -202,18 +207,36 @@ export function addWidget(layout, widgetId, pageIndex = 0) {
   return norm;
 }
 
+// Older saved layouts did not have the to-do, loose note and checklist tiles.
+// Add them to screen 1 once, and keep every other choice the user made.
+function migrateDashLayout(raw) {
+  const layout = normalizeDashLayout(raw);
+  if (!raw || typeof raw !== 'object' || raw.v === DASH_VERSION) return layout;
+  const placed = new Set(placedWidgets(layout));
+  const add = LATER_WIDGETS.filter((id) => !placed.has(id));
+  if (add.length) layout.pages[0].push(...add);
+  return layout;
+}
+
 export function loadDashLayout(storage) {
   try {
     const local = storage || globalThis.localStorage;
     const session = storage ? null : globalThis.sessionStorage;
     const raw = local ? local.getItem(DASH_KEY) : null;
-    if (raw) return normalizeDashLayout(JSON.parse(raw));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const layout = migrateDashLayout(parsed);
+      if (!parsed || typeof parsed !== 'object' || parsed.v !== DASH_VERSION) {
+        try { if (local) local.setItem(DASH_KEY, JSON.stringify({ ...layout, v: DASH_VERSION })); } catch (err) { /* keep the migrated layout in memory */ }
+      }
+      return layout;
+    }
     if (session) {
       const old = session.getItem(DASH_KEY);
       if (old) {
-        const layout = normalizeDashLayout(JSON.parse(old));
+        const layout = migrateDashLayout(JSON.parse(old));
         try {
-          if (local) local.setItem(DASH_KEY, JSON.stringify(layout));
+          if (local) local.setItem(DASH_KEY, JSON.stringify({ ...layout, v: DASH_VERSION }));
           if (session.removeItem) session.removeItem(DASH_KEY);
         } catch (err) { /* keep the migrated layout in memory */ }
         return layout;
@@ -229,7 +252,7 @@ export function saveDashLayout(layout, storage) {
   try {
     const store = storage || globalThis.localStorage;
     if (!store) return false;
-    store.setItem(DASH_KEY, JSON.stringify(normalizeDashLayout(layout)));
+    store.setItem(DASH_KEY, JSON.stringify({ ...normalizeDashLayout(layout), v: DASH_VERSION }));
     return true;
   } catch (err) {
     return false;

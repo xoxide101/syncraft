@@ -8,7 +8,10 @@ import {
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
 } from './logic.js';
 import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js';
-import { librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER } from './library.js';
+import {
+  librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
+  libraryTodoItems, libraryLooseNotes, libraryChecklists,
+} from './library.js';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, widgetSize, widthLabel, heightLabel, HEIGHT_MIN, HEIGHT_MAX,
 } from './dashboard.js';
@@ -469,6 +472,75 @@ export function viewToday(ctx) {
       </button>`).join('') : '<div class="empty">No focus sessions yet this week.</div>'}</div>
   </section>`;
 
+  const todoItems = libraryTodoItems(state.syncraft, 40);
+  const todoRowsHtml = todoItems.map((item) => `<div class="dash-check-row">
+      <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(item.cardId)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete to-do: ${esc(item.text)}" title="Mark done">${icon('check', 11)}</button>
+      <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(item.cardId)}" title="Open ${esc(item.cardTitle)}">${esc(item.text)}</button>
+      <span class="dash-check-source" title="${esc(item.path || 'Inbox')}">${esc(cut(item.cardTitle, 18))}</span>
+    </div>`).join('');
+  const todosCard = `<section class="card dash-todos-card">
+    <div class="card-head">
+      <span class="card-title">${icon('check', 15)} To-dos</span>
+      <span class="hint dash-widget-count">${libSummary.checksOpen} open</span>
+      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
+    </div>
+    <div class="dash-scroll todo-list">${todoRowsHtml || '<div class="empty">No open to-dos. Add one below or in the Syncraft library.</div>'}</div>
+    <form class="quick-add dash-quick-add" data-form="dash-todo-add">
+      <input class="input" name="text" placeholder="Add a to-do…" aria-label="New to-do" autocomplete="off" required maxlength="140" />
+      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
+    </form>
+  </section>`;
+
+  const looseNotes = libraryLooseNotes(state.syncraft);
+  const looseRowsHtml = looseNotes.map((row) => `<div class="dash-loose-row">
+      <button type="button" class="item-open-btn dash-loose-title" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open ${esc(row.title)}">${esc(row.title)}</button>
+      <div class="dash-row-meta"><span class="dash-kind${row.isInbox ? ' scrap' : ''}">${esc(row.isInbox ? 'Scrap' : row.typeLabel)}</span><span class="dash-loose-path" title="${esc(row.path || 'Inbox')}">${esc(cut(row.path || 'Inbox', 44))}</span></div>
+      ${row.snippet ? `<p class="dash-loose-snippet">${esc(cut(row.snippet, 96))}</p>` : ''}
+    </div>`).join('');
+  const looseCard = `<section class="card dash-loose-card">
+    <div class="card-head">
+      <span class="card-title">${icon('spark', 15)} Loose notes &amp; scraps</span>
+      <span class="hint dash-widget-count">${looseNotes.length}</span>
+      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
+    </div>
+    <div class="dash-scroll loose-list">${looseRowsHtml || '<div class="empty">No loose notes or scraps yet. Add one below.</div>'}</div>
+    <form class="quick-add dash-quick-add" data-form="dash-loose-add">
+      <input class="input" name="text" placeholder="Add a loose note or scrap…" aria-label="New loose note or scrap" autocomplete="off" required maxlength="160" />
+      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
+    </form>
+  </section>`;
+
+  const checklists = libraryChecklists(state.syncraft);
+  const checklistRowsHtml = checklists.map((row) => {
+    const total = row.checkTotal || 0;
+    const done = row.checkDone || 0;
+    const openItems = (row.items || []).filter((item) => !item.done).slice(0, 2);
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return `<div class="dash-checklist">
+      <div class="dash-checklist-head">
+        <button type="button" class="item-open-btn dash-checklist-title" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open checklist">${esc(row.title)}</button>
+        <span class="dash-check-count">${done}/${total}</span>
+      </div>
+      <div class="dash-checklist-progress" aria-hidden="true"><i style="width:${pct}%"></i></div>
+      ${openItems.length ? `<div class="dash-checklist-items">${openItems.map((item) => `<div class="dash-check-row mini">
+          <button type="button" class="task-check tiny" data-act="lib-check-toggle" data-card="${esc(row.id)}" data-source="${esc(item.source)}" data-index="${item.index}" aria-label="Complete checklist item: ${esc(item.text)}" title="Mark done">${icon('check', 10)}</button>
+          <button type="button" class="item-open-btn dash-check-text" data-act="obj-open" data-object="card" data-id="${esc(row.id)}" title="Open checklist">${esc(item.text)}</button>
+        </div>`).join('')}</div>` : (total ? '<div class="hint dash-checklist-done">All items done</div>' : '<div class="hint dash-checklist-done">Open to add items</div>')}
+    </div>`;
+  }).join('');
+  const checklistsCard = `<section class="card dash-checklists-card">
+    <div class="card-head">
+      <span class="card-title">${icon('notes', 15)} Checklists</span>
+      <span class="hint dash-widget-count">${checklists.length}</span>
+      <button type="button" class="card-link" data-nav="library">Library ${icon('right', 12)}</button>
+    </div>
+    <div class="dash-scroll checklist-list">${checklistRowsHtml || '<div class="empty">No checklists yet. Add one below.</div>'}</div>
+    <form class="quick-add dash-quick-add" data-form="dash-checklist-add">
+      <input class="input" name="text" placeholder="New checklist…" aria-label="New checklist name" autocomplete="off" required maxlength="160" />
+      <button type="submit" class="btn small primary">${icon('plus', 12)} Add</button>
+    </form>
+  </section>`;
+
   const anchor = (card) => `<span class="lib-dot" style="--dot:${esc(card.color || '#6fb3ff')}"></span>`;
   const boardTreeRow = (board) => `<button type="button" class="lib-row lib-board lib-row-btn" data-act="obj-open" data-object="board" data-id="${esc(board.id)}" title="View and edit board">
       <span class="lib-board-ico">▫</span>
@@ -784,6 +856,9 @@ export function viewToday(ctx) {
     cards: cardsCard,
     pulse: pulseCard,
     capture: captureCard,
+    todos: todosCard,
+    loose: looseCard,
+    checklists: checklistsCard,
   };
   const layout = normalizeDashLayout(ui.dashLayout);
   const slideCount = layout.slides;

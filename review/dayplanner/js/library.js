@@ -603,6 +603,126 @@ export function libraryCards(rawLib, filter = 'all', limit = 24) {
   return out;
 }
 
+// Check items with the source list and index, so the UI can toggle one item.
+export function cardCheckItems(card) {
+  const out = [];
+  const todos = Array.isArray(card && card.todos) ? card.todos : [];
+  todos.forEach((todo, index) => {
+    const label = todo && text(todo.text, 160);
+    if (label) out.push({ source: 'todos', index, text: label, done: Boolean(todo.done) });
+  });
+  const items = card && card.list && Array.isArray(card.list.items) ? card.list.items : [];
+  items.forEach((item, index) => {
+    const label = item && text(item.text, 240);
+    if (label) out.push({ source: 'list', index, text: label, done: Boolean(item.done) });
+  });
+  return out;
+}
+
+// Open to-dos from every library card, newest card first.
+export function libraryTodoItems(rawLib, limit) {
+  const out = [];
+  for (const card of libraryCards(rawLib, 'all', 0)) {
+    for (const item of cardCheckItems(card)) {
+      if (item.done) continue;
+      out.push({
+        cardId: card.id,
+        cardTitle: card.title,
+        path: card.path,
+        isInbox: Boolean(card.isInbox),
+        text: item.text,
+        source: item.source,
+        index: item.index,
+      });
+    }
+  }
+  const max = Number(limit);
+  return Number.isFinite(max) && max > 0 ? out.slice(0, Math.floor(max)) : out;
+}
+
+// Loose notes and scraps: cards that sit alone on a board or in the inbox,
+// are not resting, are not checklists, and were not captured as a to-do.
+export function libraryLooseNotes(rawLib) {
+  return libraryCards(rawLib, 'all', 0)
+    .filter((row) => !row.parentId && !row.restedAt && row.kind !== 'list' && !(row.capture && row.capture.type === 'To-do'));
+}
+
+// Checklists: loose cards of kind list, with their check items and progress.
+export function libraryChecklists(rawLib) {
+  return libraryCards(rawLib, 'all', 0)
+    .filter((row) => row.kind === 'list' && !row.parentId && !row.restedAt)
+    .map((row) => ({ ...row, items: cardCheckItems(row) }));
+}
+
+// Toggle one to-do or checklist item. Returns a normalized library copy with
+// the changed card and item, or null when the card or item does not exist.
+export function toggleLibraryCheck(rawLib, cardId, source, index) {
+  const data = normalizeLibrary(rawLib);
+  const i = Math.round(Number(index));
+  if (!cardId || !Number.isFinite(i) || i < 0) return null;
+  let target = null;
+  const visit = (card) => {
+    if (!target && card && card.id === cardId) target = card;
+  };
+  for (const book of data.notebooks) for (const section of book.sections) for (const page of section.pages) for (const card of page.notes) visit(card);
+  for (const card of data.inbox.notes) visit(card);
+  if (!target) return null;
+  const list = source === 'list' ? (target.list && target.list.items) : target.todos;
+  const item = Array.isArray(list) ? list[i] : null;
+  if (!item) return null;
+  item.done = !item.done;
+  target.updatedAt = new Date().toISOString();
+  return { library: data, card: target, item: { text: item.text, done: item.done } };
+}
+
+// Add a loose card to the Syncraft inbox. Returns the normalized library and
+// the new card, with a safe unique id.
+export function addLibraryInboxCard(rawLib, draft = {}, now = new Date().toISOString()) {
+  const data = normalizeLibrary(rawLib);
+  const used = new Set();
+  for (const book of data.notebooks) for (const section of book.sections) for (const page of section.pages) for (const card of page.notes) used.add(card.id);
+  for (const card of data.inbox.notes) used.add(card.id);
+  let base = text(draft.id, 60);
+  if (!SAFE_ID.test(base)) base = 'card-new';
+  let id = base;
+  let n = 2;
+  while (used.has(id)) { id = `${base}-${n}`; n += 1; }
+  const kind = draft.kind === 'list' ? 'list' : draft.kind === 'doc' ? 'doc' : 'note';
+  const title = text(draft.title, 160) || 'Untitled note';
+  // Make the new card the newest one, so it shows first even when the seed
+  // cards have later times on the same day.
+  let stamp = timeOf(now) || new Date().toISOString();
+  let newest = 0;
+  for (const book of data.notebooks) for (const section of book.sections) for (const page of section.pages) for (const card of page.notes) newest = Math.max(newest, Date.parse(card.updatedAt) || 0);
+  for (const card of data.inbox.notes) newest = Math.max(newest, Date.parse(card.updatedAt) || 0);
+  if (Date.parse(stamp) <= newest) stamp = new Date(newest + 1000).toISOString();
+  const card = {
+    id,
+    class: 'note',
+    kind,
+    title,
+    text: rawText(draft.text, 4000),
+    info: text(draft.info, 2000),
+    subcategory: text(draft.subcategory, 80) || 'General',
+    tags: cleanTags(draft.tags),
+    todos: cleanTodos(draft.todos),
+    list: cleanList(draft.list) || (kind === 'list' ? { items: [] } : null),
+    doc: cleanDoc(draft.doc),
+    capture: cleanCapture(draft.capture),
+    parentId: null,
+    restedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+    stage: 'idea',
+  };
+  data.inbox.notes.unshift(card);
+  data.inbox.updatedAt = stamp;
+  data.activity.push({ id: `activity-${stamp}-${data.activity.length}`, at: stamp, kind: 'card', label: `Added “${title}”` });
+  const library = normalizeLibrary(data);
+  const added = library.inbox.notes.find((item) => item.id === id) || card;
+  return { library, card: added };
+}
+
 // The Syncraft ladder, from small to big. Workbench is the whole library.
 // Resting is a filter, not a size, so it has no rung.
 export const LIB_LADDER = [

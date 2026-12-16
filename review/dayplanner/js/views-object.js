@@ -16,7 +16,7 @@ function fieldValue(field, obj) {
 
 function fieldHtml(field, info, state) {
   const value = fieldValue(field, info.obj);
-  const cls = `field${field.full || field.kind === 'textarea' || field.kind === 'html' ? ' full' : ''}`;
+  const cls = `field${field.full || field.kind === 'textarea' || field.kind === 'html' || field.kind === 'lines' ? ' full' : ''}`;
   const label = `<span class="field-label">${esc(field.label)}${field.required ? ' *' : ''}</span>`;
   const name = esc(field.name);
   if (field.kind === 'checkbox') {
@@ -36,6 +36,10 @@ function fieldHtml(field, info, state) {
   }
   if (field.kind === 'textarea') {
     return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="3"${field.required ? ' required' : ''}>${esc(String(value || ''))}</textarea></label>`;
+  }
+  if (field.kind === 'lines') {
+    const linesValue = Array.isArray(value) ? value.join('\n') : String(value || '');
+    return `<label class="${cls}">${label}<textarea class="input" name="${name}" rows="5" placeholder="One item per line. Start a line with [x] to mark it done."${field.required ? ' required' : ''}>${esc(linesValue)}</textarea></label>`;
   }
   if (field.kind === 'number') {
     const min = field.min != null ? ` min="${esc(String(field.min))}"` : '';

@@ -56,6 +56,38 @@ function setIsoDate(obj, key, day) {
   obj[key] = Number.isFinite(next.getTime()) ? next.toISOString() : obj[key] || '';
 }
 
+// Turn one-item-per-line text into checklist items. A leading "[x] " marks
+// an item done and "[ ] " marks it open. Matching text keeps its old done state.
+function parseCheckLines(rawLines, previous = []) {
+  const prev = Array.isArray(previous) ? previous : [];
+  const source = Array.isArray(rawLines) ? rawLines : String(rawLines == null ? '' : rawLines).split(/\r?\n/);
+  const out = [];
+  const seen = new Set();
+  const usedIds = new Set();
+  for (const rawLine of source) {
+    let line = String(rawLine == null ? '' : rawLine).trim();
+    if (!line) continue;
+    let marked = null;
+    const mark = /^\[(x|X| )\]\s*(.*)$/.exec(line);
+    if (mark) {
+      marked = mark[1].toLowerCase() === 'x';
+      line = mark[2].trim();
+    }
+    line = line.slice(0, 240);
+    if (!line) continue;
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const old = prev.find((item) => item && String(item.text || '').trim().toLowerCase() === key);
+    let id = old && old.id ? String(old.id) : `item-${out.length + 1}`;
+    while (usedIds.has(id)) id = `${id}-${out.length + 1}`;
+    usedIds.add(id);
+    out.push({ id, text: line, done: marked == null ? Boolean(old && old.done) : marked });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
 export function plainTextFromHtml(html) {
   return String(html || '')
     .replace(/<\/(p|h\d|li|blockquote|pre|div)>/gi, '\n')
@@ -587,11 +619,36 @@ export const OBJECT_DEFS = {
     target: (hit) => (hit.obj && hit.obj.class === 'index'
       ? { view: 'library', ui: { libLadder: 'groups', libFilter: 'all' }, selector: `[data-act="obj-open"][data-object="card"][data-id="${hit.obj.id}"]` }
       : { view: 'library', ui: { libLadder: 'workbench', libFilter: 'all' }, selector: '.lib-cards' }),
-    fields: [
-      text('title', 'Title', { required: true, full: true }),
-      area('info', 'Info'),
-      { name: 'createdAt', label: 'Day on the calendar', kind: 'date', get: (o) => isoDate(o.createdAt), set: (o, v) => setIsoDate(o, 'createdAt', v) },
-    ],
+    fields: (state, hit) => {
+      const obj = hit.obj || {};
+      const lines = (items) => (Array.isArray(items) ? items : [])
+        .filter((item) => item && item.text)
+        .map((item) => `${item.done ? '[x] ' : ''}${item.text}`)
+        .join('\n');
+      const list = [
+        text('title', 'Title', { required: true, full: true }),
+        area('info', 'Info'),
+      ];
+      if (obj.class !== 'index' && (obj.kind === 'list' || obj.list)) {
+        list.push({
+          name: '_listItems', label: 'Checklist items (one per line, [x] means done)', kind: 'lines', full: true,
+          get: (o) => lines(o.list && o.list.items),
+          set: (o, value) => {
+            o.kind = 'list';
+            o.list = { ...(o.list && typeof o.list === 'object' ? o.list : {}), items: parseCheckLines(value, o.list && o.list.items) };
+          },
+        });
+      }
+      if (obj.class !== 'index' && Array.isArray(obj.todos) && obj.todos.length) {
+        list.push({
+          name: '_todos', label: 'To-dos (one per line, [x] means done)', kind: 'lines', full: true,
+          get: (o) => lines(o.todos),
+          set: (o, value) => { o.todos = parseCheckLines(value, o.todos).map((item) => ({ text: item.text, done: item.done })); },
+        });
+      }
+      list.push({ name: 'createdAt', label: 'Day on the calendar', kind: 'date', get: (o) => isoDate(o.createdAt), set: (o, v) => setIsoDate(o, 'createdAt', v) });
+      return list;
+    },
   },
 };
 
@@ -676,6 +733,8 @@ export function applyObjectField(state, type, id, name, raw) {
     value = allowed.includes(String(raw || '')) ? String(raw || '') : (field.allowEmpty ? '' : (allowed[0] || ''));
   } else if (field.kind === 'date') {
     value = /^\d{4}-\d{2}-\d{2}$/.test(String(raw || '')) ? String(raw) : '';
+  } else if (field.kind === 'lines') {
+    value = String(raw == null ? '' : raw).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 60);
   } else {
     let str = String(raw == null ? '' : raw).trim();
     if (field.kind === 'text') str = str.replace(/\s+/g, ' ');

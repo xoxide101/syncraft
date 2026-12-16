@@ -2901,8 +2901,11 @@ html[data-theme="ruby-red-dark"] {
 
 /* desktop dashboard: tight top, full height workspace, controlled scrolling */
 @media (min-width: 1041px) {
-  .view.view-wide { max-width: none; width: 100%; margin: 0; padding: 8px 12px 10px; height: 100%; display: flex; flex-direction: column; min-height: 0; }
-  .today-page.dash-page { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .view.view-wide { max-width: none; width: 100%; margin: 0; padding: 8px 12px 28px; }
+  .dash-head {
+    position: sticky; top: 0; z-index: 16; background: var(--paper);
+    padding: 4px 12px 3px; margin: -4px -12px 0; box-shadow: 0 7px 10px -9px rgba(43, 33, 15, 0.45);
+  }
   .dash-page .page-head { margin-bottom: 5px; align-items: flex-start; gap: 5px 12px; }
   .dash-page .eyebrow { display: none; }
   .dash-page .page-title { font-size: 22px; line-height: 1.05; }
@@ -2926,52 +2929,8 @@ html[data-theme="ruby-red-dark"] {
   .dash-nav .icon-btn { width: 27px; height: 27px; }
   .dash-count { font-size: 10px; }
   .dash-edit-btn { min-height: 27px; padding: 3px 8px; font-size: 11px; }
-  .dash-edit-panel { flex: 0 0 auto; max-height: 34vh; overflow-y: auto; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
-  .dash-viewport {
-    flex: 1 1 0; min-height: 0; display: flex; overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth;
-    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    padding-right: 2px; -webkit-overflow-scrolling: touch;
-  }
-  .dash-grid {
-    flex: 1 1 auto; height: 100%; min-height: 100%; width: 100%;
-    grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(210px, 1fr);
-    gap: 8px; align-items: stretch;
-  }
-  .dash-widget { min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 4px; }
-  .dash-grid .dash-widget.w-3 { grid-column: span 3; }
-  .dash-grid .dash-widget.w-4 { grid-column: span 4; }
-  .dash-grid .dash-widget.w-6 { grid-column: span 6; }
-  .dash-grid .dash-widget.w-8 { grid-column: span 8; }
-  .dash-grid .dash-widget.w-12 { grid-column: span 12; }
-  .dash-widget > .card { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-  .dash-wedit { flex: 0 0 auto; }
+  .dash-edit-panel { max-height: 34vh; overflow-y: auto; margin-bottom: 6px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
   .dash-widget .card-head { flex: 0 0 auto; }
-  .dash-widget .dash-scroll {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth; touch-action: pan-y;
-    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    -webkit-overflow-scrolling: touch; padding-right: 3px;
-  }
-  .dash-widget .dash-auto-moving { scroll-behavior: auto !important; }
-  .dash-widget .idea-list, .dash-widget .trail {
-    flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth; touch-action: pan-y;
-    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    -webkit-overflow-scrolling: touch; padding-right: 3px;
-  }
-  .dash-widget .idea-capture, .dash-widget .idea-inbox-tabs, .dash-widget .idea-more,
-  .dash-widget .idea-inbox-card > .hint, .dash-widget .quick-add,
-  .dash-widget .due-list + .hint, .dash-widget .lib-metrics { flex: 0 0 auto; }
-  .dash-widget .lib-body { flex: 1 1 auto; min-height: 0; }
-  .dash-widget .lib-pane { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-  .dash-widget .lib-tree, .dash-widget .lib-cards {
-    flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth; touch-action: pan-y;
-    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    -webkit-overflow-scrolling: touch; padding-right: 2px;
-  }
-  .dash-widget .timer-compact { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
   .dash-foot-hint { display: none; }
   .dash-viewport::-webkit-scrollbar, .dash-scroll::-webkit-scrollbar, .idea-list::-webkit-scrollbar,
   .lib-tree::-webkit-scrollbar, .lib-cards::-webkit-scrollbar, .trail::-webkit-scrollbar,
@@ -3041,19 +3000,7 @@ html[data-theme="ruby-red-dark"] {
   .dash-dot.on .dash-dot-mark { width: 18px; height: 6px; }
   .dash-arrow { width: 27px; height: 27px; }
   .dash-nav .dash-edit-btn { min-height: 27px; }
-  .dash-viewport { display: block; flex: 1 1 0; min-height: 0; overflow: hidden; padding-right: 0; scrollbar-gutter: auto; }
-  .dash-track { height: 100%; align-items: stretch; }
-  .dash-pane {
-    height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden;
-    scroll-behavior: smooth;
-    scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track);
-    padding-right: 2px; -webkit-overflow-scrolling: touch; touch-action: pan-y;
-  }
-  .dash-pane .dash-grid { height: 100%; min-height: 100%; }
-  .dash-pane::-webkit-scrollbar { width: 6px; height: 6px; }
-  .dash-pane::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; }
-  .dash-pane::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
-  .dash-pane::-webkit-scrollbar-track { background: var(--scroll-track); }
+  .dash-viewport { display: block; overflow: hidden; padding-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dash-track, .dash-dot-mark { transition: none !important; }
@@ -3128,6 +3075,9 @@ html[data-theme="ruby-red-dark"] {
   .dash-widget:not(.has-custom-h) .dash-scroll.due-list { max-height: 205px; }
   .dash-widget:not(.has-custom-h) .dash-scroll.cards-scroll,
   .dash-widget:not(.has-custom-h) .dash-scroll.pulse-scroll { max-height: 200px; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.todo-list { max-height: 220px; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.loose-list { max-height: 230px; }
+  .dash-widget:not(.has-custom-h) .dash-scroll.checklist-list { max-height: 230px; }
   .dash-widget[data-widget="calendarMini"]:not(.has-custom-h) .dash-scroll { max-height: 292px; }
   .dash-widget[data-widget="calendarMonth"]:not(.has-custom-h) .dash-scroll { max-height: 372px; }
   .dash-widget:not(.has-custom-h) .idea-list { flex: 0 1 auto; min-height: 0; max-height: 205px; }
@@ -3143,6 +3093,15 @@ html[data-theme="ruby-red-dark"] {
   }
   .dash-pane .dash-widget .timer-note { text-align: center; max-width: 100%; }
   .dash-pane .dash-widget .timer-actions { justify-content: center; flex-wrap: wrap; }
+
+  /* Two-column tablets give this tile about 350–380px: put the thought input
+     on its own row so the subject and button do not squeeze it. */
+  @container tile (min-width: 313px) and (max-width: 420px) {
+    .today-page .dash-widget .idea-capture-main { flex-wrap: wrap; gap: 5px; }
+    .today-page .dash-widget .idea-capture-main input[name="text"] { flex: 1 1 100%; min-width: 0; width: 100%; }
+    .today-page .dash-widget .idea-capture-main select.input.small { flex: 1 1 100px; width: auto; min-width: 0; }
+    .today-page .dash-widget .idea-capture-main .btn { flex: 0 0 auto; }
+  }
 
   @container tile (max-width: 312px) {
     .today-page .dash-widget .card { padding: 8px 9px; }
@@ -4027,4 +3986,61 @@ html[data-theme="ruby-red-dark"] {
   .item-form .form-foot .btn { min-height: 44px; }
   .tl-resize { height: 15px; }
   .cal-cell-day { min-height: 28px; }
+}
+
+/* ------------------------------------------- dashboard note sections */
+
+/* Dashboard tiles keep their own scroll boxes, but the page scrolls in #main
+   at every width. A mouse wheel or trackpad scrolls the page under the tiles
+   and scrolls a tile list when the pointer is over it. */
+.dash-widget .dash-scroll,
+.dash-widget .idea-list,
+.dash-widget .trail,
+.dash-widget .lib-tree,
+.dash-widget .lib-cards,
+.dash-widget .lib-ladder-list {
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+.dash-widget .dash-scroll,
+.dash-widget .trail { padding-right: 3px; }
+.dash-widget:not(.has-custom-h) .lib-ladder-list { flex: 0 1 auto; max-height: 264px; }
+.dash-auto-moving { scroll-behavior: auto !important; }
+
+.dash-check-row { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; border-bottom: 1px dashed var(--card-line-soft); }
+.dash-check-row:last-child { border-bottom: 0; }
+.dash-check-row .task-check { margin-top: 1px; }
+.dash-check-row.mini { padding: 2px 0; border-bottom: 0; }
+.dash-check-text { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.dash-check-source { flex: 0 0 auto; max-width: 78px; padding-top: 1px; font-size: 8.8px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-loose-row, .dash-checklist { padding: 5px 0; border-bottom: 1px dashed var(--card-line-soft); }
+.dash-loose-row:last-child, .dash-checklist:last-child { border-bottom: 0; }
+.dash-loose-title, .dash-checklist-title { display: block; width: 100%; text-align: left; font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.dash-checklist-head { display: flex; align-items: baseline; gap: 6px; }
+.dash-checklist-title { flex: 1 1 auto; min-width: 0; }
+.dash-check-count { flex: 0 0 auto; font-size: 9px; font-weight: 700; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.dash-row-meta { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 2px; font-size: 8.8px; color: var(--ink-dim); }
+.dash-kind { flex: 0 0 auto; padding: 0 4px; border-radius: 4px; background: var(--chip-bg); color: var(--ink-soft); font-size: 7.6px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.dash-kind.scrap { background: var(--accent-soft); color: var(--accent-deep); }
+.dash-loose-path { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-loose-snippet { margin-top: 2px; font-size: 10px; line-height: 1.3; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.dash-checklist-progress { height: 3px; margin: 3px 0 2px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
+.dash-checklist-progress i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.dash-checklist-items { display: flex; flex-direction: column; }
+.dash-check-row.mini .dash-check-text { font-size: 10px; font-weight: 500; color: var(--ink-soft); }
+.dash-checklist-done { padding-top: 1px; font-size: 9px; }
+.dash-quick-add { flex-wrap: nowrap; align-items: center; }
+.dash-quick-add .input { flex: 1 1 auto; min-width: 0; }
+.dash-widget-count { margin-left: auto; }
+@media (min-width: 761px) and (max-width: 900px) {
+  .lib-ladder { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dash-quick-add { flex-wrap: wrap; }
+  .dash-quick-add .input { flex: 1 1 100%; }
+  .dash-quick-add .btn { flex: 1 1 auto; }
 }

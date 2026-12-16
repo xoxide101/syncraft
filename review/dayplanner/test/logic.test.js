@@ -18,9 +18,12 @@ import {
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
 import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay } from '../js/ideas.js';
-import { normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER } from '../js/library.js';
 import {
-  DASH_KEY, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
+  normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
+  cardCheckItems, libraryTodoItems, libraryLooseNotes, libraryChecklists, toggleLibraryCheck, addLibraryInboxCard,
+} from '../js/library.js';
+import {
+  DASH_KEY, DASH_VERSION, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
 } from '../js/dashboard.js';
@@ -566,6 +569,12 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
   assert.equal(widgetDef('calendarMonth').span, 8);
   assert.equal(widgetDef('missing'), null);
+  assert.deepEqual(base.pages[0].slice(-3), ['todos', 'loose', 'checklists']);
+  assert.equal(base.pages[0].length, 9);
+  assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
+  assert.equal(widgetDef('todos').span, 4);
+  assert.deepEqual(base.sizes.todos, { w: 4, h: 0 });
+  assert.deepEqual(base.sizes.checklists, { w: 4, h: 0 });
   assert.deepEqual(missingWidgets(base), []);
   assert.equal(placedWidgets(base).filter((id) => id === 'ideas').length, 1);
 
@@ -659,7 +668,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(normalizeDashLayout({ pages: base.pages, calMode: 'bad' }).calMode, 'month');
   assert.deepEqual(loadDashLayout(store), base);
   saveDashLayout(withMode, store);
-  assert.equal(store.data[DASH_KEY], JSON.stringify(withMode));
+  assert.equal(store.data[DASH_KEY], JSON.stringify({ ...withMode, v: DASH_VERSION }));
   assert.deepEqual(loadDashLayout(store), withMode);
   store.data[DASH_KEY] = '{bad json';
   assert.deepEqual(loadDashLayout(store), base);
@@ -673,12 +682,39 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
     globalThis.localStorage = local;
     globalThis.sessionStorage = oldSession;
     assert.deepEqual(loadDashLayout(), three);
-    assert.deepEqual(JSON.parse(local.data[DASH_KEY]), three);
+    assert.deepEqual(JSON.parse(local.data[DASH_KEY]), { ...three, v: DASH_VERSION });
     assert.equal(oldSession.data[DASH_KEY], undefined);
   } finally {
     globalThis.localStorage = oldLocal;
     globalThis.sessionStorage = oldSessionStorage;
   }
+});
+
+test('dashboard layout: older saves gain the new note tiles on screen 1', () => {
+  const makeStore = (value) => ({
+    data: { [DASH_KEY]: JSON.stringify(value) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  });
+
+  const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1 } }, calMode: 'day' });
+  const migrated = loadDashLayout(oldStore);
+  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists']);
+  assert.deepEqual(migrated.pages[1], ['library']);
+  assert.equal(migrated.slides, 2);
+  assert.deepEqual(migrated.sizes.plan, { w: 8, h: 1 });
+  assert.equal(migrated.calMode, 'day');
+  assert.equal(JSON.parse(oldStore.data[DASH_KEY]).v, DASH_VERSION);
+  assert.deepEqual(loadDashLayout(oldStore), migrated);
+
+  // A save that already has one new tile keeps it in place and gains the rest.
+  const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
+  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists']);
+
+  // A save at the current version is never changed.
+  const current = makeStore({ slides: 3, pages: [['ideas'], ['plan'], []], v: DASH_VERSION });
+  assert.deepEqual(loadDashLayout(current).pages, [['ideas'], ['plan'], []]);
 });
 
 test('touch planning: snap, timeline patch and overlap warning', () => {
@@ -947,6 +983,68 @@ test('syncraft library: state normalization fills old saves and keeps custom dat
   assert.equal(kept.syncraft.notebooks.length, 0);
 });
 
+test('syncraft library: to-dos, loose notes and checklists for the dashboard', () => {
+  const lib = makeSeed(T).syncraft;
+  const todos = libraryTodoItems(lib);
+  assert.equal(todos.length, 20);
+  assert.deepEqual(todos[0], {
+    cardId: 'c-brief', cardTitle: 'Launch brief', path: 'Studio / Field Notes / Research / Launch board',
+    isInbox: false, text: 'Post first photos', source: 'todos', index: 1,
+  });
+  assert.ok(todos.every((item) => item.text && item.cardId));
+  assert.equal(libraryTodoItems(lib, 3).length, 3);
+
+  const first = todos[0];
+  const off = toggleLibraryCheck(lib, first.cardId, first.source, first.index);
+  assert.equal(off.item.done, true);
+  assert.equal(librarySummary(off.library).checksOpen, 19);
+  assert.ok(!libraryTodoItems(off.library).some((item) => item.cardId === first.cardId && item.text === first.text));
+  const on = toggleLibraryCheck(off.library, first.cardId, first.source, first.index);
+  assert.equal(on.item.done, false);
+  assert.equal(librarySummary(on.library).checksOpen, 20);
+  assert.equal(toggleLibraryCheck(lib, 'missing', 'todos', 0), null);
+  assert.equal(toggleLibraryCheck(lib, 'c-checklist', 'list', 99), null);
+  const listToggle = toggleLibraryCheck(lib, 'c-checklist', 'list', 2);
+  assert.ok(listToggle);
+  assert.equal(listToggle.item.done, !libraryChecklists(lib)[0].items[2].done);
+  assert.equal(listToggle.card.list.items[2].done, listToggle.item.done);
+  assert.equal(librarySummary(listToggle.library).checksOpen, listToggle.item.done ? 19 : 21);
+
+  const loose = libraryLooseNotes(lib);
+  assert.equal(loose.length, 12);
+  assert.ok(loose.every((row) => !row.parentId && !row.restedAt && row.kind !== 'list'));
+  assert.ok(loose.some((row) => row.id === 'in-idea' && row.isInbox));
+  assert.ok(loose.some((row) => row.id === 'c-minutes' && row.kind === 'doc'));
+  assert.ok(!loose.some((row) => row.id === 'c-checklist'));
+
+  const lists = libraryChecklists(lib);
+  assert.deepEqual(lists.map((row) => row.id), ['c-checklist', 'c-quiz-qs', 'c-budget']);
+  assert.equal(lists[0].checkDone, 2);
+  assert.equal(lists[0].checkTotal, 4);
+  assert.equal(lists[0].items.length, 4);
+  assert.ok(lists[0].items.every((item) => item.source === 'list'));
+  assert.equal(cardCheckItems({ todos: [{ text: 'A', done: true }], list: { items: [{ id: 'i1', text: 'B', done: false }] } }).length, 2);
+
+  const scrap = addLibraryInboxCard(lib, { id: 'scrap-new', title: 'Scrap title', text: 'Scrap body', capture: { type: 'Scrap', form: 'Idea' } }, '2026-12-15T18:00:00.000Z');
+  assert.equal(scrap.card.id, 'scrap-new');
+  assert.equal(scrap.card.kind, 'note');
+  assert.equal(librarySummary(scrap.library).inbox, 3);
+  assert.ok(libraryLooseNotes(scrap.library).some((row) => row.id === 'scrap-new' && row.isInbox));
+  const again = addLibraryInboxCard(scrap.library, { id: 'scrap-new', title: 'Second scrap' }, '2026-12-15T18:01:00.000Z');
+  assert.equal(again.card.id, 'scrap-new-2');
+
+  const cl = addLibraryInboxCard(lib, { id: 'chk-new', title: 'Lab safety checklist', kind: 'list', list: { items: [] }, capture: { type: 'Checklist', form: 'Outline' } });
+  const clRow = libraryChecklists(cl.library).find((row) => row.id === 'chk-new');
+  assert.ok(clRow);
+  assert.equal(clRow.checkTotal, 0);
+  assert.ok(!libraryLooseNotes(cl.library).some((row) => row.id === 'chk-new'));
+
+  const todo = addLibraryInboxCard(lib, { id: 'todo-new', title: 'Email tutor', text: 'Email tutor', todos: [{ text: 'Email tutor', done: false }], capture: { type: 'To-do', form: 'Idea' } });
+  assert.ok(libraryTodoItems(todo.library).some((item) => item.cardId === 'todo-new' && item.text === 'Email tutor'));
+  assert.ok(!libraryLooseNotes(todo.library).some((row) => row.id === 'todo-new'));
+  assert.equal(addLibraryInboxCard(null, { title: '' }).card.title, 'Untitled note');
+});
+
 test('themes: six palettes, normalization and persistence', () => {
   assert.equal(THEMES.length, 6);
   assert.deepEqual(THEMES.map((t) => t.id), ['light', 'dark', 'grey-slate', 'night-slate', 'blue-sapphire', 'ruby-red-dark']);
@@ -1027,6 +1125,43 @@ test('objects: applyObjectField updates the real record and normalizes values', 
   assert.equal(res.error, 'Field not found.');
   res = applyObjectField(state, 'idea', 'missing', 'text', 'x');
   assert.equal(res.ok, false);
+});
+
+test('objects: card checklists and to-dos edit as one item per line', () => {
+  const state = makeSeed(T);
+  const info = objectInfo(state, 'card', 'c-checklist');
+  const itemsField = info.fields.find((f) => f.name === '_listItems');
+  assert.ok(itemsField);
+  assert.equal(itemsField.kind, 'lines');
+  const before = itemsField.get(info.obj);
+  assert.ok(before.split('\n').some((line) => line.startsWith('[x] ')));
+  assert.ok(before.split('\n').some((line) => line && !line.startsWith('[x] ')));
+  const firstItem = info.obj.list.items[0];
+  const secondItem = info.obj.list.items[1];
+  let res = applyObjectField(state, 'card', 'c-checklist', '_listItems', `[x] ${firstItem.text}\n[x] ${secondItem.text}\nNew item\nnew item\n\n`);
+  assert.equal(res.ok, true);
+  const after = objectInfo(state, 'card', 'c-checklist').obj.list.items;
+  assert.equal(after.length, 3);
+  assert.equal(after[0].id, firstItem.id);
+  assert.equal(after[0].done, true);
+  assert.equal(after[1].id, secondItem.id);
+  assert.equal(after[1].done, true);
+  assert.equal(after[2].text, 'New item');
+  assert.equal(after[2].done, false);
+  assert.notEqual(after[2].id, after[0].id);
+  res = applyObjectField(state, 'card', 'c-checklist', '_listItems', '\n  \n');
+  assert.equal(res.ok, true);
+  assert.equal(objectInfo(state, 'card', 'c-checklist').obj.list.items.length, 0);
+
+  const brief = objectInfo(state, 'card', 'c-brief');
+  const todosField = brief.fields.find((f) => f.name === '_todos');
+  assert.ok(todosField);
+  assert.equal(todosField.kind, 'lines');
+  assert.ok(todosField.get(brief.obj).includes('Post first photos'));
+  res = applyObjectField(state, 'card', 'c-brief', '_todos', '[x] Post first photos\nCall printer');
+  assert.equal(res.ok, true);
+  assert.deepEqual(objectInfo(state, 'card', 'c-brief').obj.todos.map((t) => [t.text, t.done]), [['Post first photos', true], ['Call printer', false]]);
+  assert.ok(!objectInfo(state, 'card', 'in-idea').fields.some((f) => f.name === '_todos' || f.name === '_listItems'));
 });
 
 test('objects: library tree records resolve and save without losing structure', () => {

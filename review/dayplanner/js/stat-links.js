@@ -14,6 +14,7 @@ export const STAT_MAX = 24;
 const SPOT_ICONS = {
   ideas: 'spark', plan: 'tasks', due: 'flag', calendarMini: 'calendar', timer: 'timer', capture: 'spark',
   library: 'book', calendarMonth: 'calendar', history: 'clock', cards: 'cards', pulse: 'progress',
+  todos: 'check', loose: 'spark', checklists: 'notes',
 };
 
 const LADDER_ICONS = {

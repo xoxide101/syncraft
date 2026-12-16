@@ -18,7 +18,7 @@ import { coverById } from './covers.js';
 import { normalizeState } from './store.js';
 import { GOAL_TEMPLATES } from './views-life.js';
 import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js';
-import { updateLibraryCard } from './library.js';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard } from './library.js';
 import { objectInfo, applyObjectField } from './objects.js';
 
 let aiTimer = null;
@@ -1456,6 +1456,16 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'lib-check-toggle': {
+      const res = toggleLibraryCheck(state.syncraft, el.dataset.card || '', el.dataset.source || 'todos', el.dataset.index);
+      if (!res) { app.toast('Item not found. It may have changed.'); break; }
+      state.syncraft = res.library;
+      addHistory(state, 'task', `${res.item.done ? 'Completed' : 'Reopened'} to-do · ${res.item.text}`);
+      app.toast(res.item.done ? `To-do done · ${res.card.title}` : `To-do reopened · ${res.card.title}`);
+      app.save();
+      app.render();
+      break;
+    }
     case 'idea-join-toggle': {
       const id = el.dataset.id;
       ui.ideaJoinId = ui.ideaJoinId === id ? null : id;
@@ -2869,6 +2879,48 @@ export function handleSubmit(app, form) {
         app.toast(`${calCatLabel(item.cat)} pinned to the whiteboard`);
       }
       addHistory(state, 'capture', `Pinned ${item.title} on ${room.name} whiteboard`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'dash-todo-add': {
+      const label = val(form, 'text').slice(0, 140);
+      if (!label) return;
+      const res = addLibraryInboxCard(state.syncraft, {
+        id: uid('todo'), title: label, kind: 'note', text: label, subcategory: 'To-dos', tags: ['todo'],
+        todos: [{ text: label, done: false }], capture: { type: 'To-do', form: 'Idea' },
+      });
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Added to-do · ${label}`);
+      app.toast('To-do added · saved in Syncraft Inbox');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'dash-loose-add': {
+      const label = val(form, 'text').slice(0, 160);
+      if (!label) return;
+      const res = addLibraryInboxCard(state.syncraft, {
+        id: uid('scrap'), title: label, kind: 'note', text: label, subcategory: 'Scraps', tags: ['scrap'],
+        capture: { type: 'Scrap', form: 'Idea' },
+      });
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Added loose note or scrap · ${label}`);
+      app.toast('Loose note saved in Syncraft Inbox');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'dash-checklist-add': {
+      const label = val(form, 'text').slice(0, 160);
+      if (!label) return;
+      const res = addLibraryInboxCard(state.syncraft, {
+        id: uid('chk'), title: label, kind: 'list', text: '', subcategory: 'Checklists', tags: ['checklist'],
+        list: { items: [] }, capture: { type: 'Checklist', form: 'Outline' },
+      });
+      state.syncraft = res.library;
+      addHistory(state, 'capture', `Added checklist · ${label}`);
+      app.toast('Checklist added · open it to add items');
       app.save();
       app.render();
       break;
