@@ -2103,10 +2103,13 @@ test('layout profiles: defaults, save and load', () => {
   const mem = new Map();
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
   const defs = defaultProfiles();
-  assert.deepEqual(PROFILE_IDS, ['work', 'study', 'evening']);
+  assert.deepEqual(PROFILE_IDS, ['work', 'study', 'evening', 'launch']);
   assert.ok(defs.work.pages[0].includes('plan'));
   assert.ok(defs.study.pages[0].includes('cards'));
   assert.ok(defs.evening.pages[0].includes('needed'));
+  assert.equal(defs.launch.slides, 1);
+  assert.deepEqual(defs.launch.pages, [LAUNCH_WIDGETS]);
+  for (const id of LAUNCH_WIDGETS) assert.deepEqual(defs.launch.sizes[id], { w: 6, h: 0 });
   const layout = defaultDashLayout();
   layout.pages[0] = ['timer', 'plan'];
   saveProfile('work', layout, storage);
@@ -3044,7 +3047,7 @@ test('backup summary: counts restored data, layout, templates, tiles and revisio
   assert.equal(s.templates, 1);
   assert.equal(s.templateAssignments, 1);
   assert.equal(s.revisions, 1);
-  assert.equal(s.profiles, 3);
+  assert.equal(s.profiles, 4);
   assert.ok(s.statLinks > 0);
   assert.equal(s.screens, layout.pages.length);
   assert.ok(s.widgets > 0);

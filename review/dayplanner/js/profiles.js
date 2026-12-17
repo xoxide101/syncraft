@@ -1,10 +1,10 @@
-// Saved dashboard layout profiles for work, study and evening.
+// Saved dashboard layout profiles for work, study, evening and the launch pad.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217z';
+import { LAUNCH_WIDGETS, defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217za';
 
 export const PROFILES_KEY = 'studyplanner.mock.profiles.v1';
-export const PROFILE_IDS = ['work', 'study', 'evening'];
-export const PROFILE_LABELS = { work: 'Work', study: 'Study', evening: 'Evening' };
+export const PROFILE_IDS = ['work', 'study', 'evening', 'launch'];
+export const PROFILE_LABELS = { work: 'Work', study: 'Study', evening: 'Evening', launch: 'Launch pad' };
 
 function withSizes(base, pages, sizes) {
   const layout = defaultDashLayout();
@@ -43,6 +43,8 @@ export function defaultProfiles() {
       checklists: { w: 8, h: 0, x: 8 },
       needed: { w: 8, h: 0, x: 16 },
     }),
+    // One screen that holds every launch tile for the pages added today.
+    launch: withSizes(base, LAUNCH_WIDGETS, {}),
   };
 }
 

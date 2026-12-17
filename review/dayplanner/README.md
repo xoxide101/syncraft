@@ -66,7 +66,7 @@ Dashboard extras:
 - **Lifestyle** sidebar group: **Reading list** (books with status, 1 to 5 star rating and notes), **Bucket list** (items with a category and done tick), **Birthdays & dates** (yearly or one-off dates sorted by next occurrence with a days count), **Self-care** (weekly checklist grid with one column per day), **Cleaning planner** (tasks by area and Daily, Weekly or Monthly frequency, with a Reset ticks button), **Grocery list** (items with quantity, tick as bought and Clear bought) and **Bill tracker** (monthly bills with amount, due day, paid tick and totals). All ten pages share a tab row and save in `studyplanner.mock.v1` under `lifestyle`.
 - **Quick command bar** under the stat tiles: `!` or `task:` adds a task for today, `#` or `note:` saves a note, `?` or `search:` opens search with the text, and plain text adds a thought.
 - **Smart tidy** in Edit layout sorts the active screen by priority, fills gaps and saves a per-screen snapshot. **Restore tidy** puts that screen back.
-- **Layout profiles** in Edit layout: load Work, Study or Evening, or save the current layout into a profile. Saved in `studyplanner.mock.profiles.v1`.
+- **Layout profiles** in Edit layout: load Work, Study, Evening or Launch pad, or save the current layout into a profile. **Launch pad** is one screen with all 14 launch tiles for the pages added today. Saved in `studyplanner.mock.profiles.v1`.
 - **Expand in place**: double-click a tile, or tap a compact tile on touch, to grow it across the full grid; click the round close button or double-click again to collapse it.
 
 Web, tablet and phone layout:
@@ -157,7 +157,7 @@ js/views-know.js      Notes, Grade calculator, Videos
 js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
 js/needed.js          Needed list categories, items, text and print sheet
-js/profiles.js        Work, Study and Evening layout profiles
+js/profiles.js        Work, Study, Evening and Launch pad layout profiles
 js/tile-builder.js    Built-in tile registry, custom tile store, unified block/layout/template renderer, inline editing, shortcuts and size conditions
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
