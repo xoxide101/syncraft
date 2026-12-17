@@ -37,6 +37,7 @@ import {
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml,
 } from '../js/needed.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, loadProfiles, saveProfile } from '../js/profiles.js';
+import { searchEverything } from '../js/views-core.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
 } from '../js/clocktile.js';
@@ -2070,4 +2071,17 @@ test('smart tidy: priority sort clears columns and snapshots restore', () => {
   assert.deepEqual(restored.pages[0], base.pages[0]);
   assert.equal(restored.sizes.timer.w, base.sizes.timer.w);
   assert.equal(restored.sizes.timer.h, base.sizes.timer.h);
+});
+
+test('search: needed list items appear in global search', () => {
+  const seed = makeSeed(T);
+  const groups = searchEverything(seed, 'toothpaste', T);
+  const needed = groups.find((g) => g.label === 'Needed list');
+  assert.ok(needed);
+  assert.equal(needed.items[0].type, 'needed');
+  assert.equal(needed.items[0].title, 'Toothpaste');
+  assert.match(needed.items[0].sub, /Toiletries/);
+  assert.equal(needed.items[0].id, 'toiletries:t1');
+  const byCat = searchEverything(seed, 'groceries', T).find((g) => g.label === 'Needed list');
+  assert.ok(byCat && byCat.items.length >= 3);
 });

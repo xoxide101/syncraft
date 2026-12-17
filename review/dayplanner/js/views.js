@@ -4,26 +4,26 @@
 export {
   VIEW_META, NAV_GROUPS, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml,
   searchDialogHtml, searchResultsHtml, searchEverything, subjectOf, themeDialogHtml, itemDialogHtml,
-} from './views-core.js?v=20261217g';
+} from './views-core.js?v=20261217h';
 
-export { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks, formatClock } from './views-plan.js?v=20261217g';
-export { viewTimer, viewProgress, viewFlashcards, dayLabel } from './views-study.js?v=20261217g';
-export { viewNotes, viewGrades, viewVideos, notesListHtml, noteEditorHtml, filteredNotes, videoGridHtml } from './views-know.js?v=20261217g';
-export { viewAi, viewRooms, aiMessagesHtml } from './views-connect.js?v=20261217g';
-export { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217g';
-export { viewTrack } from './views-track.js?v=20261217g';
-export { viewLife, viewBackup } from './views-life.js?v=20261217g';
-export { viewHabits } from './views-habits.js?v=20261217g';
-export { objectDialogHtml } from './views-object.js?v=20261217g';
+export { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks, formatClock } from './views-plan.js?v=20261217h';
+export { viewTimer, viewProgress, viewFlashcards, dayLabel } from './views-study.js?v=20261217h';
+export { viewNotes, viewGrades, viewVideos, notesListHtml, noteEditorHtml, filteredNotes, videoGridHtml } from './views-know.js?v=20261217h';
+export { viewAi, viewRooms, aiMessagesHtml } from './views-connect.js?v=20261217h';
+export { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217h';
+export { viewTrack } from './views-track.js?v=20261217h';
+export { viewLife, viewBackup } from './views-life.js?v=20261217h';
+export { viewHabits } from './views-habits.js?v=20261217h';
+export { objectDialogHtml } from './views-object.js?v=20261217h';
 
-import { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks } from './views-plan.js?v=20261217g';
-import { viewTrack } from './views-track.js?v=20261217g';
-import { viewLife, viewBackup } from './views-life.js?v=20261217g';
-import { viewHabits } from './views-habits.js?v=20261217g';
-import { viewTimer, viewProgress, viewFlashcards } from './views-study.js?v=20261217g';
-import { viewNotes, viewGrades, viewVideos } from './views-know.js?v=20261217g';
-import { viewAi, viewRooms } from './views-connect.js?v=20261217g';
-import { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217g';
+import { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks } from './views-plan.js?v=20261217h';
+import { viewTrack } from './views-track.js?v=20261217h';
+import { viewLife, viewBackup } from './views-life.js?v=20261217h';
+import { viewHabits } from './views-habits.js?v=20261217h';
+import { viewTimer, viewProgress, viewFlashcards } from './views-study.js?v=20261217h';
+import { viewNotes, viewGrades, viewVideos } from './views-know.js?v=20261217h';
+import { viewAi, viewRooms } from './views-connect.js?v=20261217h';
+import { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217h';
 
 const VIEWS = {
   today: viewToday,

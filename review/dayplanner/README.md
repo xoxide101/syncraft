@@ -55,7 +55,7 @@ there again when this mockup changes.
 
 Dashboard extras:
 
-- **Needed list** tile: reusable categories such as Groceries, Toiletries, Paper goods, Computers and School & gym. Add or remove categories, add items, tick items off, clear done items and expand or collapse each category. **Print** opens a clean printable sheet; **Share** uses the phone share sheet or copies the list as text. Saved in `studyplanner.mock.v1` under `needed`.
+- **Needed list** tile: reusable categories such as Groceries, Toiletries, Paper goods, Computers and School & gym. Add or remove categories, add items, tick items off, clear done items and expand or collapse each category. **Print** opens a clean printable sheet; **Share** uses the phone share sheet or copies the list as text. Saved in `studyplanner.mock.v1` under `needed`. Global search finds needed items and opens their category on the dashboard.
 - **Quick command bar** under the stat tiles: `!` or `task:` adds a task for today, `#` or `note:` saves a note, `?` or `search:` opens search with the text, and plain text adds a thought.
 - **Smart tidy** in Edit layout sorts the active screen by priority, fills gaps and saves a per-screen snapshot. **Restore tidy** puts that screen back.
 - **Layout profiles** in Edit layout: load Work, Study or Evening, or save the current layout into a profile. Saved in `studyplanner.mock.profiles.v1`.

@@ -1,16 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217g';
+import { icon } from './icons.js?v=20261217h';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217g';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217g';
-import { coverArtHtml, coverById } from './covers.js?v=20261217g';
+} from './logic.js?v=20261217h';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217h';
+import { coverArtHtml, coverById } from './covers.js?v=20261217h';
+import { normalizeNeeded } from './needed.js?v=20261217h';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217g';
+} from './calendar.js?v=20261217h';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -495,7 +496,7 @@ export function searchDialogHtml() {
   return `<div class="dialog-inner">
     <div class="search-input-row">
       ${icon('search', 16)}
-      <input id="search-input" type="search" placeholder="Search tasks, notes, cards, videos, rooms…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
+      <input id="search-input" type="search" placeholder="Search tasks, notes, cards, needed items…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
       <button type="button" class="icon-btn tiny" data-act="close-dialog" data-dialog="search-dialog" aria-label="Close search">${icon('close', 15)}</button>
     </div>
     <div class="search-results" id="search-results"></div>
@@ -554,6 +555,16 @@ export function searchEverything(state, rawQuery, todayKey) {
       sub: `${r.isPublic ? 'Public' : 'Private'} · ${subjectOf(state, r.subject).name}`,
     })));
 
+  push('Needed list', normalizeNeeded(state.needed).categories
+    .flatMap((cat) => cat.items
+      .filter((item) => hit(item.text, cat.name))
+      .map((item) => ({
+        type: 'needed', id: `${cat.id}:${item.id}`, title: item.text, icon: 'check',
+        sub: `${cat.name} · ${item.done ? 'Done' : 'Needed'}`,
+        tone: item.done ? 'green' : 'yellow',
+      })))
+    .slice(0, 6));
+
   push('Grade modules', (state.modules || [])
     .filter((m) => hit(m.name || '', m.code || ''))
     .slice(0, 4)
@@ -568,7 +579,7 @@ export function searchEverything(state, rawQuery, todayKey) {
 export function searchResultsHtml(ctx, query) {
   const q = String(query || '').trim();
   if (!q) {
-    return `<div class="empty">Type to search tasks, notes, flashcards, videos, rooms and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
+    return `<div class="empty">Type to search tasks, notes, flashcards, videos, rooms, needed items and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
   }
   const groups = searchEverything(ctx.state, q, ctx.todayKey);
   if (!groups.length) return `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
