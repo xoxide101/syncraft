@@ -1231,6 +1231,7 @@ export function viewToday(ctx) {
       </div>
       <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="tile-templates-open">Tile templates</button>
+      <button type="button" class="card-link dash-reset" data-act="dash-tidy" title="Stretch tiles on this screen to fill empty gaps">Tidy screen</button>
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">

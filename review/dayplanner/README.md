@@ -27,20 +27,6 @@ https://xoxide101.github.io/syncraft/review/dayplanner/
 The deployed copy lives at `apps/syncraft/review/dayplanner/`. Copy changes
 there again when this mockup changes.
 
-## Temporary layout diagnostics
-
-A small **Diag** button sits at the bottom-right of the mockup (above **Add a
-thought** on phones). It opens a temporary layout diagnostics panel and turns on
-hover read-outs for every dashboard tile and section. Add `?diag=1` to the URL
-to open it on load. Hover a tile or a section to see its live CSS size, device
-pixel size, area, viewport share, position, tile parts and hidden scroll depth.
-The panel lists the viewport resolution, DPR and effective DPI, main and active
-screen scroll sizes, each section, each tile on both screens, and whole-page
-averages. **Copy list**, **Copy JSON** and **Download JSON** export the same
-values so two browsers can be compared. **Hide panel** closes the panel but keeps
-hover read-outs on, so tiles under the panel can still be measured. The tool
-reads layout only and does not write planner state or change saved layouts.
-
 ## What the mockup covers
 
 | Section | What you can do |
@@ -148,7 +134,6 @@ js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
-js/diagnostics.js     temporary hover diagnostics: live tile and section boxes, viewport/DPI, averages and copyable report
 test/logic.test.js    pure-logic tests
 ```
 

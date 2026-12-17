@@ -387,6 +387,45 @@ export function packGrid(ids, dims, columns = DASH_COLUMNS) {
   return pos;
 }
 
+// Stretch tiles on one screen into empty space below or to the right.
+// boxes are measured CSS boxes: { id, x, y, w, cardH, h }.
+export function tidyScreenSizes(layout, pageIndex, boxes, gridWidth, opts = {}) {
+  const norm = normalizeDashLayout(layout);
+  const page = norm.pages[pageIndex];
+  if (!page || !Array.isArray(boxes) || !boxes.length) return { layout: norm, changed: false };
+  const step = opts.step || HEIGHT_STEP_PX;
+  const columns = opts.columns || DASH_COLUMNS;
+  const colW = gridWidth > 0 ? gridWidth / columns : 0;
+  const pageRight = Math.max(...boxes.map((b) => b.x + b.w));
+  const pageBottom = Math.max(...boxes.map((b) => b.y + b.cardH));
+  let changed = false;
+  for (const b of boxes) {
+    if (!page.includes(b.id)) continue;
+    const cur = norm.sizes[b.id] || { w: widgetDef(b.id) ? widgetDef(b.id).span : 6, h: 0 };
+    let nextW = cur.w;
+    let nextH = cur.h;
+    const below = boxes.some((o) => o.id !== b.id && o.y >= b.y + b.cardH - 1 && o.x < b.x + b.w && o.x + o.w > b.x);
+    const gapBelow = pageBottom - (b.y + b.cardH);
+    if (!below && gapBelow >= step) {
+      const add = Math.min(HEIGHT_MAX - nextH, Math.round(gapBelow / step));
+      if (add > 0) nextH += add;
+    }
+    const right = boxes.some((o) => o.id !== b.id && o.x >= b.x + b.w - 1 && o.y < b.y + b.cardH && o.y + o.cardH > b.y);
+    const gapRight = pageRight - (b.x + b.w);
+    if (!right && colW > 0 && gapRight >= colW * 0.75) {
+      const addCols = Math.round(gapRight / colW);
+      const col = Math.round(b.x / colW);
+      const targetW = Math.min(DASH_COLUMNS, DASH_COLUMNS - col, nextW + addCols);
+      if (targetW > nextW) nextW = targetW;
+    }
+    if (nextW !== cur.w || nextH !== cur.h) {
+      norm.sizes[b.id] = { ...cur, w: nextW, h: nextH };
+      changed = true;
+    }
+  }
+  return { layout: norm, changed };
+}
+
 export function shiftWidget(layout, widgetId, dir) {
   const found = locate(layout, widgetId);
   if (!found) return normalizeDashLayout(layout);

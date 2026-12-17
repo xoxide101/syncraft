@@ -11,7 +11,7 @@ import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './th
 import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
-  DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef,
+  DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
 } from './dashboard.js';
 import { icon } from './icons.js';
 import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
@@ -22,7 +22,6 @@ import {
 } from './stat-links.js';
 import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
 import { resetTileTemplates } from './tile-templates.js';
-import { initDiagnostics } from './diagnostics.js?v=20261217c';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -1168,6 +1167,26 @@ function applyDashSizes() {
   });
 }
 
+// Stretch tiles on the active screen into empty space below or to the right.
+function tidyDashScreen() {
+  const pane = document.querySelector('.dash-page .dash-pane.on');
+  if (!pane) return false;
+  const grid = pane.querySelector('.dash-grid');
+  if (!grid) return false;
+  const gr = grid.getBoundingClientRect();
+  const boxes = Array.from(grid.querySelectorAll(':scope > .dash-widget')).map((w) => {
+    const r = w.getBoundingClientRect();
+    const card = w.querySelector(':scope > .card');
+    const cr = card ? card.getBoundingClientRect() : r;
+    const saved = ui.dashLayout.sizes[w.dataset.widget] || {};
+    return { id: w.dataset.widget, x: r.left - gr.left, y: r.top - gr.top, w: r.width, cardH: cr.height, h: Math.round(Number(saved.h) || 0) };
+  });
+  const res = tidyScreenSizes(ui.dashLayout, ui.dashSlide, boxes, gr.width);
+  if (!res.changed) return false;
+  ui.dashLayout = res.layout;
+  return true;
+}
+
 function syncDashStatsScroll() {
   const wrap = document.querySelector('[data-dash-stats]');
   if (!wrap) return;
@@ -1427,6 +1446,7 @@ const app = {
   offerUndo,
   undoDelete,
   saveDash,
+  tidyDashScreen,
   toggleNav,
   setDashSlide,
   scrollDashStats,
@@ -2398,7 +2418,6 @@ function boot() {
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();
   render();
-  initDiagnostics({ notify: toast });
   startDashAutoScroll();
   setInterval(syncClockDom, 1000);
   refreshWeather(null, { silent: true });

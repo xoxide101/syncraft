@@ -1401,6 +1401,16 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'dash-tidy': {
+      if (app.tidyDashScreen()) {
+        app.saveDash();
+        app.toast('Screen tidied and saved');
+        app.render();
+      } else {
+        app.toast('No empty gaps to tidy on this screen');
+      }
+      break;
+    }
     case 'dash-reset': {
       ui.dashLayout = defaultDashLayout();
       ui.dashCalMode = 'month';
