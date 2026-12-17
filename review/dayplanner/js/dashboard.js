@@ -2,12 +2,12 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217y';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217y';
-import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217y';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217z';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217z';
+import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217z';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 10;
+export const DASH_VERSION = 11;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
@@ -48,9 +48,15 @@ function allWidgets() {
 function widgetById(id) {
   return WIDGET_MAP.get(id) || customWidgets().find((w) => w.id === id) || null;
 }
+// Launch tiles for the pages added today. They live together on screen 3.
+export const LAUNCH_WIDGETS = [
+  'yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare',
+  'cleaning', 'grocery', 'bills', 'customPages', 'noteTemplates', 'notes', 'healthTrackers',
+];
 const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
+  LAUNCH_WIDGETS,
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists', 'needed'];
 const CLOCK_WEATHER_WIDGETS = ['timeDate', 'weather'];
@@ -281,6 +287,8 @@ export function missingWidgets(layout) {
 export const DASH_PRIORITY = [
   'plan', 'due', 'timeDate', 'timer', 'ideas', 'calendarMini', 'todos', 'checklists', 'loose', 'needed',
   'capture', 'calculator', 'weather', 'history', 'cards', 'pulse', 'library', 'calendarMonth', 'emails',
+  'yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare', 'cleaning', 'grocery', 'bills',
+  'customPages', 'noteTemplates', 'notes', 'healthTrackers',
   'stackPlanDue', 'stackClockTimer',
 ];
 
@@ -622,6 +630,17 @@ function migrateDashLayout(raw) {
     const at = page.indexOf('capture');
     if (at >= 0) page.splice(at + 1, 0, 'calculator');
     else page.push('calculator');
+  }
+  // Launch tiles for the new pages get their own screen when there is room,
+  // otherwise they join the last screen so nothing is lost.
+  const missingLaunch = LAUNCH_WIDGETS.filter((id) => !placed.has(id));
+  if (missingLaunch.length) {
+    if (layout.pages.length < 3) {
+      layout.pages.push(missingLaunch);
+      layout.slides = layout.pages.length;
+    } else {
+      layout.pages[layout.pages.length - 1].push(...missingLaunch);
+    }
   }
   // Version 8 and older used 24px height steps. Double the steps so the same
   // saved layout keeps its pixel heights with the finer 12px step.

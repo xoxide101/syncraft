@@ -1,14 +1,14 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217y';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217y';
-import { makeWeatherSeed } from './weather.js?v=20261217y';
-import { NEEDED_DEFAULT } from './needed.js?v=20261217y';
-import { defaultWorkday } from './workday.js?v=20261217y';
-import { defaultPlannerPages } from './planner-pages.js?v=20261217y';
-import { defaultHealthTrackers } from './health-trackers.js?v=20261217y';
-import { defaultLifestyle } from './lifestyle.js?v=20261217y';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217z';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217z';
+import { makeWeatherSeed } from './weather.js?v=20261217z';
+import { NEEDED_DEFAULT } from './needed.js?v=20261217z';
+import { defaultWorkday } from './workday.js?v=20261217z';
+import { defaultPlannerPages } from './planner-pages.js?v=20261217z';
+import { defaultHealthTrackers } from './health-trackers.js?v=20261217z';
+import { defaultLifestyle } from './lifestyle.js?v=20261217z';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);

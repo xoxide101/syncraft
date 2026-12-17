@@ -17,11 +17,11 @@
 // `title -> data.title`). `sample` is the JSON the script prints. The browser
 // mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217y';
-import { esc } from './logic.js?v=20261217y';
+import { icon } from './icons.js?v=20261217z';
+import { esc } from './logic.js?v=20261217z';
 import {
   TILE_LANGUAGE_FIELDS, TILE_SIZES, normalizeTileVariant, resolveTileVariant, tileSizeForWidth, parseShortcutLines,
-} from './tile-language.js?v=20261217y';
+} from './tile-language.js?v=20261217z';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -62,6 +62,20 @@ export const TILE_TEMPLATES = {
   emails: { title: 'Emails', icon: 'mail', cardClass: 'dash-emails-card', tools: 'head' },
   timeDate: { title: 'Time & date', icon: 'clock', cardClass: 'dash-clock-card', head: false, tools: 'corner' },
   weather: { title: 'Weather', icon: 'cloud', cardClass: 'dash-weather-card', head: false, tools: 'corner' },
+  yearlyGoals: { title: 'Yearly goals', icon: 'target', cardClass: 'dash-launch-card', tools: 'head' },
+  yearlyReview: { title: 'Yearly review', icon: 'star', cardClass: 'dash-launch-card', tools: 'head' },
+  letter: { title: 'Letter to myself', icon: 'mail', cardClass: 'dash-launch-card', tools: 'head' },
+  readingList: { title: 'Reading list', icon: 'book', cardClass: 'dash-launch-card', tools: 'head' },
+  bucketList: { title: 'Bucket list', icon: 'flag', cardClass: 'dash-launch-card', tools: 'head' },
+  birthdays: { title: 'Birthdays & dates', icon: 'calendar', cardClass: 'dash-launch-card', tools: 'head' },
+  selfCare: { title: 'Self-care', icon: 'heart', cardClass: 'dash-launch-card', tools: 'head' },
+  cleaning: { title: 'Cleaning planner', icon: 'spark', cardClass: 'dash-launch-card', tools: 'head' },
+  grocery: { title: 'Grocery list', icon: 'check', cardClass: 'dash-launch-card', tools: 'head' },
+  bills: { title: 'Bill tracker', icon: 'doc', cardClass: 'dash-launch-card', tools: 'head' },
+  customPages: { title: 'Custom pages', icon: 'edit', cardClass: 'dash-launch-card', tools: 'head' },
+  noteTemplates: { title: 'Note templates', icon: 'doc', cardClass: 'dash-launch-card', tools: 'head' },
+  notes: { title: 'Notes', icon: 'notes', cardClass: 'dash-launch-card', tools: 'head' },
+  healthTrackers: { title: 'Health trackers', icon: 'heart', cardClass: 'dash-launch-card', tools: 'head' },
 };
 
 // Tile density comes from the tile width in 24-column units.

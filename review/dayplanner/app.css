@@ -5972,3 +5972,20 @@ html[data-theme="ruby-red-dark"] {
 .nt-paper-line { background-image: repeating-linear-gradient(transparent, transparent 17px, var(--card-line-soft) 17px, var(--card-line-soft) 18px); }
 .nt-paper-grid { background-image: repeating-linear-gradient(transparent, transparent 15px, var(--card-line-soft) 15px, var(--card-line-soft) 16px), repeating-linear-gradient(90deg, transparent, transparent 15px, var(--card-line-soft) 15px, var(--card-line-soft) 16px); }
 .nt-paper-table { background-image: repeating-linear-gradient(transparent, transparent 17px, var(--card-line-soft) 17px, var(--card-line-soft) 18px), repeating-linear-gradient(90deg, transparent, transparent 59px, var(--card-line-soft) 59px, var(--card-line-soft) 60px); }
+
+/* Dashboard launch tiles for the new pages */
+.dash-launch-card .launch-body { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.launch-stat { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.launch-stat b { font-family: var(--hand); font-size: 26px; font-weight: 600; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
+.launch-stat small { font-size: 11px; color: var(--ink-dim); }
+.launch-line { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-soft); overflow-wrap: anywhere; }
+.launch-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.launch-pill { font-size: 10px; font-weight: 600; color: var(--ink-soft); background: var(--paper-2); border: 1px solid var(--card-line-soft); border-radius: 99px; padding: 2px 7px; }
+.launch-bar { height: 6px; border-radius: 99px; background: var(--paper-2); overflow: hidden; }
+.launch-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent-deep); }
+.launch-links { display: flex; flex-direction: column; gap: 3px; }
+.launch-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--card-line-soft); background: var(--paper-2); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 11.5px; color: var(--ink); cursor: pointer; }
+.launch-link:hover { border-color: var(--accent-deep); background: var(--card); }
+.launch-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.launch-link small { flex: none; font-size: 9.5px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .04em; }
+.launch-open { margin-top: auto; }

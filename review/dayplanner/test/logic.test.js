@@ -24,7 +24,7 @@ import {
   cleanDue, libraryFolderBoards, promoteInboxCard, convertCardToChecklist,
 } from '../js/library.js';
 import {
-  DASH_KEY, DASH_VERSION, DASH_WIDGETS, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
+  DASH_KEY, DASH_VERSION, DASH_WIDGETS, LAUNCH_WIDGETS, DASH_PRIORITY, defaultDashLayout, normalizeDashLayout, widgetDef, placedWidgets, missingWidgets,
   setSlideCount, moveWidget, shiftWidget, removeWidget, addWidget, loadDashLayout, saveDashLayout, pagerTarget,
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
@@ -690,9 +690,17 @@ test('dashboard stacks and focus layout', () => {
 
 test('dashboard layout: screens, widget moves, removal and local storage', () => {
   const base = defaultDashLayout();
-  assert.equal(base.slides, 2);
+  assert.equal(base.slides, 3);
   assert.deepEqual(base.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
-  assert.equal(base.pages[0].length + base.pages[1].length, DASH_WIDGETS.length);
+  assert.equal(base.pages[0].length + base.pages[1].length + base.pages[2].length, DASH_WIDGETS.length);
+  assert.deepEqual(base.pages[2], LAUNCH_WIDGETS);
+  assert.equal(LAUNCH_WIDGETS.length, 14);
+  for (const id of LAUNCH_WIDGETS) {
+    assert.ok(widgetDef(id), `${id} is a widget`);
+    assert.equal(widgetDef(id).span, 6);
+    assert.equal(widgetMinW(id), 4);
+    assert.deepEqual(base.sizes[id], { w: 6, h: 0 });
+  }
   assert.equal(DASH_COLUMNS, 24);
   assert.equal(widgetDef('calendarMonth').span, 16);
   assert.equal(widgetDef('missing'), null);
@@ -1005,7 +1013,8 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   const migrated = loadDashLayout(oldStore);
   assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'needed', 'timeDate', 'weather', 'calculator']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
-  assert.equal(migrated.slides, 2);
+  assert.deepEqual(migrated.pages[2], LAUNCH_WIDGETS);
+  assert.equal(migrated.slides, 3);
   assert.deepEqual(migrated.sizes.plan, { w: 16, h: 2, x: 6 });
   assert.equal(migrated.sizes.todos.w, 8);
   assert.equal(migrated.sizes.calculator.w, 6);
@@ -1018,6 +1027,8 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   // A save that already has one new tile keeps it in place and gains the rest.
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
   assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'needed', 'timeDate', 'weather', 'emails', 'calculator']);
+  assert.deepEqual(loadDashLayout(partial).pages[1], LAUNCH_WIDGETS);
+  assert.equal(loadDashLayout(partial).slides, 2);
 
   // Version 6 saves already use 24 columns: keep sizes and add the calculator.
   const v6Store = makeStore({ slides: 1, pages: [['timer', 'capture']], sizes: { timer: { w: 3, h: 0, x: 0 }, capture: { w: 6, h: 0 } }, v: 6 });
@@ -1025,6 +1036,7 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   assert.deepEqual(v6.sizes.timer, { w: 3, h: 0, x: 0 });
   assert.deepEqual(v6.sizes.capture, { w: 6, h: 0 });
   assert.deepEqual(v6.pages[0], ['timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'needed', 'timeDate', 'weather', 'emails']);
+  assert.deepEqual(v6.pages[1], LAUNCH_WIDGETS);
   assert.equal(JSON.parse(v6Store.data[DASH_KEY]).v, DASH_VERSION);
   assert.deepEqual(loadDashLayout(v6Store), v6);
 
@@ -3420,4 +3432,68 @@ test('notes: structured templates, pin order, word count and duplicate helpers',
   assert.deepEqual(sortNotes([]), []);
   // The seed pins the first note.
   assert.equal(makeSeed(T).notes.find((n) => n.id === 'n1').pin, true);
+});
+
+test('dashboard launch tiles: one tile per new page, homes on screen 3 and older saves migrate', () => {
+  const expected = ['yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare', 'cleaning', 'grocery', 'bills', 'customPages', 'noteTemplates', 'notes', 'healthTrackers'];
+  assert.deepEqual(LAUNCH_WIDGETS, expected);
+  const base = defaultDashLayout();
+  assert.equal(base.slides, 3);
+  assert.deepEqual(base.pages[2], expected);
+  for (const id of expected) {
+    const def = widgetDef(id);
+    assert.ok(def, `${id} exists`);
+    assert.ok(def.title && def.title.length > 2, `${id} has a title`);
+    assert.equal(def.span, 6);
+    assert.equal(def.minW, 4);
+    assert.equal(widgetMinW(id), 4);
+    assert.deepEqual(base.sizes[id], { w: 6, h: 0 });
+    assert.ok(DASH_PRIORITY.includes(id), `${id} has a tidy priority`);
+  }
+  assert.equal(widgetDef('yearlyGoals').title, 'Yearly goals');
+  assert.equal(widgetDef('readingList').title, 'Reading list');
+  assert.equal(widgetDef('healthTrackers').title, 'Health trackers');
+  assert.deepEqual(missingWidgets(base), []);
+
+  // Removing a launch tile makes it available again in Edit layout.
+  const hidden = removeWidget(base, 'bills');
+  assert.ok(missingWidgets(hidden).some((w) => w.id === 'bills'));
+  assert.ok(!placedWidgets(hidden).includes('bills'));
+  const back = addWidget(hidden, 'bills', 2);
+  assert.ok(back.pages[2].includes('bills'));
+
+  // A version 10 save with two screens gains the launch screen once.
+  const store = {
+    data: { [DASH_KEY]: JSON.stringify({ slides: 2, pages: [['ideas', 'plan'], ['library']], v: 10 }) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  };
+  const migrated = loadDashLayout(store);
+  assert.equal(migrated.slides, 3);
+  assert.deepEqual(migrated.pages[2], expected);
+  assert.equal(JSON.parse(store.data[DASH_KEY]).v, DASH_VERSION);
+  assert.deepEqual(loadDashLayout(store), migrated);
+
+  // A version 10 save that already has three screens keeps them and appends the launch tiles to screen 3.
+  const threeStore = {
+    data: { [DASH_KEY]: JSON.stringify({ slides: 3, pages: [['ideas'], ['plan'], ['library']], v: 10 }) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  };
+  const three = loadDashLayout(threeStore);
+  assert.equal(three.slides, 3);
+  assert.deepEqual(three.pages[0], ['ideas', 'todos', 'loose', 'checklists', 'needed', 'timeDate', 'weather', 'calculator']);
+  assert.deepEqual(three.pages[1], ['plan', 'emails']);
+  assert.deepEqual(three.pages[2], ['library', ...expected]);
+
+  // A save at the current version is left alone.
+  const current = {
+    data: { [DASH_KEY]: JSON.stringify({ slides: 1, pages: [['ideas']], v: DASH_VERSION }) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  };
+  assert.deepEqual(loadDashLayout(current).pages, [['ideas']]);
 });
