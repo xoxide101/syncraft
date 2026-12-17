@@ -71,7 +71,10 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { searchEverything, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
+import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
+import { PLANNER_TEMPLATE_IDS, defaultPlannerTemplates, plannerTemplate } from '../js/planner-templates.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -3499,4 +3502,110 @@ test('dashboard launch tiles: one tile per new page, homes on screen 3 and older
     removeItem(k) { delete this.data[k]; },
   };
   assert.deepEqual(loadDashLayout(current).pages, [['ideas']]);
+});
+
+test('widget registry: one list drives builder specs, templates, priority and launch targets', () => {
+  assert.equal(WIDGET_REGISTRY.length, 33);
+  assert.deepEqual(WIDGET_REGISTRY.map((w) => w.id), DASH_WIDGETS.map((w) => w.id));
+  assert.equal(new Set(WIDGET_REGISTRY.map((w) => w.id)).size, 33);
+  assert.deepEqual(REGISTRY_LAUNCH_IDS, LAUNCH_WIDGETS);
+  assert.deepEqual(REGISTRY_PRIORITY_IDS, DASH_PRIORITY.slice(0, WIDGET_REGISTRY.length));
+  for (const w of WIDGET_REGISTRY) {
+    assert.ok(w.title && w.icon, `${w.id} has a title and icon`);
+    assert.ok(Number.isFinite(w.priority), `${w.id} has a priority`);
+    assert.ok(VIEW_META[widgetPage(w.id)], `${w.id} opens a real page`);
+    assert.equal(registryWidget(w.id), w);
+    const spec = BUILTIN_TILE_SPECS.find((x) => x.id === w.id);
+    assert.equal(spec.title, w.title);
+    assert.equal(spec.span, w.span);
+    assert.equal(spec.minW, w.minW);
+    assert.deepEqual(spec.options, w.options);
+    assert.equal(TILE_TEMPLATES[w.id].title, w.title);
+    assert.equal(TILE_TEMPLATES[w.id].icon, w.icon);
+    if (w.cardClass) assert.equal(TILE_TEMPLATES[w.id].cardClass, w.cardClass);
+    if (w.head === false) {
+      assert.equal(TILE_TEMPLATES[w.id].head, false);
+      assert.equal(TILE_TEMPLATES[w.id].tools, 'corner');
+    } else {
+      assert.equal(TILE_TEMPLATES[w.id].tools, 'head');
+    }
+    if (w.launch) {
+      assert.equal(widgetPage(w.id), w.nav);
+      assert.equal(VIEW_META[w.nav].group === 'Lifestyle' || VIEW_META[w.nav].group === 'Pages' || VIEW_META[w.nav].group === 'Know', true);
+    }
+  }
+  assert.equal(registryWidget('missing'), null);
+  assert.equal(widgetPage('missing'), 'today');
+  assert.equal(widgetPage('due'), 'tasks');
+  assert.equal(widgetPage('library'), 'library');
+});
+
+test('mini map: tiny pixel tiles for every screen, side by side, even with 2 or 3 screens', () => {
+  const base = miniMapModel(defaultDashLayout());
+  assert.equal(base.length, 3);
+  for (const screen of base) {
+    assert.equal(screen.cols, 24);
+    for (const t of screen.tiles) {
+      assert.ok(t.x >= 0 && t.row >= 0, `${t.id} starts inside the screen`);
+      assert.ok(t.x + t.w <= 24, `${t.id} fits the width`);
+      assert.ok(t.row + t.h <= screen.rows, `${t.id} fits the height`);
+      assert.ok(t.title && t.page && VIEW_META[t.page], `${t.id} opens a page`);
+    }
+    // No two tiny tiles overlap on the same screen.
+    for (let i = 0; i < screen.tiles.length; i += 1) {
+      for (let j = i + 1; j < screen.tiles.length; j += 1) {
+        const a = screen.tiles[i];
+        const b = screen.tiles[j];
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.row < b.row + b.h && b.row < a.row + a.h;
+        assert.equal(overlap, false, `${a.id} and ${b.id} do not overlap`);
+      }
+    }
+  }
+  // Launch screen (screen 3) marks all 14 launch tiles.
+  assert.equal(base[2].tiles.length, 14);
+  assert.equal(base[2].tiles.every((t) => t.launch), true);
+  assert.deepEqual(base[2].tiles.map((t) => t.page).sort(), [...LAUNCH_WIDGETS.map((id) => registryWidget(id).nav)].sort());
+
+  // Launch pad profile is one screen with the same 14 tiles.
+  const pad = miniMapModel(defaultProfiles().launch);
+  assert.equal(pad.length, 1);
+  assert.equal(pad[0].tiles.length, 14);
+  // Unknown widget ids still draw a tiny tile that opens the dashboard.
+  const odd = miniMapModel({ slides: 1, pages: [['mystery', 'plan']], sizes: {} });
+  assert.deepEqual(odd[0].tiles.map((t) => [t.id, t.page]), [['mystery', 'today'], ['plan', 'daily']]);
+  assert.equal(miniTileRows(24), 2);
+  assert.equal(miniTileRows(12), 3);
+  assert.equal(miniTileRows(6), 5);
+  assert.equal(miniTileRows(6, 24), 11);
+  const style = miniTileStyle({ x: 6, row: 2, w: 6, h: 5 }, { cols: 24, rows: 10 });
+  assert.ok(style.includes('left:25.000%'));
+  assert.ok(style.includes('width:25.000%'));
+  assert.ok(style.includes('top:20.000%'));
+  assert.ok(style.includes('height:50.000%'));
+  assert.equal(miniScreenRatio({ cols: 24, rows: 12 }), '24 / 12');
+  // Empty pages do not throw.
+  assert.equal(miniMapModel({ slides: 2, pages: [[], []], sizes: {} }).length, 2);
+  assert.equal(miniMapModel({}).length, 1);
+});
+
+test('planner templates gallery: ready-made layouts from defaults and profiles', () => {
+  const templates = defaultPlannerTemplates();
+  assert.deepEqual(PLANNER_TEMPLATE_IDS, ['starter', 'launch', 'study', 'work', 'evening']);
+  assert.deepEqual(templates.map((t) => t.id), PLANNER_TEMPLATE_IDS);
+  const profiles = defaultProfiles();
+  for (const t of templates) {
+    assert.ok(t.title && t.desc, `${t.id} has a title and description`);
+    assert.ok(t.layout.pages.length >= 1 && t.layout.pages.length <= 3, `${t.id} has 1 to 3 screens`);
+    assert.deepEqual(plannerTemplate(t.id).layout, t.layout);
+  }
+  assert.deepEqual(plannerTemplate('starter').layout, defaultDashLayout());
+  assert.deepEqual(plannerTemplate('launch').layout, profiles.launch);
+  assert.deepEqual(plannerTemplate('study').layout, profiles.study);
+  assert.deepEqual(plannerTemplate('work').layout, profiles.work);
+  assert.deepEqual(plannerTemplate('evening').layout, profiles.evening);
+  assert.equal(plannerTemplate('missing'), null);
+  assert.equal(VIEW_META.minimap.title, 'Mini map');
+  assert.equal(VIEW_META.templates.title, 'Planner templates');
+  assert.equal(navGroupOf('minimap'), 'plan');
+  assert.equal(navGroupOf('templates'), 'pages');
 });

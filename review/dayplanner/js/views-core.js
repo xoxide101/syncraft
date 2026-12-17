@@ -1,20 +1,21 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217za';
+import { icon } from './icons.js?v=20261217zb';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217za';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217za';
-import { coverArtHtml, coverById } from './covers.js?v=20261217za';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217za';
+} from './logic.js?v=20261217zb';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zb';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zb';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zb';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217za';
+} from './calendar.js?v=20261217zb';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
+  minimap: { title: 'Mini map', icon: 'board', group: 'Plan' },
   daily: { title: 'Daily page', icon: 'sun', group: 'Plan' },
   weekly: { title: 'Weekly page', icon: 'calendar', group: 'Plan' },
   calendar: { title: 'Calendar', icon: 'calendar', group: 'Plan' },
@@ -30,6 +31,7 @@ export const VIEW_META = {
   ai: { title: 'AI helper', icon: 'ai', group: 'Connect' },
   rooms: { title: 'Shared rooms', icon: 'rooms', group: 'Connect' },
   index: { title: 'Planner index', icon: 'doc', group: 'Plan' },
+  templates: { title: 'Planner templates', icon: 'doc', group: 'Pages' },
   monthplanner: { title: 'Monthly planner', icon: 'calendar', group: 'Pages' },
   budget: { title: 'Budget planner', icon: 'calculator', group: 'Pages' },
   monthreview: { title: 'Monthly review', icon: 'star', group: 'Pages' },
@@ -66,8 +68,8 @@ export const VIEW_META = {
 
 export const NAV_ALL = 'all';
 export const NAV_GROUPS = [
-  { id: 'plan', label: 'Plan', items: ['today', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
-  { id: 'pages', label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers'] },
+  { id: 'plan', label: 'Plan', items: ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
+  { id: 'pages', label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers', 'templates'] },
   { id: 'lifestyle', label: 'Lifestyle', items: ['readinglist', 'bucketlist', 'birthdays', 'selfcare', 'cleaning', 'grocery', 'bills'] },
   { id: 'workday', label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
   { id: 'learn', label: 'Learn', items: ['timer', 'progress', 'flashcards'] },

@@ -67,6 +67,9 @@ Dashboard extras:
 - **Quick command bar** under the stat tiles: `!` or `task:` adds a task for today, `#` or `note:` saves a note, `?` or `search:` opens search with the text, and plain text adds a thought.
 - **Smart tidy** in Edit layout sorts the active screen by priority, fills gaps and saves a per-screen snapshot. **Restore tidy** puts that screen back.
 - **Layout profiles** in Edit layout: load Work, Study, Evening or Launch pad, or save the current layout into a profile. **Launch pad** is one screen with all 14 launch tiles for the pages added today. Saved in `studyplanner.mock.profiles.v1`.
+- **Mini map** page (sidebar, Plan): a separate tiny launcher view of the chosen dashboard layout. Every dashboard screen (1, 2 or 3) sits side by side on one page as tiny pixel tiles placed where they sit on that screen. Tap a tiny tile to open the page it stands for; tiles with no page of their own open the dashboard.
+- **Planner templates gallery** page (sidebar, Pages): five ready-made layouts with a tiny preview: Student starter, Launch pad, Study day, Work day and Evening wind-down. **Use this template** sets your dashboard to that layout and opens it.
+- **Unified widget registry** (`js/widget-registry.js`): one list describes every dashboard widget (id, title, icon, width, minimum width, default height, options, template card look, tidy priority, launch target and page). Tile builder specs, tile template defaults, the launch tile list, tidy priority and the mini map all read this one list.
 - **Expand in place**: double-click a tile, or tap a compact tile on touch, to grow it across the full grid; click the round close button or double-click again to collapse it.
 
 Web, tablet and phone layout:
@@ -158,6 +161,10 @@ js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
 js/needed.js          Needed list categories, items, text and print sheet
 js/profiles.js        Work, Study, Evening and Launch pad layout profiles
+js/widget-registry.js One registry for every dashboard widget: builder spec, template look, priority, launch target and mini map page
+js/mini-map.js       Tiny pixel map model: packs each dashboard screen into small tiles for the mini launcher
+js/planner-templates.js Ready-made planner layouts gallery data (starter, launch, study, work, evening)
+js/views-launcher.js  Mini map page and planner templates gallery page
 js/tile-builder.js    Built-in tile registry, custom tile store, unified block/layout/template renderer, inline editing, shortcuts and size conditions
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing

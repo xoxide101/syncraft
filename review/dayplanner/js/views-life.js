@@ -1,12 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217za';
+import { icon } from './icons.js?v=20261217zb';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261217za';
-import { pl } from './views-core.js?v=20261217za';
-import { backupSummaryRows } from './backup.js?v=20261217za';
+} from './logic.js?v=20261217zb';
+import { pl } from './views-core.js?v=20261217zb';
+import { backupSummaryRows } from './backup.js?v=20261217zb';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },

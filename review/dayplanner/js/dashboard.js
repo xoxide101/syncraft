@@ -2,9 +2,10 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217za';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217za';
-import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217za';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217zb';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217zb';
+import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217zb';
+import { REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS } from './widget-registry.js?v=20261217zb';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 11;
@@ -48,11 +49,8 @@ function allWidgets() {
 function widgetById(id) {
   return WIDGET_MAP.get(id) || customWidgets().find((w) => w.id === id) || null;
 }
-// Launch tiles for the pages added today. They live together on screen 3.
-export const LAUNCH_WIDGETS = [
-  'yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare',
-  'cleaning', 'grocery', 'bills', 'customPages', 'noteTemplates', 'notes', 'healthTrackers',
-];
+// Launch tiles for the pages added today, from the widget registry. They live together on screen 3.
+export const LAUNCH_WIDGETS = REGISTRY_LAUNCH_IDS;
 const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
@@ -284,13 +282,7 @@ export function missingWidgets(layout) {
   return [...DASH_WIDGETS, ...customWidgets()].filter((w) => !placed.has(w.id));
 }
 
-export const DASH_PRIORITY = [
-  'plan', 'due', 'timeDate', 'timer', 'ideas', 'calendarMini', 'todos', 'checklists', 'loose', 'needed',
-  'capture', 'calculator', 'weather', 'history', 'cards', 'pulse', 'library', 'calendarMonth', 'emails',
-  'yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare', 'cleaning', 'grocery', 'bills',
-  'customPages', 'noteTemplates', 'notes', 'healthTrackers',
-  'stackPlanDue', 'stackClockTimer',
-];
+export const DASH_PRIORITY = [...REGISTRY_PRIORITY_IDS, 'stackPlanDue', 'stackClockTimer'];
 
 export function priorityRank(id) {
   const at = DASH_PRIORITY.indexOf(id);

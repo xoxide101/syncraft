@@ -17,11 +17,12 @@
 // `title -> data.title`). `sample` is the JSON the script prints. The browser
 // mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217za';
-import { esc } from './logic.js?v=20261217za';
+import { icon } from './icons.js?v=20261217zb';
+import { esc } from './logic.js?v=20261217zb';
 import {
   TILE_LANGUAGE_FIELDS, TILE_SIZES, normalizeTileVariant, resolveTileVariant, tileSizeForWidth, parseShortcutLines,
-} from './tile-language.js?v=20261217za';
+} from './tile-language.js?v=20261217zb';
+import { WIDGET_REGISTRY } from './widget-registry.js?v=20261217zb';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -42,41 +43,19 @@ const TEMPLATE_VAR_NAME = /^[A-Za-z_][\w.-]*$/;
 // the tile everywhere, or pass the same name in the tileCard() call to change
 // one tile. `tools: 'corner'` moves the setup gear into the tile corner and
 // `head: false` hides the title row for content-first tiles.
-export const TILE_TEMPLATES = {
-  ideas: { title: 'Thought inbox', icon: 'spark', cardClass: 'idea-inbox-card', tools: 'head' },
-  plan: { title: 'Today’s plan', icon: 'tasks', tools: 'head' },
-  due: { title: 'Due next', icon: 'flag', tools: 'head' },
-  calendarMini: { title: 'Mini calendar', icon: 'calendar', tools: 'head' },
-  timer: { title: 'Focus timer', icon: 'timer', head: false, tools: 'corner' },
-  capture: { title: 'Add a thought', icon: 'spark', tools: 'head' },
-  calculator: { title: 'Calculator', icon: 'calculator', tools: 'head' },
-  library: { title: 'Syncraft library', icon: 'book', cardClass: 'lib-card', headClass: 'lib-head', tools: 'head' },
-  calendarMonth: { title: 'Month calendar', icon: 'calendar', cardClass: 'dash-cal-month', tools: 'head' },
-  history: { title: 'Today’s history', icon: 'clock', tools: 'head' },
-  cards: { title: 'Flashcards ready', icon: 'cards', tools: 'head' },
-  pulse: { title: 'Subject pulse', icon: 'progress', tools: 'head' },
-  todos: { title: 'To-dos', icon: 'check', cardClass: 'dash-todos-card', tools: 'head' },
-  loose: { title: 'Loose notes & scraps', icon: 'spark', cardClass: 'dash-loose-card', tools: 'head' },
-  checklists: { title: 'Checklists', icon: 'notes', cardClass: 'dash-checklists-card', tools: 'head' },
-  needed: { title: 'Needed list', icon: 'check', cardClass: 'dash-needed-card', tools: 'head' },
-  emails: { title: 'Emails', icon: 'mail', cardClass: 'dash-emails-card', tools: 'head' },
-  timeDate: { title: 'Time & date', icon: 'clock', cardClass: 'dash-clock-card', head: false, tools: 'corner' },
-  weather: { title: 'Weather', icon: 'cloud', cardClass: 'dash-weather-card', head: false, tools: 'corner' },
-  yearlyGoals: { title: 'Yearly goals', icon: 'target', cardClass: 'dash-launch-card', tools: 'head' },
-  yearlyReview: { title: 'Yearly review', icon: 'star', cardClass: 'dash-launch-card', tools: 'head' },
-  letter: { title: 'Letter to myself', icon: 'mail', cardClass: 'dash-launch-card', tools: 'head' },
-  readingList: { title: 'Reading list', icon: 'book', cardClass: 'dash-launch-card', tools: 'head' },
-  bucketList: { title: 'Bucket list', icon: 'flag', cardClass: 'dash-launch-card', tools: 'head' },
-  birthdays: { title: 'Birthdays & dates', icon: 'calendar', cardClass: 'dash-launch-card', tools: 'head' },
-  selfCare: { title: 'Self-care', icon: 'heart', cardClass: 'dash-launch-card', tools: 'head' },
-  cleaning: { title: 'Cleaning planner', icon: 'spark', cardClass: 'dash-launch-card', tools: 'head' },
-  grocery: { title: 'Grocery list', icon: 'check', cardClass: 'dash-launch-card', tools: 'head' },
-  bills: { title: 'Bill tracker', icon: 'doc', cardClass: 'dash-launch-card', tools: 'head' },
-  customPages: { title: 'Custom pages', icon: 'edit', cardClass: 'dash-launch-card', tools: 'head' },
-  noteTemplates: { title: 'Note templates', icon: 'doc', cardClass: 'dash-launch-card', tools: 'head' },
-  notes: { title: 'Notes', icon: 'notes', cardClass: 'dash-launch-card', tools: 'head' },
-  healthTrackers: { title: 'Health trackers', icon: 'heart', cardClass: 'dash-launch-card', tools: 'head' },
-};
+// Built-in template defaults come from the shared widget registry.
+export const TILE_TEMPLATES = Object.fromEntries(WIDGET_REGISTRY.map((w) => {
+  const tpl = { title: w.title, icon: w.icon };
+  if (w.cardClass) tpl.cardClass = w.cardClass;
+  if (w.headClass) tpl.headClass = w.headClass;
+  if (w.head === false) {
+    tpl.head = false;
+    tpl.tools = w.tools || 'corner';
+  } else {
+    tpl.tools = w.tools || 'head';
+  }
+  return [w.id, tpl];
+}));
 
 // Tile density comes from the tile width in 24-column units.
 export function tileDensity(columns) {

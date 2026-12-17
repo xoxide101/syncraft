@@ -2,14 +2,15 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217za';
-import { esc } from './logic.js?v=20261217za';
+import { icon } from './icons.js?v=20261217zb';
+import { esc } from './logic.js?v=20261217zb';
 import {
   tileCard, tileDensity, normalizeTemplateId, getTileTemplateDef, normalizeTemplateVars, normalizeTemplateSample, renderTemplateBody, shortcutListHtml,
-} from './tile-templates.js?v=20261217za';
+} from './tile-templates.js?v=20261217zb';
 import {
   TILE_CONTENT_MODES, TILE_SIZES, TILE_SIZE_LABELS, normalizeTileVariant, resolveTileVariant, parseShortcutLines, shortcutsToLines,
-} from './tile-language.js?v=20261217za';
+} from './tile-language.js?v=20261217zb';
+import { WIDGET_REGISTRY } from './widget-registry.js?v=20261217zb';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
@@ -22,43 +23,10 @@ export const BUILDER_BLOCK_LABELS = {
 export const BUILDER_WIDTHS = [3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20, 24];
 const BUILDER_HEIGHTS = [-8, -4, 0, 2, 4, 6, 8, 12, 16, 24];
 
-// Built-in tile definitions in dashboard order. These are the same titles,
-// widths and minimum widths as the original dashboard widgets.
-export const BUILTIN_TILE_SPECS = [
-  { id: 'ideas', title: 'Thought inbox', icon: 'spark', span: 6, minW: 5, defaultH: 0, options: [] },
-  { id: 'plan', title: 'Today’s plan', icon: 'tasks', span: 12, minW: 6, defaultH: 0, options: [] },
-  { id: 'due', title: 'Due next', icon: 'flag', span: 12, minW: 6, defaultH: 0, options: [] },
-  { id: 'calendarMini', title: 'Mini calendar', icon: 'calendar', span: 6, minW: 5, defaultH: 0, options: ['Month / Week / Day view'] },
-  { id: 'timer', title: 'Focus timer', icon: 'timer', span: 6, minW: 3, defaultH: 0, options: ['Focus / short / long mode', 'Editable lengths'] },
-  { id: 'capture', title: 'Add a thought', icon: 'spark', span: 6, minW: 3, defaultH: 0, options: [] },
-  { id: 'calculator', title: 'Calculator', icon: 'calculator', span: 6, minW: 3, defaultH: 0, options: ['Compact and large popup'] },
-  { id: 'library', title: 'Syncraft library', icon: 'book', span: 24, minW: 8, defaultH: 0, options: [] },
-  { id: 'calendarMonth', title: 'Month calendar', icon: 'calendar', span: 16, minW: 8, defaultH: 0, options: [] },
-  { id: 'history', title: 'Today’s history', icon: 'clock', span: 8, minW: 4, defaultH: 0, options: [] },
-  { id: 'cards', title: 'Flashcards ready', icon: 'cards', span: 8, minW: 4, defaultH: 0, options: [] },
-  { id: 'pulse', title: 'Subject pulse', icon: 'progress', span: 8, minW: 3, defaultH: 0, options: [] },
-  { id: 'todos', title: 'To-dos', icon: 'check', span: 8, minW: 3, defaultH: 0, options: [] },
-  { id: 'loose', title: 'Loose notes & scraps', icon: 'spark', span: 8, minW: 3, defaultH: 0, options: [] },
-  { id: 'checklists', title: 'Checklists', icon: 'notes', span: 8, minW: 3, defaultH: 0, options: [] },
-  { id: 'needed', title: 'Needed list', icon: 'check', span: 8, minW: 3, defaultH: 0, options: ['Categories, item types, notes, filter, print and share'] },
-  { id: 'emails', title: 'Emails', icon: 'mail', span: 24, minW: 8, defaultH: 0, options: ['5 / 10 / 15 / 20 / 30 emails'] },
-  { id: 'timeDate', title: 'Time & date', icon: 'clock', span: 12, minW: 3, defaultH: 0, options: ['Clock style', 'Font', '12 / 24 hour', 'Date format', 'Seconds'] },
-  { id: 'weather', title: 'Weather', icon: 'cloud', span: 12, minW: 6, defaultH: 0, options: ['Outlook range', '°F / °C', 'Place'] },
-  { id: 'yearlyGoals', title: 'Yearly goals', icon: 'target', span: 6, minW: 4, defaultH: 0, options: ['Opens Yearly goals'] },
-  { id: 'yearlyReview', title: 'Yearly review', icon: 'star', span: 6, minW: 4, defaultH: 0, options: ['Opens Yearly review'] },
-  { id: 'letter', title: 'Letter to myself', icon: 'mail', span: 6, minW: 4, defaultH: 0, options: ['Opens Letter to myself'] },
-  { id: 'readingList', title: 'Reading list', icon: 'book', span: 6, minW: 4, defaultH: 0, options: ['Opens Reading list'] },
-  { id: 'bucketList', title: 'Bucket list', icon: 'flag', span: 6, minW: 4, defaultH: 0, options: ['Opens Bucket list'] },
-  { id: 'birthdays', title: 'Birthdays & dates', icon: 'calendar', span: 6, minW: 4, defaultH: 0, options: ['Opens Birthdays & dates'] },
-  { id: 'selfCare', title: 'Self-care', icon: 'heart', span: 6, minW: 4, defaultH: 0, options: ['Opens Self-care'] },
-  { id: 'cleaning', title: 'Cleaning planner', icon: 'spark', span: 6, minW: 4, defaultH: 0, options: ['Opens Cleaning planner'] },
-  { id: 'grocery', title: 'Grocery list', icon: 'check', span: 6, minW: 4, defaultH: 0, options: ['Opens Grocery list'] },
-  { id: 'bills', title: 'Bill tracker', icon: 'doc', span: 6, minW: 4, defaultH: 0, options: ['Opens Bill tracker'] },
-  { id: 'customPages', title: 'Custom pages', icon: 'edit', span: 6, minW: 4, defaultH: 0, options: ['Opens Custom pages'] },
-  { id: 'noteTemplates', title: 'Note templates', icon: 'doc', span: 6, minW: 4, defaultH: 0, options: ['Opens Notes templates'] },
-  { id: 'notes', title: 'Notes', icon: 'notes', span: 6, minW: 4, defaultH: 0, options: ['Opens Notes'] },
-  { id: 'healthTrackers', title: 'Health trackers', icon: 'heart', span: 6, minW: 4, defaultH: 0, options: ['Opens Health trackers'] },
-];
+// Built-in tile definitions come from the shared widget registry (js/widget-registry.js)
+// in dashboard order. These are the same titles, widths and minimum widths as
+// the original dashboard widgets.
+export const BUILTIN_TILE_SPECS = WIDGET_REGISTRY.map(({ id, title, icon, span, minW, defaultH, options }) => ({ id, title, icon, span, minW, defaultH: defaultH || 0, options: options || [] }));
 const BUILTIN_MAP = new Map(BUILTIN_TILE_SPECS.map((s) => [s.id, s]));
 
 export function builtinTileSpec(id) {
