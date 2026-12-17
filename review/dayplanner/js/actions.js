@@ -8,19 +8,19 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217e';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217e';
-import { addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef } from './dashboard.js?v=20261217e';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217e';
-import { subjectOf } from './views-core.js?v=20261217e';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217e';
-import { coverById } from './covers.js?v=20261217e';
-import { normalizeState } from './store.js?v=20261217e';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217e';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217e';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217e';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217e';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217e';
+} from './logic.js?v=20261217f';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217f';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize } from './dashboard.js?v=20261217f';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217f';
+import { subjectOf } from './views-core.js?v=20261217f';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217f';
+import { coverById } from './covers.js?v=20261217f';
+import { normalizeState } from './store.js?v=20261217f';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217f';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217f';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217f';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217f';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217f';
 
 let aiTimer = null;
 
@@ -1334,6 +1334,32 @@ export function handleClick(app, el) {
       const def = widgetDef(el.dataset.widget);
       if (!def) return;
       ui.dashLayout = setWidgetSize(ui.dashLayout, def.id, { w: def.span, h: 0 });
+      app.saveDash();
+      app.render();
+      break;
+    }
+    case 'dash-fit-height': {
+      const def = widgetDef(el.dataset.widget);
+      if (!def) return;
+      const cur = widgetSize(ui.dashLayout, def.id);
+      ui.dashLayout = setWidgetSize(ui.dashLayout, def.id, { w: cur.w, h: 0 });
+      app.saveDash();
+      app.toast('Tile height fitted to content');
+      app.render();
+      break;
+    }
+    case 'dash-focus': {
+      app.toggleFocusMode();
+      break;
+    }
+    case 'stack-tab': {
+      ui.stackTabs = { ...(ui.stackTabs || {}), [el.dataset.stack]: el.dataset.tab };
+      app.render();
+      break;
+    }
+    case 'dash-add-stack': {
+      const layout = normalizeDashLayout(ui.dashLayout);
+      ui.dashLayout = addStack(layout, el.dataset.stack, clamp(Number(ui.dashSlide) || 0, 0, layout.slides - 1));
       app.saveDash();
       app.render();
       break;

@@ -1,28 +1,28 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217e';
-import { loadState, saveState, resetState } from './store.js?v=20261217e';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217f';
+import { loadState, saveState, resetState } from './store.js?v=20261217f';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217e';
-import { objectInfo } from './objects.js?v=20261217e';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217e';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217e';
+} from './views.js?v=20261217f';
+import { objectInfo } from './objects.js?v=20261217f';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217f';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217f';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
-  screenEmptyRatio, DASH_KEY, DASH_VERSION,
-} from './dashboard.js?v=20261217e';
-import { icon } from './icons.js?v=20261217e';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217e';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217e';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217e';
+  screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout,
+} from './dashboard.js?v=20261217f';
+import { icon } from './icons.js?v=20261217f';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217f';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217f';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217f';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217e';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217e';
-import { resetTileTemplates } from './tile-templates.js?v=20261217e';
+} from './stat-links.js?v=20261217f';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217f';
+import { resetTileTemplates } from './tile-templates.js?v=20261217f';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -71,6 +71,9 @@ const ui = {
   ideaBoardId: null,
   ideaFocusId: null,
   dashLayout: bootDashLayout,
+  focusMode: false,
+  focusPrevLayout: null,
+  stackTabs: {},
   statLinks: loadStatLinks(),
   statGroup: 'dash',
   dashSlide: 0,
@@ -804,6 +807,27 @@ function saveDash() {
   saveDashLayout(ui.dashLayout);
 }
 
+function toggleFocusMode() {
+  if (ui.focusMode) {
+    if (ui.focusPrevLayout) ui.dashLayout = ui.focusPrevLayout;
+    ui.focusPrevLayout = null;
+    ui.focusMode = false;
+    ui.dashSlide = 0;
+    ui.dashEdit = false;
+    ui.tileSetup = null;
+    toast('Focus screen closed');
+  } else {
+    ui.focusPrevLayout = normalizeDashLayout(ui.dashLayout);
+    ui.dashLayout = focusDashLayout();
+    ui.focusMode = true;
+    ui.dashSlide = 0;
+    ui.dashEdit = false;
+    ui.tileSetup = null;
+    toast('Focus screen on · 5 priority tiles');
+  }
+  render();
+}
+
 // Put a corner gear in the corner with the least content under it.
 function placeTileGear(card, corner) {
   if (!corner) return;
@@ -1480,6 +1504,7 @@ const app = {
   offerUndo,
   undoDelete,
   saveDash,
+  toggleFocusMode,
   tidyDashScreen,
   toggleNav,
   setDashSlide,

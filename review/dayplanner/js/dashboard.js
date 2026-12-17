@@ -2,11 +2,11 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217e';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217e';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217f';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217f';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 8;
+export const DASH_VERSION = 9;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
@@ -14,9 +14,9 @@ export const DASH_COLUMNS = 24;
 export const WIDGET_MIN_W = 3;
 export const WIDGET_MAX_W = 24;
 export const WIDTH_STEPS = [3, 4, 5, 6, 8, 9, 10, 12, 15, 16, 18, 20, 24];
-export const HEIGHT_MIN = -4;
-export const HEIGHT_MAX = 12;
-export const HEIGHT_STEP_PX = 24;
+export const HEIGHT_MIN = -8;
+export const HEIGHT_MAX = 24;
+export const HEIGHT_STEP_PX = 12;
 export const TILE_MIN_H = 96;
 
 // minW is the narrowest width in 24-column units. Compact tiles can shrink to
@@ -42,7 +42,21 @@ export const DASH_WIDGETS = [
   { id: 'weather', title: 'Weather', span: 12, minW: 6 },
 ];
 
-const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
+// Stack widgets combine two related tiles into one tile with tabs.
+export const DASH_STACKS = [
+  {
+    id: 'stackClockTimer', title: 'Clock & timer', icon: 'clock', span: 6, minW: 6,
+    children: ['timeDate', 'timer'],
+    tabs: [{ id: 'timeDate', label: 'Clock' }, { id: 'timer', label: 'Timer' }],
+  },
+  {
+    id: 'stackPlanDue', title: 'Plan & due', icon: 'tasks', span: 12, minW: 6,
+    children: ['plan', 'due'],
+    tabs: [{ id: 'plan', label: 'Plan' }, { id: 'due', label: 'Due' }],
+  },
+];
+const ALL_WIDGETS = [...DASH_WIDGETS, ...DASH_STACKS];
+const WIDGET_MAP = new Map(ALL_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
@@ -67,7 +81,7 @@ function clonePages(pages) {
 
 function defaultSizes() {
   const sizes = {};
-  for (const widget of DASH_WIDGETS) sizes[widget.id] = { w: widget.span, h: 0 };
+  for (const widget of ALL_WIDGETS) sizes[widget.id] = { w: widget.span, h: 0 };
   return sizes;
 }
 
@@ -191,7 +205,7 @@ export function normalizeDashLayout(raw) {
   }
   const sizes = defaultSizes();
   const rawSizes = raw && typeof raw.sizes === 'object' && raw.sizes ? raw.sizes : {};
-  for (const widget of DASH_WIDGETS) {
+  for (const widget of ALL_WIDGETS) {
     const saved = rawSizes[widget.id];
     if (!saved || typeof saved !== 'object') continue;
     const wRaw = Math.round(Number(saved.w));
@@ -268,6 +282,41 @@ export function placedWidgets(layout) {
 export function missingWidgets(layout) {
   const placed = new Set(placedWidgets(layout));
   return DASH_WIDGETS.filter((w) => !placed.has(w.id));
+}
+
+export function availableStacks(layout) {
+  const placed = new Set(placedWidgets(layout));
+  return DASH_STACKS.filter((s) => !placed.has(s.id));
+}
+
+// One-screen focus layout with the highest-priority tiles.
+export function focusDashLayout() {
+  const base = defaultDashLayout();
+  return {
+    ...base,
+    slides: 1,
+    pages: [['timeDate', 'timer', 'plan', 'due', 'ideas']],
+    sizes: {
+      ...base.sizes,
+      timeDate: { w: 6, h: 0, x: 0 },
+      timer: { w: 6, h: 0, x: 6 },
+      plan: { w: 12, h: 0, x: 12 },
+      due: { w: 12, h: 0, x: 0 },
+      ideas: { w: 12, h: 0, x: 12 },
+    },
+  };
+}
+
+export function addStack(layout, stackId, pageIndex = 0) {
+  const norm = normalizeDashLayout(layout);
+  const def = WIDGET_MAP.get(stackId);
+  if (!def || !Array.isArray(def.children)) return norm;
+  const remove = new Set([stackId, ...def.children]);
+  norm.pages = norm.pages.map((page) => page.filter((id) => !remove.has(id)));
+  const target = Math.min(norm.slides - 1, Math.max(0, Math.floor(Number(pageIndex) || 0)));
+  norm.pages[target].push(stackId);
+  norm.sizes[stackId] = norm.sizes[stackId] || { w: def.span, h: 0 };
+  return norm;
 }
 
 // Pick the screen a swipe should settle on from drag distance and velocity.
@@ -455,6 +504,8 @@ export function removeWidget(layout, widgetId) {
 export function addWidget(layout, widgetId, pageIndex = 0) {
   const norm = normalizeDashLayout(layout);
   if (!WIDGET_MAP.has(widgetId) || placedWidgets(norm).includes(widgetId)) return norm;
+  const stack = DASH_STACKS.find((s) => s.children.includes(widgetId) && placedWidgets(norm).includes(s.id));
+  if (stack) norm.pages = norm.pages.map((page) => page.filter((id) => id !== stack.id));
   const target = Math.min(norm.slides - 1, Math.max(0, Math.floor(Number(pageIndex) || 0)));
   norm.pages[target].push(widgetId);
   return norm;
@@ -502,6 +553,16 @@ function migrateDashLayout(raw) {
     const at = page.indexOf('capture');
     if (at >= 0) page.splice(at + 1, 0, 'calculator');
     else page.push('calculator');
+  }
+  // Version 8 and older used 24px height steps. Double the steps so the same
+  // saved layout keeps its pixel heights with the finer 12px step.
+  const version = Number(raw.v);
+  if (!Number.isFinite(version) || version < 9) {
+    for (const [id, saved] of Object.entries(layout.sizes)) {
+      if (!saved || typeof saved !== 'object') continue;
+      const h = Math.round(Number(saved.h) || 0);
+      layout.sizes[id] = { ...saved, h: Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, h * 2)) };
+    }
   }
   return layout;
 }

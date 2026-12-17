@@ -1,9 +1,9 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217e';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217e';
-import { makeWeatherSeed } from './weather.js?v=20261217e';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217f';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217f';
+import { makeWeatherSeed } from './weather.js?v=20261217f';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);

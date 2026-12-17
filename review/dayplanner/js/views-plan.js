@@ -1,37 +1,37 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217e';
+import { icon, ICON_NAMES } from './icons.js?v=20261217f';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217e';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217e';
+} from './logic.js?v=20261217f';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217f';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217e';
+} from './library.js?v=20261217f';
 import {
-  normalizeDashLayout, widgetDef, missingWidgets, widgetSize, DASH_EMAIL_COUNTS,
-} from './dashboard.js?v=20261217e';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217e';
+  normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS,
+} from './dashboard.js?v=20261217f';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217f';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217e';
+} from './views-core.js?v=20261217f';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217e';
-import { coverArtHtml, coverById } from './covers.js?v=20261217e';
-import { emailcraftInbox } from './emailcraft.js?v=20261217e';
+} from './calendar.js?v=20261217f';
+import { coverArtHtml, coverById } from './covers.js?v=20261217f';
+import { emailcraftInbox } from './emailcraft.js?v=20261217f';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217e';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217e';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217e';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217e';
+} from './clocktile.js?v=20261217f';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217f';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217f';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217f';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -136,9 +136,10 @@ export function tileSetupHtml(ctx, widgetId) {
   const close = `<button type="button" class="tile-setup-close" data-act="tile-setup" data-widget="${widgetId}" aria-label="Close setup" title="Close">×</button>`;
   const zoomBtn = `<button type="button" class="tile-setup-btn" data-act="tile-zoom" data-widget="${widgetId}" title="Open this tile in a large popup">Zoom</button>`;
   const tplBtn = `<button type="button" class="tile-setup-btn" data-act="tile-templates-open" title="Create and edit tile templates">Templates</button>`;
+  const fitBtn = `<button type="button" class="tile-setup-btn" data-act="dash-fit-height" data-widget="${widgetId}" title="Fit this tile height to its content">Fit height</button>`;
   const resetBtn = `<button type="button" class="tile-setup-btn" data-act="dash-reset-size" data-widget="${widgetId}" title="Reset this tile to its default size">Reset size</button>`;
   const removeBtn = `<button type="button" class="tile-setup-btn danger" data-act="dash-remove" data-widget="${widgetId}" title="Remove this tile from the dashboard">Remove</button>`;
-  const foot = `<div class="tile-setup-foot">${zoomBtn}${tplBtn}${resetBtn}${removeBtn}</div>`;
+  const foot = `<div class="tile-setup-foot">${zoomBtn}${tplBtn}${fitBtn}${resetBtn}${removeBtn}</div>`;
   const assigned = getAssignedTemplate(widgetId);
   const tplOpts = listTileTemplates().map((t) => `<option value="${esc(t.id)}"${t.id === (assigned || widgetId) ? ' selected' : ''}>${esc(t.title)}${t.builtin ? '' : ' · custom'}</option>`).join('');
   const tplRow = `<div class="tile-setup-row"><label>Template <select class="input small tile-setup-select" data-tile-template-select data-widget="${widgetId}" aria-label="Tile template">${tplOpts}</select></label></div>`;
@@ -1189,6 +1190,18 @@ export function viewToday(ctx) {
     timeDate: clockCard,
     weather: weatherCard,
   };
+  for (const stack of DASH_STACKS) {
+    const active = ui.stackTabs && stack.children.includes(ui.stackTabs[stack.id]) ? ui.stackTabs[stack.id] : stack.children[0];
+    const tabs = stack.tabs.map((t) => `<button type="button" role="tab" class="tile-stack-tab${t.id === active ? ' on' : ''}" data-act="stack-tab" data-stack="${stack.id}" data-tab="${t.id}" aria-selected="${t.id === active ? 'true' : 'false'}">${esc(t.label)}</button>`).join('');
+    const panes = stack.children.map((id) => `<div class="tile-stack-pane${id === active ? ' on' : ''}" data-stack-pane="${id}" role="tabpanel">${widgetMap[id] || ''}</div>`).join('');
+    widgetMap[stack.id] = tileCard(stack.id, {
+      title: stack.title,
+      icon: stack.icon,
+      cardClass: 'dash-stack-card',
+      meta: `<div class="tile-stack-tabs" role="tablist" aria-label="${esc(stack.title)} tabs">${tabs}</div>`,
+      body: `<div class="tile-stack-panes">${panes}</div>`,
+    });
+  }
   const slideCount = layout.slides;
   const slideIndex = clamp(Number(ui.dashSlide) || 0, 0, slideCount - 1);
   const hidden = missingWidgets(layout);
@@ -1219,6 +1232,7 @@ export function viewToday(ctx) {
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
     </div>` : ''}
+    <button type="button" class="btn small dash-focus-btn${ui.focusMode ? ' primary' : ''}" data-act="dash-focus" aria-pressed="${ui.focusMode ? 'true' : 'false'}" title="One screen with only the highest-priority tiles">${icon('target', 12)} <span>${ui.focusMode ? 'Exit focus' : 'Focus'}</span></button>
     <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
     <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
   </div>`;
@@ -1237,6 +1251,10 @@ export function viewToday(ctx) {
     <div class="dash-edit-row">
       <span class="dash-edit-label">Add widgets</span>
       <div class="dash-add-list">${hidden.length ? hidden.map((w) => `<button type="button" class="btn small" data-act="dash-add-widget" data-widget="${w.id}">${icon('plus', 12)} ${esc(w.title)}</button>`).join('') : '<span class="hint">All widgets are on your screens.</span>'}</div>
+    </div>
+    <div class="dash-edit-row">
+      <span class="dash-edit-label">Stacks</span>
+      <div class="dash-add-list">${availableStacks(layout).length ? availableStacks(layout).map((s) => `<button type="button" class="btn small" data-act="dash-add-stack" data-stack="${s.id}">${icon('plus', 12)} ${esc(s.title)}</button>`).join('') : '<span class="hint">All stacks are on your screens.</span>'}</div>
     </div>
     <p class="hint dash-edit-note">Drag any tile or its grip to place it. Drag the bottom-right corner to resize it. Drop a tile on a screen dot to move it to that screen. The gear on each tile opens its settings. Layout is saved for this browser.</p>
   </div>` : '';

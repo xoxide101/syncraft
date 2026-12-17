@@ -9,8 +9,8 @@
 // call any template with tileCard(widgetId, { template: 'my-template', ... })
 // or by assigning a template to the widget in its setup panel.
 
-import { icon } from './icons.js?v=20261217e';
-import { esc } from './logic.js?v=20261217e';
+import { icon } from './icons.js?v=20261217f';
+import { esc } from './logic.js?v=20261217f';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;

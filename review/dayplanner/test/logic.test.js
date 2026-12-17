@@ -29,7 +29,7 @@ import {
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
   setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
-  DASH_COLUMNS, widgetMinW, tidyScreenSizes, screenEmptyRatio,
+  DASH_COLUMNS, widgetMinW, tidyScreenSizes, screenEmptyRatio, HEIGHT_STEP_PX, DASH_STACKS, addStack, availableStacks, focusDashLayout,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
@@ -596,18 +596,39 @@ test('dashboard tidy: stretches tiles into empty space below and to the right', 
   assert.ok(Math.abs(screenEmptyRatio(boxes, 1197) - 0.26) < 0.01);
   const res = tidyScreenSizes(layout, 0, boxes, 1197);
   assert.equal(res.changed, true);
-  assert.equal(res.layout.sizes.calendarMonth.h, 12);
+  assert.equal(res.layout.sizes.calendarMonth.h, 24);
   assert.equal(res.layout.sizes.calendarMonth.w, 11);
   assert.equal(res.layout.sizes.emails.w, 13);
   assert.equal(res.layout.sizes.emails.h, -4);
   assert.equal(res.layout.sizes.library.w, 13);
   assert.equal(res.layout.sizes.library.h, 2);
   const again = tidyScreenSizes(res.layout, 0, [
-    { id: 'calendarMonth', x: 0, y: 0, w: 544, cardH: 701, h: 12 },
+    { id: 'calendarMonth', x: 0, y: 0, w: 544, cardH: 701, h: 24 },
     { id: 'library', x: 552, y: 0, w: 645, cardH: 411, h: 2 },
     { id: 'emails', x: 552, y: 420, w: 645, cardH: 288, h: -4 },
   ], 1197);
   assert.equal(again.changed, false);
+});
+
+test('dashboard stacks and focus layout', () => {
+  const base = defaultDashLayout();
+  assert.equal(HEIGHT_STEP_PX, 12);
+  assert.equal(DASH_STACKS.length, 2);
+  assert.equal(availableStacks(base).length, 2);
+  const stacked = addStack(base, 'stackClockTimer', 0);
+  assert.ok(stacked.pages[0].includes('stackClockTimer'));
+  assert.ok(!stacked.pages[0].includes('timeDate'));
+  assert.ok(!stacked.pages[0].includes('timer'));
+  assert.equal(availableStacks(stacked).length, 1);
+  assert.deepEqual(stacked.sizes.stackClockTimer, { w: 6, h: 0 });
+  const restored = addWidget(stacked, 'timer', 0);
+  assert.ok(!restored.pages[0].includes('stackClockTimer'));
+  assert.ok(restored.pages[0].includes('timer'));
+  const focus = focusDashLayout();
+  assert.equal(focus.slides, 1);
+  assert.deepEqual(focus.pages[0], ['timeDate', 'timer', 'plan', 'due', 'ideas']);
+  assert.equal(focus.sizes.plan.w, 12);
+  assert.equal(focus.sizes.due.w, 12);
 });
 
 test('dashboard layout: screens, widget moves, removal and local storage', () => {
@@ -748,7 +769,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.deepEqual(widgetSize(resized, 'capture'), { w: 8, h: 1 });
   for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', -1);
   assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MIN);
-  for (let i = 0; i < 20; i += 1) resized = resizeWidget(resized, 'capture', 'h', 1);
+  for (let i = 0; i < 40; i += 1) resized = resizeWidget(resized, 'capture', 'h', 1);
   assert.equal(widgetSize(resized, 'capture').h, HEIGHT_MAX);
   assert.equal(resizeWidget(base, 'missing', 'w', 1).sizes.ideas.w, 6);
 
@@ -926,7 +947,7 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
   assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather', 'calculator']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
-  assert.deepEqual(migrated.sizes.plan, { w: 16, h: 1, x: 6 });
+  assert.deepEqual(migrated.sizes.plan, { w: 16, h: 2, x: 6 });
   assert.equal(migrated.sizes.todos.w, 8);
   assert.equal(migrated.sizes.calculator.w, 6);
   assert.equal(migrated.calMode, 'day');
