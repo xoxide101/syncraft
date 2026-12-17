@@ -1,12 +1,13 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217t';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217t';
-import { makeWeatherSeed } from './weather.js?v=20261217t';
-import { NEEDED_DEFAULT } from './needed.js?v=20261217t';
-import { defaultWorkday } from './workday.js?v=20261217t';
-import { defaultPlannerPages } from './planner-pages.js?v=20261217t';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217u';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217u';
+import { makeWeatherSeed } from './weather.js?v=20261217u';
+import { NEEDED_DEFAULT } from './needed.js?v=20261217u';
+import { defaultWorkday } from './workday.js?v=20261217u';
+import { defaultPlannerPages } from './planner-pages.js?v=20261217u';
+import { defaultHealthTrackers } from './health-trackers.js?v=20261217u';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -1137,6 +1138,7 @@ export function makeSeed(today = dateKey()) {
     needed: { categories: NEEDED_DEFAULT.map((cat) => ({ ...cat, items: cat.items.map((item) => ({ ...item })) })) },
     workday: defaultWorkday(t),
     plannerPages: defaultPlannerPages(t),
+    healthTrackers: defaultHealthTrackers(t),
     timer: { focusMin: 25, shortMin: 5, longMin: 15, cycle: 0 },
   };
 }

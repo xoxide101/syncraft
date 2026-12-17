@@ -1,17 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217t';
+import { icon } from './icons.js?v=20261217u';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217t';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217t';
-import { coverArtHtml, coverById } from './covers.js?v=20261217t';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217t';
+} from './logic.js?v=20261217u';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217u';
+import { coverArtHtml, coverById } from './covers.js?v=20261217u';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217u';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217t';
+} from './calendar.js?v=20261217u';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -37,6 +37,7 @@ export const VIEW_META = {
   year: { title: 'Year overview', icon: 'calendar', group: 'Pages' },
   notetemplates: { title: 'Notes templates', icon: 'notes', group: 'Pages' },
   custompages: { title: 'Custom pages', icon: 'edit', group: 'Pages' },
+  healthtrackers: { title: 'Health trackers', icon: 'heart', group: 'Pages' },
   workday: { title: 'Workday planner', icon: 'sun', group: 'Workday' },
   matrix: { title: 'Priority matrix', icon: 'glance', group: 'Workday' },
   slots: { title: '15-min schedule', icon: 'clock', group: 'Workday' },
@@ -55,7 +56,7 @@ export const VIEW_META = {
 
 export const NAV_GROUPS = [
   { label: 'Plan', items: ['today', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
-  { label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'notetemplates', 'custompages'] },
+  { label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'notetemplates', 'custompages', 'healthtrackers'] },
   { label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
   { label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
   { label: 'Know', items: ['notes', 'grades', 'videos'] },

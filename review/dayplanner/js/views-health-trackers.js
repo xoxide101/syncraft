@@ -1,0 +1,306 @@
+// Health trackers page: sleep monitor, water intake, mood for 5 parts of the
+// day and meal tracking. These pages read state only; actions.js makes every
+// change.
+
+import { icon } from './icons.js?v=20261217u';
+import {
+  esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
+} from './logic.js?v=20261217u';
+import { pl } from './views-core.js?v=20261217u';
+import {
+  normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
+  mealsFor, mealsSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
+} from './health-trackers.js?v=20261217u';
+
+const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
+const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
+
+function selectedTab(ui) {
+  return TRACKER_TABS.includes(ui.trackerTab) ? ui.trackerTab : 'sleep';
+}
+
+function selectedDay(ctx) {
+  return validDay(ctx.ui.trackerDay) || ctx.todayKey;
+}
+
+function dayCell(k, opts) {
+  const d = Number(k.slice(8, 10));
+  const cls = ['ht-day'];
+  if (opts.tone) cls.push(opts.tone);
+  if (k === opts.selected) cls.push('on');
+  if (k === opts.today) cls.push('today');
+  if (opts.extra) cls.push(opts.extra);
+  return `<button type="button" class="${cls.join(' ')}" data-act="ht-day-pick" data-key="${k}" aria-pressed="${k === opts.selected ? 'true' : 'false'}" title="${esc(formatDayLong(k))}${opts.title ? ` · ${esc(opts.title)}` : ''}">
+      <span class="ht-day-dow">${esc(weekdayShort(k).slice(0, 2))}</span>
+      <span class="ht-day-num">${d}</span>
+      <span class="ht-day-val">${esc(opts.value || '—')}</span>
+    </button>`;
+}
+
+function statCard(label, iconName, value, unit, sub) {
+  return `<div class="card stat">
+      <div class="stat-top"><span>${esc(label)}</span>${icon(iconName, 16)}</div>
+      <div class="stat-val">${value}${unit ? `<small>${esc(unit)}</small>` : ''}</div>
+      <div class="stat-sub">${sub}</div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- sleep */
+
+function sleepTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const data = sleepFor(trackers, day);
+  const sum = sleepSummary(trackers, todayKey);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey, i - 13));
+  const cells = days.map((k) => {
+    const s = sleepFor(trackers, k);
+    const tone = s.quality || '';
+    const value = s.hours ? `${s.hours}h` : '—';
+    const title = [s.hours ? `${s.hours} hours` : '', QUALITY_LABEL[s.quality] || ''].filter(Boolean).join(' · ');
+    return dayCell(k, { tone, selected: day, today: todayKey, value, title });
+  }).join('');
+  const qualityBtns = SLEEP_QUALITIES.map((q) => `<button type="button" class="ht-quality ${q.id}${data.quality === q.id ? ' on' : ''}" data-act="ht-sleep-quality" data-quality="${q.id}" aria-pressed="${data.quality === q.id ? 'true' : 'false'}">${esc(q.label)}</button>`).join('');
+
+  return `<div class="grid stats-4">
+      ${statCard('Last night', 'clock', sum.lastNight ? esc(String(sum.lastNight)) : '—', sum.lastNight ? 'h' : '', sum.quality ? esc(QUALITY_LABEL[sum.quality]) : 'Log sleep below.')}
+      ${statCard('Sleep quality', 'heart', sum.quality ? esc(QUALITY_LABEL[sum.quality].split(' ')[0]) : '—', '', 'Good, average or poor sleep.')}
+      ${statCard('7-night average', 'progress', sum.avg7 ? esc(String(sum.avg7)) : '—', sum.avg7 ? 'h' : '', `${pl(sum.nights7, 'night')} logged this week`)}
+      ${statCard('Quality mix', 'star', String(sum.good), 'good', `${sum.average} average · ${sum.poor} poor this week`)}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('clock', 15)} Sleep monitor</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        <div class="ht-sleep-grid">
+          <label class="field"><span class="field-label">Bedtime</span><input class="input small" type="time" data-ht-sleep="bedtime" value="${esc(data.bedtime)}" aria-label="Bedtime" /></label>
+          <label class="field"><span class="field-label">Wake time</span><input class="input small" type="time" data-ht-sleep="wake" value="${esc(data.wake)}" aria-label="Wake time" /></label>
+          <label class="field"><span class="field-label">Hours slept</span><input class="input small" type="number" data-ht-sleep="hours" min="0" max="24" step="0.25" value="${data.hours ? esc(String(data.hours)) : ''}" placeholder="0" aria-label="Hours slept" /></label>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <span class="field-label">How was the sleep?</span>
+          <div class="ht-quality-row" role="group" aria-label="Sleep quality">${qualityBtns}</div>
+        </div>
+        <p class="hint" style="margin-top:8px">Hours fill in from bedtime and wake time. Change them if you like.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('calendar', 15)} Sleep tracking · last 14 nights</span>
+          <span class="hint" style="margin-left:auto">Pick a day to edit it</span>
+        </div>
+        <div class="ht-grid">${cells}</div>
+        <div class="ht-legend">
+          <span><i class="ht-swatch good"></i> Good sleep</span>
+          <span><i class="ht-swatch average"></i> Average sleep</span>
+          <span><i class="ht-swatch poor"></i> Poor sleep</span>
+        </div>
+      </section>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- water */
+
+function waterTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const count = waterFor(trackers, day);
+  const sum = waterSummary(trackers, todayKey);
+  const target = sum.target;
+  const dots = Array.from({ length: Math.min(target, 16) }, (_, i) => `<i class="${i < count ? 'on' : ''}"></i>`).join('');
+  const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey, i - 13));
+  const cells = days.map((k) => {
+    const n = waterFor(trackers, k);
+    const tone = n >= target ? 'met' : n > 0 ? 'missed' : '';
+    const title = n ? `${n} of ${target} glasses` : 'Not logged';
+    return dayCell(k, { tone, selected: day, today: todayKey, value: n ? `${n}/${target}` : '—', title });
+  }).join('');
+
+  return `<div class="grid stats-4">
+      ${statCard('Water today', 'heart', String(sum.today), 'glasses', `Target: ${target} glasses a day.`)}
+      ${statCard('Daily target', 'target', String(target), 'glasses', 'Change it in the water monitor.')}
+      ${statCard('Days met this week', 'check', String(sum.met7), 'of 7', 'A day counts when it reaches the target.')}
+      ${statCard('7-day average', 'progress', sum.avg7 ? esc(String(sum.avg7)) : '—', sum.avg7 ? 'glasses' : '', `${pl(sum.days7, 'day')} logged this week`)}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('heart', 15)} Water monitor</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        <div class="ht-water-big">
+          <button type="button" class="water-step" data-act="ht-water-step" data-delta="-1" aria-label="Remove one glass">−</button>
+          <span class="ht-water-count">${count}</span>
+          <button type="button" class="water-step" data-act="ht-water-step" data-delta="1" aria-label="Add one glass">+</button>
+          <span class="hint">of ${target} glasses</span>
+        </div>
+        <div class="ht-water-dots" aria-hidden="true">${dots}</div>
+        <label class="field" style="margin-top:12px;max-width:180px">
+          <span class="field-label">Daily target (glasses)</span>
+          <input class="input small" type="number" data-ht-water-target="1" min="1" max="${WATER_TARGET_MAX}" step="1" value="${target}" aria-label="Daily water target in glasses" />
+        </label>
+        <p class="hint" style="margin-top:8px">Tap + after each glass. Days that reach the target count as achieved.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('calendar', 15)} Hydration tracking · last 14 days</span>
+          <span class="hint" style="margin-left:auto">Pick a day to edit it</span>
+        </div>
+        <div class="ht-grid">${cells}</div>
+        <div class="ht-legend">
+          <span><i class="ht-swatch met"></i> Achieved</span>
+          <span><i class="ht-swatch missed"></i> Missed</span>
+        </div>
+      </section>
+    </div>`;
+}
+
+/* -------------------------------------------------------------------- mood */
+
+function moodTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const data = moodFor(trackers, day);
+  const sum = moodSummary(trackers, todayKey);
+  const rows = MOOD_PARTS.map((part) => {
+    const cur = data[part.id] || 0;
+    const btns = [1, 2, 3, 4, 5].map((n) => `<button type="button" class="scale-btn ht-mood-btn mood-${n}${cur === n ? ' on' : ''}" data-act="ht-mood-set" data-part="${part.id}" data-value="${n}" aria-pressed="${cur === n ? 'true' : 'false'}" title="${esc(MOOD_LABELS[n - 1])}">${n}</button>`).join('');
+    return `<div class="checkin-row">
+        <span class="checkin-label">${esc(part.label)}</span>
+        <div class="scale-dots" role="group" aria-label="${esc(part.label)} mood">${btns}</div>
+        <span class="checkin-val">${cur ? esc(MOOD_LABELS[cur - 1]) : 'Not set'}</span>
+      </div>`;
+  }).join('');
+
+  const days = Array.from({ length: 7 }, (_, i) => addDays(todayKey, i - 6));
+  const heads = days.map((k) => `<button type="button" class="ht-mood-head${k === day ? ' on' : ''}${k === todayKey ? ' today' : ''}" data-act="ht-day-pick" data-key="${k}" title="${esc(formatDayLong(k))}">${esc(weekdayShort(k).slice(0, 2))} ${Number(k.slice(8, 10))}</button>`).join('');
+  const gridRows = MOOD_PARTS.map((part) => {
+    const cells = days.map((k) => {
+      const n = moodFor(trackers, k)[part.id] || 0;
+      const label = n ? MOOD_LABELS[n - 1] : 'Not logged';
+      return `<span class="ht-mood-cell${n ? ` mood-${n}` : ''}" title="${esc(part.label)} · ${esc(formatDayLong(k))} · ${esc(label)}">${n ? n : ''}</span>`;
+    }).join('');
+    return `<span class="ht-mood-part">${esc(part.label)}</span>${cells}`;
+  }).join('');
+
+  return `<div class="grid stats-4">
+      ${statCard('Today’s mood', 'heart', sum.avgToday ? esc(String(sum.avgToday)) : '—', sum.avgToday ? 'of 5' : '', `${sum.partsToday} of 5 parts logged today`)}
+      ${statCard('Parts logged today', 'check', String(sum.partsToday), 'of 5', 'Morning, midday, afternoon, evening and night.')}
+      ${statCard('7-day average', 'progress', sum.avg7 ? esc(String(sum.avg7)) : '—', sum.avg7 ? 'of 5' : '', 'All parts logged this week.')}
+      ${statCard('Mood entries this week', 'star', String(sum.entries7), '', 'One entry for each part of the day.')}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('sun', 15)} Mood · 5 parts of the day</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        ${rows}
+        <p class="hint" style="margin-top:8px">Tap a number for each part of the day. Tap the same number again to clear it.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('calendar', 15)} Mood tracking · last 7 days</span>
+          <span class="hint" style="margin-left:auto">Pick a day to edit it</span>
+        </div>
+        <div class="ht-mood-grid">
+          <span class="ht-mood-part"></span>${heads}
+          ${gridRows}
+        </div>
+        <div class="ht-legend">
+          ${MOOD_LABELS.map((label, i) => `<span><i class="ht-swatch mood-${i + 1}"></i> ${i + 1} ${esc(label)}</span>`).join('')}
+        </div>
+      </section>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- meals */
+
+function mealsTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const data = mealsFor(trackers, day);
+  const sum = mealsSummary(trackers, todayKey);
+  const fields = MEAL_SLOTS.map((slot) => `<label class="field">
+      <span class="field-label">${esc(slot.label)}</span>
+      <input class="input" data-ht-meal="${slot.id}" value="${esc(data[slot.id])}" placeholder="What did you eat for ${esc(slot.label.toLowerCase())}?" maxlength="160" autocomplete="off" aria-label="${esc(slot.label)}" />
+    </label>`).join('');
+  const weekStart = startOfWeek(day);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekCells = weekDays.map((k) => {
+    const d = mealsFor(trackers, k);
+    const n = MEAL_SLOTS.filter((s) => d[s.id]).length;
+    return dayCell(k, {
+      selected: day, today: todayKey, value: `${n}/4`, tone: n === MEAL_SLOTS.length ? 'met' : '',
+      extra: n === MEAL_SLOTS.length ? 'full' : '', title: `${n} of 4 meals logged`,
+    });
+  }).join('');
+
+  return `<div class="grid stats-4">
+      ${statCard('Meals today', 'heart', String(sum.today), 'of 4', 'Breakfast, lunch, dinner and snacks.')}
+      ${statCard('Meals this week', 'tasks', String(sum.week), '', 'Logged in the last 7 days.')}
+      ${statCard('Full days this week', 'check', String(sum.fullDays7), 'of 7', 'Days with all 4 meals logged.')}
+      ${statCard('Days tracked', 'calendar', String(sum.days7), 'of 7', 'Days with at least one meal.')}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('sun', 15)} Meal tracking</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        <div class="ht-meal-grid">${fields}</div>
+        <p class="hint" style="margin-top:8px">Write what you ate or plan to eat. Each meal saves as you type.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('calendar', 15)} Week of ${esc(formatDayMonth(weekStart))}</span>
+          <span class="hint" style="margin-left:auto">Pick a day to log its meals</span>
+        </div>
+        <div class="ht-week">${weekCells}</div>
+        <div class="ht-legend">
+          <span><i class="ht-swatch met"></i> All 4 meals logged</span>
+          <span><i class="ht-swatch missed"></i> Some meals logged</span>
+        </div>
+      </section>
+    </div>`;
+}
+
+/* -------------------------------------------------------------------- page */
+
+export function viewHealthTrackers(ctx) {
+  const { ui, todayKey } = ctx;
+  const trackers = normalizeHealthTrackers(ctx.state.healthTrackers);
+  const tab = selectedTab(ui);
+  const day = selectedDay(ctx);
+  const tabs = TRACKER_TABS.map((id) => `<button type="button" class="wd-tab${id === tab ? ' on' : ''}" data-act="ht-tab" data-tab="${id}"${id === tab ? ' aria-current="true"' : ''}>${esc(TAB_LABELS[id])}</button>`).join('');
+  const body = tab === 'water' ? waterTab(ctx, trackers, day)
+    : tab === 'mood' ? moodTab(ctx, trackers, day)
+      : tab === 'meals' ? mealsTab(ctx, trackers, day)
+        : sleepTab(ctx, trackers, day);
+
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Pages · Health trackers</div>
+        <h1 class="page-title">Health Trackers</h1>
+        <p class="page-sub">Sleep monitor, water intake, mood for 5 parts of the day and meal tracking. Every change saves as you type.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn small" data-act="ht-day-prev" aria-label="Previous day">${icon('left', 13)} Prev</button>
+        <button type="button" class="btn small" data-act="ht-day-today">Today</button>
+        <button type="button" class="btn small" data-act="ht-day-next" aria-label="Next day">Next ${icon('right', 13)}</button>
+      </div>
+    </div>
+
+    <nav class="wd-tabs" aria-label="Health trackers">${tabs}</nav>
+    <div class="ht-daybar">
+      <b>${icon('calendar', 14)} ${esc(formatDayLong(day))}</b>
+      <span class="hint">${day === todayKey ? 'Today' : 'Pick Today to jump back.'}</span>
+    </div>
+
+    ${body}`;
+}

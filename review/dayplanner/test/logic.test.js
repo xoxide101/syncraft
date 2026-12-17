@@ -51,6 +51,11 @@ import {
   setReviewRating, quarterFor, setQuarterField, yearFor, setYearField, addCustomPage, updateCustomPage, removeCustomPage,
   validMonth, shiftMonth, plannerPagesSummary, NOTE_PAPERS, PAGE_SECTIONS,
 } from '../js/planner-pages.js';
+import {
+  defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
+  waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
+  mealsFor, setMeal, mealsSummary, healthTrackersSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
+} from '../js/health-trackers.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
@@ -2546,6 +2551,120 @@ test('planner pages: index data, monthly planner, budget, review, quarterly, yea
   assert.equal(Object.keys(dirty.reviews).length, 0);
   assert.equal(dirty.custom.length, 1);
   assert.equal(dirty.custom[0].section, 'Personal');
+});
+
+test('health trackers: sleep monitor, water intake, mood for 5 parts of the day and meal tracking', () => {
+  const t0 = defaultHealthTrackers(T);
+  const prev = addDays(T, -1);
+  assert.equal(TRACKER_TABS.length, 4);
+  assert.equal(SLEEP_QUALITIES.length, 3);
+  assert.equal(MOOD_PARTS.length, 5);
+  assert.equal(MOOD_LABELS.length, 5);
+  assert.equal(MEAL_SLOTS.length, 4);
+  assert.equal(validDay('2026-12-17'), '2026-12-17');
+  assert.equal(validDay('bad'), '');
+
+  // Sleep monitor: hours from bedtime and wake time, quality and weekly summary.
+  assert.equal(sleepHoursFrom('23:00', '07:00'), 8);
+  assert.equal(sleepHoursFrom('23:30', '07:00'), 7.5);
+  assert.equal(sleepHoursFrom('01:00', '07:00'), 6);
+  assert.equal(sleepHoursFrom('', '07:00'), 0);
+  let p = setSleep(t0, T, { bedtime: '22:30', wake: '06:30' });
+  assert.equal(sleepFor(p, T).hours, 8);
+  p = setSleep(p, T, { quality: 'average' });
+  assert.equal(sleepFor(p, T).quality, 'average');
+  p = setSleep(p, T, { hours: 7.5 });
+  assert.equal(sleepFor(p, T).hours, 7.5);
+  const ss = sleepSummary(p, T);
+  assert.equal(ss.lastNight, 7.5);
+  assert.equal(ss.quality, 'average');
+  assert.equal(ss.nights7, 4);
+  assert.equal(ss.good, 1);
+  assert.equal(ss.average, 2);
+  assert.equal(ss.poor, 1);
+  assert.equal(ss.avg7, 6.9);
+  assert.equal(sleepFor(p, 'bad').hours, 0);
+
+  // Water monitor: steps, target, achieved days and average.
+  assert.equal(waterFor(t0, T), 5);
+  assert.equal(waterTarget(t0), 8);
+  let w = stepWater(t0, T, 1);
+  assert.equal(waterFor(w, T), 6);
+  w = stepWater(w, T, -1);
+  assert.equal(waterFor(w, T), 5);
+  w = setWater(w, T, 0);
+  assert.equal(waterFor(w, T), 0);
+  w = setWater(w, T, 9);
+  assert.equal(waterFor(w, T), 9);
+  w = setWaterTarget(w, 10);
+  assert.equal(waterTarget(w), 10);
+  const ws = waterSummary(w, T);
+  assert.equal(ws.today, 9);
+  assert.equal(ws.target, 10);
+  assert.equal(ws.met7, 0);
+  assert.equal(ws.days7, 4);
+  assert.equal(ws.avg7, 8);
+  const ws2 = waterSummary(t0, T);
+  assert.equal(ws2.met7, 2);
+  assert.equal(ws2.avg7, 7);
+
+  // Mood for 5 parts of the day: set, toggle off and summaries.
+  const mf = moodFor(t0, T);
+  assert.equal(mf.morning, 4);
+  assert.equal(mf.night, 0);
+  let m = setMood(t0, T, 'night', 5);
+  assert.equal(moodFor(m, T).night, 5);
+  m = setMood(m, T, 'night', 5);
+  assert.equal(moodFor(m, T).night, 0);
+  m = setMood(m, T, 'midday', 2);
+  assert.equal(moodFor(m, T).midday, 2);
+  const ms = moodSummary(m, T);
+  assert.equal(ms.partsToday, 4);
+  assert.equal(ms.avgToday, 3.5);
+  assert.equal(ms.entries7, 9);
+  assert.equal(ms.avg7, 3.6);
+  assert.equal(moodSummary(t0, T).partsToday, 4);
+  assert.equal(moodSummary(t0, T).avgToday, 4);
+  assert.equal(moodFor(m, 'bad').morning, 0);
+
+  // Meal tracking: slots, clearing and weekly counts.
+  assert.equal(mealsFor(t0, T).breakfast, 'Toast and tea');
+  assert.equal(mealsFor(t0, T).dinner, '');
+  let me = setMeal(t0, T, 'dinner', 'Rice and beans');
+  me = setMeal(me, T, 'snacks', 'Yoghurt');
+  assert.equal(mealsFor(me, T).dinner, 'Rice and beans');
+  const mes = mealsSummary(me, T);
+  assert.equal(mes.today, 4);
+  assert.equal(mes.fullDays7, 2);
+  assert.equal(mes.days7, 2);
+  assert.equal(mes.week, 8);
+  me = setMeal(me, T, 'dinner', '');
+  assert.equal(mealsFor(me, T).dinner, '');
+  assert.equal(mealsSummary(me, T).today, 3);
+  assert.equal(mealsFor(t0, prev).dinner, 'Pasta with veg');
+
+  // Summary and old-save fallback.
+  const sum = healthTrackersSummary(t0, T);
+  assert.equal(sum.sleepHours, 8);
+  assert.equal(sum.sleepQuality, 'good');
+  assert.equal(sum.water, 5);
+  assert.equal(sum.waterTarget, 8);
+  assert.equal(sum.moodAvg, 4);
+  assert.equal(sum.moodParts, 4);
+  assert.equal(sum.meals, 2);
+  const fallback = normalizeHealthTrackers(undefined, t0);
+  assert.equal(fallback.water.target, 8);
+  const dirty = normalizeHealthTrackers({ sleep: { bad: {}, [T]: { bedtime: '25:00', wake: '07:00', quality: 'great' } }, water: { target: 0, log: { bad: 4, [T]: 3 } }, mood: { [T]: { morning: 9, midday: 4 } }, meals: { [T]: { breakfast: '  Oats  ', lunch: '' } } });
+  assert.equal(Object.keys(dirty.sleep).length, 1);
+  assert.equal(dirty.sleep[T].bedtime, '');
+  assert.equal(dirty.sleep[T].hours, 0);
+  assert.equal(dirty.sleep[T].quality, '');
+  assert.equal(dirty.water.target, 8);
+  assert.equal(dirty.water.log[T], 3);
+  assert.equal(dirty.mood[T].morning, undefined);
+  assert.equal(dirty.mood[T].midday, 4);
+  assert.equal(dirty.meals[T].breakfast, 'Oats');
+  assert.equal(dirty.meals[T].lunch, undefined);
 });
 
 test('tile builder: reorder blocks keeps variants and backup data roundtrips', () => {

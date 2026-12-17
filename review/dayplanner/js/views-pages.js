@@ -2,16 +2,16 @@
 // monthly review, quarterly and year overviews, note templates and custom
 // pages. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217t';
+import { icon } from './icons.js?v=20261217u';
 import {
   esc, addDays, addMonths, dateKey, monthGrid, startOfWeek, tasksDueOn, formatDayLong, formatDayMonth,
   MONTHS_LONG, MONTHS_SHORT,
-} from './logic.js?v=20261217t';
-import { pl } from './views-core.js?v=20261217t';
+} from './logic.js?v=20261217u';
+import { pl } from './views-core.js?v=20261217u';
 import {
   normalizePlannerPages, validMonth, monthKeyOf, monthStart, shiftMonth, validYear, budgetTotals, reviewFor,
   quarterFor, yearFor, PAGE_SECTIONS, NOTE_PAPERS, plannerPagesSummary,
-} from './planner-pages.js?v=20261217t';
+} from './planner-pages.js?v=20261217u';
 
 const PAGE_TABS = [
   ['index', 'Index'],
@@ -190,6 +190,7 @@ export function viewIndex(ctx) {
             ['life', 'Life planner', 'Life goals, journal, trips and learning'],
             ['habits', 'Habit tracker', 'Daily habit grid'],
             ['health', 'Health & fitness', 'Measurements, workouts and check-ins'],
+            ['healthtrackers', 'Health trackers', 'Sleep, water, mood and meal tracking'],
             ['productivity', 'Productivity', 'Priorities, to-do, routine and goals'],
             ['covers', 'Covers', 'Pick a planner cover'],
             ['backup', 'Settings & backup', 'Export or restore your planner'],
