@@ -1,11 +1,12 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217f';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217f';
-import { normalizeLibrary } from './library.js?v=20261217f';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217f';
-import { normalizeWeather } from './weather.js?v=20261217f';
+import { makeSeed } from './seed.js?v=20261217g';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217g';
+import { normalizeLibrary } from './library.js?v=20261217g';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217g';
+import { normalizeWeather } from './weather.js?v=20261217g';
+import { normalizeNeeded } from './needed.js?v=20261217g';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -19,6 +20,7 @@ function normalize(data) {
   merged.syncraft = normalizeLibrary(merged.syncraft, base.syncraft);
   merged.emailcraft = normalizeEmailcraft(merged.emailcraft, base.emailcraft);
   merged.weather = normalizeWeather(merged.weather, base.weather);
+  merged.needed = normalizeNeeded(merged.needed, base.needed);
   merged.profile = { ...base.profile, ...(merged.profile && typeof merged.profile === 'object' ? merged.profile : {}) };
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;

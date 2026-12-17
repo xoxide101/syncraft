@@ -2,8 +2,8 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217f';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217f';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217g';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217g';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 9;
@@ -37,6 +37,7 @@ export const DASH_WIDGETS = [
   { id: 'todos', title: 'To-dos', span: 8, minW: 3 },
   { id: 'loose', title: 'Loose notes & scraps', span: 8, minW: 3 },
   { id: 'checklists', title: 'Checklists', span: 8, minW: 3 },
+  { id: 'needed', title: 'Needed list', span: 8, minW: 3 },
   { id: 'emails', title: 'Emails', span: 24, minW: 8 },
   { id: 'timeDate', title: 'Time & date', span: 12, minW: 3 },
   { id: 'weather', title: 'Weather', span: 12, minW: 6 },
@@ -58,7 +59,7 @@ export const DASH_STACKS = [
 const ALL_WIDGETS = [...DASH_WIDGETS, ...DASH_STACKS];
 const WIDGET_MAP = new Map(ALL_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
@@ -282,6 +283,77 @@ export function placedWidgets(layout) {
 export function missingWidgets(layout) {
   const placed = new Set(placedWidgets(layout));
   return DASH_WIDGETS.filter((w) => !placed.has(w.id));
+}
+
+export const DASH_PRIORITY = [
+  'plan', 'due', 'timeDate', 'timer', 'ideas', 'calendarMini', 'todos', 'checklists', 'loose', 'needed',
+  'capture', 'calculator', 'weather', 'history', 'cards', 'pulse', 'library', 'calendarMonth', 'emails',
+  'stackPlanDue', 'stackClockTimer',
+];
+
+export function priorityRank(id) {
+  const at = DASH_PRIORITY.indexOf(id);
+  return at < 0 ? 999 : at;
+}
+
+// Put the highest-priority tiles first on one screen and clear saved columns
+// so the grid packs them in that order.
+export function sortPageByPriority(layout, pageIndex) {
+  const norm = normalizeDashLayout(layout);
+  const page = norm.pages[pageIndex];
+  if (!page) return norm;
+  norm.pages[pageIndex] = page.slice().sort((a, b) => priorityRank(a) - priorityRank(b));
+  for (const id of norm.pages[pageIndex]) {
+    const cur = norm.sizes[id];
+    if (cur && cur.x != null) {
+      const { x, ...rest } = cur;
+      norm.sizes[id] = rest;
+    }
+  }
+  return norm;
+}
+
+export const TIDY_KEY = 'studyplanner.mock.tidy.v1';
+
+export function loadTidySnapshots(storage) {
+  try {
+    const store = storage || globalThis.localStorage;
+    const raw = store ? JSON.parse(store.getItem(TIDY_KEY) || 'null') : null;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+export function saveTidySnapshot(layout, pageIndex, storage) {
+  const norm = normalizeDashLayout(layout);
+  const page = norm.pages[pageIndex] || [];
+  const sizes = {};
+  for (const id of page) if (norm.sizes[id]) sizes[id] = { ...norm.sizes[id] };
+  const all = loadTidySnapshots(storage);
+  all[pageIndex] = { page: page.slice(), sizes };
+  try {
+    const store = storage || globalThis.localStorage;
+    if (store) store.setItem(TIDY_KEY, JSON.stringify(all));
+  } catch (err) { /* keep in memory */ }
+  return all;
+}
+
+export function hasTidySnapshot(pageIndex, storage) {
+  const snap = loadTidySnapshots(storage)[pageIndex];
+  return !!(snap && Array.isArray(snap.page));
+}
+
+export function restoreTidySnapshot(layout, pageIndex, storage) {
+  const norm = normalizeDashLayout(layout);
+  const snap = loadTidySnapshots(storage)[pageIndex];
+  if (!snap || !Array.isArray(snap.page)) return norm;
+  const ids = new Set(snap.page);
+  norm.pages = norm.pages.map((page, i) => (i === pageIndex ? snap.page.slice() : page.filter((id) => !ids.has(id))));
+  for (const [id, size] of Object.entries(snap.sizes || {})) {
+    if (ids.has(id) && size && typeof size === 'object') norm.sizes[id] = { ...norm.sizes[id], ...size };
+  }
+  return norm;
 }
 
 export function availableStacks(layout) {

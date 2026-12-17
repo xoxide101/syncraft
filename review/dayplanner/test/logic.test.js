@@ -30,7 +30,13 @@ import {
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
   setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
   DASH_COLUMNS, widgetMinW, tidyScreenSizes, screenEmptyRatio, HEIGHT_STEP_PX, DASH_STACKS, addStack, availableStacks, focusDashLayout,
+  sortPageByPriority, saveTidySnapshot, restoreTidySnapshot, hasTidySnapshot,
 } from '../js/dashboard.js';
+import {
+  NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
+  toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml,
+} from '../js/needed.js';
+import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, loadProfiles, saveProfile } from '../js/profiles.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
 } from '../js/clocktile.js';
@@ -639,8 +645,10 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(DASH_COLUMNS, 24);
   assert.equal(widgetDef('calendarMonth').span, 16);
   assert.equal(widgetDef('missing'), null);
-  assert.deepEqual(base.pages[0].slice(4), ['timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists']);
-  assert.equal(base.pages[0].length, 12);
+  assert.deepEqual(base.pages[0].slice(4), ['timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed']);
+  assert.equal(base.pages[0].length, 13);
+  assert.equal(widgetDef('needed').title, 'Needed list');
+  assert.deepEqual(base.sizes.needed, { w: 8, h: 0 });
   assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
   assert.equal(widgetDef('calculator').title, 'Calculator');
   assert.equal(widgetDef('calculator').span, 6);
@@ -1992,4 +2000,74 @@ test('tile templates: custom templates save, load, assign and call by id', () =>
   resetTileTemplates(storage);
   assert.equal(data.has(TILE_TEMPLATE_KEY), false);
   assert.equal(resolveTileTemplate('plan').title, 'Today’s plan');
+});
+
+test('needed list: categories, items, summary, text and print html', () => {
+  const seed = makeSeed(T);
+  assert.ok(seed.needed.categories.length >= 5);
+  assert.ok(NEEDED_DEFAULT.some((c) => c.name === 'Groceries'));
+  const norm = normalizeNeeded(seed.needed);
+  const sum = neededSummary(norm);
+  assert.ok(sum.open > 0);
+  assert.ok(sum.categories >= 5);
+  let n = addNeededCategory(norm, 'Gym gear');
+  assert.equal(n.categories.at(-1).name, 'Gym gear');
+  const catId = n.categories.at(-1).id;
+  n = addNeededItem(n, catId, 'Lifting belt');
+  assert.equal(n.categories.at(-1).items.at(-1).text, 'Lifting belt');
+  const itemId = n.categories.at(-1).items.at(-1).id;
+  n = toggleNeededItem(n, catId, itemId);
+  assert.equal(n.categories.at(-1).items.at(-1).done, true);
+  n = removeNeededItem(n, catId, itemId);
+  assert.equal(n.categories.at(-1).items.length, 0);
+  n = addNeededItem(n, catId, 'Chalk');
+  n = toggleNeededItem(n, catId, n.categories.at(-1).items.at(-1).id);
+  n = clearDoneNeeded(n, catId);
+  assert.equal(n.categories.at(-1).items.length, 0);
+  n = removeNeededCategory(n, catId);
+  assert.ok(!n.categories.some((c) => c.id === catId));
+  const text = neededText(norm);
+  assert.match(text, /NEEDED LIST/);
+  assert.match(text, /GROCERIES/);
+  assert.match(text, /\[x\] Oats/);
+  const html = neededPrintHtml(norm);
+  assert.match(html, /<!doctype html>/);
+  assert.match(html, /Toothpaste/);
+  assert.match(html, /class="done"/);
+});
+
+test('layout profiles: defaults, save and load', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const defs = defaultProfiles();
+  assert.deepEqual(PROFILE_IDS, ['work', 'study', 'evening']);
+  assert.ok(defs.work.pages[0].includes('plan'));
+  assert.ok(defs.study.pages[0].includes('cards'));
+  assert.ok(defs.evening.pages[0].includes('needed'));
+  const layout = defaultDashLayout();
+  layout.pages[0] = ['timer', 'plan'];
+  saveProfile('work', layout, storage);
+  assert.ok(mem.has(PROFILES_KEY));
+  const loaded = loadProfiles(storage);
+  assert.deepEqual(loaded.work.pages[0], ['timer', 'plan']);
+  assert.ok(loaded.study.pages[0].includes('cards'));
+});
+
+test('smart tidy: priority sort clears columns and snapshots restore', () => {
+  const base = defaultDashLayout();
+  const sorted = sortPageByPriority(base, 0);
+  assert.equal(sorted.pages[0][0], 'plan');
+  assert.equal(sorted.pages[0][1], 'due');
+  assert.equal(sorted.sizes.plan.x, undefined);
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  saveTidySnapshot(base, 0, storage);
+  assert.equal(hasTidySnapshot(0, storage), true);
+  const changed = defaultDashLayout();
+  changed.pages[0] = ['timer', 'plan'];
+  changed.sizes.timer = { w: 6, h: 0, x: 0 };
+  const restored = restoreTidySnapshot(changed, 0, storage);
+  assert.deepEqual(restored.pages[0], base.pages[0]);
+  assert.equal(restored.sizes.timer.w, base.sizes.timer.w);
+  assert.equal(restored.sizes.timer.h, base.sizes.timer.h);
 });

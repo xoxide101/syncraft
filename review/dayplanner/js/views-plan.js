@@ -1,37 +1,39 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217f';
+import { icon, ICON_NAMES } from './icons.js?v=20261217g';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217f';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217f';
+} from './logic.js?v=20261217g';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217g';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217f';
+} from './library.js?v=20261217g';
 import {
-  normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS,
-} from './dashboard.js?v=20261217f';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217f';
+  normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
+} from './dashboard.js?v=20261217g';
+import { normalizeNeeded, neededSummary } from './needed.js?v=20261217g';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217g';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217g';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217f';
+} from './views-core.js?v=20261217g';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217f';
-import { coverArtHtml, coverById } from './covers.js?v=20261217f';
-import { emailcraftInbox } from './emailcraft.js?v=20261217f';
+} from './calendar.js?v=20261217g';
+import { coverArtHtml, coverById } from './covers.js?v=20261217g';
+import { emailcraftInbox } from './emailcraft.js?v=20261217g';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217f';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217f';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217f';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217f';
+} from './clocktile.js?v=20261217g';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217g';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217g';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217g';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -1170,6 +1172,47 @@ export function viewToday(ctx) {
       ${weatherBodyHtml}`,
   });
 
+  /* Needed list tile */
+  const neededNorm = normalizeNeeded(state.needed);
+  const neededSum = neededSummary(neededNorm);
+  const neededCatHtml = (cat, index) => {
+    const openCount = cat.items.filter((i) => !i.done).length;
+    const items = cat.items.length
+      ? cat.items.map((item) => `<div class="needed-item${item.done ? ' done' : ''}">
+          <button type="button" class="needed-check" data-act="needed-toggle" data-cat="${esc(cat.id)}" data-id="${esc(item.id)}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Mark not needed' : 'Mark needed'}">${item.done ? icon('check', 11) : ''}</button>
+          <span class="needed-text">${esc(item.text)}</span>
+          <button type="button" class="needed-del" data-act="needed-del-item" data-cat="${esc(cat.id)}" data-id="${esc(item.id)}" aria-label="Remove ${esc(item.text)}" title="Remove item">${icon('close', 11)}</button>
+        </div>`).join('')
+      : '<div class="hint needed-empty">No items yet.</div>';
+    const isOpen = ui.neededOpen && typeof ui.neededOpen[cat.id] === 'boolean' ? ui.neededOpen[cat.id] : index === 0;
+    return `<details class="needed-cat" data-needed-cat="${esc(cat.id)}"${isOpen ? ' open' : ''}>
+      <summary><b>${esc(cat.name)}</b><span class="needed-count">${openCount} open</span></summary>
+      <div class="needed-items">${items}
+        <form class="needed-add" data-form="needed-item" data-cat="${esc(cat.id)}">
+          <input class="input small" name="text" placeholder="Add item…" maxlength="120" autocomplete="off" aria-label="Add item to ${esc(cat.name)}" required />
+          <button type="submit" class="btn small" aria-label="Add item">${icon('plus', 11)}</button>
+        </form>
+      </div>
+      <div class="needed-cat-foot">
+        <button type="button" class="card-link" data-act="needed-clear-done" data-cat="${esc(cat.id)}">Clear done</button>
+        <button type="button" class="card-link" data-act="needed-del-cat" data-cat="${esc(cat.id)}">Remove category</button>
+      </div>
+    </details>`;
+  };
+  const neededCard = tileCard('needed', {
+    meta: `<span class="needed-meta">${neededSum.open} open · ${neededSum.categories} lists</span>`,
+    links: [
+      { label: 'Print', icon: 'notes', act: 'needed-print' },
+      { label: 'Share', icon: 'send', act: 'needed-share' },
+    ],
+    body: `<div class="dash-scroll needed-scroll">${neededNorm.categories.map((cat, i) => neededCatHtml(cat, i)).join('') || '<div class="empty">No categories yet. Add one below.</div>'}
+      <form class="needed-add needed-add-cat" data-form="needed-cat">
+        <input class="input small" name="name" placeholder="New category (groceries, gym…)" maxlength="60" autocomplete="off" aria-label="New needed category" required />
+        <button type="submit" class="btn small">${icon('plus', 11)} Add category</button>
+      </form>
+    </div>`,
+  });
+
   const widgetMap = {
     library: libraryCard,
     ideas: ideasCard,
@@ -1186,6 +1229,7 @@ export function viewToday(ctx) {
     todos: todosCard,
     loose: looseCard,
     checklists: checklistsCard,
+    needed: neededCard,
     emails: emailsCard,
     timeDate: clockCard,
     weather: weatherCard,
@@ -1209,7 +1253,10 @@ export function viewToday(ctx) {
     const ids = layout.pages[pageIndex] || [];
     const widgets = ids.map((id) => ({ def: widgetDef(id), size: widgetSize(layout, id), html: widgetMap[id] })).filter((w) => w.def && w.html);
     const gridHtml = widgets.length
-      ? widgets.map(({ def, size, html }) => `<div class="dash-widget w-${size.w}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" data-density="${tileDensity(size.w)}" style="--tile-w:${size.w}">${html}</div>`).join('')
+      ? widgets.map(({ def, size, html }) => {
+        const expanded = ui.expandedTile === def.id;
+        return `<div class="dash-widget w-${size.w}${expanded ? ' is-expanded' : ''}" data-widget="${def.id}" data-w="${size.w}" data-h="${size.h}" data-density="${tileDensity(size.w)}" style="--tile-w:${size.w}">${expanded ? `<button type="button" class="tile-expand-close" data-act="tile-expand" data-widget="${def.id}" aria-label="Collapse tile" title="Collapse tile">${icon('close', 12)}</button>` : ''}${html}</div>`;
+      }).join('')
       : '<div class="empty dash-empty">This screen is empty. Open <b>Edit layout</b> to add widgets.</div>';
     const on = pageIndex === slideIndex;
     return `<div class="dash-pane${on ? ' on' : ''}" id="dash-pane-${pageIndex}" data-pane="${pageIndex}" role="tabpanel" aria-labelledby="dash-dot-${pageIndex}"${on ? '' : ' aria-hidden="true" inert'}>
@@ -1246,6 +1293,8 @@ export function viewToday(ctx) {
       <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="tile-templates-open">Tile templates</button>
       <button type="button" class="card-link dash-reset" data-act="dash-tidy" title="Stretch tiles on this screen to fill empty gaps">Tidy screen</button>
+      <button type="button" class="card-link dash-reset" data-act="dash-smart-tidy" title="Sort this screen by priority and fill empty gaps">Smart tidy</button>
+      ${hasTidySnapshot(slideIndex) ? `<button type="button" class="card-link dash-reset" data-act="dash-restore-tidy" title="Restore the last smart tidy for this screen">Restore tidy</button>` : ''}
       <button type="button" class="card-link dash-reset" data-act="dash-reset">Reset layout</button>
     </div>
     <div class="dash-edit-row">
@@ -1255,6 +1304,14 @@ export function viewToday(ctx) {
     <div class="dash-edit-row">
       <span class="dash-edit-label">Stacks</span>
       <div class="dash-add-list">${availableStacks(layout).length ? availableStacks(layout).map((s) => `<button type="button" class="btn small" data-act="dash-add-stack" data-stack="${s.id}">${icon('plus', 12)} ${esc(s.title)}</button>`).join('') : '<span class="hint">All stacks are on your screens.</span>'}</div>
+    </div>
+    <div class="dash-edit-row">
+      <span class="dash-edit-label">Profiles</span>
+      <div class="dash-add-list">
+        ${PROFILE_IDS.map((id) => `<button type="button" class="btn small" data-act="dash-profile-load" data-profile="${id}">${esc(PROFILE_LABELS[id])}</button>`).join('')}
+        <select class="input small" data-profile-select aria-label="Profile to save">${PROFILE_IDS.map((id) => `<option value="${id}">${esc(PROFILE_LABELS[id])}</option>`).join('')}</select>
+        <button type="button" class="btn small" data-act="dash-profile-save">Save current</button>
+      </div>
     </div>
     <p class="hint dash-edit-note">Drag any tile or its grip to place it. Drag the bottom-right corner to resize it. Drop a tile on a screen dot to move it to that screen. The gear on each tile opens its settings. Layout is saved for this browser.</p>
   </div>` : '';
@@ -1296,6 +1353,11 @@ export function viewToday(ctx) {
         </div>
       </div>
       ${quickActions}
+      <form class="dash-command-bar" data-form="quick-command">
+        <span class="dash-command-ico" aria-hidden="true">${icon('spark', 14)}</span>
+        <input class="input small" name="command" placeholder="Quick add: !task  #note  thought  ?search" aria-label="Quick command" autocomplete="off" spellcheck="false" />
+        <button type="submit" class="btn small">Go</button>
+      </form>
     </div>
     ${editPanel}
     <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">

@@ -53,6 +53,14 @@ there again when this mockup changes.
 | Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup, import a backup file, and reset demo data. |
 | Covers | Ten patterned planner covers drawn with pure CSS. Pick a cover and see it on your day planner. |
 
+Dashboard extras:
+
+- **Needed list** tile: reusable categories such as Groceries, Toiletries, Paper goods, Computers and School & gym. Add or remove categories, add items, tick items off, clear done items and expand or collapse each category. **Print** opens a clean printable sheet; **Share** uses the phone share sheet or copies the list as text. Saved in `studyplanner.mock.v1` under `needed`.
+- **Quick command bar** under the stat tiles: `!` or `task:` adds a task for today, `#` or `note:` saves a note, `?` or `search:` opens search with the text, and plain text adds a thought.
+- **Smart tidy** in Edit layout sorts the active screen by priority, fills gaps and saves a per-screen snapshot. **Restore tidy** puts that screen back.
+- **Layout profiles** in Edit layout: load Work, Study or Evening, or save the current layout into a profile. Saved in `studyplanner.mock.profiles.v1`.
+- **Expand in place**: double-click a tile, or tap a compact tile on touch, to grow it across the full grid; click the round close button or double-click again to collapse it.
+
 Web, tablet and phone layout:
 
 - The web dashboard uses all available width in a 24-column masonry grid from 900 pixels and wider, with the sidebar on wide screens. Tiles at 3 to 4 of 24 columns switch to a tighter narrow layout with shorter headers, stacked buttons and compact text. Each tile snaps to its actual content height, packs into open space without large blank areas and keeps scrollable sections inside itself with thin scrollbars. The dashboard page scrolls normally in the main area at every width, so the mouse wheel, trackpad, scrollbar and keyboard scroll the page in the usual way. Over a tile list, the wheel scrolls that list first. Scrollable tiles also scroll slowly on their own to show all their content. Auto-scroll runs on its own and pauses only while you type, click, scroll by hand or touch a tile, then resumes after a short idle pause and loops back to the top. Auto-scroll stops when the user asks for reduced motion. Quarter-width tiles use a compact layout. The top header and stat row stay tight. Users can resize any tile from its bottom-right corner in **Edit layout**. The header above the tiles sticks to the top while the tiles scroll on web, tablet and phone: it holds the greeting and 3-column info area, page dots, prev and next buttons, **Edit tiles** and **Edit layout**. The stat tiles stay in one horizontal strip at every width, with Office-style **<** and **>** buttons on the tiles line when the strip overflows, plus mouse drag and touch swipe. The topbar stays fixed on every view. A fixed hamburger button sits in the top-left corner at every width and stays in the same spot when the sidebar opens or closes. On web it collapses and restores the sidebar in place and remembers that choice in `localStorage`. On tablet and phone it opens and closes the sidebar drawer. Escape also closes the drawer. **Dashboard** is the home entry in the sidebar, and other pages show a **Dashboard** button in the topbar. Swipe also works on every device. The pager height follows the active screen, including when a thought detail opens.
@@ -132,6 +140,8 @@ js/views-study.js     Focus timer, Progress, Flashcards (Learn group)
 js/views-know.js      Notes, Grade calculator, Videos
 js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
+js/needed.js          Needed list categories, items, text and print sheet
+js/profiles.js        Work, Study and Evening layout profiles
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
 test/logic.test.js    pure-logic tests

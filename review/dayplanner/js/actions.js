@@ -8,19 +8,21 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217f';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217f';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize } from './dashboard.js?v=20261217f';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217f';
-import { subjectOf } from './views-core.js?v=20261217f';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217f';
-import { coverById } from './covers.js?v=20261217f';
-import { normalizeState } from './store.js?v=20261217f';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217f';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217f';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217f';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217f';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217f';
+} from './logic.js?v=20261217g';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217g';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217g';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml } from './needed.js?v=20261217g';
+import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217g';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217g';
+import { subjectOf } from './views-core.js?v=20261217g';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217g';
+import { coverById } from './covers.js?v=20261217g';
+import { normalizeState } from './store.js?v=20261217g';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217g';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217g';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217g';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217g';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217g';
 
 let aiTimer = null;
 
@@ -1437,12 +1439,106 @@ export function handleClick(app, el) {
       }
       break;
     }
+    case 'dash-smart-tidy': {
+      if (app.smartTidyDashScreen()) {
+        app.saveDash();
+        app.toast('Screen sorted by priority and tidied');
+        app.render();
+      } else {
+        app.toast('Nothing to tidy on this screen');
+      }
+      break;
+    }
+    case 'dash-restore-tidy': {
+      ui.dashLayout = restoreTidySnapshot(ui.dashLayout, ui.dashSlide);
+      app.saveDash();
+      app.toast('Tidy layout restored');
+      app.render();
+      break;
+    }
+    case 'dash-profile-load': {
+      const id = el.dataset.profile;
+      const profiles = loadProfiles();
+      if (!profiles[id]) return;
+      ui.dashLayout = normalizeDashLayout(profiles[id]);
+      ui.dashSlide = 0;
+      app.saveDash();
+      app.toast(`${PROFILE_LABELS[id] || id} profile loaded`);
+      app.render();
+      break;
+    }
+    case 'dash-profile-save': {
+      const row = el.closest('.dash-edit-row');
+      const sel = row && row.querySelector('[data-profile-select]');
+      const id = sel ? sel.value : 'work';
+      saveProfile(id, ui.dashLayout);
+      app.toast(`Saved current layout as ${PROFILE_LABELS[id] || id}`);
+      app.render();
+      break;
+    }
+    case 'tile-expand': {
+      app.toggleTileExpand(el.dataset.widget);
+      break;
+    }
+    case 'needed-del-cat': {
+      const cat = (state.needed && state.needed.categories || []).find((c) => c.id === el.dataset.cat);
+      if (!cat) return;
+      state.needed = removeNeededCategory(state.needed, cat.id);
+      addHistory(state, 'capture', `Removed needed category · ${cat.name}`);
+      app.toast(`Removed ${cat.name}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-toggle': {
+      state.needed = toggleNeededItem(state.needed, el.dataset.cat || '', el.dataset.id || '');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-del-item': {
+      state.needed = removeNeededItem(state.needed, el.dataset.cat || '', el.dataset.id || '');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-clear-done': {
+      state.needed = clearDoneNeeded(state.needed, el.dataset.cat || '');
+      app.toast('Cleared done items');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-print': {
+      const win = window.open('', '_blank');
+      if (!win) {
+        app.toast('Allow pop-ups to print the needed list');
+        return;
+      }
+      win.document.write(neededPrintHtml(state.needed));
+      win.document.close();
+      win.focus();
+      setTimeout(() => { try { win.print(); } catch (err) { /* ignore */ } }, 250);
+      break;
+    }
+    case 'needed-share': {
+      const text = neededText(state.needed);
+      if (navigator.share) {
+        navigator.share({ title: 'Needed list', text }).then(() => app.toast('Needed list shared')).catch(() => {});
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => app.toast('Needed list copied — paste it into a message')).catch(() => app.toast('Could not copy the list'));
+      } else {
+        app.toast('Sharing is not available in this browser');
+      }
+      break;
+    }
     case 'dash-reset': {
       ui.dashLayout = defaultDashLayout();
       ui.dashCalMode = 'month';
       ui.dashSlide = 0;
       ui.dashEdit = true;
       ui.tileSetup = null;
+      ui.expandedTile = null;
       app.saveDash();
       app.toast('Dashboard layout reset and saved');
       app.render();
@@ -2118,6 +2214,78 @@ export function handleSubmit(app, form) {
       app.toast(id ? 'Template saved' : 'Template created');
       app.render();
       app.renderTileTemplates();
+      break;
+    }
+    case 'needed-cat': {
+      const name = val(form, 'name');
+      if (!name.trim()) return;
+      state.needed = addNeededCategory(state.needed, name);
+      const newCat = state.needed.categories[state.needed.categories.length - 1];
+      if (newCat) ui.neededOpen = { ...(ui.neededOpen || {}), [newCat.id]: true };
+      addHistory(state, 'capture', `Added needed category · ${name.trim().slice(0, 60)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-item': {
+      const text = val(form, 'text');
+      if (!text.trim()) return;
+      state.needed = addNeededItem(state.needed, form.dataset.cat || '', text);
+      if (form.dataset.cat) ui.neededOpen = { ...(ui.neededOpen || {}), [form.dataset.cat]: true };
+      app.save();
+      app.render();
+      break;
+    }
+    case 'quick-command': {
+      const raw = val(form, 'command').trim();
+      if (!raw) return;
+      let kind = 'thought';
+      let text = raw;
+      if (raw.startsWith('?')) {
+        kind = 'search';
+        text = raw.slice(1).trim();
+      } else if (raw.startsWith('!') || /^task\s*:/i.test(raw)) {
+        kind = 'task';
+        text = raw.replace(/^!\s*/, '').replace(/^task\s*:\s*/i, '').trim();
+      } else if (raw.startsWith('#') || /^note\s*:/i.test(raw)) {
+        kind = 'note';
+        text = raw.replace(/^#\s*/, '').replace(/^note\s*:\s*/i, '').trim();
+      } else if (/^thought\s*:/i.test(raw)) {
+        text = raw.replace(/^thought\s*:\s*/i, '').trim();
+      }
+      if (kind === 'search') {
+        app.openSearch(text);
+        return;
+      }
+      if (!text) return;
+      if (kind === 'task') {
+        const task = makeTask(state, { title: text.slice(0, 160), subject: defaultSubject(state), priority: 'medium', due: todayKey, type: 'assignment' });
+        state.tasks = state.tasks || [];
+        state.tasks.unshift(task);
+        addHistory(state, 'capture', `Added task · ${task.title}`);
+        app.toast(`Task added · ${task.title}`);
+      } else if (kind === 'note') {
+        const now = new Date().toISOString();
+        const title = text.slice(0, 80);
+        const note = { id: uid('n'), title, subject: defaultSubject(state), tags: [], createdAt: now, updatedAt: now, body: textToHtml(text) };
+        state.notes = state.notes || [];
+        state.notes.unshift(note);
+        ui.noteId = note.id;
+        addHistory(state, 'note', `Saved note · ${title}`);
+        app.toast(`Note saved · ${title}`);
+      } else {
+        const ideas = ensureIdeas(state);
+        const now = new Date();
+        ideas.unshift({
+          id: uid('idea'), text: text.slice(0, 240), subject: '', where: '', how: '', why: '', next: '',
+          checklist: [], carriedFrom: '', carryCount: 0,
+          createdAt: now.toISOString(), updatedAt: now.toISOString(), date: dateKey(now), noteId: null, taskId: null,
+        });
+        addHistory(state, 'capture', `Added thought · ${text.slice(0, 240)}`);
+        app.toast('Thought added to your inbox');
+      }
+      app.save();
+      app.render();
       break;
     }
     case 'quick-capture': {

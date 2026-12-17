@@ -1,28 +1,28 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217f';
-import { loadState, saveState, resetState } from './store.js?v=20261217f';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217g';
+import { loadState, saveState, resetState } from './store.js?v=20261217g';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217f';
-import { objectInfo } from './objects.js?v=20261217f';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217f';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217f';
+} from './views.js?v=20261217g';
+import { objectInfo } from './objects.js?v=20261217g';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217g';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217g';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
-  screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout,
-} from './dashboard.js?v=20261217f';
-import { icon } from './icons.js?v=20261217f';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217f';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217f';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217f';
+  screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
+} from './dashboard.js?v=20261217g';
+import { icon } from './icons.js?v=20261217g';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217g';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217g';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217g';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217f';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217f';
-import { resetTileTemplates } from './tile-templates.js?v=20261217f';
+} from './stat-links.js?v=20261217g';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217g';
+import { resetTileTemplates } from './tile-templates.js?v=20261217g';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -72,6 +72,7 @@ const ui = {
   ideaFocusId: null,
   dashLayout: bootDashLayout,
   focusMode: false,
+  expandedTile: null,
   focusPrevLayout: null,
   stackTabs: {},
   statLinks: loadStatLinks(),
@@ -686,19 +687,21 @@ function openHistory() {
   if (body) body.scrollTop = 0;
 }
 
-function openSearch() {
-  ui.searchQuery = '';
+function openSearch(query = '') {
+  const q = String(query == null ? '' : query);
+  ui.searchQuery = q;
   const dlg = document.getElementById('search-dialog');
   if (!dlg) return;
   dlg.innerHTML = searchDialogHtml();
   const results = document.getElementById('search-results');
-  if (results) results.innerHTML = searchResultsHtml({ state, ui, todayKey, timer, review: app.review }, '');
+  if (results) results.innerHTML = searchResultsHtml({ state, ui, todayKey, timer, review: app.review }, q);
   openDialog('search-dialog');
   setTimeout(() => {
     const inp = document.getElementById('search-input');
     if (inp) {
-      inp.value = '';
+      inp.value = q;
       inp.focus();
+      if (q) inp.select();
     }
   }, 30);
 }
@@ -815,6 +818,7 @@ function toggleFocusMode() {
     ui.dashSlide = 0;
     ui.dashEdit = false;
     ui.tileSetup = null;
+    ui.expandedTile = null;
     toast('Focus screen closed');
   } else {
     ui.focusPrevLayout = normalizeDashLayout(ui.dashLayout);
@@ -823,6 +827,7 @@ function toggleFocusMode() {
     ui.dashSlide = 0;
     ui.dashEdit = false;
     ui.tileSetup = null;
+    ui.expandedTile = null;
     toast('Focus screen on · 5 priority tiles');
   }
   render();
@@ -1149,9 +1154,11 @@ function applyDashSizes() {
     const widgets = Array.from(pane.querySelectorAll('.dash-widget'));
     const spans = new Map();
     widgets.forEach((w) => {
+      const expanded = ui.expandedTile === w.dataset.widget;
       const baseSpan = clamp(Math.round(Number(w.dataset.w) || 6), widgetMinW(w.dataset.widget), DASH_COLUMNS);
-      const span = twoCol ? (baseSpan <= 12 ? 12 : DASH_COLUMNS) : baseSpan;
+      const span = expanded ? DASH_COLUMNS : (twoCol ? (baseSpan <= 12 ? 12 : DASH_COLUMNS) : baseSpan);
       spans.set(w, span);
+      w.classList.toggle('is-expanded', expanded);
       w.style.gridColumn = tileMode ? `span ${span}` : '';
       w.style.gridRow = '';
       w.style.gridRowEnd = '';
@@ -1160,6 +1167,7 @@ function applyDashSizes() {
       if (card) card.style.height = '';
     });
     widgets.forEach((w) => {
+      if (ui.expandedTile === w.dataset.widget) return;
       const steps = Math.round(Number(w.dataset.h) || 0);
       const card = w.querySelector(':scope > .card');
       if (!card || !steps) return;
@@ -1224,6 +1232,34 @@ function tidyDashScreen() {
   if (!res.changed) return false;
   ui.dashLayout = res.layout;
   return true;
+}
+
+// Smart tidy: save a snapshot, sort the active screen by priority, then fill gaps.
+function smartTidyDashScreen() {
+  const pane = document.querySelector('.dash-page .dash-pane.on');
+  if (!pane) return false;
+  const before = normalizeDashLayout(ui.dashLayout);
+  saveTidySnapshot(before, ui.dashSlide);
+  ui.dashLayout = sortPageByPriority(before, ui.dashSlide);
+  render();
+  const measured = measureDashPane(document.querySelector('.dash-page .dash-pane.on'));
+  if (measured) {
+    const res = tidyScreenSizes(ui.dashLayout, ui.dashSlide, measured.boxes, measured.gridWidth);
+    if (res.changed) ui.dashLayout = res.layout;
+  }
+  return true;
+}
+
+function toggleTileExpand(id) {
+  if (!id) return;
+  ui.expandedTile = ui.expandedTile === id ? null : id;
+  render();
+  if (ui.expandedTile === id) {
+    const el = document.querySelector(`.dash-page .dash-pane.on .dash-widget[data-widget="${id}"]`);
+    if (el && el.scrollIntoView) {
+      try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (err) { /* ignore */ }
+    }
+  }
 }
 
 // One-time tidy for older saved layouts: only screens with large empty areas.
@@ -1505,7 +1541,9 @@ const app = {
   undoDelete,
   saveDash,
   toggleFocusMode,
+  toggleTileExpand,
   tidyDashScreen,
+  smartTidyDashScreen,
   toggleNav,
   setDashSlide,
   scrollDashStats,
@@ -1559,6 +1597,14 @@ function bindEvents() {
     e.preventDefault();
     handleSubmit(app, form);
   });
+
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!d || !d.matches || !d.matches('details.needed-cat')) return;
+    const id = d.dataset.neededCat;
+    if (!id) return;
+    ui.neededOpen = { ...(ui.neededOpen || {}), [id]: d.open };
+  }, true);
 
   document.addEventListener('input', (e) => {
     const t = e.target;
@@ -2399,7 +2445,7 @@ function bindEvents() {
     document.addEventListener('pointercancel', up);
   });
 
-  // Double tap or double click a tile to open it in the zoom dialog.
+  // Double click a tile to expand it in place; double click again to collapse.
   document.addEventListener('dblclick', (e) => {
     const t = e.target;
     if (!t || !t.closest || ui.view !== 'today' || ui.dashEdit) return;
@@ -2408,7 +2454,7 @@ function bindEvents() {
     if (!widget) return;
     if (t.closest('button, a, input, select, textarea, label, form, [data-act], [data-nav], [data-cmd]')) return;
     e.preventDefault();
-    openTileZoom(widget.dataset.widget);
+    toggleTileExpand(widget.dataset.widget);
   });
 
   let lastTileTap = null;
@@ -2422,8 +2468,13 @@ function bindEvents() {
       lastTileTap = null;
       return;
     }
-    const now = performance.now();
     const id = widget.dataset.widget;
+    if (Number(widget.dataset.w) <= 6) {
+      lastTileTap = null;
+      toggleTileExpand(id);
+      return;
+    }
+    const now = performance.now();
     if (lastTileTap && lastTileTap.id === id && now - lastTileTap.t < 380
       && Math.abs(e.clientX - lastTileTap.x) < 28 && Math.abs(e.clientY - lastTileTap.y) < 28) {
       lastTileTap = null;

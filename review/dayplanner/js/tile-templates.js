@@ -9,8 +9,8 @@
 // call any template with tileCard(widgetId, { template: 'my-template', ... })
 // or by assigning a template to the widget in its setup panel.
 
-import { icon } from './icons.js?v=20261217f';
-import { esc } from './logic.js?v=20261217f';
+import { icon } from './icons.js?v=20261217g';
+import { esc } from './logic.js?v=20261217g';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -43,6 +43,7 @@ export const TILE_TEMPLATES = {
   todos: { title: 'To-dos', icon: 'check', cardClass: 'dash-todos-card', tools: 'head' },
   loose: { title: 'Loose notes & scraps', icon: 'spark', cardClass: 'dash-loose-card', tools: 'head' },
   checklists: { title: 'Checklists', icon: 'notes', cardClass: 'dash-checklists-card', tools: 'head' },
+  needed: { title: 'Needed list', icon: 'check', cardClass: 'dash-needed-card', tools: 'head' },
   emails: { title: 'Emails', icon: 'mail', cardClass: 'dash-emails-card', tools: 'head' },
   timeDate: { title: 'Time & date', icon: 'clock', cardClass: 'dash-clock-card', head: false, tools: 'corner' },
   weather: { title: 'Weather', icon: 'cloud', cardClass: 'dash-weather-card', head: false, tools: 'corner' },
