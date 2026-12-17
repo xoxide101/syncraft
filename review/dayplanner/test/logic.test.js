@@ -37,6 +37,14 @@ import {
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
   updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind, neededFlatItems,
 } from '../js/needed.js';
+import {
+  defaultWorkday, normalizeWorkday, addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField,
+  setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction,
+  addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone,
+  addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep,
+  addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField, reviewFor, workdaySummary,
+  MATRIX_QUADRANTS, SLOT_TIMES, PROJECT_STATUSES,
+} from '../js/workday.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
@@ -2297,6 +2305,145 @@ test('needed list: tile supports every dashboard width from 3 to 24 columns', ()
   assert.equal(tileDensity(12), 'regular');
   assert.equal(tileDensity(16), 'wide');
   assert.equal(tileDensity(24), 'wide');
+});
+
+test('workday pages: matrix, 15-minute schedule, meetings, projects, breakdown, deadlines, reviews', () => {
+  const w0 = defaultWorkday(T);
+  assert.equal(MATRIX_QUADRANTS.length, 4);
+  assert.equal(SLOT_TIMES[0], '07:00');
+  assert.equal(SLOT_TIMES.at(-1), '21:45');
+  assert.equal(SLOT_TIMES.length, 60);
+  assert.equal(w0.meetings.length, 1);
+  assert.equal(w0.projects.length, 1);
+  assert.equal(w0.deadlines.length, 4);
+  const sum0 = workdaySummary(w0, T);
+  assert.ok(sum0.matrixOpen >= 5);
+  assert.equal(sum0.daySlots, 3);
+  assert.equal(sum0.deadlinesOpen, 4);
+
+  // Matrix: add, tick, move between boxes, remove and edit fields.
+  let w = addMatrixItem(w0, 'do', 'Write the conclusion');
+  const added = w.matrix.quadrants.do.at(-1);
+  assert.equal(added.text, 'Write the conclusion');
+  w = toggleMatrixItem(w, 'do', added.id);
+  assert.equal(w.matrix.quadrants.do.at(-1).done, true);
+  w = moveMatrixItem(w, 'do', added.id, 'schedule');
+  assert.ok(!w.matrix.quadrants.do.some((i) => i.id === added.id));
+  assert.equal(w.matrix.quadrants.schedule.at(-1).text, 'Write the conclusion');
+  assert.equal(moveMatrixItem(w, 'schedule', added.id, 'schedule').matrix.quadrants.schedule.length, w.matrix.quadrants.schedule.length);
+  w = removeMatrixItem(w, 'schedule', added.id);
+  assert.ok(!w.matrix.quadrants.schedule.some((i) => i.id === added.id));
+  w = setMatrixField(w, 'goal', 'Ship the essay plan');
+  w = setMatrixField(w, 'notes', 'One block before lunch.');
+  w = setMatrixField(w, 'priority', 'Essay outline', 1);
+  w = setMatrixField(w, 'date', addDays(T, 1));
+  assert.equal(w.matrix.goal, 'Ship the essay plan');
+  assert.equal(w.matrix.priorities[1], 'Essay outline');
+  assert.equal(w.matrix.date, addDays(T, 1));
+
+  // 15-minute schedule: set, clear and ignore bad input.
+  w = setScheduleSlot(w, T, '08:15', 'Read notes');
+  assert.equal(w.schedule.days[T]['08:15'], 'Read notes');
+  assert.equal(workdaySummary(w, T).daySlots, 4);
+  w = setScheduleSlot(w, T, '08:15', '');
+  assert.ok(!w.schedule.days[T]['08:15']);
+  assert.equal(setScheduleSlot(w, T, '99:99', 'x').schedule.days[T]['99:99'], undefined);
+  w = clearScheduleDay(w, T);
+  assert.ok(!w.schedule.days[T]);
+
+  // Meetings and action items.
+  w = addMeeting(w0, { topic: 'Project sync', date: addDays(T, 1), time: '10:30' });
+  const meeting = w.meetings[0];
+  assert.equal(meeting.topic, 'Project sync');
+  assert.equal(meeting.time, '10:30');
+  w = updateMeeting(w, meeting.id, { discussion: 'Talked about scope', takeaways: 'Cut two features', followUp: 'Send plan' });
+  const updated = w.meetings.find((m) => m.id === meeting.id);
+  assert.equal(updated.discussion, 'Talked about scope');
+  assert.equal(updated.followUp, 'Send plan');
+  w = addMeetingAction(w, meeting.id, 'Draft the plan', addDays(T, 2));
+  const action = w.meetings.find((m) => m.id === meeting.id).actions.at(-1);
+  assert.equal(action.text, 'Draft the plan');
+  w = toggleMeetingAction(w, meeting.id, action.id);
+  assert.equal(w.meetings.find((m) => m.id === meeting.id).actions.at(-1).done, true);
+  w = removeMeetingAction(w, meeting.id, action.id);
+  assert.equal(w.meetings.find((m) => m.id === meeting.id).actions.length, 0);
+  w = removeMeeting(w, meeting.id);
+  assert.equal(w.meetings.length, 1);
+
+  // Project planner.
+  w = addProject(w0, { name: 'Revision timetable', due: addDays(T, 3) });
+  const proj = w.projects[0];
+  assert.equal(proj.name, 'Revision timetable');
+  assert.equal(proj.status, 'Planning');
+  assert.ok(PROJECT_STATUSES.includes('In progress'));
+  w = updateProject(w, proj.id, { status: 'In progress', objective: 'Cover every week', budget: '£5', people: 'Sam', challenges: 'Time', notes: 'Start Monday', resources: 'Textbook', due: addDays(T, 4) });
+  const up = w.projects.find((p) => p.id === proj.id);
+  assert.equal(up.status, 'In progress');
+  assert.equal(up.objective, 'Cover every week');
+  assert.equal(up.budget, '£5');
+  assert.equal(updateProject(w, proj.id, { status: 'Bogus' }).projects.find((p) => p.id === proj.id).status, 'In progress');
+  w = addProjectTask(w, proj.id, 'List topics');
+  const task = w.projects.find((p) => p.id === proj.id).tasks.at(-1);
+  w = toggleProjectTask(w, proj.id, task.id);
+  assert.equal(w.projects.find((p) => p.id === proj.id).tasks.at(-1).done, true);
+  w = removeProjectTask(w, proj.id, task.id);
+  assert.equal(w.projects.find((p) => p.id === proj.id).tasks.length, 0);
+  w = addProjectMilestone(w, proj.id, 'Timetable draft', addDays(T, 2));
+  const ms = w.projects.find((p) => p.id === proj.id).milestones.at(-1);
+  w = toggleProjectMilestone(w, proj.id, ms.id);
+  assert.equal(w.projects.find((p) => p.id === proj.id).milestones.at(-1).done, true);
+  w = removeProjectMilestone(w, proj.id, ms.id);
+  w = removeProject(w, proj.id);
+  assert.equal(w.projects.length, 1);
+
+  // Task breakdown.
+  w = addBreakdown(w0, { title: 'Lab report', due: addDays(T, 2) });
+  const bd = w.breakdown[0];
+  w = updateBreakdown(w, bd.id, { title: 'Cell division lab report', due: addDays(T, 3) });
+  assert.equal(w.breakdown.find((b) => b.id === bd.id).due, addDays(T, 3));
+  w = addBreakdownStep(w, bd.id, 'Write intro', 15);
+  const step = w.breakdown.find((b) => b.id === bd.id).steps.at(-1);
+  assert.equal(step.minutes, 15);
+  w = toggleBreakdownStep(w, bd.id, step.id);
+  assert.equal(w.breakdown.find((b) => b.id === bd.id).steps.at(-1).done, true);
+  w = removeBreakdownStep(w, bd.id, step.id);
+  assert.equal(w.breakdown.find((b) => b.id === bd.id).steps.length, 0);
+  w = removeBreakdown(w, bd.id);
+  assert.equal(w.breakdown.length, 1);
+
+  // Deadline tracker.
+  w = addDeadline(w0, { title: 'Essay draft', date: addDays(T, 2), priority: 'high' });
+  const dl = w.deadlines.at(-1);
+  assert.equal(dl.priority, 'high');
+  w = updateDeadline(w, dl.id, { title: 'Essay first draft', date: addDays(T, 3), priority: 'low' });
+  const upDl = w.deadlines.find((d) => d.id === dl.id);
+  assert.equal(upDl.title, 'Essay first draft');
+  assert.equal(upDl.priority, 'low');
+  w = toggleDeadline(w, dl.id);
+  assert.equal(w.deadlines.find((d) => d.id === dl.id).done, true);
+  w = removeDeadline(w, dl.id);
+  assert.ok(!w.deadlines.some((d) => d.id === dl.id));
+
+  // Weekly review saves per week.
+  const wk = startOfWeek(T);
+  let rw = setReviewField(w0, wk, 'wins', 'Finished two chapters');
+  rw = setReviewField(rw, wk, 'priority', 'Start essay', 0);
+  rw = setReviewField(rw, wk, 'notes', 'Keep gym mornings');
+  assert.equal(reviewFor(rw, wk).wins, 'Finished two chapters');
+  assert.equal(reviewFor(rw, wk).priorities[0], 'Start essay');
+  assert.equal(workdaySummary(rw, T).reviews, 1);
+  assert.equal(reviewFor(rw, addDays(wk, 7)).wins, '');
+  assert.equal(reviewFor(rw, wk).notes, 'Keep gym mornings');
+
+  // Old saves without a workday block fall back to the seed default; bad data is cleaned.
+  const fallback = normalizeWorkday(undefined, w0);
+  assert.equal(fallback.meetings.length, 1);
+  const dirty = normalizeWorkday({ matrix: { quadrants: { do: [{ text: '' }, { text: 'Real task', done: 'yes' }] } }, deadlines: [{ title: 'Bad date', date: 'nope', priority: 'urgent' }], reviews: { bad: {} } });
+  assert.equal(dirty.matrix.quadrants.do.length, 1);
+  assert.equal(dirty.matrix.quadrants.do[0].done, false);
+  assert.equal(dirty.deadlines[0].date, '');
+  assert.equal(dirty.deadlines[0].priority, 'medium');
+  assert.equal(Object.keys(dirty.reviews).length, 0);
 });
 
 test('tile builder: reorder blocks keeps variants and backup data roundtrips', () => {

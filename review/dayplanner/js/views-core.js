@@ -1,17 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217r';
+import { icon } from './icons.js?v=20261217s';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217r';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217r';
-import { coverArtHtml, coverById } from './covers.js?v=20261217r';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217r';
+} from './logic.js?v=20261217s';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217s';
+import { coverArtHtml, coverById } from './covers.js?v=20261217s';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217s';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217r';
+} from './calendar.js?v=20261217s';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -29,6 +29,14 @@ export const VIEW_META = {
   videos: { title: 'Video learning', icon: 'video', group: 'Know' },
   ai: { title: 'AI helper', icon: 'ai', group: 'Connect' },
   rooms: { title: 'Shared rooms', icon: 'rooms', group: 'Connect' },
+  workday: { title: 'Workday planner', icon: 'sun', group: 'Workday' },
+  matrix: { title: 'Priority matrix', icon: 'glance', group: 'Workday' },
+  slots: { title: '15-min schedule', icon: 'clock', group: 'Workday' },
+  meetings: { title: 'Meeting notes', icon: 'chat', group: 'Workday' },
+  projects: { title: 'Project planner', icon: 'flag', group: 'Workday' },
+  breakdown: { title: 'Task breakdown', icon: 'tasks', group: 'Workday' },
+  deadlines: { title: 'Deadline tracker', icon: 'calendar', group: 'Workday' },
+  weeklyreview: { title: 'Weekly review', icon: 'star', group: 'Workday' },
   productivity: { title: 'Productivity', icon: 'target', group: 'More' },
   health: { title: 'Health & fitness', icon: 'heart', group: 'More' },
   covers: { title: 'Covers', icon: 'book', group: 'More' },
@@ -39,6 +47,7 @@ export const VIEW_META = {
 
 export const NAV_GROUPS = [
   { label: 'Plan', items: ['today', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
+  { label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
   { label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
   { label: 'Know', items: ['notes', 'grades', 'videos'] },
   { label: 'Connect', items: ['ai', 'rooms'] },

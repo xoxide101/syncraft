@@ -8,30 +8,31 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217r';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217r';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217r';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217r';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217r';
+} from './logic.js?v=20261217s';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217s';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217s';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217s';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217s';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217s';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217r';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217r';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217r';
-import { subjectOf } from './views-core.js?v=20261217r';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217r';
-import { coverById } from './covers.js?v=20261217r';
-import { normalizeState } from './store.js?v=20261217r';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217r';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217r';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217r';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217r';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217r';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217r';
-import { backupSummary } from './backup.js?v=20261217r';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217r';
+} from './tile-builder.js?v=20261217s';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217s';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217s';
+import { subjectOf } from './views-core.js?v=20261217s';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217s';
+import { coverById } from './covers.js?v=20261217s';
+import { normalizeState } from './store.js?v=20261217s';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217s';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217s';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217s';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217s';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217s';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217s';
+import { backupSummary } from './backup.js?v=20261217s';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217s';
 
 let aiTimer = null;
 
@@ -1918,6 +1919,101 @@ export function handleClick(app, el) {
       ui.neededKind = el.dataset.kind || 'all';
       app.render();
       break;
+    }
+    case 'wd-matrix-toggle': {
+      state.workday = toggleMatrixItem(state.workday, el.dataset.q || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-matrix-del': {
+      state.workday = removeMatrixItem(state.workday, el.dataset.q || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-slots-prev': {
+      const cur = /^\d{4}-\d{2}-\d{2}$/.test(ui.workdaySlotDay || '') ? ui.workdaySlotDay : todayKey;
+      ui.workdaySlotDay = addDays(cur, -1);
+      app.render(); break;
+    }
+    case 'wd-slots-next': {
+      const cur = /^\d{4}-\d{2}-\d{2}$/.test(ui.workdaySlotDay || '') ? ui.workdaySlotDay : todayKey;
+      ui.workdaySlotDay = addDays(cur, 1);
+      app.render(); break;
+    }
+    case 'wd-slots-today': {
+      ui.workdaySlotDay = todayKey;
+      app.render(); break;
+    }
+    case 'wd-slots-clear': {
+      const day = el.dataset.day || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) break;
+      if (!window.confirm('Clear every 15-minute slot for this day?')) break;
+      state.workday = clearScheduleDay(state.workday, day);
+      app.save(); app.render(); break;
+    }
+    case 'wd-meeting-del': {
+      state.workday = removeMeeting(state.workday, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-meeting-action-toggle': {
+      state.workday = toggleMeetingAction(state.workday, el.dataset.meeting || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-meeting-action-del': {
+      state.workday = removeMeetingAction(state.workday, el.dataset.meeting || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-del': {
+      state.workday = removeProject(state.workday, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-task-toggle': {
+      state.workday = toggleProjectTask(state.workday, el.dataset.project || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-task-del': {
+      state.workday = removeProjectTask(state.workday, el.dataset.project || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-milestone-toggle': {
+      state.workday = toggleProjectMilestone(state.workday, el.dataset.project || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-milestone-del': {
+      state.workday = removeProjectMilestone(state.workday, el.dataset.project || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-breakdown-del': {
+      state.workday = removeBreakdown(state.workday, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-breakdown-step-toggle': {
+      state.workday = toggleBreakdownStep(state.workday, el.dataset.breakdown || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-breakdown-step-del': {
+      state.workday = removeBreakdownStep(state.workday, el.dataset.breakdown || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-deadline-toggle': {
+      state.workday = toggleDeadline(state.workday, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-deadline-del': {
+      state.workday = removeDeadline(state.workday, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'wd-review-prev': {
+      const cur = /^\d{4}-\d{2}-\d{2}$/.test(ui.workdayReviewWeek || '') ? startOfWeek(ui.workdayReviewWeek) : startOfWeek(todayKey);
+      ui.workdayReviewWeek = addDays(cur, -7);
+      app.render(); break;
+    }
+    case 'wd-review-next': {
+      const cur = /^\d{4}-\d{2}-\d{2}$/.test(ui.workdayReviewWeek || '') ? startOfWeek(ui.workdayReviewWeek) : startOfWeek(todayKey);
+      ui.workdayReviewWeek = addDays(cur, 7);
+      app.render(); break;
+    }
+    case 'wd-review-today': {
+      ui.workdayReviewWeek = startOfWeek(todayKey);
+      app.render(); break;
     }
     case 'needed-edit-item': {
       ui.neededItemEdit = `${el.dataset.cat || ''}:${el.dataset.id || ''}`;
@@ -3905,6 +4001,63 @@ export function handleSubmit(app, form, submitter = null) {
       app.render();
       break;
     }
+    case 'wd-matrix-add': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.workday = addMatrixItem(state.workday, form.dataset.q || '', text);
+      app.save(); app.render(); break;
+    }
+    case 'wd-meeting-add': {
+      const topic = val(form, 'topic');
+      if (!topic) return;
+      state.workday = addMeeting(state.workday, { topic, date: val(form, 'date'), time: val(form, 'time') });
+      addHistory(state, 'capture', `Added meeting note · ${topic.slice(0, 120)}`);
+      app.toast('Meeting note added');
+      app.save(); app.render(); break;
+    }
+    case 'wd-meeting-action': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.workday = addMeetingAction(state.workday, form.dataset.id || '', text, val(form, 'due'));
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-add': {
+      const name = val(form, 'name');
+      if (!name) return;
+      state.workday = addProject(state.workday, { name, due: val(form, 'due') });
+      app.toast('Project added');
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-task': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.workday = addProjectTask(state.workday, form.dataset.id || '', text);
+      app.save(); app.render(); break;
+    }
+    case 'wd-project-milestone': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.workday = addProjectMilestone(state.workday, form.dataset.id || '', text, val(form, 'date'));
+      app.save(); app.render(); break;
+    }
+    case 'wd-breakdown-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      state.workday = addBreakdown(state.workday, { title, due: val(form, 'due') });
+      app.save(); app.render(); break;
+    }
+    case 'wd-breakdown-step': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.workday = addBreakdownStep(state.workday, form.dataset.id || '', text, val(form, 'minutes'));
+      app.save(); app.render(); break;
+    }
+    case 'wd-deadline-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      state.workday = addDeadline(state.workday, { title, date: val(form, 'date'), priority: val(form, 'priority') });
+      app.save(); app.render(); break;
+    }
     default: break;
   }
 }
@@ -4146,6 +4299,54 @@ export function handleInput(app, target) {
     markSaved();
     return;
   }
+  if (target.matches('[data-wd-matrix-field]')) {
+    state.workday = setMatrixField(state.workday, target.dataset.wdMatrixField, target.value, target.dataset.index);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-wd-slot]')) {
+    state.workday = setScheduleSlot(state.workday, target.dataset.day, target.dataset.time, target.value);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-wd-meeting]')) {
+    state.workday = updateMeeting(state.workday, target.dataset.wdMeeting, { [target.dataset.field]: target.value });
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-wd-project]')) {
+    const field = target.dataset.field;
+    if (field && field !== 'status') {
+      state.workday = updateProject(state.workday, target.dataset.wdProject, { [field]: target.value });
+      app.save();
+      markSaved();
+    }
+    return;
+  }
+  if (target.matches('[data-wd-breakdown]')) {
+    state.workday = updateBreakdown(state.workday, target.dataset.wdBreakdown, { [target.dataset.field]: target.value });
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-wd-deadline]')) {
+    const field = target.dataset.field;
+    if (field === 'title' || field === 'date') {
+      state.workday = updateDeadline(state.workday, target.dataset.wdDeadline, { [field]: target.value });
+      app.save();
+      markSaved();
+    }
+    return;
+  }
+  if (target.matches('[data-wd-review-field]')) {
+    state.workday = setReviewField(state.workday, target.dataset.week, target.dataset.wdReviewField, target.value, target.dataset.index);
+    app.save();
+    markSaved();
+    return;
+  }
   if (target.matches('[data-life-goal-notes]')) {
     const life = ensureLife(state);
     const goal = life.goals.find((g) => g.id === target.dataset.lifeGoalNotes);
@@ -4265,6 +4466,24 @@ export async function handleChange(app, target) {
     return;
   }
   if (syncTemplateField(app, target)) return;
+  if (target.matches('[data-wd-matrix-move]')) {
+    state.workday = moveMatrixItem(state.workday, target.dataset.from || '', target.dataset.id || '', target.value);
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-wd-deadline][data-field="priority"]')) {
+    state.workday = updateDeadline(state.workday, target.dataset.wdDeadline || '', { priority: target.value });
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-wd-project][data-field="status"]')) {
+    state.workday = updateProject(state.workday, target.dataset.wdProject || '', { status: target.value });
+    app.save();
+    app.render();
+    return;
+  }
   if (id === 'tile-template-sample-file') {
     const file = target.files && target.files[0];
     target.value = '';
