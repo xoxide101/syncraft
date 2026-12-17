@@ -1,83 +1,25 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zc';
+import { icon } from './icons.js?v=20261217zd';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zc';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zc';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zc';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zc';
+} from './logic.js?v=20261217zd';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zd';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zd';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zd';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zc';
+} from './calendar.js?v=20261217zd';
 
-export const VIEW_META = {
-  today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
-  minimap: { title: 'Mini map', icon: 'board', group: 'Plan' },
-  daily: { title: 'Daily page', icon: 'sun', group: 'Plan' },
-  weekly: { title: 'Weekly page', icon: 'calendar', group: 'Plan' },
-  calendar: { title: 'Calendar', icon: 'calendar', group: 'Plan' },
-  tasks: { title: 'Tasks', icon: 'tasks', group: 'Plan' },
-  track: { title: 'Task tracker', icon: 'board', group: 'Plan' },
-  timer: { title: 'Focus timer', icon: 'timer', group: 'Study' },
-  progress: { title: 'Progress', icon: 'progress', group: 'Study' },
-  flashcards: { title: 'Flashcards', icon: 'cards', group: 'Study' },
-  notes: { title: 'Notes', icon: 'notes', group: 'Know' },
-  library: { title: 'Syncraft library', icon: 'book', group: 'Plan' },
-  grades: { title: 'Grade calculator', icon: 'grades', group: 'Know' },
-  videos: { title: 'Video learning', icon: 'video', group: 'Know' },
-  ai: { title: 'AI helper', icon: 'ai', group: 'Connect' },
-  rooms: { title: 'Shared rooms', icon: 'rooms', group: 'Connect' },
-  index: { title: 'Planner index', icon: 'doc', group: 'Plan' },
-  templates: { title: 'Planner templates', icon: 'doc', group: 'Pages' },
-  monthplanner: { title: 'Monthly planner', icon: 'calendar', group: 'Pages' },
-  budget: { title: 'Budget planner', icon: 'calculator', group: 'Pages' },
-  monthreview: { title: 'Monthly review', icon: 'star', group: 'Pages' },
-  quarterly: { title: 'Quarterly overview', icon: 'progress', group: 'Pages' },
-  year: { title: 'Year overview', icon: 'calendar', group: 'Pages' },
-  notetemplates: { title: 'Notes templates', icon: 'notes', group: 'Pages' },
-  custompages: { title: 'Custom pages', icon: 'edit', group: 'Pages' },
-  healthtrackers: { title: 'Health trackers', icon: 'heart', group: 'Pages' },
-  yearlygoals: { title: 'Yearly goals', icon: 'target', group: 'Pages' },
-  yearlyreview: { title: 'Yearly review', icon: 'star', group: 'Pages' },
-  letter: { title: 'Letter to myself', icon: 'mail', group: 'Pages' },
-  readinglist: { title: 'Reading list', icon: 'book', group: 'Lifestyle' },
-  bucketlist: { title: 'Bucket list', icon: 'star', group: 'Lifestyle' },
-  birthdays: { title: 'Birthdays & dates', icon: 'calendar', group: 'Lifestyle' },
-  selfcare: { title: 'Self-care', icon: 'heart', group: 'Lifestyle' },
-  cleaning: { title: 'Cleaning planner', icon: 'spark', group: 'Lifestyle' },
-  grocery: { title: 'Grocery list', icon: 'tasks', group: 'Lifestyle' },
-  bills: { title: 'Bill tracker', icon: 'doc', group: 'Lifestyle' },
-  workday: { title: 'Workday planner', icon: 'sun', group: 'Workday' },
-  matrix: { title: 'Priority matrix', icon: 'glance', group: 'Workday' },
-  slots: { title: '15-min schedule', icon: 'clock', group: 'Workday' },
-  meetings: { title: 'Meeting notes', icon: 'chat', group: 'Workday' },
-  projects: { title: 'Project planner', icon: 'flag', group: 'Workday' },
-  breakdown: { title: 'Task breakdown', icon: 'tasks', group: 'Workday' },
-  deadlines: { title: 'Deadline tracker', icon: 'calendar', group: 'Workday' },
-  weeklyreview: { title: 'Weekly review', icon: 'star', group: 'Workday' },
-  productivity: { title: 'Productivity', icon: 'target', group: 'More' },
-  health: { title: 'Health & fitness', icon: 'heart', group: 'More' },
-  covers: { title: 'Covers', icon: 'book', group: 'More' },
-  life: { title: 'Life planner', icon: 'star', group: 'Life' },
-  habits: { title: 'Habit tracker', icon: 'flame', group: 'Life' },
-  backup: { title: 'Settings & backup', icon: 'download', group: 'Life' },
-};
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel } from './page-registry.js?v=20261217zd';
+
+// VIEW_META and NAV_GROUPS both come from js/page-registry.js.
+export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
 
 export const NAV_ALL = 'all';
-export const NAV_GROUPS = [
-  { id: 'plan', label: 'Plan', items: ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
-  { id: 'pages', label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers', 'templates'] },
-  { id: 'lifestyle', label: 'Lifestyle', items: ['readinglist', 'bucketlist', 'birthdays', 'selfcare', 'cleaning', 'grocery', 'bills'] },
-  { id: 'workday', label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
-  { id: 'learn', label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
-  { id: 'know', label: 'Know', items: ['notes', 'grades', 'videos'] },
-  { id: 'connect', label: 'Connect', items: ['ai', 'rooms'] },
-  { id: 'life', label: 'Life', items: ['life', 'habits', 'backup'] },
-  { id: 'more', label: 'More', items: ['productivity', 'health', 'covers'] },
-];
+export const NAV_GROUPS = PAGE_GROUP_ITEMS.map((g) => ({ ...g, items: g.items.slice() }));
 
 export function normalizeNavGroup(group) {
   return NAV_GROUPS.some((g) => g.id === group) ? group : NAV_ALL;

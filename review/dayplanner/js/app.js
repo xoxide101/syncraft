@@ -1,30 +1,32 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zc';
-import { loadState, saveState, resetState } from './store.js?v=20261217zc';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zd';
+import { loadState, saveState, resetState } from './store.js?v=20261217zd';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217zc';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zc';
-import { objectInfo } from './objects.js?v=20261217zc';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zc';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zc';
+} from './views.js?v=20261217zd';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zd';
+import { objectInfo } from './objects.js?v=20261217zd';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zd';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zd';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217zc';
-import { icon } from './icons.js?v=20261217zc';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zc';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zc';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zc';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zc';
+} from './dashboard.js?v=20261217zd';
+import { icon } from './icons.js?v=20261217zd';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zd';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zd';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zd';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zd';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zc';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zc';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zc';
+} from './stat-links.js?v=20261217zd';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zd';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zd';
+import { startViewFor } from './start-pref.js?v=20261217zd';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zd';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -1105,6 +1107,7 @@ function locateWeather() {
 
 let dashSettleCancel = null;
 let dashSuppressClickUntil = 0;
+let phoneDrag = null;
 let tlSuppressClickUntil = 0;
 let dashResizeObserver = null;
 const dashAutoScrollState = new WeakMap();
@@ -2108,6 +2111,47 @@ function bindEvents() {
   document.addEventListener('pointerup', (e) => finishBuilderBlockDrag(e, false));
   document.addEventListener('pointercancel', (e) => finishBuilderBlockDrag(e, true));
 
+  // Phone preview drag: drag one tiny tile onto another to change its order.
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'minimap') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const tile = e.target && e.target.closest ? e.target.closest('.mini-phone-body .mini-tile') : null;
+    if (!tile) return;
+    if (e.cancelable) e.preventDefault();
+    phoneDrag = { tile, pointerId: e.pointerId, over: null };
+    tile.classList.add('mini-tile-dragging');
+    try { tile.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  document.addEventListener('pointermove', (e) => {
+    const d = phoneDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (e.cancelable) e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const target = el && el.closest ? el.closest('.mini-phone-body .mini-tile') : null;
+    if (d.over && d.over !== target) d.over.classList.remove('mini-tile-over');
+    d.over = target && target !== d.tile ? target : null;
+    if (d.over) d.over.classList.add('mini-tile-over');
+  });
+  function finishPhoneDrag(e, cancel) {
+    const d = phoneDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    phoneDrag = null;
+    d.tile.classList.remove('mini-tile-dragging');
+    if (d.over) d.over.classList.remove('mini-tile-over');
+    if (cancel || !d.over) return;
+    const from = d.tile.dataset.widgetId || '';
+    const to = d.over.dataset.widgetId || '';
+    const page = Number(d.tile.dataset.screen);
+    if (!from || !to || from === to || !Number.isFinite(page)) return;
+    dashSuppressClickUntil = performance.now() + 350;
+    ui.dashLayout = placeWidget(ui.dashLayout, from, page, to);
+    ui.miniPhone = page;
+    saveDash();
+    render();
+  }
+  document.addEventListener('pointerup', (e) => finishPhoneDrag(e, false));
+  document.addEventListener('pointercancel', (e) => finishPhoneDrag(e, true));
+
   document.addEventListener('pointerdown', (e) => {
     if (ui.view !== 'today' || !ui.dashEdit) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2668,7 +2712,11 @@ function bindEvents() {
 }
 
 function boot() {
-  const initial = viewFromHash() || 'today';
+  try {
+    const sharedCode = new URLSearchParams(location.search).get('t');
+    if (sharedCode) ui.sharedTemplate = decodeTemplateShare(sharedCode);
+  } catch (err) { /* ignore */ }
+  const initial = viewFromHash() || startViewFor({ width: window.innerWidth, hash: location.hash }) || 'today';
   ui.view = initial;
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();

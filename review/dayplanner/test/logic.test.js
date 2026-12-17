@@ -74,7 +74,10 @@ import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProf
 import { searchEverything, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
-import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates } from '../js/planner-templates.js';
+import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
+import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
+import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, recordsOn, findRecord } from '../js/record-model.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -3590,7 +3593,7 @@ test('mini map: tiny pixel tiles for every screen, side by side, even with 2 or 
 
 test('planner templates gallery: ready-made layouts from defaults and profiles', () => {
   const templates = defaultPlannerTemplates();
-  assert.deepEqual(PLANNER_TEMPLATE_IDS, ['starter', 'launch', 'study', 'work', 'evening']);
+  assert.deepEqual(PLANNER_TEMPLATE_IDS, ['starter', 'launch', 'study', 'work', 'evening', 'exam', 'holiday']);
   assert.deepEqual(templates.map((t) => t.id), PLANNER_TEMPLATE_IDS);
   const profiles = defaultProfiles();
   for (const t of templates) {
@@ -3604,6 +3607,30 @@ test('planner templates gallery: ready-made layouts from defaults and profiles',
   assert.deepEqual(plannerTemplate('work').layout, profiles.work);
   assert.deepEqual(plannerTemplate('evening').layout, profiles.evening);
   assert.equal(plannerTemplate('missing'), null);
+  // Seasonal sets: Exam week and Holiday are single screens laid out in the 24-column grid.
+  assert.equal(plannerTemplate('exam').title, 'Exam week');
+  assert.equal(plannerTemplate('holiday').title, 'Holiday');
+  for (const id of ['exam', 'holiday']) {
+    const tpl = plannerTemplate(id);
+    assert.equal(tpl.layout.slides, 1);
+    assert.equal(tpl.layout.pages.length, 1);
+    assert.ok(tpl.layout.pages[0].length >= 8, `${id} has a full screen of tiles`);
+    const model = miniMapModel(tpl.layout);
+    assert.equal(model.length, 1);
+    for (const t of model[0].tiles) {
+      assert.ok(VIEW_META[t.page], `${id}/${t.id} opens a page`);
+      assert.ok(t.x >= 0 && t.x + t.w <= 24 && t.row >= 0 && t.row + t.h <= model[0].rows, `${id}/${t.id} fits`);
+    }
+    for (let i = 0; i < model[0].tiles.length; i += 1) {
+      for (let j = i + 1; j < model[0].tiles.length; j += 1) {
+        const a = model[0].tiles[i];
+        const b = model[0].tiles[j];
+        assert.equal(a.x < b.x + b.w && b.x < a.x + a.w && a.row < b.row + b.h && b.row < a.row + a.h, false, `${id} tiles do not overlap`);
+      }
+    }
+  }
+  assert.ok(plannerTemplate('exam').layout.pages[0].includes('cards'));
+  assert.ok(plannerTemplate('holiday').layout.pages[0].includes('grocery'));
   assert.equal(VIEW_META.minimap.title, 'Mini map');
   assert.equal(VIEW_META.templates.title, 'Planner templates');
   assert.equal(navGroupOf('minimap'), 'plan');
@@ -3614,8 +3641,8 @@ test('planner templates: save your own template, list it, use it and remove it',
   const mem = new Map();
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
   assert.deepEqual(loadUserTemplates(storage), []);
-  assert.equal(allPlannerTemplates(storage).length, 5);
-  assert.equal(allPlannerTemplates(storage).slice(0, 5).every((t) => !t.custom), true);
+  assert.equal(allPlannerTemplates(storage).length, 7);
+  assert.equal(allPlannerTemplates(storage).slice(0, 7).every((t) => !t.custom), true);
 
   // A name is required.
   const noName = saveUserTemplate({ title: '   ', layout: defaultDashLayout() }, storage);
@@ -3640,8 +3667,8 @@ test('planner templates: save your own template, list it, use it and remove it',
 
   // All templates = 5 built-ins then saved ones; plannerTemplate finds it.
   const all = allPlannerTemplates(storage);
-  assert.equal(all.length, 6);
-  assert.equal(all[5].id, 'user-exam');
+  assert.equal(all.length, 8);
+  assert.equal(all[7].id, 'user-exam');
   assert.deepEqual(plannerTemplate('user-exam', storage).layout, normalizeDashLayout(layout));
   assert.equal(plannerTemplate('starter', storage).title, 'Student starter');
   assert.equal(plannerTemplate('missing', storage), null);
@@ -3678,4 +3705,169 @@ test('planner templates: save your own template, list it, use it and remove it',
   assert.deepEqual(loadUserTemplates(storage), []);
   assert.deepEqual(saveUserTemplates([{ id: 'a', title: 'A', layout: defaultDashLayout() }], storage).length, 1);
   assert.equal(loadUserTemplates(storage)[0].title, 'A');
+});
+
+test('start preference: phones can open on the Mini map when the address has no page', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.equal(PHONE_MAX_WIDTH, 640);
+  assert.equal(loadStartOnMinimap(storage), false);
+  assert.equal(startViewFor({ storage, width: 390, hash: '' }), null);
+  saveStartOnMinimap(true, storage);
+  assert.equal(mem.get(START_ON_MINIMAP_KEY), '1');
+  assert.equal(loadStartOnMinimap(storage), true);
+  assert.equal(startViewFor({ storage, width: 390, hash: '' }), 'minimap');
+  assert.equal(startViewFor({ storage, width: 640, hash: '' }), 'minimap');
+  assert.equal(startViewFor({ storage, width: 641, hash: '' }), null);
+  assert.equal(startViewFor({ storage, width: 390, hash: '#today' }), null);
+  assert.equal(startViewFor({ storage, width: 390, hash: '#notes' }), null);
+  assert.equal(startViewFor({ storage, width: 390, hash: '#/' }), 'minimap');
+  assert.equal(startViewFor({ storage, width: 0, hash: '' }), null);
+  saveStartOnMinimap(false, storage);
+  assert.equal(loadStartOnMinimap(storage), false);
+  assert.equal(startViewFor({ storage, width: 390, hash: '' }), null);
+  assert.equal(loadStartOnMinimap({ getItem() { throw new Error('blocked'); } }), false);
+  assert.equal(saveStartOnMinimap(true, { setItem() { throw new Error('blocked'); } }), true);
+});
+
+test('saved templates: rename, overwrite, share link and file, import', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const saved = saveUserTemplate({ title: 'Old name', desc: 'First', layout: defaultPlannerTemplates()[0].layout, id: 'user-share' }, storage);
+  assert.equal(saved.ok, true);
+  // Rename.
+  assert.equal(renameUserTemplate('user-share', '   ', storage).reason, 'name');
+  assert.equal(renameUserTemplate('missing', 'X', storage).reason, 'missing');
+  const renamed = renameUserTemplate('user-share', '  New name  ', storage);
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.template.title, 'New name');
+  assert.equal(loadUserTemplates(storage)[0].title, 'New name');
+  // Overwrite with another layout.
+  const holiday = plannerTemplate('holiday').layout;
+  const over = overwriteUserTemplate('user-share', holiday, storage);
+  assert.equal(over.ok, true);
+  assert.deepEqual(loadUserTemplates(storage)[0].layout, normalizeDashLayout(holiday));
+  assert.equal(loadUserTemplates(storage)[0].title, 'New name');
+  assert.equal(overwriteUserTemplate('missing', holiday, storage).ok, false);
+  // Share link carries the template and ends on the templates page.
+  const tpl = loadUserTemplates(storage)[0];
+  const link = templateShareLink(tpl, 'https://example.com/dayplanner/?v=1#today');
+  assert.ok(link.startsWith('https://example.com/dayplanner/?t='));
+  assert.ok(link.endsWith('#templates'));
+  const code = link.split('?t=')[1].split('#')[0];
+  assert.ok(code.length > 20 && !/[+/=]/.test(code));
+  const decoded = decodeTemplateShare(link);
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.template.title, 'New name');
+  assert.equal(decoded.template.desc, 'First');
+  assert.deepEqual(decoded.template.layout, normalizeDashLayout(holiday));
+  // File form and JSON text round trip.
+  const file = templateShareFile(tpl);
+  assert.equal(file.type, 'dayplanner-template');
+  assert.equal(file.template.title, 'New name');
+  assert.equal(decodeTemplateShare(JSON.stringify(file)).template.title, 'New name');
+  // Import adds a template to My templates.
+  const imported = importSharedTemplate(link, storage);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.template.title, 'New name');
+  assert.equal(loadUserTemplates(storage).length, 2);
+  assert.equal(importSharedTemplate(JSON.stringify(file), storage).ok, true);
+  assert.equal(loadUserTemplates(storage).length, 3);
+  // Bad inputs are refused and say why.
+  assert.deepEqual([decodeTemplateShare('').reason, decodeTemplateShare('not-a-link').reason, decodeTemplateShare('{"type":"other"}').reason], ['empty', 'format', 'format']);
+  assert.equal(decodeTemplateShare('x'.repeat(25000)).reason, 'large');
+  assert.equal(importSharedTemplate('garbage', storage).ok, false);
+  assert.equal(loadUserTemplates(storage).length, 3);
+});
+
+test('page registry: titles, icons and sidebar groups come from one list', () => {
+  assert.equal(PAGE_REGISTRY.length, 50);
+  assert.equal(new Set(PAGE_REGISTRY.map((p) => p.id)).size, 50);
+  assert.deepEqual(Object.keys(VIEW_META), PAGE_REGISTRY.map((p) => p.id));
+  for (const p of PAGE_REGISTRY) {
+    assert.ok(p.title && p.icon && p.group, `${p.id} has a title, icon and group`);
+    assert.equal(VIEW_META[p.id].title, p.title);
+    assert.equal(VIEW_META[p.id].icon, p.icon);
+    assert.equal(VIEW_META[p.id].group, pageGroupLabel(p.group));
+  }
+  assert.equal(pageEntry('minimap').title, 'Mini map');
+  assert.equal(pageEntry('library').sidebar, false);
+  assert.equal(pageEntry('missing'), null);
+  assert.equal(pageGroupLabel('lifestyle'), 'Lifestyle');
+  assert.equal(pageGroupLabel('missing'), 'Plan');
+  assert.deepEqual(NAV_GROUPS.map((g) => g.id), PAGE_GROUP_ITEMS.map((g) => g.id));
+  assert.equal(NAV_GROUPS.map((g) => g.label).join(','), 'Plan,Pages,Lifestyle,Workday,Learn,Know,Connect,Life,More');
+  assert.equal(NAV_GROUPS.flatMap((g) => g.items).includes('library'), false);
+  assert.equal(VIEW_META.library.title, 'Syncraft library');
+  assert.equal(navGroupOf('library'), 'all');
+  assert.equal(pageNavGroup('templates'), 'pages');
+  assert.equal(pageNavGroup('minimap'), 'plan');
+  assert.equal(pageNavGroup('missing'), 'all');
+  const sidebarIds = NAV_GROUPS.flatMap((g) => g.items);
+  assert.equal(sidebarIds.length, PAGE_REGISTRY.length - 1);
+  assert.equal(sidebarIds.every((id) => VIEW_META[id]), true);
+  assert.equal(PAGE_GROUP_DEFS.every((g) => PAGE_GROUP_ITEMS.some((x) => x.id === g.id && x.label === g.label)), true);
+});
+
+test('record model: one shape for tasks, notes, events and tracker entries', () => {
+  const seed = makeSeed(T);
+  assert.deepEqual(RECORD_TYPES, ['task', 'note', 'event', 'tracker']);
+  assert.equal(RECORD_TYPE_LABELS.tracker, 'Tracker');
+  const trackers = trackerRecords(seed.healthTrackers);
+  assert.ok(trackers.length > 0);
+  const records = stateRecords(seed);
+  const events = seed.planner.events;
+  assert.equal(records.length, seed.tasks.length + seed.notes.length + events.length + trackers.length);
+  assert.deepEqual([...new Set(records.map((r) => r.type))].sort(), ['event', 'note', 'task', 'tracker']);
+  for (const r of records) {
+    assert.equal(r.key, `${r.type}:${r.id}`);
+    assert.ok(r.title.length > 0);
+    assert.equal(typeof r.done, 'boolean');
+    assert.equal(r.status, r.done ? 'done' : 'open');
+    assert.ok(Array.isArray(r.tags));
+    assert.ok(r.meta && typeof r.meta === 'object');
+  }
+  const sum = summarizeRecords(records);
+  assert.equal(sum.total, records.length);
+  assert.equal(sum.open + sum.done, sum.total);
+  assert.equal(sum.done, records.filter((r) => r.done).length);
+  assert.equal(sum.byType.task, seed.tasks.length);
+  assert.equal(sum.byType.note, seed.notes.length);
+  assert.equal(sum.byType.event, events.length);
+  assert.equal(sum.byType.tracker, trackers.length);
+  // Adapters keep the facts of one item each.
+  const task = taskRecord({ id: 't1', title: 'Essay <b>draft</b>', due: `${T}T10:00:00`, done: true, priority: 'high', subject: 'hist', notes: 'Intro first', tags: ['essay'] });
+  assert.equal(task.key, 'task:t1');
+  assert.equal(task.title, 'Essay draft');
+  assert.equal(task.date, T);
+  assert.equal(task.status, 'done');
+  assert.equal(task.meta.priority, 'high');
+  assert.deepEqual(task.tags, ['essay']);
+  const note = noteRecord({ id: 'n1', title: 'Cell cycle', body: '<h2>Hello</h2><p>World</p>', tags: ['exam'], pin: true });
+  assert.equal(note.key, 'note:n1');
+  assert.equal(note.body, 'Hello World');
+  assert.equal(note.meta.pin, true);
+  const ev = eventRecord({ id: 'ev1', title: 'Study group', date: T, start: '16:00', end: '17:30', location: 'Library', cat: 'lecture' });
+  assert.equal(ev.key, 'event:ev1');
+  assert.equal(ev.time, '16:00');
+  assert.equal(ev.meta.end, '17:30');
+  assert.deepEqual(ev.tags, ['lecture']);
+  assert.ok(trackers.some((r) => r.key === `tracker:sleep-${T}` && r.meta.tracker === 'sleep'));
+  assert.ok(trackers.some((r) => r.key === `tracker:water-${T}` && r.meta.tracker === 'water'));
+  assert.ok(trackers.some((r) => r.key === `tracker:mood-${T}` && r.meta.tracker === 'mood'));
+  assert.ok(trackers.some((r) => r.key === `tracker:meals-${T}` && r.meta.tracker === 'meals'));
+  // Find, day filter, empty input and bad records.
+  assert.equal(findRecord(records, 'task', 'missing'), null);
+  assert.ok(findRecord(records, 'task', seed.tasks[0].id));
+  assert.ok(recordsOn(records, T).length > 0);
+  assert.deepEqual(recordsOn(records, ''), []);
+  assert.deepEqual(recordsOn(null, T), []);
+  assert.equal(makeRecord({ type: 'bad', id: 'x' }), null);
+  assert.equal(makeRecord({ type: 'task', id: '' }), null);
+  assert.equal(taskRecord(null), null);
+  assert.equal(noteRecord(null), null);
+  assert.equal(eventRecord(null), null);
+  assert.deepEqual(trackerRecords(null), []);
+  assert.deepEqual(stateRecords(null), []);
+  assert.deepEqual(summarizeRecords(null), { total: 0, done: 0, open: 0, byType: { task: 0, note: 0, event: 0, tracker: 0 } });
 });

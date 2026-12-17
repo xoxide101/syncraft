@@ -6038,3 +6038,17 @@ span.mini-tile { cursor: default; }
 .tpl-mine-badge { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-deep); }
 .tpl-gal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .tpl-gal-actions .btn { flex: 1 1 auto; justify-content: center; }
+
+/* Saved template edit, share and import controls */
+.tpl-import-card { padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tpl-import-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tpl-import-form .input { flex: 1 1 220px; min-width: 0; }
+.tpl-import-form .btn { flex: none; }
+.tpl-edit-row { display: flex; gap: 6px; align-items: center; }
+.tpl-edit-row .input { flex: 1 1 auto; min-width: 0; }
+.tpl-edit-row .btn { flex: none; }
+.tpl-shared-banner { border: 1px dashed var(--card-line-soft); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--paper-2); }
+.tpl-shared-banner.ok { border-color: var(--accent-deep); }
+.tpl-shared-banner.bad { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; color: #9b3a2a; }
+.mini-tile-dragging { opacity: .35; }
+.mini-tile-over { outline: 2px solid var(--accent-deep); outline-offset: 1px; z-index: 3; }

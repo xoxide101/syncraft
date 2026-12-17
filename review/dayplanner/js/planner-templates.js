@@ -3,14 +3,23 @@
 // Built-ins reuse the default layout and the saved layout profiles. Saved
 // templates live in localStorage under USER_TEMPLATES_KEY.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zc';
-import { defaultProfiles } from './profiles.js?v=20261217zc';
+import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zd';
+import { defaultProfiles } from './profiles.js?v=20261217zd';
 
-export const PLANNER_TEMPLATE_IDS = ['starter', 'launch', 'study', 'work', 'evening'];
+export const PLANNER_TEMPLATE_IDS = ['starter', 'launch', 'study', 'work', 'evening', 'exam', 'holiday'];
 export const USER_TEMPLATES_KEY = 'studyplanner.mock.plannertemplates.v1';
 export const USER_TEMPLATE_LIMIT = 12;
 export const USER_TEMPLATE_TITLE_MAX = 40;
 export const USER_TEMPLATE_DESC_MAX = 160;
+
+// One-screen layout from a widget list and optional size overrides.
+function templateLayout(ids, sizes = {}) {
+  const base = defaultDashLayout();
+  base.slides = 1;
+  base.pages = [ids.slice()];
+  base.sizes = { ...base.sizes, ...sizes };
+  return normalizeDashLayout(base);
+}
 
 export function defaultPlannerTemplates() {
   const profiles = defaultProfiles();
@@ -44,6 +53,34 @@ export function defaultPlannerTemplates() {
       title: 'Evening wind-down',
       desc: 'One screen for the evening: clock, weather, due tasks, thoughts, loose notes, checklists and needed list.',
       layout: profiles.evening,
+    },
+    {
+      id: 'exam',
+      title: 'Exam week',
+      desc: 'One screen for revision: timer, plan, due tasks, flashcards, calendar, subject pulse, notes and health pages.',
+      layout: templateLayout(
+        ['timer', 'plan', 'due', 'cards', 'calendarMini', 'todos', 'pulse', 'yearlyGoals', 'notes', 'healthTrackers', 'selfCare', 'readingList'],
+        {
+          timer: { w: 6, h: 0, x: 0 }, plan: { w: 12, h: 0, x: 6 }, due: { w: 12, h: 0, x: 0 },
+          cards: { w: 6, h: 0, x: 12 }, calendarMini: { w: 6, h: 0, x: 18 }, todos: { w: 8, h: 0, x: 0 },
+          pulse: { w: 8, h: 0, x: 8 }, yearlyGoals: { w: 6, h: 0, x: 16 }, notes: { w: 6, h: 0, x: 0 },
+          healthTrackers: { w: 6, h: 0, x: 6 }, selfCare: { w: 6, h: 0, x: 12 }, readingList: { w: 6, h: 0, x: 18 },
+        },
+      ),
+    },
+    {
+      id: 'holiday',
+      title: 'Holiday',
+      desc: 'One screen for a break: month calendar, clock, weather, grocery and bills, plus bucket list, birthdays, reading and letter.',
+      layout: templateLayout(
+        ['calendarMonth', 'timeDate', 'weather', 'grocery', 'bills', 'birthdays', 'bucketList', 'readingList', 'letter', 'noteTemplates', 'yearlyReview'],
+        {
+          calendarMonth: { w: 16, h: 0, x: 0 }, timeDate: { w: 8, h: 0, x: 16 }, weather: { w: 12, h: 0, x: 12 },
+          grocery: { w: 6, h: 0, x: 0 }, bills: { w: 6, h: 0, x: 6 }, birthdays: { w: 6, h: 0, x: 12 },
+          bucketList: { w: 6, h: 0, x: 18 }, readingList: { w: 6, h: 0, x: 0 }, letter: { w: 6, h: 0, x: 6 },
+          noteTemplates: { w: 6, h: 0, x: 12 }, yearlyReview: { w: 6, h: 0, x: 18 },
+        },
+      ),
     },
   ];
 }
@@ -124,6 +161,123 @@ export function saveUserTemplate({ title, desc = '', layout, id = '' }, storage)
 
 export function deleteUserTemplate(id, storage) {
   return saveUserTemplates(loadUserTemplates(storage).filter((t) => t.id !== id), storage);
+}
+
+export function renameUserTemplate(id, title, storage) {
+  const name = String(title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX);
+  const list = loadUserTemplates(storage);
+  const at = list.findIndex((t) => t.id === id);
+  if (at < 0) return { ok: false, reason: 'missing', templates: list };
+  if (!name) return { ok: false, reason: 'name', templates: list };
+  list[at] = { ...list[at], title: name };
+  return { ok: true, template: list[at], templates: saveUserTemplates(list, storage) };
+}
+
+export function overwriteUserTemplate(id, layout, storage) {
+  const list = loadUserTemplates(storage);
+  const at = list.findIndex((t) => t.id === id);
+  if (at < 0) return { ok: false, reason: 'missing', templates: list };
+  list[at] = { ...list[at], layout: normalizeDashLayout(layout), savedAt: new Date().toISOString() };
+  return { ok: true, template: list[at], templates: saveUserTemplates(list, storage) };
+}
+
+/* ------------------------------------------------------- share and import */
+
+export const SHARE_TYPE = 'dayplanner-template';
+export const SHARE_VERSION = 1;
+export const SHARE_MAX_CHARS = 24000;
+
+function toBase64(text) {
+  if (typeof btoa === 'function') {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin);
+  }
+  return Buffer.from(text, 'utf8').toString('base64');
+}
+
+function fromBase64(b64) {
+  if (typeof atob === 'function') {
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+function shareCode(template) {
+  const payload = {
+    type: SHARE_TYPE,
+    v: SHARE_VERSION,
+    template: {
+      title: String(template.title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX),
+      desc: String(template.desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX),
+      layout: template.layout || defaultDashLayout(),
+    },
+  };
+  return toBase64(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// A small link that carries one template in the ?t= part.
+export function templateShareLink(template, baseUrl = '') {
+  const base = String(baseUrl || '').replace(/[?#].*$/, '');
+  return `${base}?t=${shareCode(template)}#templates`;
+}
+
+// The small file form of one template: { type, v, template: { title, desc, layout } }.
+export function templateShareFile(template) {
+  return {
+    type: SHARE_TYPE,
+    v: SHARE_VERSION,
+    template: {
+      title: String(template.title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX),
+      desc: String(template.desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX),
+      layout: normalizeDashLayout(template.layout),
+    },
+  };
+}
+
+// Accepts a share link, a bare code, or the text of an exported file.
+export function decodeTemplateShare(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return { ok: false, reason: 'empty' };
+  if (text.length > SHARE_MAX_CHARS) return { ok: false, reason: 'large' };
+  let code = text;
+  const m = text.match(/[?&]t=([^&#\s]+)/);
+  if (m) code = decodeURIComponent(m[1]);
+  let obj = null;
+  if (code.startsWith('{')) {
+    try { obj = JSON.parse(code); } catch (err) { return { ok: false, reason: 'format' }; }
+  } else {
+    try {
+      const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      obj = JSON.parse(fromBase64(padded));
+    } catch (err) {
+      return { ok: false, reason: 'format' };
+    }
+  }
+  if (!obj || obj.type !== SHARE_TYPE || !obj.template || typeof obj.template !== 'object') return { ok: false, reason: 'format' };
+  const title = String(obj.template.title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX);
+  const layoutRaw = obj.template.layout;
+  if (!title || !layoutRaw || typeof layoutRaw !== 'object' || !Array.isArray(layoutRaw.pages)) return { ok: false, reason: 'format' };
+  return {
+    ok: true,
+    template: {
+      title,
+      desc: String(obj.template.desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX),
+      layout: normalizeDashLayout(layoutRaw),
+    },
+  };
+}
+
+// Decode and add a shared template to My templates.
+export function importSharedTemplate(raw, storage) {
+  const decoded = decodeTemplateShare(raw);
+  if (!decoded.ok) return decoded;
+  const res = saveUserTemplate({ title: decoded.template.title, desc: decoded.template.desc, layout: decoded.template.layout }, storage);
+  return res.ok ? { ok: true, template: res.template, templates: res.templates } : res;
 }
 
 // Built-in templates first, then saved templates in the order they were saved.
