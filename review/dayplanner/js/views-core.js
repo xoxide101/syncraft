@@ -1,17 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217u';
+import { icon } from './icons.js?v=20261217v';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217u';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217u';
-import { coverArtHtml, coverById } from './covers.js?v=20261217u';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217u';
+} from './logic.js?v=20261217v';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217v';
+import { coverArtHtml, coverById } from './covers.js?v=20261217v';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217v';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217u';
+} from './calendar.js?v=20261217v';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -38,6 +38,16 @@ export const VIEW_META = {
   notetemplates: { title: 'Notes templates', icon: 'notes', group: 'Pages' },
   custompages: { title: 'Custom pages', icon: 'edit', group: 'Pages' },
   healthtrackers: { title: 'Health trackers', icon: 'heart', group: 'Pages' },
+  yearlygoals: { title: 'Yearly goals', icon: 'target', group: 'Pages' },
+  yearlyreview: { title: 'Yearly review', icon: 'star', group: 'Pages' },
+  letter: { title: 'Letter to myself', icon: 'mail', group: 'Pages' },
+  readinglist: { title: 'Reading list', icon: 'book', group: 'Lifestyle' },
+  bucketlist: { title: 'Bucket list', icon: 'star', group: 'Lifestyle' },
+  birthdays: { title: 'Birthdays & dates', icon: 'calendar', group: 'Lifestyle' },
+  selfcare: { title: 'Self-care', icon: 'heart', group: 'Lifestyle' },
+  cleaning: { title: 'Cleaning planner', icon: 'spark', group: 'Lifestyle' },
+  grocery: { title: 'Grocery list', icon: 'tasks', group: 'Lifestyle' },
+  bills: { title: 'Bill tracker', icon: 'doc', group: 'Lifestyle' },
   workday: { title: 'Workday planner', icon: 'sun', group: 'Workday' },
   matrix: { title: 'Priority matrix', icon: 'glance', group: 'Workday' },
   slots: { title: '15-min schedule', icon: 'clock', group: 'Workday' },
@@ -56,7 +66,8 @@ export const VIEW_META = {
 
 export const NAV_GROUPS = [
   { label: 'Plan', items: ['today', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
-  { label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'notetemplates', 'custompages', 'healthtrackers'] },
+  { label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers'] },
+  { label: 'Lifestyle', items: ['readinglist', 'bucketlist', 'birthdays', 'selfcare', 'cleaning', 'grocery', 'bills'] },
   { label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
   { label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
   { label: 'Know', items: ['notes', 'grades', 'videos'] },

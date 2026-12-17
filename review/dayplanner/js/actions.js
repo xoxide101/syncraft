@@ -8,33 +8,40 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217u';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217u';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217u';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217u';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217u';
-import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217u';
-import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217u';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217u';
+} from './logic.js?v=20261217v';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217v';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217v';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217v';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217v';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217v';
+import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217v';
+import {
+  setYearlyGoalField, setYearlyReviewField, setYearlyReviewGoal, setLetterField, addBook, updateBook, removeBook,
+  addBucketItem, toggleBucketItem, removeBucketItem, addDate, removeDate, addSelfcareItem, removeSelfcareItem, toggleSelfcare,
+  addCleaningTask, toggleCleaningTask, removeCleaningTask, resetCleaning, addGroceryItem, toggleGroceryItem, removeGroceryItem,
+  clearDoneGrocery, addBill, updateBill, toggleBill, removeBill, billsSummary, yearlyGoalsFor, yearlyReviewFor,
+  GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
+} from './lifestyle.js?v=20261217v';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217v';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217u';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217u';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217u';
-import { subjectOf } from './views-core.js?v=20261217u';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217u';
-import { coverById } from './covers.js?v=20261217u';
-import { normalizeState } from './store.js?v=20261217u';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217u';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217u';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217u';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217u';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217u';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217u';
-import { backupSummary } from './backup.js?v=20261217u';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217u';
+} from './tile-builder.js?v=20261217v';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217v';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217v';
+import { subjectOf } from './views-core.js?v=20261217v';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217v';
+import { coverById } from './covers.js?v=20261217v';
+import { normalizeState } from './store.js?v=20261217v';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217v';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217v';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217v';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217v';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217v';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217v';
+import { backupSummary } from './backup.js?v=20261217v';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217v';
 
 let aiTimer = null;
 
@@ -2051,6 +2058,69 @@ export function handleClick(app, el) {
     }
     case 'ht-mood-set': {
       state.healthTrackers = setMood(state.healthTrackers, selectedTrackerDay(ui, todayKey), el.dataset.part || '', el.dataset.value);
+      app.save(); app.render(); break;
+    }
+    case 'life-book-rate': {
+      const id = el.dataset.id || '';
+      const cur = (state.lifestyle.books || []).find((b) => b.id === id);
+      const value = Number(el.dataset.value) || 0;
+      state.lifestyle = updateBook(state.lifestyle, id, { rating: cur && cur.rating === value ? 0 : value });
+      app.save(); app.render(); break;
+    }
+    case 'life-book-del': {
+      state.lifestyle = removeBook(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-bucket-toggle': {
+      state.lifestyle = toggleBucketItem(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-bucket-del': {
+      state.lifestyle = removeBucketItem(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-date-del': {
+      state.lifestyle = removeDate(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-selfcare-toggle': {
+      state.lifestyle = toggleSelfcare(state.lifestyle, el.dataset.key || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-selfcare-del': {
+      state.lifestyle = removeSelfcareItem(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-clean-toggle': {
+      state.lifestyle = toggleCleaningTask(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-clean-del': {
+      state.lifestyle = removeCleaningTask(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-clean-reset': {
+      state.lifestyle = resetCleaning(state.lifestyle);
+      app.save(); app.render(); break;
+    }
+    case 'life-grocery-toggle': {
+      state.lifestyle = toggleGroceryItem(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-grocery-del': {
+      state.lifestyle = removeGroceryItem(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-grocery-clear': {
+      state.lifestyle = clearDoneGrocery(state.lifestyle);
+      app.save(); app.render(); break;
+    }
+    case 'life-bill-toggle': {
+      state.lifestyle = toggleBill(state.lifestyle, el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'life-bill-del': {
+      state.lifestyle = removeBill(state.lifestyle, el.dataset.id || '');
       app.save(); app.render(); break;
     }
     case 'note-template-new': {
@@ -4227,6 +4297,52 @@ export function handleSubmit(app, form, submitter = null) {
       if (added) ui.customPageId = added.id;
       app.save(); app.render(); break;
     }
+    case 'life-book-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      state.lifestyle = addBook(state.lifestyle, { title, author: val(form, 'author') });
+      const added = state.lifestyle.books[state.lifestyle.books.length - 1];
+      const status = val(form, 'status');
+      if (added && status) state.lifestyle = updateBook(state.lifestyle, added.id, { status });
+      app.save(); app.render(); break;
+    }
+    case 'life-bucket-add': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.lifestyle = addBucketItem(state.lifestyle, { text, category: val(form, 'category') });
+      app.save(); app.render(); break;
+    }
+    case 'life-date-add': {
+      const name = val(form, 'name');
+      const date = val(form, 'date');
+      if (!name || !date) return;
+      state.lifestyle = addDate(state.lifestyle, { name, date, yearly: val(form, 'yearly') !== '0' });
+      app.save(); app.render(); break;
+    }
+    case 'life-selfcare-add': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.lifestyle = addSelfcareItem(state.lifestyle, text);
+      app.save(); app.render(); break;
+    }
+    case 'life-clean-add': {
+      const task = val(form, 'task');
+      if (!task) return;
+      state.lifestyle = addCleaningTask(state.lifestyle, { task, area: val(form, 'area'), freq: val(form, 'freq') });
+      app.save(); app.render(); break;
+    }
+    case 'life-grocery-add': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.lifestyle = addGroceryItem(state.lifestyle, { text, qty: val(form, 'qty') });
+      app.save(); app.render(); break;
+    }
+    case 'life-bill-add': {
+      const name = val(form, 'name');
+      if (!name) return;
+      state.lifestyle = addBill(state.lifestyle, { name, amount: val(form, 'amount'), dueDay: val(form, 'dueDay') });
+      app.save(); app.render(); break;
+    }
     default: break;
   }
 }
@@ -4604,6 +4720,57 @@ export function handleInput(app, target) {
     setStatTile('Days tracked', `${sum.days7}<small>of 7</small>`);
     return;
   }
+  if (target.matches('[data-life-yg]')) {
+    const year = target.dataset.year || '';
+    state.lifestyle = setYearlyGoalField(state.lifestyle, year, target.dataset.lifeYg, target.value, target.dataset.area || '');
+    app.save(); markSaved();
+    const yg = yearlyGoalsFor(state.lifestyle, year);
+    setStatTile('Word for the year', yg.word ? esc(yg.word) : '—');
+    setStatTile('This year I want to feel', yg.feel ? esc(yg.feel) : '—');
+    setStatTile('Areas set', `${GOAL_AREAS.filter((a) => yg.areas[a.id].trim()).length}<small>of 7</small>`);
+    return;
+  }
+  if (target.matches('[data-life-yr]')) {
+    const year = target.dataset.year || '';
+    state.lifestyle = setYearlyReviewField(state.lifestyle, year, target.dataset.lifeYr, target.value, target.dataset.index);
+    app.save(); markSaved();
+    const yr = yearlyReviewFor(state.lifestyle, year);
+    setStatTile('Top accomplishments', `${yr.accomplishments.filter((x) => x.trim()).length}<small>of 5</small>`);
+    setStatTile('Reflection filled', `${REVIEW_FIELDS.filter((f) => yr[f].trim()).length}<small>of 6</small>`);
+    setStatTile('Goals for next year', `${REVIEW_GOALS.filter((g) => yr.goals[g.id].trim()).length}<small>of 4</small>`);
+    return;
+  }
+  if (target.matches('[data-life-yrg]')) {
+    const year = target.dataset.year || '';
+    state.lifestyle = setYearlyReviewGoal(state.lifestyle, year, target.dataset.lifeYrg, target.value);
+    app.save(); markSaved();
+    const yr = yearlyReviewFor(state.lifestyle, year);
+    setStatTile('Goals for next year', `${REVIEW_GOALS.filter((g) => yr.goals[g.id].trim()).length}<small>of 4</small>`);
+    return;
+  }
+  if (target.matches('[data-life-letter]')) {
+    state.lifestyle = setLetterField(state.lifestyle, target.dataset.lifeLetter, target.value);
+    app.save(); markSaved();
+    const body = state.lifestyle.letter.body.trim();
+    setStatTile('Words', String(body ? body.split(/\s+/).length : 0));
+    return;
+  }
+  if (target.matches('[data-life-book]')) {
+    const field = target.dataset.lifeBook;
+    if (field === 'status') return;
+    state.lifestyle = updateBook(state.lifestyle, target.dataset.id || '', { [field]: target.value });
+    app.save(); markSaved(); return;
+  }
+  if (target.matches('[data-life-bill]')) {
+    const field = target.dataset.lifeBill;
+    state.lifestyle = updateBill(state.lifestyle, target.dataset.id || '', { [field]: target.value });
+    app.save(); markSaved();
+    const sum = billsSummary(state.lifestyle);
+    setStatTile('Paid', `${sum.paidCount}<small>of ${(state.lifestyle.bills || []).length}</small>`);
+    setStatTile('Left to pay', `£${sum.unpaid.toFixed(2)}`);
+    setStatTile('Total', `£${sum.total.toFixed(2)}`);
+    return;
+  }
   if (target.matches('[data-life-goal-notes]')) {
     const life = ensureLife(state);
     const goal = life.goals.find((g) => g.id === target.dataset.lifeGoalNotes);
@@ -4832,6 +4999,23 @@ export async function handleChange(app, target) {
   if (target.matches('[data-ht-water-target]')) {
     // Keep the field in line with the saved target when the edit is not valid.
     target.value = String(waterTarget(state.healthTrackers));
+    return;
+  }
+  if (target.matches('[data-life-book="status"]')) {
+    state.lifestyle = updateBook(state.lifestyle, target.dataset.id || '', { status: target.value });
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-life-letter="openOn"]')) {
+    state.lifestyle = setLetterField(state.lifestyle, 'openOn', target.value);
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-life-bill]')) {
+    const bill = (state.lifestyle.bills || []).find((b) => b.id === target.dataset.id);
+    if (bill) target.value = target.dataset.lifeBill === 'amount' ? String(bill.amount) : target.dataset.lifeBill === 'dueDay' ? String(bill.dueDay) : bill.name;
     return;
   }
   if (id === 'note-paper') {

@@ -56,6 +56,15 @@ import {
   waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
   mealsFor, setMeal, mealsSummary, healthTrackersSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
 } from '../js/health-trackers.js';
+import {
+  defaultLifestyle, normalizeLifestyle, validYearKey, yearlyGoalsFor, setYearlyGoalField, yearlyReviewFor,
+  setYearlyReviewField, setYearlyReviewGoal, letterFor, setLetterField, daysUntil, addBook, updateBook, removeBook,
+  booksSummary, addBucketItem, toggleBucketItem, removeBucketItem, bucketSummary, addDate, removeDate, nextOccurrence,
+  daysUntilDate, upcomingDates, addSelfcareItem, removeSelfcareItem, toggleSelfcare, selfcareSummary, addCleaningTask,
+  toggleCleaningTask, removeCleaningTask, resetCleaning, cleaningSummary, addGroceryItem, toggleGroceryItem, removeGroceryItem,
+  clearDoneGrocery, grocerySummary, addBill, updateBill, toggleBill, removeBill, billsSummary, GOAL_AREAS, REVIEW_GOALS,
+  BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
+} from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
@@ -2665,6 +2674,186 @@ test('health trackers: sleep monitor, water intake, mood for 5 parts of the day 
   assert.equal(dirty.mood[T].midday, 4);
   assert.equal(dirty.meals[T].breakfast, 'Oats');
   assert.equal(dirty.meals[T].lunch, undefined);
+});
+
+test('lifestyle pages: yearly goals, review, letter, reading, bucket, dates, self-care, cleaning, grocery and bills', () => {
+  const l0 = defaultLifestyle(T);
+  const year = T.slice(0, 4);
+  assert.equal(LIFE_TABS.length, 10);
+  assert.equal(GOAL_AREAS.length, 7);
+  assert.equal(REVIEW_GOALS.length, 4);
+  assert.equal(BOOK_STATUSES.length, 3);
+  assert.equal(BUCKET_CATS.length, 5);
+  assert.equal(CLEAN_AREAS.length, 7);
+  assert.equal(CLEAN_FREQS.length, 3);
+  assert.equal(validYearKey('2026'), '2026');
+  assert.equal(validYearKey('bad'), '');
+
+  // Yearly goals.
+  const yg = yearlyGoalsFor(l0, year);
+  assert.equal(yg.word, 'Steady');
+  assert.ok(yg.areas.health.length > 0);
+  let l = setYearlyGoalField(l0, year, 'word', 'Focus');
+  l = setYearlyGoalField(l, year, 'feel', 'Calm and brave');
+  l = setYearlyGoalField(l, year, 'area', 'Sleep 8 hours', 'health');
+  assert.equal(yearlyGoalsFor(l, year).word, 'Focus');
+  assert.equal(yearlyGoalsFor(l, year).feel, 'Calm and brave');
+  assert.equal(yearlyGoalsFor(l, year).areas.health, 'Sleep 8 hours');
+  assert.equal(yearlyGoalsFor(l, '2030').word, '');
+  assert.equal(setYearlyGoalField(l, 'bad', 'word', 'x').yearlyGoals[year].word, 'Focus');
+
+  // Yearly review.
+  const yr = yearlyReviewFor(l0, year);
+  assert.equal(yr.accomplishments.length, 5);
+  assert.equal(yr.accomplishments[0], 'Passed all first-year modules');
+  l = setYearlyReviewField(l0, year, 'accomplishment', 'Finished the year', 0);
+  l = setYearlyReviewField(l, year, 'hardest', 'Exams and work');
+  l = setYearlyReviewField(l, year, 'grateful', 'Good friends');
+  l = setYearlyReviewGoal(l, year, 'health', 'Run 10K');
+  assert.equal(yearlyReviewFor(l, year).accomplishments[0], 'Finished the year');
+  assert.equal(yearlyReviewFor(l, year).hardest, 'Exams and work');
+  assert.equal(yearlyReviewFor(l, year).grateful, 'Good friends');
+  assert.equal(yearlyReviewFor(l, year).goals.health, 'Run 10K');
+  assert.equal(yearlyReviewFor(l, year).goals.financial, 'Save £500');
+  assert.equal(yearlyReviewFor(l, '2030').hardest, '');
+  assert.equal(yearlyReviewFor(l, '2030').goals.financial, '');
+
+  // Letter to myself.
+  assert.equal(letterFor(l0).openOn, `${year}-12-31`);
+  l = setLetterField(l0, 'openOn', '2027-06-01');
+  l = setLetterField(l, 'body', 'Dear future me, keep going.');
+  assert.equal(letterFor(l).openOn, '2027-06-01');
+  assert.equal(letterFor(l).body, 'Dear future me, keep going.');
+  assert.equal(daysUntil('2026-12-20', T), 5);
+  assert.equal(daysUntil('bad', T), null);
+
+  // Reading list.
+  assert.equal(booksSummary(l0).total, 3);
+  assert.equal(booksSummary(l0).finished, 1);
+  assert.equal(booksSummary(l0).reading, 1);
+  assert.equal(booksSummary(l0).avgRating, 5);
+  l = addBook(l0, { title: 'Educated', author: 'Tara Westover' });
+  const book = l.books[l.books.length - 1];
+  assert.equal(book.title, 'Educated');
+  assert.equal(book.status, 'toread');
+  l = updateBook(l, book.id, { status: 'finished', rating: 4, notes: 'Great read' });
+  assert.equal(l.books.find((b) => b.id === book.id).status, 'finished');
+  assert.equal(l.books.find((b) => b.id === book.id).rating, 4);
+  assert.equal(l.books.find((b) => b.id === book.id).notes, 'Great read');
+  l = removeBook(l, book.id);
+  assert.ok(!l.books.some((b) => b.id === book.id));
+  assert.equal(addBook(l, { title: '  ' }).books.length, l.books.length);
+
+  // Bucket list.
+  assert.equal(bucketSummary(l0).total, 4);
+  assert.equal(bucketSummary(l0).done, 1);
+  l = addBucketItem(l0, { text: 'Learn to surf', category: 'Adventure' });
+  const bucket = l.bucket[l.bucket.length - 1];
+  assert.equal(bucket.category, 'Adventure');
+  l = toggleBucketItem(l, bucket.id);
+  assert.equal(bucketSummary(l).done, 2);
+  l = removeBucketItem(l, bucket.id);
+  assert.equal(bucketSummary(l).total, 4);
+
+  // Birthdays and dates.
+  assert.equal(nextOccurrence('2026-03-14', true, T), '2027-03-14');
+  assert.equal(nextOccurrence('2026-12-20', true, T), '2026-12-20');
+  assert.equal(nextOccurrence('2026-12-01', false, T), '');
+  assert.equal(daysUntilDate('2026-12-20', false, T), 5);
+  assert.equal(daysUntilDate('2026-03-14', true, T), 89);
+  const up = upcomingDates(l0, T);
+  assert.equal(up[0].name, 'Course enrolment');
+  assert.equal(up[0].days, 21);
+  l = addDate(l0, { name: 'Exam results', date: '2026-12-20', yearly: false });
+  assert.equal(upcomingDates(l, T)[0].name, 'Exam results');
+  assert.equal(upcomingDates(l, T)[0].days, 5);
+  const examId = l.dates[l.dates.length - 1].id;
+  l = removeDate(l, examId);
+  assert.ok(!l.dates.some((d) => d.id === examId));
+
+  // Self-care checklist.
+  const sc0 = selfcareSummary(l0, T);
+  assert.equal(sc0.items, 5);
+  assert.equal(sc0.todayDone, 3);
+  l = addSelfcareItem(l0, 'Stretch');
+  const scItem = l.selfcare.items[l.selfcare.items.length - 1];
+  assert.equal(scItem.text, 'Stretch');
+  l = toggleSelfcare(l, T, scItem.id);
+  assert.equal(selfcareSummary(l, T).todayDone, 4);
+  l = toggleSelfcare(l, T, scItem.id);
+  assert.equal(selfcareSummary(l, T).todayDone, 3);
+  l = toggleSelfcare(l, T, scItem.id);
+  l = removeSelfcareItem(l, scItem.id);
+  assert.equal(selfcareSummary(l, T).items, 5);
+  assert.equal(selfcareSummary(l, T).todayDone, 3);
+  assert.equal(toggleSelfcare(l, 'bad', 'sc1').selfcare.log[T].sc1, true);
+
+  // Cleaning planner.
+  const cl0 = cleaningSummary(l0);
+  assert.equal(cl0.total, 6);
+  assert.equal(cl0.done, 1);
+  assert.equal(cl0.areas, 4);
+  l = addCleaningTask(l0, { task: 'Clean windows', area: 'Living room', freq: 'Monthly' });
+  const clean = l.cleaning[l.cleaning.length - 1];
+  assert.equal(clean.area, 'Living room');
+  l = toggleCleaningTask(l, clean.id);
+  assert.equal(cleaningSummary(l).done, 2);
+  l = resetCleaning(l);
+  assert.equal(cleaningSummary(l).done, 0);
+  l = removeCleaningTask(l, clean.id);
+  assert.equal(cleaningSummary(l).total, 6);
+
+  // Grocery list.
+  const gr0 = grocerySummary(l0);
+  assert.equal(gr0.total, 5);
+  assert.equal(gr0.done, 1);
+  assert.equal(gr0.open, 4);
+  l = addGroceryItem(l0, { text: 'Eggs', qty: '12' });
+  const groc = l.grocery[l.grocery.length - 1];
+  assert.equal(groc.qty, '12');
+  l = toggleGroceryItem(l, groc.id);
+  assert.equal(grocerySummary(l).done, 2);
+  l = clearDoneGrocery(l);
+  assert.equal(grocerySummary(l).total, 4);
+  assert.equal(grocerySummary(l).done, 0);
+  l = removeGroceryItem(l, groc.id);
+  assert.equal(grocerySummary(l).total, 4);
+
+  // Bill tracker.
+  const bl0 = billsSummary(l0);
+  assert.equal(bl0.total, 693.99);
+  assert.equal(bl0.paid, 650);
+  assert.equal(bl0.unpaid, 43.99);
+  assert.equal(bl0.paidCount, 1);
+  assert.equal(bl0.unpaidCount, 3);
+  l = addBill(l0, { name: 'Internet', amount: '30.50', dueDay: 15 });
+  const bill = l.bills[l.bills.length - 1];
+  assert.equal(bill.amount, 30.5);
+  assert.equal(bill.dueDay, 15);
+  l = updateBill(l, bill.id, { amount: 35, dueDay: 16 });
+  assert.equal(l.bills.find((b) => b.id === bill.id).amount, 35);
+  assert.equal(l.bills.find((b) => b.id === bill.id).dueDay, 16);
+  l = toggleBill(l, bill.id);
+  assert.equal(billsSummary(l).paidCount, 2);
+  l = removeBill(l, bill.id);
+  assert.equal(billsSummary(l).total, 693.99);
+
+  // Old-save fallback and dirty data.
+  const fallback = normalizeLifestyle(undefined, l0);
+  assert.equal(fallback.books.length, 3);
+  const dirty = normalizeLifestyle({ books: [{ title: '' }, { title: 'Dune', status: 'lost', rating: 9 }], bucket: [{ text: 'x', category: 'Nope' }], dates: [{ name: 'Bad', date: 'nope' }], cleaning: [{ task: 'Sweep', area: 'Attic', freq: 'Hourly' }], grocery: [{ text: 'Tea', qty: 5 }], bills: [{ name: 'Gas', amount: '12.5', dueDay: 99 }], selfcare: { items: [{ id: 'a', text: 'Walk' }], log: { [T]: { a: true, gone: true }, bad: { a: true } } } });
+  assert.equal(dirty.books.length, 1);
+  assert.equal(dirty.books[0].status, 'toread');
+  assert.equal(dirty.books[0].rating, 5);
+  assert.equal(dirty.bucket[0].category, 'Life');
+  assert.equal(dirty.dates.length, 0);
+  assert.equal(dirty.cleaning[0].area, 'Other');
+  assert.equal(dirty.cleaning[0].freq, 'Weekly');
+  assert.equal(dirty.grocery[0].qty, '5');
+  assert.equal(dirty.bills[0].dueDay, 31);
+  assert.equal(dirty.bills[0].amount, 12.5);
+  assert.equal(Object.keys(dirty.selfcare.log).length, 1);
+  assert.equal(dirty.selfcare.log[T].gone, undefined);
 });
 
 test('tile builder: reorder blocks keeps variants and backup data roundtrips', () => {

@@ -2,16 +2,16 @@
 // monthly review, quarterly and year overviews, note templates and custom
 // pages. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217u';
+import { icon } from './icons.js?v=20261217v';
 import {
   esc, addDays, addMonths, dateKey, monthGrid, startOfWeek, tasksDueOn, formatDayLong, formatDayMonth,
   MONTHS_LONG, MONTHS_SHORT,
-} from './logic.js?v=20261217u';
-import { pl } from './views-core.js?v=20261217u';
+} from './logic.js?v=20261217v';
+import { pl } from './views-core.js?v=20261217v';
 import {
   normalizePlannerPages, validMonth, monthKeyOf, monthStart, shiftMonth, validYear, budgetTotals, reviewFor,
   quarterFor, yearFor, PAGE_SECTIONS, NOTE_PAPERS, plannerPagesSummary,
-} from './planner-pages.js?v=20261217u';
+} from './planner-pages.js?v=20261217v';
 
 const PAGE_TABS = [
   ['index', 'Index'],
@@ -133,6 +133,9 @@ export function viewIndex(ctx) {
         <div class="pi-links">
           ${links([
             ['year', 'Year overview', 'Year calendar, word of the year and top 3 goals'],
+            ['yearlygoals', 'Yearly goals', 'Word for the year, how to feel and 7 life areas'],
+            ['yearlyreview', 'Yearly review', 'Top 5 wins, lessons and goals for next year'],
+            ['letter', 'Letter to myself', 'Write to your future self and pick an open date'],
             ['quarterly', 'Quarterly overview', 'Theme and goals for Q1 to Q4'],
             ['monthplanner', 'Monthly planner', 'To-dos, mini calendar, week links and notes'],
             ['budget', 'Budget planner', `Balance this month ${fmtMoney(sum.budgetBalance)}`],
@@ -194,6 +197,21 @@ export function viewIndex(ctx) {
             ['productivity', 'Productivity', 'Priorities, to-do, routine and goals'],
             ['covers', 'Covers', 'Pick a planner cover'],
             ['backup', 'Settings & backup', 'Export or restore your planner'],
+          ])}
+        </div>
+      </section>
+
+      <section class="card pi-card">
+        <div class="card-head"><span class="card-title">${icon('book', 15)} Lifestyle &amp; home</span></div>
+        <div class="pi-links">
+          ${links([
+            ['readinglist', 'Reading list', 'Books to read, reading and finished'],
+            ['bucketlist', 'Bucket list', 'Things to do, see and learn'],
+            ['birthdays', 'Birthdays & dates', 'Upcoming birthdays and important days'],
+            ['selfcare', 'Self-care', 'Weekly self-care checklist'],
+            ['cleaning', 'Cleaning planner', 'Daily, weekly and monthly tasks by room'],
+            ['grocery', 'Grocery list', 'What to buy this week'],
+            ['bills', 'Bill tracker', 'Monthly bills, due days and what is left'],
           ])}
         </div>
       </section>

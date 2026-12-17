@@ -1,15 +1,16 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217u';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217u';
-import { normalizeLibrary } from './library.js?v=20261217u';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217u';
-import { normalizeWeather } from './weather.js?v=20261217u';
-import { normalizeNeeded } from './needed.js?v=20261217u';
-import { normalizeWorkday } from './workday.js?v=20261217u';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217u';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217u';
+import { makeSeed } from './seed.js?v=20261217v';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217v';
+import { normalizeLibrary } from './library.js?v=20261217v';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217v';
+import { normalizeWeather } from './weather.js?v=20261217v';
+import { normalizeNeeded } from './needed.js?v=20261217v';
+import { normalizeWorkday } from './workday.js?v=20261217v';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217v';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217v';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217v';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -27,6 +28,7 @@ function normalize(data) {
   merged.workday = normalizeWorkday(merged.workday, base.workday);
   merged.plannerPages = normalizePlannerPages(merged.plannerPages, base.plannerPages);
   merged.healthTrackers = normalizeHealthTrackers(merged.healthTrackers, base.healthTrackers);
+  merged.lifestyle = normalizeLifestyle(merged.lifestyle, base.lifestyle);
   merged.profile = { ...base.profile, ...(merged.profile && typeof merged.profile === 'object' ? merged.profile : {}) };
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;
