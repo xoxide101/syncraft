@@ -17,8 +17,9 @@
 // `title -> data.title`). `sample` is the JSON the script prints. The browser
 // mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217n';
-import { esc } from './logic.js?v=20261217n';
+import { icon } from './icons.js?v=20261217o';
+import { esc } from './logic.js?v=20261217o';
+import { TILE_LANGUAGE_FIELDS } from './tile-language.js?v=20261217o';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -28,21 +29,8 @@ export const TILE_TEMPLATE_VARIABLES = [
   'head', 'tools', 'cardClass', 'headClass', 'className', 'attrs',
 ];
 
-export const TILE_TEMPLATE_FIELDS = [
-  ['title', 'Title', 'Shown in the tile header and picker.'],
-  ['icon', 'Icon', 'Icon name from js/icons.js.'],
-  ['head', 'Show title', 'Show or hide the tile title row.'],
-  ['tools', 'Gear position', 'head, corner or none.'],
-  ['cardClass', 'Card class', 'Extra CSS class on the section.card element.'],
-  ['headClass', 'Head class', 'CSS class on the header row.'],
-  ['className', 'Extra classes', 'More CSS classes on the card.'],
-  ['meta', 'Meta', 'Short HTML shown at the right of the header.'],
-  ['attrs', 'Attrs', 'Extra HTML attributes on the card.'],
-  ['source', 'Source script', 'Command or script path that prints the JSON data.'],
-  ['vars', 'Variables', 'JSON object: placeholder name to JSON path.'],
-  ['sample', 'Sample data', 'JSON output from the script, used for preview and rendering.'],
-  ['body', 'Content layout', 'HTML with {{name}} and {{#name}}...{{/name}} placeholders.'],
-];
+// Shared with the Tile builder through js/tile-language.js.
+export const TILE_TEMPLATE_FIELDS = TILE_LANGUAGE_FIELDS;
 
 const TEMPLATE_TOOLS = ['head', 'corner', 'none'];
 const TEXT_FIELDS = ['title', 'titleHtml', 'tip', 'icon', 'meta', 'headExtra', 'cardClass', 'headClass', 'className', 'attrs', 'source', 'body'];
@@ -380,17 +368,19 @@ export function assignTileTemplate(widgetId, templateId, storage) {
   return saveTileTemplateStore(st, storage);
 }
 
-// Merge a template's defaults with per-render variables.
-export function resolveTileTemplate(id, vars = {}) {
+// Return the stored template definition (built-in plus custom override), or null.
+export function getTileTemplateDef(id) {
   const st = store();
   const key = normalizeTemplateId(id);
   const builtin = TILE_TEMPLATES[key];
   const custom = st.templates[key];
-  const base = builtin
-    ? { ...builtin, ...(custom || {}) }
-    : custom
-      ? { ...custom }
-      : { title: String(id || 'Tile'), icon: 'info', tools: 'head' };
+  if (!builtin && !custom) return null;
+  return builtin ? { ...builtin, ...(custom || {}) } : { ...custom };
+}
+
+// Merge a template's defaults with per-render variables.
+export function resolveTileTemplate(id, vars = {}) {
+  const base = getTileTemplateDef(id) || { title: String(id || 'Tile'), icon: 'info', tools: 'head' };
   const out = { ...base };
   for (const name of TILE_TEMPLATE_VARIABLES) {
     if (vars[name] !== undefined) out[name] = vars[name];

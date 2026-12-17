@@ -1,29 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217n';
-import { loadState, saveState, resetState } from './store.js?v=20261217n';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217o';
+import { loadState, saveState, resetState } from './store.js?v=20261217o';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217n';
-import { objectInfo } from './objects.js?v=20261217n';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217n';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217n';
+} from './views.js?v=20261217o';
+import { objectInfo } from './objects.js?v=20261217o';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217o';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217o';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217n';
-import { icon } from './icons.js?v=20261217n';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217n';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217n';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217n';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217n';
+} from './dashboard.js?v=20261217o';
+import { icon } from './icons.js?v=20261217o';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217o';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217o';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217o';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217o';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217n';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217n';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217n';
+} from './stat-links.js?v=20261217o';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217o';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217o';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -495,10 +495,14 @@ function renderTileBuilder() {
   dlg.innerHTML = tileBuilderDialogHtml({ state, ui, todayKey, timer, review: app.review }, builtinPreview);
 }
 
-function openTileTemplates() {
+function openTileTemplates(id = '') {
   const dlg = document.getElementById('tile-templates-dialog');
   if (!dlg) return;
-  if (!ui.tileTemplateEdit) ui.tileTemplateEdit = '';
+  const target = String(id || '');
+  if (target) {
+    ui.tileTemplateEdit = target;
+    ui.tileTemplateDraft = { title: '', icon: 'spark', head: true, tools: 'head', ...resolveTileTemplate(target) };
+  } else if (!ui.tileTemplateEdit) ui.tileTemplateEdit = '';
   if (!ui.tileTemplateDraft) {
     if (ui.tileTemplateEdit && ui.tileTemplateEdit !== '__new') {
       ui.tileTemplateDraft = { title: '', icon: 'spark', head: true, tools: 'head', ...resolveTileTemplate(ui.tileTemplateEdit) };

@@ -1,11 +1,11 @@
 // Shared object viewer/editor dialog for every content type in planner state.
 
-import { icon } from './icons.js?v=20261217n';
-import { esc } from './logic.js?v=20261217n';
-import { optionsSubjects } from './views-core.js?v=20261217n';
-import { noteToolbarHtml } from './views-know.js?v=20261217n';
-import { objectInfo, fieldOptions } from './objects.js?v=20261217n';
-import { libraryFolderBoards } from './library.js?v=20261217n';
+import { icon } from './icons.js?v=20261217o';
+import { esc } from './logic.js?v=20261217o';
+import { optionsSubjects } from './views-core.js?v=20261217o';
+import { noteToolbarHtml } from './views-know.js?v=20261217o';
+import { objectInfo, fieldOptions } from './objects.js?v=20261217o';
+import { libraryFolderBoards } from './library.js?v=20261217o';
 
 function fieldValue(field, obj) {
   if (field.get) return field.get(obj);

@@ -8,29 +8,30 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217n';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217n';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217n';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217n';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217n';
+} from './logic.js?v=20261217o';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217o';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217o';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217o';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217o';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
-  parseChecklistLines, parseLinkLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217n';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217n';
-import { subjectOf } from './views-core.js?v=20261217n';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217n';
-import { coverById } from './covers.js?v=20261217n';
-import { normalizeState } from './store.js?v=20261217n';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217n';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217n';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217n';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217n';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217n';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217n';
-import { backupSummary } from './backup.js?v=20261217n';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217n';
+  parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
+} from './tile-builder.js?v=20261217o';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217o';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217o';
+import { subjectOf } from './views-core.js?v=20261217o';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217o';
+import { coverById } from './covers.js?v=20261217o';
+import { normalizeState } from './store.js?v=20261217o';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217o';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217o';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217o';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217o';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217o';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217o';
+import { backupSummary } from './backup.js?v=20261217o';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217o';
 
 let aiTimer = null;
 
@@ -1517,6 +1518,20 @@ export function handleClick(app, el) {
     case 'builder-open': app.openTileBuilder(el.dataset.id || ''); break;
     case 'builder-close': app.closeDialog('tile-builder-dialog'); break;
     case 'builder-undo': undoBuilder(app); break;
+    case 'builder-open-template': {
+      const id = el.dataset.id || '';
+      if (!id) break;
+      app.closeDialog('tile-builder-dialog');
+      app.openTileTemplates(id);
+      break;
+    }
+    case 'tile-template-open-tile': {
+      const id = el.dataset.id || '';
+      if (!id || !getBuilderTile(id)) break;
+      app.closeDialog('tile-templates-dialog');
+      app.openTileBuilder(id);
+      break;
+    }
     case 'builder-new': {
       ui.builderEdit = '';
       ui.builderDraft = defaultBuilderTile({ id: 'tile-custom', title: 'Custom tile' });
@@ -2619,6 +2634,15 @@ export function handleSubmit(app, form, submitter = null) {
       draft.meta = val(form, 'meta');
       const headBox = form.querySelector('[name="head"]');
       draft.head = headBox ? headBox.checked : draft.head !== false;
+      const dataFields = readBuilderDataForm(form);
+      if (dataFields.errors.length) { app.toast(dataFields.errors[0]); break; }
+      draft.templateId = dataFields.templateId;
+      draft.contentMode = TILE_CONTENT_MODES.includes(dataFields.contentMode) ? dataFields.contentMode : draft.contentMode;
+      if (draft.contentMode === 'template' && !draft.templateId) draft.contentMode = 'blocks';
+      draft.source = dataFields.source;
+      draft.vars = dataFields.vars;
+      draft.sample = dataFields.sample;
+      draft.body = dataFields.body;
       recordBuilderUndo(ui, 'Save tile');
       const doc = saveBuilderTile(draft);
       ui.builderEdit = doc.id;
@@ -3824,12 +3848,53 @@ function markSaved() {
   if (el) el.textContent = 'Saved just now';
 }
 
+function setBuilderJsonStatus(text, isError) {
+  const el = typeof document !== 'undefined' ? document.getElementById('builder-json-status') : null;
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('tpl-error', Boolean(isError));
+}
+
 function updateBuilderPreview(ui) {
-  const pane = typeof document !== 'undefined' ? document.getElementById('builder-preview-pane') : null;
-  if (!pane) return;
   const doc = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
   const size = BUILDER_SIZES.includes(ui.builderSize) ? ui.builderSize : 'regular';
-  pane.innerHTML = builderDocCard(doc, size);
+  const panes = typeof document !== 'undefined' ? document.querySelectorAll('[data-builder-preview-size]') : [];
+  if (panes.length) {
+    panes.forEach((pane) => {
+      const s = pane.dataset.builderPreviewSize;
+      if (!BUILDER_SIZES.includes(s)) return;
+      pane.innerHTML = builderDocCard(doc, s, { editable: s === size });
+    });
+    return;
+  }
+  const pane = typeof document !== 'undefined' ? document.getElementById('builder-preview-pane') : null;
+  if (pane) pane.innerHTML = builderDocCard(doc, size, { editable: true });
+}
+
+function readBuilderDataForm(form) {
+  const varsRaw = formText(form, 'vars');
+  const sampleRaw = formText(form, 'sample');
+  const errors = [];
+  let vars = {};
+  if (varsRaw.trim()) {
+    try {
+      const parsed = JSON.parse(varsRaw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) errors.push('Variables must be a JSON object.');
+      else vars = parsed;
+    } catch (err) { errors.push('Variables must be valid JSON.'); }
+  }
+  if (sampleRaw.trim()) {
+    try { JSON.parse(sampleRaw); } catch (err) { errors.push('Sample data must be valid JSON.'); }
+  }
+  return {
+    templateId: formText(form, 'templateId').trim(),
+    contentMode: formText(form, 'contentMode').trim(),
+    source: formText(form, 'source').trim().slice(0, 500),
+    vars,
+    sample: sampleRaw.trim(),
+    body: formText(form, 'body').trim(),
+    errors,
+  };
 }
 
 function applyBuilderField(ui, target) {
@@ -3840,7 +3905,32 @@ function applyBuilderField(ui, target) {
     const coalesce = target.type === 'checkbox' || tag === 'SELECT' ? '' : `field:${field}`;
     recordBuilderUndo(ui, `Edit ${field === 'title' ? 'name' : field}`, coalesce);
     const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
-    if (target.type === 'checkbox') draft[field] = target.checked;
+    if (field === 'templateId') {
+      draft.templateId = target.value || '';
+      if (draft.templateId && draft.contentMode === 'blocks') draft.contentMode = 'template';
+      if (!draft.templateId && draft.contentMode === 'template') draft.contentMode = 'blocks';
+    } else if (field === 'contentMode') {
+      draft.contentMode = TILE_CONTENT_MODES.includes(target.value) ? target.value : 'blocks';
+      if (draft.contentMode === 'template' && !draft.templateId) draft.contentMode = 'blocks';
+    } else if (field === 'vars' || field === 'sample') {
+      const raw = String(target.value || '');
+      if (!raw.trim()) {
+        draft[field] = field === 'vars' ? {} : '';
+        setBuilderJsonStatus('JSON fields are checked as you type. The preview uses the sample data.', false);
+      } else {
+        try {
+          const parsed = JSON.parse(raw);
+          if (field === 'vars' && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) throw new Error('Variables must be a JSON object.');
+          draft[field] = field === 'vars' ? parsed : raw.trim();
+          setBuilderJsonStatus('JSON fields are checked as you type. The preview uses the sample data.', false);
+        } catch (err) {
+          setBuilderJsonStatus(field === 'vars' ? 'Variables must be a JSON object.' : 'Sample data must be valid JSON.', true);
+          return true;
+        }
+      }
+    } else if (field === 'source' || field === 'body') {
+      draft[field] = target.value;
+    } else if (target.type === 'checkbox') draft[field] = target.checked;
     else if (['width', 'minW', 'defaultH'].includes(field)) draft[field] = Number(target.value);
     else draft[field] = target.value;
     ui.builderDraft = normalizeBuilderTile(draft);
@@ -3884,6 +3974,46 @@ function applyBuilderField(ui, target) {
   return false;
 }
 
+function applyBuilderInline(ui, target) {
+  if (!target || !target.matches || !target.matches('[data-builder-inline]')) return false;
+  const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
+  const block = draft.blocks.find((b) => b.id === target.dataset.builderInline);
+  if (!block) return false;
+  const field = target.dataset.builderInlineField || '';
+  const index = Number(target.dataset.builderInlineIndex);
+  const raw = String(target.innerText || '').replace(/\u00a0/g, ' ').replace(/\r/g, '');
+  recordBuilderUndo(ui, 'Edit block', `inline:${block.id}:${field}:${Number.isFinite(index) ? index : ''}`);
+  if (field === 'heading') block.heading = raw.replace(/\n+/g, ' ').trim().slice(0, 80);
+  else if (field === 'text') block.text = raw.slice(0, 2000);
+  else if (field === 'lines') {
+    const lines = (block.lines || []).slice();
+    if (Number.isInteger(index) && index >= 0 && index < lines.length) {
+      const value = raw.replace(/\n+/g, ' ').trim().slice(0, 240);
+      if (value) lines[index] = value;
+      else lines.splice(index, 1);
+      block.lines = lines;
+    }
+  } else if (field === 'itemText') {
+    if (block.items && block.items[index]) {
+      const value = raw.replace(/\n+/g, ' ').trim().slice(0, 160);
+      if (value) block.items[index].text = value;
+      else block.items.splice(index, 1);
+    }
+  } else if (field === 'label') block.label = raw.replace(/\n+/g, ' ').trim().slice(0, 60);
+  else if (field === 'value') block.value = raw.replace(/\n+/g, ' ').trim().slice(0, 40);
+  else if (field === 'note') block.note = raw.replace(/\n+/g, ' ').trim().slice(0, 120);
+  else return false;
+  ui.builderDraft = normalizeBuilderTile(draft);
+  const editorField = field === 'itemText' ? 'items' : field;
+  const editor = typeof document !== 'undefined' ? document.querySelector(`#tile-builder-dialog [data-builder-block="${block.id}"][data-builder-block-field="${editorField}"]`) : null;
+  if (editor) {
+    if (field === 'itemText') editor.value = checklistToLines(block.items);
+    else if (field === 'lines') editor.value = (block.lines || []).join('\n');
+    else editor.value = block[field] || '';
+  }
+  return true;
+}
+
 function syncTemplateField(app, target) {
   if (!target || !target.matches || !target.matches('[data-tpl-field]')) return false;
   const form = target.closest ? target.closest('form[data-form="tile-template"]') : null;
@@ -3896,6 +4026,7 @@ export function handleInput(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
   if (applyBuilderField(ui, target)) return;
+  if (applyBuilderInline(ui, target)) return;
   if (syncTemplateField(app, target)) return;
 
   if (target.matches('[data-day-field]')) {
@@ -4058,7 +4189,10 @@ export function handleCmd(app, btn) {
 export async function handleChange(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
-  if (applyBuilderField(ui, target)) return;
+  if (applyBuilderField(ui, target)) {
+    if (target.matches && target.matches('[data-builder-field="templateId"],[data-builder-field="contentMode"]')) app.renderTileBuilder();
+    return;
+  }
   if (syncTemplateField(app, target)) return;
   if (id === 'tile-template-sample-file') {
     const file = target.files && target.files[0];

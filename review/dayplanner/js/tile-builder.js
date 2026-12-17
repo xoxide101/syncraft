@@ -2,9 +2,12 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217n';
-import { esc } from './logic.js?v=20261217n';
-import { tileCard, tileDensity } from './tile-templates.js?v=20261217n';
+import { icon } from './icons.js?v=20261217o';
+import { esc } from './logic.js?v=20261217o';
+import {
+  tileCard, tileDensity, normalizeTemplateId, getTileTemplateDef, normalizeTemplateVars, normalizeTemplateSample, renderTemplateBody,
+} from './tile-templates.js?v=20261217o';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217o';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
@@ -161,6 +164,9 @@ export function normalizeBuilderTile(raw) {
   const width = BUILDER_WIDTHS.includes(Number(raw.width)) ? Number(raw.width) : 8;
   const minW = Math.min(width, Math.max(3, Math.min(24, Math.round(Number(raw.minW) || 3))));
   const defaultH = BUILDER_HEIGHTS.includes(Number(raw.defaultH)) ? Number(raw.defaultH) : 0;
+  const templateId = normalizeTemplateId(raw.templateId);
+  const requestedMode = TILE_CONTENT_MODES.includes(raw.contentMode) ? raw.contentMode : 'blocks';
+  const contentMode = requestedMode === 'template' && !templateId ? 'blocks' : requestedMode;
   return {
     id,
     title: text(raw.title, 60) || 'Custom tile',
@@ -172,6 +178,12 @@ export function normalizeBuilderTile(raw) {
     width,
     minW,
     defaultH,
+    templateId,
+    contentMode,
+    source: text(raw.source, 500),
+    vars: normalizeTemplateVars(raw.vars),
+    sample: normalizeTemplateSample(raw.sample),
+    body: text(raw.body, 20000),
     blocks,
     variants,
   };
@@ -407,27 +419,41 @@ function builderLinkHtml(link) {
   return `<button type="button" class="card-link tb-link"${attrs}>${label}</button>`;
 }
 
-function builderBlockHtml(doc, block) {
-  const heading = block.heading ? `<b class="tb-heading">${esc(block.heading)}</b>` : '';
-  if (block.type === 'text') return `<div class="tb-block tb-text">${heading}<p>${multiline(block.text || '')}</p></div>`;
-  if (block.type === 'note') return `<div class="tb-block tb-note">${heading}<p>${multiline(block.text || '')}</p></div>`;
+function inlineEditAttrs(block, field, opts, index) {
+  if (!opts || !opts.editable) return '';
+  const idx = index === undefined ? '' : ` data-builder-inline-index="${index}"`;
+  return ` contenteditable="true" spellcheck="false" data-builder-inline="${esc(block.id)}" data-builder-inline-field="${esc(field)}"${idx}`;
+}
+
+function builderBlockHtml(doc, block, opts = {}) {
+  const editable = Boolean(opts && opts.editable);
+  const heading = block.heading
+    ? `<b class="tb-heading"${inlineEditAttrs(block, 'heading', opts)}>${esc(block.heading)}</b>`
+    : '';
+  if (block.type === 'text' || block.type === 'note') {
+    const cls = `tb-block ${block.type === 'note' ? 'tb-note' : 'tb-text'}`;
+    return `<div class="${cls}">${heading}<p class="${editable && !block.text ? 'tb-inline-empty' : ''}"${inlineEditAttrs(block, 'text', opts)}>${multiline(block.text || '')}</p></div>`;
+  }
   if (block.type === 'divider') return '<hr class="tb-divider" />';
   if (block.type === 'list') {
     const items = Array.isArray(block.lines) ? block.lines : [];
-    return `<div class="tb-block tb-list">${heading}<ul>${items.length ? items.map((line) => `<li>${esc(line)}</li>`).join('') : '<li class="tb-empty">No items yet</li>'}</ul></div>`;
+    return `<div class="tb-block tb-list">${heading}<ul>${items.length ? items.map((line, i) => `<li${inlineEditAttrs(block, 'lines', opts, i)}>${esc(line)}</li>`).join('') : '<li class="tb-empty">No items yet</li>'}</ul></div>`;
   }
   if (block.type === 'checklist') {
     const items = Array.isArray(block.items) ? block.items : [];
-    return `<div class="tb-block tb-checklist">${heading}${items.length ? items.map((item, i) => `<div class="tb-check-item${item.done ? ' done' : ''}"><button type="button" class="needed-check" data-act="builder-check" data-tile="${esc(doc.id)}" data-block="${esc(block.id)}" data-index="${i}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Mark open' : 'Mark done'}">${item.done ? icon('check', 11) : ''}</button><span>${esc(item.text)}</span></div>`).join('') : '<div class="hint">No items yet</div>'}</div>`;
+    return `<div class="tb-block tb-checklist">${heading}${items.length ? items.map((item, i) => `<div class="tb-check-item${item.done ? ' done' : ''}"><button type="button" class="needed-check" data-act="builder-check" data-tile="${esc(doc.id)}" data-block="${esc(block.id)}" data-index="${i}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Mark open' : 'Mark done'}">${item.done ? icon('check', 11) : ''}</button><span${inlineEditAttrs(block, 'itemText', opts, i)}>${esc(item.text)}</span></div>`).join('') : '<div class="hint">No items yet</div>'}</div>`;
   }
   if (block.type === 'stat') {
-    return `<div class="tb-block tb-stat"><span class="tb-stat-label">${esc(block.label || 'Stat')}</span><b class="tb-stat-value">${esc(block.value || '—')}</b>${block.note ? `<small>${esc(block.note)}</small>` : ''}</div>`;
+    const label = block.label || (editable ? '' : 'Stat');
+    const value = block.value || (editable ? '' : '—');
+    return `<div class="tb-block tb-stat"><span class="tb-stat-label${editable && !block.label ? ' tb-inline-empty' : ''}"${inlineEditAttrs(block, 'label', opts)}>${esc(label)}</span><b class="tb-stat-value${editable && !block.value ? ' tb-inline-empty' : ''}"${inlineEditAttrs(block, 'value', opts)}>${esc(value)}</b>${block.note || editable ? `<small class="${editable && !block.note ? 'tb-inline-empty' : ''}"${inlineEditAttrs(block, 'note', opts)}>${esc(block.note || '')}</small>` : ''}</div>`;
   }
   if (block.type === 'progress') {
     const max = Math.max(1, Number(block.max) || 100);
     const val = Math.max(0, Number(block.value) || 0);
     const pct = Math.min(100, Math.round((val / max) * 100));
-    return `<div class="tb-block tb-progress"><div class="tb-progress-head"><span>${esc(block.label || 'Progress')}</span><b>${val}/${max}</b></div><div class="tb-bar"><i style="width:${pct}%"></i></div>${block.note ? `<small>${esc(block.note)}</small>` : ''}</div>`;
+    const label = block.label || (editable ? '' : 'Progress');
+    return `<div class="tb-block tb-progress"><div class="tb-progress-head"><span class="${editable && !block.label ? 'tb-inline-empty' : ''}"${inlineEditAttrs(block, 'label', opts)}>${esc(label)}</span><b>${val}/${max}</b></div><div class="tb-bar"><i style="width:${pct}%"></i></div>${block.note || editable ? `<small class="${editable && !block.note ? 'tb-inline-empty' : ''}"${inlineEditAttrs(block, 'note', opts)}>${esc(block.note || '')}</small>` : ''}</div>`;
   }
   if (block.type === 'links') {
     const links = Array.isArray(block.links) ? block.links : [];
@@ -436,18 +462,34 @@ function builderBlockHtml(doc, block) {
   return '';
 }
 
-export function builderBodyHtml(doc, density = 'regular') {
+// Resolve the content source for a custom tile: blocks, its own layout, or a linked template.
+function builderContent(t, opts = {}) {
+  const tpl = opts.templateDef !== undefined ? opts.templateDef : (t.templateId ? getTileTemplateDef(t.templateId) : null);
+  const mode = t.contentMode === 'template' && tpl ? 'template' : t.contentMode === 'layout' ? 'layout' : 'blocks';
+  const layout = mode === 'template' ? (tpl.body || '') : mode === 'layout' ? (t.body || (tpl && tpl.body) || '') : '';
+  const vars = t.vars && Object.keys(t.vars).length ? t.vars : (tpl && tpl.vars) || {};
+  const sample = t.sample || (tpl && tpl.sample) || '';
+  const source = t.source || (tpl && tpl.source) || '';
+  return { mode, tpl, layout, vars, sample, source };
+}
+
+export function builderBodyHtml(doc, density = 'regular', opts = {}) {
   const t = normalizeBuilderTile(doc);
   if (!t) return '';
   const d = BUILDER_SIZES.includes(density) ? density : 'regular';
   const variant = t.variants[d] || { columns: 1, hide: [] };
+  const content = builderContent(t, opts);
+  if (content.mode !== 'blocks' && content.layout) {
+    const html = renderTemplateBody({ body: content.layout, vars: content.vars, sample: content.sample, source: content.source });
+    return `<div class="tb-body tb-layout tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}" data-builder-mode="${content.mode}">${html}</div>`;
+  }
   const hide = new Set(variant.hide || []);
   const blocks = t.blocks.filter((b) => !hide.has(b.id));
-  const html = blocks.map((b) => builderBlockHtml(t, b)).join('');
-  return `<div class="tb-body tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}">${html || '<div class="hint tb-empty">No blocks show at this size.</div>'}</div>`;
+  const html = blocks.map((b) => builderBlockHtml(t, b, opts)).join('');
+  return `<div class="tb-body tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}" data-builder-mode="blocks">${html || '<div class="hint tb-empty">No blocks show at this size.</div>'}</div>`;
 }
 
-export function builderDocCard(docOrId, density = 'regular') {
+export function builderDocCard(docOrId, density = 'regular', opts = {}) {
   const raw = typeof docOrId === 'string' ? getBuilderTile(docOrId) : docOrId;
   const t = normalizeBuilderTile(raw);
   if (!t) return '';
@@ -461,7 +503,7 @@ export function builderDocCard(docOrId, density = 'regular') {
     cardClass,
     meta: t.meta || '',
     attrs: `data-builder-tile="${esc(t.id)}"`,
-    body: builderBodyHtml(t, d),
+    body: builderBodyHtml(t, d, opts),
   });
 }
 

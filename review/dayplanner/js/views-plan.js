@@ -1,44 +1,45 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217n';
+import { icon, ICON_NAMES } from './icons.js?v=20261217o';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217n';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217n';
+} from './logic.js?v=20261217o';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217o';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217n';
+} from './library.js?v=20261217o';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217n';
-import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217n';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217n';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217n';
+} from './dashboard.js?v=20261217o';
+import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217o';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217o';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217o';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217n';
+} from './views-core.js?v=20261217o';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217n';
-import { coverArtHtml, coverById } from './covers.js?v=20261217n';
-import { emailcraftInbox } from './emailcraft.js?v=20261217n';
+} from './calendar.js?v=20261217o';
+import { coverArtHtml, coverById } from './covers.js?v=20261217o';
+import { emailcraftInbox } from './emailcraft.js?v=20261217o';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217n';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217n';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217n';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, TILE_TEMPLATE_FIELDS, templateJsonError } from './tile-templates.js?v=20261217n';
-import { listRevisions } from './revisions.js?v=20261217n';
+} from './clocktile.js?v=20261217o';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217o';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217o';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, templateJsonError } from './tile-templates.js?v=20261217o';
+import { TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS } from './tile-language.js?v=20261217o';
+import { listRevisions } from './revisions.js?v=20261217o';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217n';
+} from './tile-builder.js?v=20261217o';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -254,12 +255,13 @@ export function tileTemplatePreviewCard(editId, draft) {
   return tileCard(wid, vars);
 }
 
-function templateHelpHtml() {
-  const rows = TILE_TEMPLATE_FIELDS.map(([name, label, purpose]) => `<tr><td><code>${esc(name)}</code></td><td>${esc(label)}</td><td>${esc(purpose)}</td></tr>`).join('');
+function tileLanguageHelpHtml(title = 'Fields, variables, script setup and code') {
+  const rows = TILE_LANGUAGE_FIELDS.map(([name, label, purpose]) => `<tr><td><code>${esc(name)}</code></td><td>${esc(label)}</td><td>${esc(purpose)}</td></tr>`).join('');
+  const codeRows = TILE_LANGUAGE_CODE_MAP.map(([file, purpose]) => `<li><code>${esc(file)}</code> — ${esc(purpose)}</li>`).join('');
   return `<details class="tpl-help">
-    <summary>Fields, variables, script setup and code</summary>
+    <summary>${esc(title)}</summary>
     <div class="tpl-help-body">
-      <p class="hint">A template has three parts: the data (script output plus variable map), the content layout (HTML with placeholders), and the shell (title, icon, header, classes).</p>
+      <p class="hint">One tile language is shared by templates and custom tiles. A tile has data (script output plus variable map), content (blocks, layout HTML or a linked template) and a shell (title, icon, header, classes).</p>
       <table class="tpl-help-table"><thead><tr><th>Field</th><th>Name</th><th>Use</th></tr></thead><tbody>${rows}</tbody></table>
       <h4>Placeholders</h4>
       <ul class="tpl-help-list">
@@ -275,14 +277,7 @@ python3 scripts/tile-data-example.py &gt; tile-data.json</pre>
       <pre class="tpl-code">&lt;h3&gt;{{title}}&lt;/h3&gt;
 &lt;ul&gt;{{#items}}&lt;li&gt;{{label}}: {{value}}&lt;/li&gt;{{/items}}&lt;/ul&gt;</pre>
       <h4>Code map</h4>
-      <ul class="tpl-help-list">
-        <li><code>js/tile-templates.js</code> — template store, <code>tileCard</code>, placeholders, variable map and sample data.</li>
-        <li><code>js/views-plan.js</code> — this dialog, tile shell and tile builder dialog.</li>
-        <li><code>js/actions.js</code> — save, preview, revisions and backup import.</li>
-        <li><code>js/revisions.js</code> — saved revisions store.</li>
-        <li><code>js/views-life.js</code> and <code>js/backup.js</code> — backup export/import and summary.</li>
-        <li><code>scripts/tile-data-example.sh</code> and <code>scripts/tile-data-example.py</code> — runnable example data scripts.</li>
-      </ul>
+      <ul class="tpl-help-list">${codeRows}</ul>
     </div>
   </details>`;
 }
@@ -297,6 +292,7 @@ export function tileTemplatesDialogHtml(ctx) {
     ? { title: '', icon: 'spark', head: true, tools: 'head', ...ui.tileTemplateDraft }
     : savedCurrent;
   const templates = listTileTemplates();
+  const usedBy = editId ? listBuilderTiles().filter((t) => t.templateId === editId) : [];
   const iconOpts = ICON_NAMES.map((name) => `<option value="${esc(name)}"${(current.icon || 'spark') === name ? ' selected' : ''}>${esc(name)}</option>`).join('');
   const toolsOpts = [['head', 'Header gear'], ['corner', 'Corner gear'], ['none', 'No gear']].map(([value, label]) => `<option value="${value}"${(current.tools || 'head') === value ? ' selected' : ''}>${label}</option>`).join('');
   const varsText = current.vars && typeof current.vars === 'object' ? JSON.stringify(current.vars, null, 2) : '';
@@ -348,11 +344,15 @@ export function tileTemplatesDialogHtml(ctx) {
         <p class="hint${issue ? ' tpl-error' : ''}" id="tile-template-json-status">${esc(issue || 'JSON fields are checked as you type. The preview uses the sample data.')}</p>
         <div class="builder-preview-wrap"><span class="tile-setup-label">Live preview</span><div class="builder-preview tpl-preview" id="tile-template-preview">${tileTemplatePreviewCard(editId, current)}</div></div>
         ${revisionsPanelHtml('template', editId, 'tile-template-revision', 'tile-template-revision-label')}
+        ${editId ? `<div class="rev-panel" role="group" aria-label="Custom tiles using this template">
+          <div class="tpl-form-head"><b>Used by custom tiles${usedBy.length ? ` (${usedBy.length})` : ''}</b></div>
+          ${usedBy.length ? `<div class="rev-list" role="list">${usedBy.map((t) => `<div class="rev-row" role="listitem"><span class="rev-main"><b>${esc(t.title)}</b><small>${esc(t.id)} · ${esc(TILE_CONTENT_MODE_LABELS[t.contentMode] || t.contentMode)}</small></span><button type="button" class="tile-setup-btn" data-act="tile-template-open-tile" data-id="${esc(t.id)}">Open in builder</button></div>`).join('')}</div>` : '<p class="hint">No custom tile uses this template yet. Link it in the Tile builder.</p>'}
+        </div>` : ''}
         <div class="tpl-form-foot">
           <button type="button" class="tile-setup-btn danger" data-act="tile-template-reset">Reset all</button>
           <button type="submit" class="btn small primary">Save template</button>
         </div>
-        ${templateHelpHtml()}
+        ${tileLanguageHelpHtml()}
       </form>
     </div>
   </div>`;
@@ -390,6 +390,13 @@ export function tileBuilderDialogHtml(ctx, builtinPreviewHtml = '') {
   const heights = [-8, -4, 0, 2, 4, 6, 8, 12, 16, 24];
   const heightOpts = heights.map((h) => `<option value="${h}"${draft && draft.defaultH === h ? ' selected' : ''}>${h === 0 ? 'Snug to content' : h > 0 ? `+${h} steps longer` : `${Math.abs(h)} steps shorter`}</option>`).join('');
   const toolsOpts = [['head', 'Header gear'], ['corner', 'Corner gear'], ['none', 'No gear']].map(([value, label]) => `<option value="${value}"${draft && draft.tools === value ? ' selected' : ''}>${label}</option>`).join('');
+  const templateList = listTileTemplates();
+  const linkedTemplate = draft && draft.templateId ? templateList.find((t) => t.id === draft.templateId) || null : null;
+  const templateOpts = `<option value="">No template</option>${templateList.map((t) => `<option value="${esc(t.id)}"${draft && draft.templateId === t.id ? ' selected' : ''}>${esc(t.title)}${t.builtin ? '' : ' · custom'}</option>`).join('')}`;
+  const contentModeOpts = ['blocks', 'layout', 'template'].map((m) => `<option value="${m}"${draft && draft.contentMode === m ? ' selected' : ''}${m === 'template' && !(draft && draft.templateId) ? ' disabled' : ''}>${esc(TILE_CONTENT_MODE_LABELS[m])}</option>`).join('');
+  const builderVarsText = draft && draft.vars && typeof draft.vars === 'object' ? JSON.stringify(draft.vars, null, 2) : '';
+  const builderSampleText = draft && typeof draft.sample === 'string' ? draft.sample : draft && draft.sample ? JSON.stringify(draft.sample, null, 2) : '';
+  const builderIssue = draft ? (templateJsonError('vars', draft.vars && typeof draft.vars === 'object' ? '' : draft.vars || '') || templateJsonError('sample', builderSampleText)) : '';
 
   const blockFields = (b) => {
     const bid = esc(b.id);
@@ -464,10 +471,21 @@ export function tileBuilderDialogHtml(ctx, builtinPreviewHtml = '') {
       </div>`;
     }).join('') : '<p class="hint">No blocks yet. Add text, a list, a checklist, a stat or links below.</p>';
     const variant = draft.variants[size] || { columns: 1, hide: [] };
+    const mode = draft.contentMode || 'blocks';
     const hideChecks = draft.blocks.length ? draft.blocks.map((b) => `<label class="tpl-check builder-hide-check"><input type="checkbox" data-builder-variant="${size}" data-builder-hide="${esc(b.id)}"${(variant.hide || []).includes(b.id) ? '' : ' checked'} /> ${esc(b.heading || b.label || BUILDER_BLOCK_LABELS[b.type] || b.type)}</label>`).join('') : '<p class="hint">Add a block to choose what shows at this size.</p>';
     const sizeTabs = BUILDER_SIZES.map((s) => `<button type="button" class="btn small${size === s ? ' primary' : ''}" data-act="builder-size" data-size="${s}">${esc(BUILDER_SIZE_LABELS[s].split(' ')[0])}</button>`).join('');
     const addButtons = BUILDER_BLOCK_TYPES.map((t) => `<button type="button" class="btn small" data-act="builder-add-block" data-type="${t}">${icon('plus', 11)} ${esc(BUILDER_BLOCK_LABELS[t])}</button>`).join('');
-    const preview = draft ? builderDocCard(draft, size) : '';
+    const blocksSection = mode === 'blocks'
+      ? `<div class="builder-section-head"><h4>Content blocks</h4><div class="builder-add-row">${addButtons}</div></div>
+         <div class="builder-blocks">${blocks}</div>`
+      : `<p class="hint builder-content-hint">Content comes from ${mode === 'template' ? `template ${esc(linkedTemplate ? linkedTemplate.title : draft.templateId)}` : 'the content layout'}. Switch Content source to Blocks to edit visual blocks.</p>`;
+    const sizeStudio = BUILDER_SIZES.map((s) => {
+      const card = builderDocCard(draft, s, { editable: s === size });
+      return `<div class="builder-size-card${s === size ? ' is-on' : ''}" data-builder-size-card="${s}">
+        <button type="button" class="builder-size-card-head" data-act="builder-size" data-size="${s}" aria-pressed="${s === size}"><b>${esc(BUILDER_SIZE_LABELS[s].split(' ')[0])}</b><small>${esc(BUILDER_SIZE_LABELS[s].replace(/^[^(]+/, '').trim())}</small></button>
+        <div class="builder-size-preview" data-builder-preview-size="${s}"${s === size ? ' id="builder-preview-pane"' : ' inert'}>${card}</div>
+      </div>`;
+    }).join('');
     bodyHtml = `<form class="tpl-form builder-form" data-form="builder-tile">
       <input type="hidden" name="id" value="${esc(draft.id === 'tile-custom' ? '' : draft.id)}" />
       <div class="tpl-form-head"><b>${custom ? `Edit ${esc(draft.title)}` : 'New custom tile'}</b><button type="button" class="tile-setup-btn" data-act="builder-new">New tile</button></div>
@@ -482,22 +500,34 @@ export function tileBuilderDialogHtml(ctx, builtinPreviewHtml = '') {
         <label>Header meta <input class="input small" name="meta" data-builder-field="meta" value="${esc(draft.meta || '')}" placeholder="optional" maxlength="160" /></label>
         <label class="tpl-check"><input type="checkbox" name="head" data-builder-field="head"${draft.head !== false ? ' checked' : ''} /> Show title row</label>
       </div>
-      <div class="builder-section-head"><h4>Content blocks</h4><div class="builder-add-row">${addButtons}</div></div>
-      <div class="builder-blocks">${blocks}</div>
+      <div class="builder-section-head"><h4>Template and data</h4></div>
+      <div class="tpl-grid">
+        <label>Linked template <select class="input small" name="templateId" data-builder-field="templateId">${templateOpts}</select></label>
+        <label>Content source <select class="input small" name="contentMode" data-builder-field="contentMode">${contentModeOpts}</select></label>
+        <label class="tpl-wide">Source script <input class="input small" name="source" data-builder-field="source" value="${esc(draft.source || '')}" placeholder="bash scripts/tile-data-example.sh" maxlength="500" /></label>
+        <label class="tpl-wide">Variables (JSON map) <textarea class="input small" name="vars" data-builder-field="vars" rows="2" placeholder='{"title":"title","items":"items"}'>${esc(builderVarsText)}</textarea></label>
+        <label class="tpl-wide">Sample data (JSON) <textarea class="input small" name="sample" data-builder-field="sample" rows="3" placeholder='{"title":"Study snapshot","items":[{"label":"Open tasks","value":4}]}'>${esc(builderSampleText)}</textarea></label>
+        <label class="tpl-wide">Content layout (HTML with {{variables}}) <textarea class="input small" name="body" data-builder-field="body" rows="3" placeholder="&lt;h3&gt;{{title}}&lt;/h3&gt;">${esc(draft.body || '')}</textarea></label>
+      </div>
+      <p class="hint${builderIssue ? ' tpl-error' : ''}" id="builder-json-status">${esc(builderIssue || 'JSON fields are checked as you type. The preview uses the sample data.')}</p>
+      ${linkedTemplate ? `<p class="hint builder-template-link">Linked template: <b>${esc(linkedTemplate.title)}</b> <button type="button" class="tile-setup-btn" data-act="builder-open-template" data-id="${esc(linkedTemplate.id)}">Edit template</button></p>` : ''}
+      ${blocksSection}
       <div class="builder-section-head"><h4>Size variants</h4><div class="builder-size-tabs">${sizeTabs}</div></div>
       <div class="builder-variant">
         <label>Columns at ${esc(BUILDER_SIZE_LABELS[size].toLowerCase())}
           <select class="input small" data-builder-variant="${size}" data-builder-variant-field="columns"><option value="1"${variant.columns !== 2 ? ' selected' : ''}>1 column</option><option value="2"${variant.columns === 2 ? ' selected' : ''}>2 columns</option></select>
         </label>
-        <div class="builder-hide-list"><span class="tile-setup-label">Show at this size</span>${hideChecks}</div>
+        ${mode === 'blocks' ? `<div class="builder-hide-list"><span class="tile-setup-label">Show at this size</span>${hideChecks}</div>` : ''}
       </div>
-      <div class="builder-preview-wrap"><span class="tile-setup-label">Preview at ${esc(BUILDER_SIZE_LABELS[size].toLowerCase())}</span><div class="builder-preview" id="builder-preview-pane">${preview}</div></div>
+      <div class="builder-section-head"><h4>Size studio</h4><span class="hint">Click a size header to switch. Edit text directly in the selected preview.</span></div>
+      <div class="builder-size-studio">${sizeStudio}</div>
       ${revisionsPanelHtml('tile', custom ? draft.id : '', 'builder-revision', 'builder-revision-label')}
       <div class="tpl-form-foot">
         ${custom ? `<button type="button" class="tile-setup-btn danger" data-act="builder-delete" data-id="${esc(draft.id)}">Delete tile</button>` : ''}
         <button type="submit" class="btn small" name="saveOnly" value="1">Save tile</button>
         <button type="submit" class="btn small primary" name="addToDash" value="1">Save &amp; add to dashboard</button>
       </div>
+      ${tileLanguageHelpHtml('Tile language: fields, variables, script setup and code')}
     </form>`;
   }
 
@@ -507,7 +537,7 @@ export function tileBuilderDialogHtml(ctx, builtinPreviewHtml = '') {
       <button type="button" class="tile-setup-btn" data-act="builder-undo" title="${undoStack.length ? `Undo ${esc(undoLast)}` : 'Nothing to undo'}"${undoStack.length ? '' : ' disabled'}>Undo${undoStack.length ? ` (${undoStack.length})` : ''}</button>
       <button type="button" class="icon-btn" data-act="builder-close" aria-label="Close tile builder" title="Close">${icon('close', 16)}</button>
     </div>
-    <p class="hint tpl-intro">Built-in tiles keep their exact content and options. Build custom tiles from blocks, set width and height limits, and choose what shows at micro, compact, regular and wide sizes.</p>
+    <p class="hint tpl-intro">Built-in tiles keep their exact content and options. Custom tiles use the same tile language as templates: link a template, use blocks or a content layout, edit text in the size studio, and choose what shows at micro, compact, regular and wide sizes.</p>
     <div class="tpl-layout builder-layout">
       <div class="builder-list" role="list" aria-label="Tile definitions">
         <div class="builder-list-head"><b>Built-in tiles</b><small>${BUILTIN_TILE_SPECS.length} tiles</small></div>

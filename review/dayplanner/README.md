@@ -79,6 +79,8 @@ Custom templates and per-tile template choices save in `localStorage` under `stu
 
 Both template and custom tile editors keep **Revisions**: name and save a revision, then press **Use** to load a revision into the editor and preview, or **Delete** to remove it. Press **Save template** or **Save tile** to keep the version you picked. Revisions save in `studyplanner.mock.revisions.v1`, are capped at 20 per target, and travel in backup export/import. `tileCard('plan', { template: 'my-template', body: '…' })` calls a template directly in code. Backup import shows a **Last import summary** with counts for planner data, layout, templates, tiles and revisions.
 
+**One tile language.** `js/tile-language.js` is the shared schema for tile templates and custom tiles: shell fields, data fields (`source`, `vars`, `sample`), content fields (`blocks`, `body`, `templateId`, `contentMode`) and the code map. A custom tile picks one of three content modes: **Blocks** (the block editor), **Layout** (its own `body` HTML with `{{name}}` placeholders and loops) or **Template** (a linked template supplies the content layout and data). A linked template keeps the tile shell and lets the tile override any non-empty data field. Open **Tile builder** from a tile gear panel or **Edit layout → Tile builder**. The builder shows **Micro**, **Compact**, **Regular** and **Wide** previews side by side; click a size to make it the active preview, then edit block text, headings, list lines, checklist items, stat values and notes directly in that preview. Inline edits sync back to the block editor and share the builder **Undo** history. The template editor lists **Used by custom tiles** with **Open in builder**, and the builder links back with **Edit template**. JSON fields check as you type and show an error without breaking the preview.
+
 Global pieces:
 
 - **Mini calendar** on the Dashboard has Month, Week and Day modes. Week and Day use the same hour-column timeline as the Calendar, with side-by-side lanes and a red outline when items overlap. Week and Day step by week or day with the arrows; Today returns to the current date. Month keeps the thought pills and the selected-day list.
@@ -120,6 +122,7 @@ js/logic.js           pure helpers: dates, SM-2, grades, tasks, focus time
 js/ideas.js           thought inbox helpers: normalize, link cleanup, timestamps, note blocks
 js/dashboard.js       dashboard layout helpers: screens, widgets, move, Mini calendar mode, email count, clock and weather settings and local storage
 js/calculator.js      Google-style calculator state: keys, arithmetic, percent, sign, repeat equals, backspace and keyboard mapping
+js/tile-language.js   shared tile language schema: fields, content modes and code map for templates and custom tiles
 js/tile-templates.js  named tile templates, variables, sample data, content layout, saved custom templates and tile density
 js/revisions.js       saved template and tile builder revisions in localStorage
 js/backup.js          backup summary counts for the import summary card
@@ -148,7 +151,7 @@ js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
 js/needed.js          Needed list categories, items, text and print sheet
 js/profiles.js        Work, Study and Evening layout profiles
-js/tile-builder.js    Built-in tile registry, custom tile store, block renderer and size variants
+js/tile-builder.js    Built-in tile registry, custom tile store, unified block/layout/template renderer, inline editing and size variants
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
 scripts/tile-data-example.sh  example data script that prints JSON for a tile template

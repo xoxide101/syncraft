@@ -76,6 +76,7 @@ import {
   listRevisions, getRevision, saveRevision, deleteRevision, countRevisions,
 } from '../js/revisions.js';
 import { backupSummary, backupSummaryRows } from '../js/backup.js';
+import { TILE_LANGUAGE_FIELDS, TILE_CONTENT_MODES } from '../js/tile-language.js';
 
 const T = '2026-12-15';
 
@@ -2448,4 +2449,49 @@ test('backup summary: counts restored data, layout, templates, tiles and revisio
   const totalNeeded = needed.categories.reduce((n, c) => n + c.items.length, 0);
   assert.equal(s.neededItems, totalNeeded);
   assert.ok(backupSummaryRows(s).some(([label, value]) => label === 'Saved revisions' && value === 1));
+});
+
+test('tile language: custom tiles share template data, layout and inline editing', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetBuilderStore(storage);
+  resetTileTemplates(storage);
+  const tplId = createTileTemplate({
+    title: 'Snapshot template',
+    body: '<h3>{{heading}}</h3><ul>{{#rows}}<li>{{label}}: {{value}}</li>{{/rows}}</ul>',
+    vars: { heading: 'title', rows: 'items' },
+    sample: '{"title":"Today","items":[{"label":"Tasks","value":4}]}',
+    source: 'bash scripts/tile-data-example.sh',
+  }, storage);
+  const doc = saveBuilderTile({
+    title: 'Linked tile', templateId: tplId, contentMode: 'template',
+    blocks: [{ id: 'b1', type: 'text', text: 'fallback' }],
+    variants: { micro: { columns: 1, hide: [] } },
+  }, storage);
+  assert.equal(doc.templateId, tplId);
+  assert.equal(doc.contentMode, 'template');
+  const tplDef = resolveTileTemplate(tplId);
+  const html = builderBodyHtml(doc, 'regular', { templateDef: tplDef });
+  assert.match(html, /data-builder-mode="template"/);
+  assert.match(html, /<h3>Today<\/h3>/);
+  assert.match(html, /<li>Tasks: 4<\/li>/);
+  // Editing the template updates every linked custom tile.
+  saveTileTemplate(tplId, { title: 'Snapshot template', body: '<p>{{heading}}!</p>', vars: { heading: 'title' }, sample: '{"title":"Now"}' }, storage);
+  assert.match(builderBodyHtml(getBuilderTile(doc.id), 'regular', { templateDef: resolveTileTemplate(tplId) }), /<p>Now!<\/p>/);
+  // A custom tile can also use its own layout and data.
+  const own = saveBuilderTile({ title: 'Own layout', contentMode: 'layout', body: '<b>{{n}}</b>', vars: { n: 'count' }, sample: '{"count":7}', blocks: [] }, storage);
+  assert.match(builderBodyHtml(own, 'micro'), /<b>7<\/b>/);
+  // Inline editing markup appears only in the editable size preview.
+  const blocksDoc = saveBuilderTile({ title: 'Inline', blocks: [{ id: 'b1', type: 'text', text: 'Hello' }, { id: 'b2', type: 'stat', label: 'Water', value: '4 cups', note: 'Half' }] }, storage);
+  const editable = builderDocCard(blocksDoc, 'regular', { editable: true });
+  assert.match(editable, /contenteditable="true"/);
+  assert.match(editable, /data-builder-inline="b1" data-builder-inline-field="text"/);
+  assert.match(editable, /data-builder-inline="b2" data-builder-inline-field="value"/);
+  assert.doesNotMatch(builderDocCard(blocksDoc, 'regular'), /contenteditable/);
+  assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'templateId'));
+  assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'contentMode'));
+  assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'blocks'));
+  assert.deepEqual(TILE_CONTENT_MODES, ['blocks', 'layout', 'template']);
+  resetBuilderStore(storage);
+  resetTileTemplates(storage);
 });
