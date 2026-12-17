@@ -35,7 +35,7 @@ import {
 import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
-  updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, filterNeededByKind,
+  updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind,
 } from '../js/needed.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
@@ -2232,6 +2232,17 @@ test('needed list editor: kinds, notes, edit, rename, move and filter', () => {
   const beforeMove = n.categories.at(-1).items.map((i) => i.text);
   n = moveNeededItem(n, catId, n.categories.at(-1).items[1].id, -1);
   assert.deepEqual(n.categories.at(-1).items.map((i) => i.text), [beforeMove[1], beforeMove[0]]);
+  // Move an item to another group and keep its text, kind and note.
+  const moving = n.categories.at(-1).items[0];
+  n = moveNeededItemToCategory(n, catId, moving.id, 'computers');
+  const movedTo = n.categories.find((c) => c.id === 'computers').items.at(-1);
+  assert.equal(movedTo.id, moving.id);
+  assert.equal(movedTo.text, moving.text);
+  assert.equal(movedTo.kind, moving.kind);
+  assert.equal(movedTo.note, moving.note);
+  assert.ok(!n.categories.find((c) => c.id === catId).items.some((i) => i.id === moving.id));
+  const sameGroup = moveNeededItemToCategory(n, 'computers', movedTo.id, 'computers');
+  assert.equal(sameGroup.categories.find((c) => c.id === 'computers').items.length, n.categories.find((c) => c.id === 'computers').items.length);
   n = renameNeededCategory(n, catId, 'Health');
   assert.equal(n.categories.at(-1).name, 'Health');
   const beforeCat = n.categories.map((c) => c.id);

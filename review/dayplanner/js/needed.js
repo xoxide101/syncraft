@@ -163,6 +163,22 @@ export function moveNeededItem(needed, categoryId, itemId, dir) {
   return norm;
 }
 
+// Move one item to another category and keep its text, kind, note and done state.
+export function moveNeededItemToCategory(needed, categoryId, itemId, targetCategoryId) {
+  const norm = normalizeNeeded(needed);
+  const from = norm.categories.find((c) => c.id === categoryId);
+  const to = norm.categories.find((c) => c.id === targetCategoryId);
+  if (!from || !to || from.id === to.id) return norm;
+  const at = from.items.findIndex((i) => i.id === itemId);
+  if (at < 0) return norm;
+  const [item] = from.items.splice(at, 1);
+  let id = item.id;
+  while (to.items.some((i) => i.id === id)) id = `${id}-${to.items.length + 1}`;
+  item.id = id;
+  to.items.push(item);
+  return norm;
+}
+
 export function filterNeededByKind(needed, kind = 'all') {
   const norm = normalizeNeeded(needed);
   if (!NEEDED_KINDS.includes(kind)) return norm;

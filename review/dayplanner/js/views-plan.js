@@ -1,48 +1,48 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217p';
+import { icon, ICON_NAMES } from './icons.js?v=20261217q';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217p';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217p';
+} from './logic.js?v=20261217q';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217q';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217p';
+} from './library.js?v=20261217q';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217p';
-import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217p';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217p';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217p';
+} from './dashboard.js?v=20261217q';
+import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217q';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217q';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217q';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217p';
+} from './views-core.js?v=20261217q';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217p';
-import { coverArtHtml, coverById } from './covers.js?v=20261217p';
-import { emailcraftInbox } from './emailcraft.js?v=20261217p';
+} from './calendar.js?v=20261217q';
+import { coverArtHtml, coverById } from './covers.js?v=20261217q';
+import { emailcraftInbox } from './emailcraft.js?v=20261217q';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217p';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217p';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217p';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217p';
+} from './clocktile.js?v=20261217q';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217q';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217q';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217q';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261217p';
-import { listRevisions } from './revisions.js?v=20261217p';
+} from './tile-language.js?v=20261217q';
+import { listRevisions } from './revisions.js?v=20261217q';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217p';
+} from './tile-builder.js?v=20261217q';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -1510,6 +1510,7 @@ export function viewToday(ctx) {
   const neededCats = kindFilter === 'all' ? neededNorm.categories : neededNorm.categories.filter((c) => c.items.length);
   const defaultKind = kindFilter === 'all' ? 'buy' : kindFilter;
   const kindOptionsHtml = (selected) => NEEDED_KINDS.map((k) => `<option value="${k}"${k === selected ? ' selected' : ''}>${esc(NEEDED_KIND_LABELS[k])}</option>`).join('');
+  const neededGroupOptions = (selected) => neededAll.categories.map((c) => `<option value="${esc(c.id)}"${c.id === selected ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
   const kindChips = [`<button type="button" class="needed-chip${kindFilter === 'all' ? ' on' : ''}" data-act="needed-filter" data-kind="all" aria-pressed="${kindFilter === 'all'}">All <b>${neededSum.open}</b></button>`]
     .concat(NEEDED_KINDS.map((k) => `<button type="button" class="needed-chip needed-chip-${k}${kindFilter === k ? ' on' : ''}" data-act="needed-filter" data-kind="${k}" aria-pressed="${kindFilter === k}">${esc(NEEDED_KIND_LABELS[k])} <b>${neededSum.kinds[k].open}</b></button>`)).join('');
   const neededCatHtml = (cat, index) => {
@@ -1520,6 +1521,7 @@ export function viewToday(ctx) {
         if (ui.neededItemEdit === editKey) {
           return `<form class="needed-item-edit" data-form="needed-edit-item" data-cat="${esc(cat.id)}" data-id="${esc(item.id)}">
             <input class="input small" name="text" value="${esc(item.text)}" maxlength="120" required aria-label="Item text" />
+            <select class="input small" name="group" aria-label="Group">${neededGroupOptions(cat.id)}</select>
             <select class="input small" name="kind" aria-label="Reminder type">${kindOptionsHtml(item.kind)}</select>
             <input class="input small" name="note" value="${esc(item.note || '')}" placeholder="Note (optional)" maxlength="240" aria-label="Item note" />
             <div class="needed-edit-foot"><button type="submit" class="btn small primary">Save</button><button type="button" class="btn small" data-act="needed-cancel-edit">Cancel</button></div>
@@ -1550,6 +1552,7 @@ export function viewToday(ctx) {
       <div class="needed-items">${itemRows}
         <form class="needed-add" data-form="needed-item" data-cat="${esc(cat.id)}">
           <input class="input small" name="text" placeholder="Add item…" maxlength="120" autocomplete="off" aria-label="Add item to ${esc(cat.name)}" required />
+          <select class="input small needed-group-select" name="group" aria-label="Group for new item">${neededGroupOptions(cat.id)}</select>
           <select class="input small needed-kind-select" name="kind" aria-label="Reminder type for new item">${kindOptionsHtml(defaultKind)}</select>
           <button type="submit" class="btn small" aria-label="Add item">${icon('plus', 11)}</button>
         </form>

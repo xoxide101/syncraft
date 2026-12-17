@@ -8,30 +8,30 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217p';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217p';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217p';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217p';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217p';
+} from './logic.js?v=20261217q';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217q';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217q';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217q';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217q';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217p';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217p';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217p';
-import { subjectOf } from './views-core.js?v=20261217p';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217p';
-import { coverById } from './covers.js?v=20261217p';
-import { normalizeState } from './store.js?v=20261217p';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217p';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217p';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217p';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217p';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217p';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217p';
-import { backupSummary } from './backup.js?v=20261217p';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217p';
+} from './tile-builder.js?v=20261217q';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217q';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217q';
+import { subjectOf } from './views-core.js?v=20261217q';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217q';
+import { coverById } from './covers.js?v=20261217q';
+import { normalizeState } from './store.js?v=20261217q';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217q';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217q';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217q';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217q';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217q';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217q';
+import { backupSummary } from './backup.js?v=20261217q';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217q';
 
 let aiTimer = null;
 
@@ -2764,12 +2764,18 @@ export function handleSubmit(app, form, submitter = null) {
     case 'needed-edit-item': {
       const text = val(form, 'text');
       if (!text.trim()) return;
-      state.needed = updateNeededItem(state.needed, form.dataset.cat || '', form.dataset.id || '', {
+      const fromCat = form.dataset.cat || '';
+      const toCat = val(form, 'group') || fromCat;
+      state.needed = updateNeededItem(state.needed, fromCat, form.dataset.id || '', {
         text, kind: val(form, 'kind'), note: val(form, 'note'),
       });
+      if (toCat && toCat !== fromCat) {
+        state.needed = moveNeededItemToCategory(state.needed, fromCat, form.dataset.id || '', toCat);
+        ui.neededOpen = { ...(ui.neededOpen || {}), [toCat]: true };
+      }
       ui.neededItemEdit = null;
-      addHistory(state, 'capture', `Updated needed item · ${text.trim().slice(0, 120)}`);
-      app.toast('Item updated');
+      addHistory(state, 'capture', `${toCat !== fromCat ? 'Moved' : 'Updated'} needed item · ${text.trim().slice(0, 120)}`);
+      app.toast(toCat !== fromCat ? 'Item moved to another group' : 'Item updated');
       app.save();
       app.render();
       break;
@@ -2788,8 +2794,9 @@ export function handleSubmit(app, form, submitter = null) {
     case 'needed-item': {
       const text = val(form, 'text');
       if (!text.trim()) return;
-      state.needed = addNeededItem(state.needed, form.dataset.cat || '', text, val(form, 'kind') || 'buy');
-      if (form.dataset.cat) ui.neededOpen = { ...(ui.neededOpen || {}), [form.dataset.cat]: true };
+      const targetCat = val(form, 'group') || form.dataset.cat || '';
+      state.needed = addNeededItem(state.needed, targetCat, text, val(form, 'kind') || 'buy');
+      if (targetCat) ui.neededOpen = { ...(ui.neededOpen || {}), [targetCat]: true };
       app.save();
       app.render();
       break;

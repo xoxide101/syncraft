@@ -2,8 +2,8 @@
 // and loose Syncraft cards become calendar items with a category and a start
 // and end day, so spans render across days in every calendar view.
 
-import { dateKey } from './logic.js?v=20261217p';
-import { libraryLadder } from './library.js?v=20261217p';
+import { dateKey } from './logic.js?v=20261217q';
+import { libraryLadder } from './library.js?v=20261217q';
 
 export const CAL_CATS = {
   work: { label: 'Work / appointment', short: 'Work', color: '#2f6fed', bg: '#e6eefc' },
