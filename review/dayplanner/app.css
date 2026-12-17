@@ -5455,3 +5455,9 @@ html[data-theme="ruby-red-dark"] {
 .needed-item-edit .input,
 .needed-rename .input { min-width: 0; max-width: 100%; }
 .needed-item-edit { min-width: 0; max-width: 100%; }
+
+/* Tile builder: block order controls and built-in preview */
+.builder-block-actions { display: flex; align-items: center; gap: 4px; }
+.builder-block-actions .tile-setup-btn:disabled { opacity: .35; cursor: default; }
+.builder-builtin-preview .card { width: 100%; }
+.builder-builtin-preview .tb-block { margin: 0; }

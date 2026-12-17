@@ -1,29 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217k';
-import { loadState, saveState, resetState } from './store.js?v=20261217k';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217l';
+import { loadState, saveState, resetState } from './store.js?v=20261217l';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217k';
-import { objectInfo } from './objects.js?v=20261217k';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217k';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217k';
+} from './views.js?v=20261217l';
+import { objectInfo } from './objects.js?v=20261217l';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217l';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217l';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217k';
-import { icon } from './icons.js?v=20261217k';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217k';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217k';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217k';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217k';
+} from './dashboard.js?v=20261217l';
+import { icon } from './icons.js?v=20261217l';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217l';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217l';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217l';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217l';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217k';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217k';
-import { resetTileTemplates } from './tile-templates.js?v=20261217k';
+} from './stat-links.js?v=20261217l';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217l';
+import { resetTileTemplates } from './tile-templates.js?v=20261217l';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -481,7 +481,14 @@ function openTileBuilder(id = '') {
 function renderTileBuilder() {
   const dlg = document.getElementById('tile-builder-dialog');
   if (!dlg) return;
-  dlg.innerHTML = tileBuilderDialogHtml({ state, ui, todayKey, timer, review: app.review });
+  const editId = String(ui.builderEdit || '');
+  let builtinPreview = '';
+  if (editId && builtinTileSpec(editId)) {
+    const widget = document.querySelector(`.dash-widget[data-widget="${editId}"]`);
+    const card = widget && (widget.querySelector(':scope > .card') || widget.querySelector(':scope > :not(.tile-expand-close)'));
+    if (card) builtinPreview = card.outerHTML;
+  }
+  dlg.innerHTML = tileBuilderDialogHtml({ state, ui, todayKey, timer, review: app.review }, builtinPreview);
 }
 
 function openTileTemplates() {

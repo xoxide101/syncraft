@@ -1,43 +1,43 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217k';
+import { icon, ICON_NAMES } from './icons.js?v=20261217l';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217k';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217k';
+} from './logic.js?v=20261217l';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217l';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217k';
+} from './library.js?v=20261217l';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217k';
-import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217k';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217k';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217k';
+} from './dashboard.js?v=20261217l';
+import { normalizeNeeded, neededSummary, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217l';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217l';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217l';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217k';
+} from './views-core.js?v=20261217l';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217k';
-import { coverArtHtml, coverById } from './covers.js?v=20261217k';
-import { emailcraftInbox } from './emailcraft.js?v=20261217k';
+} from './calendar.js?v=20261217l';
+import { coverArtHtml, coverById } from './covers.js?v=20261217l';
+import { emailcraftInbox } from './emailcraft.js?v=20261217l';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217k';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217k';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217k';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217k';
+} from './clocktile.js?v=20261217l';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217l';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217l';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217l';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217k';
+} from './tile-builder.js?v=20261217l';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -268,7 +268,7 @@ export function tileTemplatesDialogHtml(ctx) {
 
 // Tile builder: one editor for built-in definitions, custom tiles, content
 // blocks and per-size variants.
-export function tileBuilderDialogHtml(ctx) {
+export function tileBuilderDialogHtml(ctx, builtinPreviewHtml = '') {
   const ui = ctx.ui || {};
   const editId = String(ui.builderEdit || '');
   const builtin = builtinTileSpec(editId);
@@ -331,8 +331,14 @@ export function tileBuilderDialogHtml(ctx) {
   if (builtin) {
     const variants = BUILDER_SIZES.map((s) => `<li><b>${esc(BUILDER_SIZE_LABELS[s])}</b><span>${s === 'micro' ? 'Tightest layout; short labels and icons' : s === 'compact' ? 'Compact rows and fewer sub-labels' : s === 'regular' ? 'Full tile content' : 'Wide layout with room for side-by-side content'}</span></li>`).join('');
     const options = builtin.options && builtin.options.length ? `<ul class="builder-options">${builtin.options.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : '<p class="hint">No extra options. Size and height work like every tile.</p>';
+    const previewFallback = tileCard(builtin.id, {
+      title: builtin.title, icon: builtin.icon, cardClass: 'builder-spec-card',
+      meta: `${builtin.span} cols · min ${builtin.minW}`,
+      body: `<div class="tb-body"><div class="tb-block tb-note"><p>Add ${esc(builtin.title)} to a dashboard screen to see its live content here.</p></div></div>`,
+    });
     bodyHtml = `<div class="builder-builtin">
       <div class="tpl-form-head"><b>${esc(builtin.title)}</b><span class="builder-tag">built-in tile</span></div>
+      <div class="builder-preview-wrap"><span class="tile-setup-label">Tile preview</span><div class="builder-preview builder-builtin-preview" id="builder-builtin-preview" inert>${builtinPreviewHtml || previewFallback}</div></div>
       <div class="builder-spec-grid">
         <div><small>Tile id</small><b>${esc(builtin.id)}</b></div>
         <div><small>Default width</small><b>${builtin.span} / 24 columns</b></div>
@@ -349,8 +355,12 @@ export function tileBuilderDialogHtml(ctx) {
       </div>
     </div>`;
   } else {
-    const blocks = draft.blocks && draft.blocks.length ? draft.blocks.map((b) => `<div class="builder-block">
-        <div class="builder-block-head"><b>${esc(BUILDER_BLOCK_LABELS[b.type] || b.type)}</b><button type="button" class="tile-setup-btn danger" data-act="builder-remove-block" data-id="${esc(b.id)}">Remove</button></div>
+    const blocks = draft.blocks && draft.blocks.length ? draft.blocks.map((b, index) => `<div class="builder-block">
+        <div class="builder-block-head"><b>${esc(BUILDER_BLOCK_LABELS[b.type] || b.type)}</b><div class="builder-block-actions">
+          <button type="button" class="tile-setup-btn" data-act="builder-move-block" data-id="${esc(b.id)}" data-dir="-1" aria-label="Move ${esc(BUILDER_BLOCK_LABELS[b.type] || b.type)} block up" title="Move block up"${index === 0 ? ' disabled' : ''}>↑</button>
+          <button type="button" class="tile-setup-btn" data-act="builder-move-block" data-id="${esc(b.id)}" data-dir="1" aria-label="Move ${esc(BUILDER_BLOCK_LABELS[b.type] || b.type)} block down" title="Move block down"${index === draft.blocks.length - 1 ? ' disabled' : ''}>↓</button>
+          <button type="button" class="tile-setup-btn danger" data-act="builder-remove-block" data-id="${esc(b.id)}">Remove</button>
+        </div></div>
         <div class="tpl-grid">${blockFields(b)}</div>
       </div>`).join('') : '<p class="hint">No blocks yet. Add text, a list, a checklist, a stat or links below.</p>';
     const variant = draft.variants[size] || { columns: 1, hide: [] };

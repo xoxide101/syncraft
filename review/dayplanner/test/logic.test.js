@@ -42,7 +42,7 @@ import { searchEverything } from '../js/views-core.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
-  checklistToLines, parseLinkLines, linksToLines, resetBuilderStore, getBuilderTile, BUILDER_KEY,
+  checklistToLines, parseLinkLines, linksToLines, resetBuilderStore, getBuilderTile, moveBuilderBlock, saveBuilderStore, getBuilderStore, BUILDER_KEY,
 } from '../js/tile-builder.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
@@ -2261,4 +2261,64 @@ test('needed list: tile supports every dashboard width from 3 to 24 columns', ()
   assert.equal(tileDensity(12), 'regular');
   assert.equal(tileDensity(16), 'wide');
   assert.equal(tileDensity(24), 'wide');
+});
+
+test('tile builder: reorder blocks keeps variants and backup data roundtrips', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetBuilderStore(storage);
+  const doc = saveBuilderTile({
+    id: 'tile-order', title: 'Order test', width: 10, minW: 4,
+    blocks: [
+      { id: 'b1', type: 'text', heading: 'First', text: 'One' },
+      { id: 'b2', type: 'list', heading: 'Second', lines: ['A', 'B'] },
+      { id: 'b3', type: 'divider' },
+    ],
+    variants: { micro: { columns: 1, hide: ['b3'] } },
+  }, storage);
+  let moved = moveBuilderBlock(doc, 'b1', 1);
+  assert.deepEqual(moved.blocks.map((b) => b.id), ['b2', 'b1', 'b3']);
+  assert.deepEqual(moved.variants.micro.hide, ['b3']);
+  moved = moveBuilderBlock(moved, 'b3', -1);
+  assert.deepEqual(moved.blocks.map((b) => b.id), ['b2', 'b3', 'b1']);
+  assert.deepEqual(moveBuilderBlock(moved, 'b2', -1).blocks.map((b) => b.id), ['b2', 'b3', 'b1']);
+  assert.deepEqual(moveBuilderBlock(moved, 'b1', 1).blocks.map((b) => b.id), ['b2', 'b3', 'b1']);
+  assert.deepEqual(moveBuilderBlock(moved, 'missing', 1).blocks.map((b) => b.id), ['b2', 'b3', 'b1']);
+
+  // Backup payload keeps Needed types and notes, layout, templates and custom tiles.
+  const seed = makeSeed(T);
+  let needed = addNeededCategory(seed.needed, 'Pharmacy');
+  const catId = needed.categories.at(-1).id;
+  needed = addNeededItem(needed, catId, 'Plasters', 'get', 'Large box');
+  const layout = addWidget(defaultDashLayout(), doc.id, 0);
+  layout.sizes[doc.id] = { w: 14, h: 2 };
+  const payload = JSON.parse(JSON.stringify({
+    ...seed,
+    needed,
+    settings: {
+      dashLayout: layout,
+      dashCalMode: 'week',
+      tileTemplates: { v: 1, templates: { 'my-card': { title: 'My card' } }, assignments: {} },
+      tileBuilder: getBuilderStore(),
+    },
+  }));
+  const restored = normalizeState(payload);
+  const restoredItem = restored.needed.categories.find((c) => c.name === 'Pharmacy').items[0];
+  assert.equal(restoredItem.text, 'Plasters');
+  assert.equal(restoredItem.kind, 'get');
+  assert.equal(restoredItem.note, 'Large box');
+
+  // Fresh browser restore: load custom tiles before the layout.
+  const fresh = new Map();
+  const freshStorage = { getItem: (k) => (fresh.has(k) ? fresh.get(k) : null), setItem: (k, v) => fresh.set(k, String(v)), removeItem: (k) => fresh.delete(k) };
+  resetBuilderStore(freshStorage);
+  saveBuilderStore(payload.settings.tileBuilder, freshStorage);
+  const restoredLayout = normalizeDashLayout(payload.settings.dashLayout);
+  assert.ok(restoredLayout.pages[0].includes(doc.id));
+  assert.deepEqual(widgetSize(restoredLayout, doc.id), { w: 14, h: 2 });
+  assert.equal(getBuilderTile(doc.id).title, 'Order test');
+  assert.deepEqual(getBuilderTile(doc.id).blocks.map((b) => b.id), ['b1', 'b2', 'b3']);
+  assert.equal(getCustomTileWidgets().length, 1);
+  resetBuilderStore(storage);
+  resetBuilderStore(freshStorage);
 });

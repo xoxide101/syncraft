@@ -2,9 +2,9 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217k';
-import { esc } from './logic.js?v=20261217k';
-import { tileCard, tileDensity } from './tile-templates.js?v=20261217k';
+import { icon } from './icons.js?v=20261217l';
+import { esc } from './logic.js?v=20261217l';
+import { tileCard, tileDensity } from './tile-templates.js?v=20261217l';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
@@ -346,6 +346,19 @@ export function toggleBuilderCheck(tileId, blockId, index, storage) {
   st.tiles[doc.id] = doc;
   saveBuilderStore(st, storage);
   return doc;
+}
+
+export function moveBuilderBlock(doc, blockId, dir) {
+  const t = normalizeBuilderTile(doc);
+  if (!t) return doc;
+  const from = t.blocks.findIndex((b) => b.id === blockId);
+  const to = from + (Number(dir) < 0 ? -1 : 1);
+  if (from < 0 || to < 0 || to >= t.blocks.length) return t;
+  const next = t.blocks.slice();
+  const [block] = next.splice(from, 1);
+  next.splice(to, 0, block);
+  t.blocks = next;
+  return t;
 }
 
 export function resetBuilderStore(storage) {

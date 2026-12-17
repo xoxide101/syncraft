@@ -8,26 +8,26 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217k';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217k';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217k';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217k';
-import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217k';
+} from './logic.js?v=20261217l';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217l';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217l';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217l';
+import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217l';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
-  newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, builderDocCard, BUILDER_SIZES,
+  newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217k';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217k';
-import { subjectOf } from './views-core.js?v=20261217k';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217k';
-import { coverById } from './covers.js?v=20261217k';
-import { normalizeState } from './store.js?v=20261217k';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217k';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217k';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217k';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217k';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217k';
+} from './tile-builder.js?v=20261217l';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217l';
+import { subjectOf } from './views-core.js?v=20261217l';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217l';
+import { coverById } from './covers.js?v=20261217l';
+import { normalizeState } from './store.js?v=20261217l';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217l';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217l';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217l';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217l';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217l';
 
 let aiTimer = null;
 
@@ -1386,6 +1386,13 @@ export function handleClick(app, el) {
         if (draft.variants[size]) draft.variants[size].hide = draft.variants[size].hide.filter((id) => id !== blockId);
       }
       ui.builderDraft = draft;
+      app.renderTileBuilder();
+      break;
+    }
+    case 'builder-move-block': {
+      const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
+      const next = moveBuilderBlock(draft, el.dataset.id || '', Number(el.dataset.dir));
+      ui.builderDraft = normalizeBuilderTile(next);
       app.renderTileBuilder();
       break;
     }
@@ -3982,6 +3989,12 @@ export async function handleChange(app, target) {
       const next = normalizeState(data);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
+      if (data.settings && data.settings.tileTemplates) saveTileTemplateStore(data.settings.tileTemplates);
+      else resetTileTemplates();
+      // Load custom tile definitions before the layout so custom tile widgets
+      // in the saved layout are recognized on a fresh browser.
+      if (data.settings && data.settings.tileBuilder) saveBuilderStore(data.settings.tileBuilder);
+      else resetBuilderStore();
       const savedDash = data.settings && data.settings.dashLayout;
       if (savedDash && Array.isArray(savedDash.pages)) {
         const layout = normalizeDashLayout(savedDash);
@@ -3990,9 +4003,6 @@ export async function handleChange(app, target) {
         ui.dashSlide = 0;
         app.saveDash();
       }
-      if (data.settings && data.settings.tileTemplates) saveTileTemplateStore(data.settings.tileTemplates);
-      if (data.settings && data.settings.tileBuilder) saveBuilderStore(data.settings.tileBuilder);
-      else resetTileTemplates();
       ui.itemId = null;
       ui.tlNotice = '';
       addHistory(state, 'capture', 'Restored planner from a backup');
