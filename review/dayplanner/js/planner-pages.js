@@ -3,6 +3,7 @@
 // pages. Pure data helpers only, so the tests can run them alone.
 
 import { addMonths, dateKey, uid } from './logic.js';
+import { BORDER_IDS, ACCENT_IDS } from './ornaments.js';
 
 export const PAGE_SECTIONS = ['Personal', 'Self-care', 'Education', 'Finance', 'Budget', 'Vision', 'Planning', 'Household', 'Work', 'Travel'];
 export const NOTE_PAPERS = [
@@ -14,6 +15,99 @@ export const NOTE_PAPERS = [
 ];
 export const NOTE_PAPER_IDS = NOTE_PAPERS.map((p) => p.id);
 export const REVIEW_FIELDS = ['achievements', 'challenges', 'gratitude', 'changes', 'focus', 'notes'];
+
+export const CUSTOM_TEMPLATES = [
+  { id: 'blank', label: 'Blank', desc: 'One free page for anything.', kind: 'body' },
+  { id: 'lined', label: 'Lined', desc: 'Ruled lines for writing.', kind: 'body' },
+  { id: 'grid', label: 'Grid', desc: 'Square grid for sketches and layouts.', kind: 'body' },
+  { id: 'dotted', label: 'Dotted', desc: 'Dot grid for bullet journaling.', kind: 'body' },
+  { id: 'cornell', label: 'Cornell notes', desc: 'Cue column, notes and a summary.', kind: 'cornell' },
+  { id: 'twocol', label: 'Two columns', desc: 'Two side-by-side lists.', kind: 'cols', cols: 2 },
+  { id: 'threecol', label: 'Three columns', desc: 'Three lists side by side.', kind: 'cols', cols: 3 },
+  { id: 'quad', label: '2 × 2 quadrants', desc: 'Four boxes for ideas or priorities.', kind: 'quad' },
+  { id: 'table', label: 'Table', desc: 'Three columns and six rows.', kind: 'table' },
+  { id: 'checklist', label: 'Checklist', desc: 'Ten tick boxes with lines.', kind: 'checklist' },
+  { id: 'weekly', label: 'Weekly spread', desc: 'Seven day columns with notes.', kind: 'weekly' },
+  { id: 'routine', label: 'Routine planner', desc: 'Morning, afternoon and evening.', kind: 'routine' },
+  { id: 'challenge', label: '30-day challenge', desc: 'A goal and 30 boxes to tick.', kind: 'challenge' },
+  { id: 'level10', label: 'Level 10 life', desc: 'Rate 10 areas from 1 to 10.', kind: 'level10' },
+  { id: 'kanban', label: 'Kanban board', desc: 'To do, doing and done columns.', kind: 'kanban' },
+  { id: 'photo', label: 'Photo page', desc: 'Four frames with captions.', kind: 'photo' },
+];
+export const CUSTOM_TEMPLATE_IDS = CUSTOM_TEMPLATES.map((t) => t.id);
+export const CUSTOM_PAPERS = ['plain', 'line', 'grid', 'dotted'];
+export const LEVEL10_AREAS = ['Health', 'Career', 'Money', 'Relationships', 'Personal growth', 'Fun & play', 'Home', 'Friends', 'Family', 'Spirit'];
+export const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const TABLE_ROWS = 6;
+export const TABLE_COLS = 3;
+export const CHECKLIST_COUNT = 10;
+export const CHALLENGE_DAYS = 30;
+export const PHOTO_COUNT = 4;
+
+export function customTemplate(id) {
+  return CUSTOM_TEMPLATES.find((t) => t.id === id) || CUSTOM_TEMPLATES[0];
+}
+
+export function blankCustomFields(templateId) {
+  const t = customTemplate(templateId);
+  if (t.kind === 'cornell') return { cue: '', notes: '', summary: '' };
+  if (t.kind === 'cols') return t.cols === 3 ? { c1: '', c2: '', c3: '' } : { c1: '', c2: '' };
+  if (t.kind === 'quad') return { q1: '', q2: '', q3: '', q4: '' };
+  if (t.kind === 'table') return { head: ['', '', ''], rows: Array.from({ length: TABLE_ROWS }, () => ['', '', '']) };
+  if (t.kind === 'checklist') return { items: Array.from({ length: CHECKLIST_COUNT }, () => ({ text: '', done: false })) };
+  if (t.kind === 'weekly') return { days: Array.from({ length: 7 }, () => ''), notes: '' };
+  if (t.kind === 'routine') return { morning: '', afternoon: '', evening: '' };
+  if (t.kind === 'challenge') return { goal: '', days: Array.from({ length: CHALLENGE_DAYS }, () => false) };
+  if (t.kind === 'level10') return { ratings: Array.from({ length: LEVEL10_AREAS.length }, () => 0) };
+  if (t.kind === 'kanban') return { todo: '', doing: '', done: '' };
+  if (t.kind === 'photo') return { captions: Array.from({ length: PHOTO_COUNT }, () => '') };
+  return {};
+}
+
+function normCustomFields(templateId, raw) {
+  const t = customTemplate(templateId);
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const str = (v, max = 600) => longText(v, max);
+  if (t.kind === 'cornell') return { cue: str(src.cue, 600), notes: str(src.notes, 2000), summary: str(src.summary, 600) };
+  if (t.kind === 'cols') {
+    const out = { c1: str(src.c1, 1200), c2: str(src.c2, 1200) };
+    if (t.cols === 3) out.c3 = str(src.c3, 1200);
+    return out;
+  }
+  if (t.kind === 'quad') return { q1: str(src.q1, 800), q2: str(src.q2, 800), q3: str(src.q3, 800), q4: str(src.q4, 800) };
+  if (t.kind === 'table') {
+    const head = Array.from({ length: TABLE_COLS }, (_, i) => clean(Array.isArray(src.head) ? src.head[i] : '', 60));
+    const rows = Array.from({ length: TABLE_ROWS }, (_, r) => Array.from({ length: TABLE_COLS }, (_, c) => clean(Array.isArray(src.rows) && Array.isArray(src.rows[r]) ? src.rows[r][c] : '', 80)));
+    return { head, rows };
+  }
+  if (t.kind === 'checklist') {
+    const items = Array.from({ length: CHECKLIST_COUNT }, (_, i) => {
+      const it = Array.isArray(src.items) ? src.items[i] : null;
+      if (it && typeof it === 'object') return { text: clean(it.text, 120), done: it.done === true };
+      return { text: clean(it, 120), done: false };
+    });
+    return { items };
+  }
+  if (t.kind === 'weekly') {
+    const days = Array.from({ length: 7 }, (_, i) => longText(Array.isArray(src.days) ? src.days[i] : '', 400));
+    return { days, notes: longText(src.notes, 800) };
+  }
+  if (t.kind === 'routine') return { morning: str(src.morning, 600), afternoon: str(src.afternoon, 600), evening: str(src.evening, 600) };
+  if (t.kind === 'challenge') {
+    const days = Array.from({ length: CHALLENGE_DAYS }, (_, i) => Boolean(Array.isArray(src.days) && src.days[i]));
+    return { goal: clean(src.goal, 120), days };
+  }
+  if (t.kind === 'level10') {
+    const ratings = Array.from({ length: LEVEL10_AREAS.length }, (_, i) => {
+      const n = Math.round(Number(Array.isArray(src.ratings) ? src.ratings[i] : 0));
+      return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : 0;
+    });
+    return { ratings };
+  }
+  if (t.kind === 'kanban') return { todo: str(src.todo, 800), doing: str(src.doing, 800), done: str(src.done, 800) };
+  if (t.kind === 'photo') return { captions: Array.from({ length: PHOTO_COUNT }, (_, i) => clean(Array.isArray(src.captions) ? src.captions[i] : '', 80)) };
+  return {};
+}
 export const REVIEW_PRIORITY_COUNT = 3;
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -160,11 +254,17 @@ function normCustom(raw) {
     if (!item || typeof item !== 'object') continue;
     const title = clean(item.title, 80);
     if (!title) continue;
+    const template = CUSTOM_TEMPLATE_IDS.includes(item.template) ? item.template : 'blank';
     out.push({
       id: clean(item.id, 60) || uid('cp'),
       title,
       section: clean(item.section, 40) || 'Personal',
       body: longText(item.body, 6000),
+      template,
+      paper: CUSTOM_PAPERS.includes(item.paper) ? item.paper : 'plain',
+      border: BORDER_IDS.includes(item.border) ? item.border : 'none',
+      accent: ACCENT_IDS.includes(item.accent) ? item.accent : 'ink',
+      fields: normCustomFields(template, item.fields),
     });
   }
   return out;
@@ -242,7 +342,10 @@ export function defaultPlannerPages(todayKey = dateKey()) {
       },
     },
     custom: [
-      { id: 'cp1', title: 'Study routine', section: 'Personal', body: 'Morning: review flashcards for 15 minutes.\nAfternoon: one 45-minute deep work block.\nEvening: pack the bag and write tomorrow’s top 3.' },
+      {
+        id: 'cp1', title: 'Study routine', section: 'Personal', template: 'routine', paper: 'line', border: 'wave', accent: 'rose',
+        fields: { morning: 'Review flashcards for 15 minutes.', afternoon: 'One 45-minute deep work block.', evening: 'Pack the bag and write tomorrow’s top 3.' },
+      },
     ],
   });
 }
@@ -411,7 +514,11 @@ export function addCustomPage(pages, data = {}) {
   const norm = normalizePlannerPages(pages);
   const title = clean(data.title, 80);
   if (!title) return norm;
-  norm.custom.push({ id: uid('cp'), title, section: clean(data.section, 40) || 'Personal', body: '' });
+  const template = CUSTOM_TEMPLATE_IDS.includes(data.template) ? data.template : 'blank';
+  norm.custom.push({
+    id: uid('cp'), title, section: clean(data.section, 40) || 'Personal', body: '',
+    template, paper: 'plain', border: 'none', accent: 'ink', fields: blankCustomFields(template),
+  });
   return norm;
 }
 
@@ -425,6 +532,80 @@ export function updateCustomPage(pages, pageId, patch = {}) {
   }
   if (patch.section !== undefined) page.section = clean(patch.section, 40) || 'Personal';
   if (patch.body !== undefined) page.body = longText(patch.body, 6000);
+  if (patch.template !== undefined && CUSTOM_TEMPLATE_IDS.includes(patch.template) && patch.template !== page.template) {
+    page.template = patch.template;
+    page.fields = blankCustomFields(patch.template);
+  }
+  if (patch.paper !== undefined && CUSTOM_PAPERS.includes(patch.paper)) page.paper = patch.paper;
+  if (patch.border !== undefined && BORDER_IDS.includes(patch.border)) page.border = patch.border;
+  if (patch.accent !== undefined && ACCENT_IDS.includes(patch.accent)) page.accent = patch.accent;
+  return norm;
+}
+
+export function setCustomField(pages, pageId, key, value, index) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page) return norm;
+  const t = customTemplate(page.template);
+  const f = page.fields;
+  const i = Number(index);
+  const hasIdx = Number.isInteger(i) && i >= 0;
+  if (t.kind === 'weekly' && key === 'days' && hasIdx && i < 7) f.days[i] = longText(value, 400);
+  else if (t.kind === 'photo' && key === 'captions' && hasIdx && i < PHOTO_COUNT) f.captions[i] = clean(value, 80);
+  else if (t.kind === 'table' && key === 'head' && hasIdx && i < TABLE_COLS) f.head[i] = clean(value, 60);
+  else if (key in f && typeof f[key] === 'string') f[key] = key === 'goal' ? clean(value, 120) : longText(value, 1200);
+  return norm;
+}
+
+export function setCustomTableCell(pages, pageId, row, col, value) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page || customTemplate(page.template).kind !== 'table') return norm;
+  const r = Number(row);
+  const c = Number(col);
+  if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= TABLE_ROWS || c < 0 || c >= TABLE_COLS) return norm;
+  page.fields.rows[r][c] = clean(value, 80);
+  return norm;
+}
+
+export function setCustomChecklistItem(pages, pageId, index, text) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page || customTemplate(page.template).kind !== 'checklist') return norm;
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= CHECKLIST_COUNT) return norm;
+  page.fields.items[i].text = clean(text, 120);
+  return norm;
+}
+
+export function toggleCustomChecklistItem(pages, pageId, index) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page || customTemplate(page.template).kind !== 'checklist') return norm;
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= CHECKLIST_COUNT) return norm;
+  page.fields.items[i].done = !page.fields.items[i].done;
+  return norm;
+}
+
+export function toggleCustomChallengeDay(pages, pageId, index) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page || customTemplate(page.template).kind !== 'challenge') return norm;
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= CHALLENGE_DAYS) return norm;
+  page.fields.days[i] = !page.fields.days[i];
+  return norm;
+}
+
+export function setCustomRating(pages, pageId, index, value) {
+  const norm = normalizePlannerPages(pages);
+  const page = norm.custom.find((p) => p.id === pageId);
+  if (!page || customTemplate(page.template).kind !== 'level10') return norm;
+  const i = Number(index);
+  if (!Number.isInteger(i) || i < 0 || i >= LEVEL10_AREAS.length) return norm;
+  const n = Math.round(Number(value));
+  page.fields.ratings[i] = Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : 0;
   return norm;
 }
 

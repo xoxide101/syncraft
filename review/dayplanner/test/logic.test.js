@@ -50,7 +50,11 @@ import {
   addBudgetRow, updateBudgetRow, removeBudgetRow, budgetTotals, reviewFor as plannerReviewFor, setReviewField as setPlannerReviewField,
   setReviewRating, quarterFor, setQuarterField, yearFor, setYearField, addCustomPage, updateCustomPage, removeCustomPage,
   validMonth, shiftMonth, plannerPagesSummary, NOTE_PAPERS, PAGE_SECTIONS,
+  CUSTOM_TEMPLATES, customTemplate, setCustomField, setCustomTableCell, setCustomChecklistItem,
+  toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, LEVEL10_AREAS, WEEK_DAYS,
+  TABLE_ROWS, TABLE_COLS, CHECKLIST_COUNT, CHALLENGE_DAYS, PHOTO_COUNT,
 } from '../js/planner-pages.js';
+import { BORDER_STYLES, ACCENTS, accentColor, edgeSvg, cornerSvg, borderHtml } from '../js/ornaments.js';
 import {
   defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
   waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
@@ -3173,4 +3177,162 @@ test('tile language: size conditions, shortcuts and template size previews', () 
   assert.match(builderBodyHtml(linksDoc, 'regular'), /Body text/);
   resetBuilderStore(storage);
   resetTileTemplates(storage);
+});
+
+test('custom pages: templates, fields and parametric borders', () => {
+  // Ornament generators.
+  assert.equal(CUSTOM_TEMPLATES.length, 16);
+  assert.equal(customTemplate('cornell').kind, 'cornell');
+  assert.equal(customTemplate('nope').id, 'blank');
+  assert.equal(BORDER_STYLES.length, 8);
+  assert.equal(ACCENTS.length, 6);
+  assert.equal(accentColor('rose'), '#c97488');
+  assert.equal(accentColor('nope'), '#8b8171');
+  assert.equal(borderHtml('none', 'ink'), '');
+  for (const b of BORDER_STYLES) {
+    if (b.id === 'none') continue;
+    const edge = edgeSvg(b.id, '#c97488');
+    const corner = cornerSvg(b.id, '#c97488');
+    assert.ok(edge.includes('<svg') && edge.includes('</svg>'), b.id);
+    assert.ok(corner.includes('<svg') && corner.includes('</svg>'), b.id);
+    assert.ok(!/script/i.test(edge + corner), b.id);
+    const html = borderHtml(b.id, 'rose');
+    assert.ok(html.includes('pp-frame-top') && html.includes('pp-frame-corner'), b.id);
+  }
+  assert.ok(edgeSvg('wave', '#000', true).includes('viewBox="0 0 24 240"'));
+  assert.ok(edgeSvg('wave', '#000', false).includes('viewBox="0 0 240 24"'));
+  assert.ok(cornerSvg('rosette', '#000').includes('<path'));
+
+  // Cornell notes and look options.
+  let p = addCustomPage(defaultPlannerPages(T), { title: 'Lecture notes', section: 'Education', template: 'cornell' });
+  let page = p.custom[p.custom.length - 1];
+  assert.equal(page.template, 'cornell');
+  assert.equal(page.paper, 'plain');
+  assert.equal(page.border, 'none');
+  assert.equal(page.accent, 'ink');
+  p = setCustomField(p, page.id, 'cue', 'What is a cell?');
+  p = setCustomField(p, page.id, 'notes', 'Cells are the unit of life.');
+  p = setCustomField(p, page.id, 'summary', 'Cells build living things.');
+  page = p.custom.find((c) => c.id === page.id);
+  assert.equal(page.fields.cue, 'What is a cell?');
+  assert.equal(page.fields.notes, 'Cells are the unit of life.');
+  assert.equal(page.fields.summary, 'Cells build living things.');
+  p = updateCustomPage(p, page.id, { paper: 'grid', border: 'rosette', accent: 'violet' });
+  page = p.custom.find((c) => c.id === page.id);
+  assert.equal(page.paper, 'grid');
+  assert.equal(page.border, 'rosette');
+  assert.equal(page.accent, 'violet');
+
+  // Table: changing template resets fields, then edits save.
+  p = updateCustomPage(p, page.id, { template: 'table' });
+  page = p.custom.find((c) => c.id === page.id);
+  assert.equal(page.template, 'table');
+  assert.equal(page.fields.rows.length, TABLE_ROWS);
+  assert.equal(page.fields.rows[0].length, TABLE_COLS);
+  p = setCustomField(p, page.id, 'head', 'Topic', 0);
+  p = setCustomTableCell(p, page.id, 0, 1, 'Due');
+  page = p.custom.find((c) => c.id === page.id);
+  assert.equal(page.fields.head[0], 'Topic');
+  assert.equal(page.fields.rows[0][1], 'Due');
+  assert.equal(setCustomTableCell(p, page.id, 99, 0, 'x').custom.find((c) => c.id === page.id).fields.rows[0][1], 'Due');
+
+  // Checklist.
+  p = addCustomPage(p, { title: 'Packing', template: 'checklist' });
+  const pack = p.custom[p.custom.length - 1];
+  assert.equal(pack.fields.items.length, CHECKLIST_COUNT);
+  p = setCustomChecklistItem(p, pack.id, 0, 'Passport');
+  p = toggleCustomChecklistItem(p, pack.id, 0);
+  assert.equal(p.custom.find((c) => c.id === pack.id).fields.items[0].text, 'Passport');
+  assert.equal(p.custom.find((c) => c.id === pack.id).fields.items[0].done, true);
+  p = toggleCustomChecklistItem(p, pack.id, 0);
+  assert.equal(p.custom.find((c) => c.id === pack.id).fields.items[0].done, false);
+
+  // 30-day challenge.
+  p = addCustomPage(p, { title: 'Walk', template: 'challenge' });
+  const ch = p.custom[p.custom.length - 1];
+  assert.equal(ch.fields.days.length, CHALLENGE_DAYS);
+  p = setCustomField(p, ch.id, 'goal', 'Walk 30 minutes');
+  p = toggleCustomChallengeDay(p, ch.id, 4);
+  assert.equal(p.custom.find((c) => c.id === ch.id).fields.goal, 'Walk 30 minutes');
+  assert.equal(p.custom.find((c) => c.id === ch.id).fields.days[4], true);
+
+  // Weekly spread.
+  p = addCustomPage(p, { title: 'Week', template: 'weekly' });
+  const wk = p.custom[p.custom.length - 1];
+  assert.equal(wk.fields.days.length, WEEK_DAYS.length);
+  p = setCustomField(p, wk.id, 'days', 'Biology lab', 0);
+  p = setCustomField(p, wk.id, 'notes', 'Busy week');
+  assert.equal(p.custom.find((c) => c.id === wk.id).fields.days[0], 'Biology lab');
+  assert.equal(p.custom.find((c) => c.id === wk.id).fields.notes, 'Busy week');
+
+  // Level 10 life ratings clamp to 0..10.
+  p = addCustomPage(p, { title: 'Life', template: 'level10' });
+  const l10 = p.custom[p.custom.length - 1];
+  assert.equal(l10.fields.ratings.length, LEVEL10_AREAS.length);
+  p = setCustomRating(p, l10.id, 0, 8);
+  p = setCustomRating(p, l10.id, 1, 99);
+  p = setCustomRating(p, l10.id, 2, -4);
+  assert.equal(p.custom.find((c) => c.id === l10.id).fields.ratings[0], 8);
+  assert.equal(p.custom.find((c) => c.id === l10.id).fields.ratings[1], 10);
+  assert.equal(p.custom.find((c) => c.id === l10.id).fields.ratings[2], 0);
+
+  // Photo page, kanban, columns, quadrants and routines.
+  p = addCustomPage(p, { title: 'Photos', template: 'photo' });
+  const ph = p.custom[p.custom.length - 1];
+  assert.equal(ph.fields.captions.length, PHOTO_COUNT);
+  p = setCustomField(p, ph.id, 'captions', 'Summer trip', 2);
+  assert.equal(p.custom.find((c) => c.id === ph.id).fields.captions[2], 'Summer trip');
+
+  p = addCustomPage(p, { title: 'Board', template: 'kanban' });
+  const kb = p.custom[p.custom.length - 1];
+  p = setCustomField(p, kb.id, 'todo', 'Draft essay');
+  assert.equal(p.custom.find((c) => c.id === kb.id).fields.todo, 'Draft essay');
+
+  p = addCustomPage(p, { title: 'Two', template: 'twocol' });
+  const tc = p.custom[p.custom.length - 1];
+  p = setCustomField(p, tc.id, 'c2', 'Right side');
+  assert.equal(p.custom.find((c) => c.id === tc.id).fields.c2, 'Right side');
+
+  p = addCustomPage(p, { title: 'Three', template: 'threecol' });
+  const th = p.custom[p.custom.length - 1];
+  p = setCustomField(p, th.id, 'c3', 'Third column');
+  assert.equal(p.custom.find((c) => c.id === th.id).fields.c3, 'Third column');
+
+  p = addCustomPage(p, { title: 'Quad', template: 'quad' });
+  const qd = p.custom[p.custom.length - 1];
+  p = setCustomField(p, qd.id, 'q3', 'Bottom left');
+  assert.equal(p.custom.find((c) => c.id === qd.id).fields.q3, 'Bottom left');
+
+  p = addCustomPage(p, { title: 'Routine', template: 'routine' });
+  const rt = p.custom[p.custom.length - 1];
+  p = setCustomField(p, rt.id, 'evening', 'Read 20 pages');
+  assert.equal(p.custom.find((c) => c.id === rt.id).fields.evening, 'Read 20 pages');
+
+  // Normalizer fills old saves and rejects bad values.
+  const old = normalizePlannerPages({ custom: [{ title: 'Old page', body: 'Old text' }] });
+  assert.equal(old.custom[0].template, 'blank');
+  assert.equal(old.custom[0].paper, 'plain');
+  assert.equal(old.custom[0].border, 'none');
+  assert.equal(old.custom[0].accent, 'ink');
+  assert.equal(old.custom[0].body, 'Old text');
+  const dirty = normalizePlannerPages({ custom: [
+    { title: 'Dirty', template: 'table', paper: 'neon', border: 'spikes', accent: 'gold', fields: { head: ['A'], rows: [['x', 'y']] } },
+    { title: 'Bad tpl', template: 'nope', fields: { cue: 'x' } },
+  ] });
+  assert.equal(dirty.custom[0].paper, 'plain');
+  assert.equal(dirty.custom[0].border, 'none');
+  assert.equal(dirty.custom[0].accent, 'ink');
+  assert.equal(dirty.custom[0].fields.head.length, TABLE_COLS);
+  assert.equal(dirty.custom[0].fields.head[0], 'A');
+  assert.equal(dirty.custom[0].fields.rows.length, TABLE_ROWS);
+  assert.equal(dirty.custom[0].fields.rows[0][1], 'y');
+  assert.equal(dirty.custom[1].template, 'blank');
+  assert.equal(dirty.custom[1].fields.cue, undefined);
+
+  // Default seed shows the routine template with a wave border and rose accent.
+  const seed = defaultPlannerPages(T);
+  assert.equal(seed.custom[0].template, 'routine');
+  assert.equal(seed.custom[0].border, 'wave');
+  assert.equal(seed.custom[0].accent, 'rose');
+  assert.equal(seed.custom[0].fields.morning, 'Review flashcards for 15 minutes.');
 });

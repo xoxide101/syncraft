@@ -2,16 +2,19 @@
 // monthly review, quarterly and year overviews, note templates and custom
 // pages. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217v';
+import { icon } from './icons.js?v=20261217w';
 import {
   esc, addDays, addMonths, dateKey, monthGrid, startOfWeek, tasksDueOn, formatDayLong, formatDayMonth,
   MONTHS_LONG, MONTHS_SHORT,
-} from './logic.js?v=20261217v';
-import { pl } from './views-core.js?v=20261217v';
+} from './logic.js?v=20261217w';
+import { pl } from './views-core.js?v=20261217w';
 import {
   normalizePlannerPages, validMonth, monthKeyOf, monthStart, shiftMonth, validYear, budgetTotals, reviewFor,
   quarterFor, yearFor, PAGE_SECTIONS, NOTE_PAPERS, plannerPagesSummary,
-} from './planner-pages.js?v=20261217v';
+  CUSTOM_TEMPLATES, CUSTOM_PAPERS, customTemplate, LEVEL10_AREAS, WEEK_DAYS, TABLE_ROWS, TABLE_COLS,
+  CHECKLIST_COUNT, CHALLENGE_DAYS, PHOTO_COUNT,
+} from './planner-pages.js?v=20261217w';
+import { BORDER_STYLES, ACCENTS, accentColor, borderHtml } from './ornaments.js?v=20261217w';
 
 const PAGE_TABS = [
   ['index', 'Index'],
@@ -111,7 +114,7 @@ export function viewIndex(ctx) {
     ? Object.entries(bySection).map(([section, list]) => `<div class="pi-custom-group">
         <span class="pi-custom-sec">${esc(section)}</span>
         ${list.map((p) => `<button type="button" class="pi-link pi-custom-link" data-act="planner-open-custom" data-id="${esc(p.id)}">
-          <span class="pi-link-text"><b>${esc(p.title)}</b></span>${icon('right', 13)}
+          <span class="pi-link-text"><b>${esc(p.title)}</b><small>${esc(customTemplate(p.template).label)}</small></span>${icon('right', 13)}
         </button>`).join('')}
       </div>`).join('')
     : '<div class="hint">No custom pages yet. Add one on the Custom pages sheet.</div>';
@@ -488,6 +491,87 @@ export function viewNoteTemplates(ctx) {
 
 /* ----------------------------------------------------------- custom pages */
 
+function customOptions(list, current) {
+  return list.map((x) => `<option value="${esc(x.id)}"${x.id === current ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+}
+
+function customTemplateHtml(p) {
+  const t = customTemplate(p.template);
+  const f = p.fields || {};
+  const id = esc(p.id);
+  const area = (key, label, rows = 5, placeholder = '') => `<label class="wd-field pp-tpl-field"><span>${esc(label)}</span><textarea class="input small wd-textarea" data-pp-custom-field="${key}" data-pp-page="${id}" rows="${rows}" maxlength="1200" placeholder="${esc(placeholder)}">${esc(f[key] || '')}</textarea></label>`;
+  if (t.kind === 'cornell') {
+    return `<div class="pp-tpl-cornell">
+        <div class="pp-tpl-cue">${area('cue', 'Cues & questions', 8, 'Key words and questions…')}</div>
+        <div class="pp-tpl-notes">${area('notes', 'Notes', 8, 'Write your notes here…')}</div>
+        <div class="pp-tpl-summary">${area('summary', 'Summary', 3, 'Sum up the page in a few lines…')}</div>
+      </div>`;
+  }
+  if (t.kind === 'cols') {
+    const n = t.cols === 3 ? 3 : 2;
+    return `<div class="pp-tpl-cols cols-${n}">${Array.from({ length: n }, (_, i) => area(`c${i + 1}`, `Column ${i + 1}`, 8, 'Write here…')).join('')}</div>`;
+  }
+  if (t.kind === 'quad') {
+    const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
+    return `<div class="pp-tpl-quad">${['q1', 'q2', 'q3', 'q4'].map((k, i) => area(k, labels[i], 5, 'Write here…')).join('')}</div>`;
+  }
+  if (t.kind === 'table') {
+    const head = Array.isArray(f.head) ? f.head : [];
+    const rows = Array.isArray(f.rows) ? f.rows : [];
+    const headHtml = Array.from({ length: TABLE_COLS }, (_, c) => `<input class="input small pp-tpl-th" data-pp-custom-field="head" data-index="${c}" data-pp-page="${id}" value="${esc(head[c] || '')}" placeholder="Column ${c + 1}" maxlength="60" autocomplete="off" aria-label="Column ${c + 1} title" />`).join('');
+    const rowsHtml = Array.from({ length: TABLE_ROWS }, (_, r) => `<div class="pp-tpl-tr">${Array.from({ length: TABLE_COLS }, (_, c) => `<input class="input small" data-pp-custom-cell="1" data-row="${r}" data-col="${c}" data-pp-page="${id}" value="${esc((rows[r] && rows[r][c]) || '')}" maxlength="80" autocomplete="off" aria-label="Row ${r + 1} column ${c + 1}" />`).join('')}</div>`).join('');
+    return `<div class="pp-tpl-table"><div class="pp-tpl-tr pp-tpl-head">${headHtml}</div>${rowsHtml}</div>`;
+  }
+  if (t.kind === 'checklist') {
+    const items = Array.isArray(f.items) ? f.items : [];
+    const rows = Array.from({ length: CHECKLIST_COUNT }, (_, i) => {
+      const it = items[i] || { text: '', done: false };
+      return `<div class="pp-tpl-check${it.done ? ' done' : ''}">
+          <button type="button" class="task-check${it.done ? ' on' : ''}" data-act="pp-custom-check" data-id="${id}" data-index="${i}" aria-pressed="${it.done ? 'true' : 'false'}" aria-label="${it.done ? 'Reopen' : 'Complete'} item ${i + 1}">${icon('check', 11)}</button>
+          <input class="pp-tpl-check-input" data-pp-custom-check-text="1" data-index="${i}" data-pp-page="${id}" value="${esc(it.text || '')}" placeholder="Task ${i + 1}…" maxlength="120" autocomplete="off" aria-label="Checklist item ${i + 1}" />
+        </div>`;
+    }).join('');
+    return `<div class="pp-tpl-checklist">${rows}</div>`;
+  }
+  if (t.kind === 'weekly') {
+    const days = Array.isArray(f.days) ? f.days : [];
+    const cols = WEEK_DAYS.map((d, i) => `<label class="wd-field pp-tpl-day"><span>${d}</span><textarea class="input small wd-textarea" data-pp-custom-field="days" data-index="${i}" data-pp-page="${id}" rows="6" maxlength="400" placeholder="Plan…">${esc(days[i] || '')}</textarea></label>`).join('');
+    return `<div class="pp-tpl-week">${cols}</div>${area('notes', 'Notes', 3, 'Anything for the week…')}`;
+  }
+  if (t.kind === 'routine') {
+    return `<div class="pp-tpl-cols cols-3">${area('morning', 'Morning', 6, 'Start the day…')}${area('afternoon', 'Afternoon', 6, 'Midday plan…')}${area('evening', 'Evening', 6, 'Wind down…')}</div>`;
+  }
+  if (t.kind === 'challenge') {
+    const days = Array.isArray(f.days) ? f.days : [];
+    const boxes = Array.from({ length: CHALLENGE_DAYS }, (_, i) => `<button type="button" class="pp-tpl-daybox${days[i] ? ' on' : ''}" data-act="pp-custom-day" data-id="${id}" data-index="${i}" aria-pressed="${days[i] ? 'true' : 'false'}" aria-label="Day ${i + 1}">${days[i] ? icon('check', 12) : `<small>${i + 1}</small>`}</button>`).join('');
+    return `<label class="wd-field pp-tpl-field"><span>Challenge</span><input class="input small" data-pp-custom-field="goal" data-pp-page="${id}" value="${esc(f.goal || '')}" placeholder="e.g. 30 days of walking" maxlength="120" autocomplete="off" /></label>
+      <div class="pp-tpl-challenge">${boxes}</div>`;
+  }
+  if (t.kind === 'level10') {
+    const ratings = Array.isArray(f.ratings) ? f.ratings : [];
+    const rows = LEVEL10_AREAS.map((name, i) => `<div class="pp-tpl-l10-row">
+        <span class="pp-tpl-l10-label">${esc(name)}</span>
+        <input class="pp-tpl-l10-range" type="range" min="0" max="10" step="1" data-pp-custom-rating="1" data-index="${i}" data-pp-page="${id}" value="${Number(ratings[i]) || 0}" aria-label="${esc(name)} rating" />
+        <b class="pp-tpl-l10-val">${Number(ratings[i]) || 0}</b>
+      </div>`).join('');
+    return `<div class="pp-tpl-level10">${rows}</div>`;
+  }
+  if (t.kind === 'kanban') {
+    return `<div class="pp-tpl-cols cols-3">${area('todo', 'To do', 7, 'One task per line…')}${area('doing', 'Doing', 7, 'In progress…')}${area('done', 'Done', 7, 'Finished…')}</div>`;
+  }
+  if (t.kind === 'photo') {
+    const captions = Array.isArray(f.captions) ? f.captions : [];
+    const frames = Array.from({ length: PHOTO_COUNT }, (_, i) => `<div class="pp-tpl-photo">
+        <div class="pp-tpl-frame">${icon('sun', 22)}</div>
+        <input class="input small" data-pp-custom-field="captions" data-index="${i}" data-pp-page="${id}" value="${esc(captions[i] || '')}" placeholder="Caption ${i + 1}…" maxlength="80" autocomplete="off" aria-label="Photo caption ${i + 1}" />
+      </div>`).join('');
+    return `<div class="pp-tpl-photos">${frames}</div>`;
+  }
+  return `<label class="wd-field"><span>Page</span>
+      <textarea class="input small wd-textarea pp-custom-body" data-pp-custom="${id}" data-field="body" rows="8" maxlength="6000" placeholder="Write anything for this page…">${esc(p.body || '')}</textarea>
+    </label>`;
+}
+
 export function viewCustomPages(ctx) {
   const { state, ui } = ctx;
   const pages = normalizePlannerPages(state.plannerPages);
@@ -497,25 +581,39 @@ export function viewCustomPages(ctx) {
       <div class="wd-addbar-title">${icon('plus', 13)} New custom page</div>
       <div class="wd-addbar-row">
         <input class="input small wd-grow" name="title" placeholder="Page title (e.g. Reading list)" maxlength="80" required autocomplete="off" aria-label="Custom page title" />
-        <input class="input small" name="section" list="pp-sections" placeholder="Section (e.g. Personal)" maxlength="40" autocomplete="off" aria-label="Custom page section" />
+        <input class="input small" name="section" list="pp-sections" placeholder="Section" maxlength="40" autocomplete="off" aria-label="Custom page section" />
+        <select class="input small" name="template" aria-label="Page template">${customOptions(CUSTOM_TEMPLATES, 'blank')}</select>
         <button type="submit" class="btn small primary">${icon('plus', 12)} Add page</button>
       </div>
     </form>${datalist}`;
-  const cards = pages.custom.length ? pages.custom.map((p) => `<section class="card wd-doc pp-custom-card${p.id === selected ? ' on' : ''}" data-pp-custom-card="${esc(p.id)}">
+  const paperList = CUSTOM_PAPERS.map((id) => ({ id, label: id === 'plain' ? 'Plain' : id[0].toUpperCase() + id.slice(1) }));
+  const cards = pages.custom.length ? pages.custom.map((p) => {
+    const t = customTemplate(p.template);
+    const paperClass = p.paper !== 'plain' ? ` pp-paper-${p.paper}` : '';
+    return `<section class="card wd-doc pp-custom-card${p.id === selected ? ' on' : ''}" data-pp-custom-card="${esc(p.id)}">
       <div class="wd-doc-head">
         ${icon('edit', 15)}
         <input class="wd-title-input" data-pp-custom="${esc(p.id)}" data-field="title" value="${esc(p.title)}" maxlength="80" aria-label="Custom page title" autocomplete="off" />
         <input class="input small pp-custom-section" data-pp-custom="${esc(p.id)}" data-field="section" list="pp-sections" value="${esc(p.section)}" maxlength="40" placeholder="Section" aria-label="Section for ${esc(p.title)}" autocomplete="off" />
         <button type="button" class="icon-btn tiny" data-act="pp-custom-del" data-id="${esc(p.id)}" title="Remove custom page" aria-label="Remove custom page ${esc(p.title)}">${icon('trash', 13)}</button>
       </div>
-      <label class="wd-field"><span>Page</span>
-        <textarea class="input small wd-textarea pp-custom-body" data-pp-custom="${esc(p.id)}" data-field="body" rows="7" maxlength="6000" placeholder="Write anything for this page…">${esc(p.body)}</textarea>
-      </label>
-    </section>`).join('') : '<div class="card empty">No custom pages yet. Add one above, then open it from the Planner Index.</div>';
+      <div class="pp-custom-tools">
+        <label class="pp-custom-tool"><span>Template</span><select class="input small" data-pp-custom-select="template" data-pp-page="${esc(p.id)}" aria-label="Template for ${esc(p.title)}">${customOptions(CUSTOM_TEMPLATES, p.template)}</select></label>
+        <label class="pp-custom-tool"><span>Paper</span><select class="input small" data-pp-custom-select="paper" data-pp-page="${esc(p.id)}" aria-label="Paper for ${esc(p.title)}">${customOptions(paperList, p.paper)}</select></label>
+        <label class="pp-custom-tool"><span>Border</span><select class="input small" data-pp-custom-select="border" data-pp-page="${esc(p.id)}" aria-label="Border for ${esc(p.title)}">${customOptions(BORDER_STYLES, p.border)}</select></label>
+        <label class="pp-custom-tool"><span>Accent</span><select class="input small" data-pp-custom-select="accent" data-pp-page="${esc(p.id)}" aria-label="Accent colour for ${esc(p.title)}">${customOptions(ACCENTS, p.accent)}</select></label>
+        <span class="pp-custom-kind">${esc(t.label)} · ${esc(t.desc)}</span>
+      </div>
+      <div class="pp-custom-canvas${paperClass}" style="--pp-accent:${accentColor(p.accent)}">
+        ${borderHtml(p.border, p.accent)}
+        ${customTemplateHtml(p)}
+      </div>
+    </section>`;
+  }).join('') : '<div class="card empty">No custom pages yet. Add one above, then open it from the Planner Index.</div>';
   return `${pageHead(
     'Pages · Custom pages',
     'Custom Pages',
-    `${pl(pages.custom.length, 'custom page')}. Give each page a section like Personal, Education or Work, then open it from the Planner Index.`,
+    `${pl(pages.custom.length, 'custom page')}. Pick a template, paper, border and accent colour. Open each page from the Planner Index.`,
   )}
     ${pagesTabs('custompages')}
     ${addForm}

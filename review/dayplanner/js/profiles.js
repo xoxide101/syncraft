@@ -1,6 +1,6 @@
 // Saved dashboard layout profiles for work, study and evening.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217v';
+import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217w';
 
 export const PROFILES_KEY = 'studyplanner.mock.profiles.v1';
 export const PROFILE_IDS = ['work', 'study', 'evening'];
