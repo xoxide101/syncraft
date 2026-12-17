@@ -1,43 +1,33 @@
 // Know views for the day planner mockup: Notes, Grade calculator, Videos.
 
-import { icon } from './icons.js?v=20261217x';
+import { icon } from './icons.js?v=20261217y';
 import {
   esc, clamp, dateKey, timeAgo, formatDayMonth, formatTime, moduleStats, letterGrade, overallAverage, ideaWhen,
-} from './logic.js?v=20261217x';
-import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217x';
+} from './logic.js?v=20261217y';
+import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217y';
 import {
   subjectOf, optionsSubjects, optionsAssessType, ASSESS_TYPES, pl, cut, subjChip,
-} from './views-core.js?v=20261217x';
+} from './views-core.js?v=20261217y';
+import { notePlainText, noteWordCount, noteCharCount, sortNotes } from './note-templates.js?v=20261217y';
 
 /* ------------------------------------------------------------------- notes */
 
 function notePlain(note) {
-  return String((note && note.body) || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return notePlainText(note && note.body);
 }
 
 export function filteredNotes(state, ui) {
   const q = String(ui.noteQuery || '').trim().toLowerCase();
   const tag = ui.noteTag && ui.noteTag !== '__all' ? ui.noteTag : null;
-  return [...(state.notes || [])]
-    .filter((n) => {
-      if (tag && !(n.tags || []).includes(tag)) return false;
-      if (!q) return true;
-      const linked = (state.ideas || [])
-        .filter((i) => i && i.noteId === n.id)
-        .map((i) => `${i.text || ''} ${i.where || ''} ${i.how || ''} ${i.why || ''} ${i.next || ''}`)
-        .join(' ');
-      return `${n.title || ''} ${(n.tags || []).join(' ')} ${notePlain(n)} ${linked}`.toLowerCase().includes(q);
-    })
-    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  return sortNotes((state.notes || []).filter((n) => {
+    if (tag && !(n.tags || []).includes(tag)) return false;
+    if (!q) return true;
+    const linked = (state.ideas || [])
+      .filter((i) => i && i.noteId === n.id)
+      .map((i) => `${i.text || ''} ${i.where || ''} ${i.how || ''} ${i.why || ''} ${i.next || ''}`)
+      .join(' ');
+    return `${n.title || ''} ${(n.tags || []).join(' ')} ${notePlain(n)} ${linked}`.toLowerCase().includes(q);
+  }));
 }
 
 function currentNoteId(state, ui) {
@@ -56,8 +46,8 @@ export function notesListHtml(ctx) {
   return list.map((n) => {
     const subj = subjectOf(state, n.subject);
     const snippet = cut(notePlain(n), 96) || 'No text yet';
-    return `<button type="button" class="note-item${n.id === activeId ? ' on' : ''}" data-act="note-select" data-id="${esc(n.id)}"${n.id === activeId ? ' aria-current="true"' : ''}>
-      <h4>${esc(n.title || 'Untitled note')}</h4>
+    return `<button type="button" class="note-item${n.id === activeId ? ' on' : ''}${n.pin ? ' pinned' : ''}" data-act="note-select" data-id="${esc(n.id)}"${n.id === activeId ? ' aria-current="true"' : ''}>
+      <h4>${n.pin ? `<span class="note-pin-badge" title="Pinned">${icon('bookmark', 11)} Pinned</span>` : ''}${esc(n.title || 'Untitled note')}</h4>
       <p>${esc(snippet)}</p>
       <div class="note-item-meta">
         <span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span>
@@ -82,6 +72,10 @@ const NOTE_TOOLS = [
   ['insertOrderedList', '', '1.', 'Numbered list'],
   ['formatBlock', 'blockquote', '❝', 'Quote'],
   ['formatBlock', 'pre', '&lt;/&gt;', 'Code block'],
+  ['sep', '', '', ''],
+  ['insertTable', '', '▦', 'Insert table'],
+  ['insertChecklist', '', '☑', 'Insert checklist'],
+  ['insertDivider', '', '―', 'Insert divider'],
   ['sep', '', '', ''],
   ['removeFormat', '', '✕', 'Clear formatting'],
 ];
@@ -128,6 +122,8 @@ export function noteEditorHtml(ctx) {
       </form>
       <span class="note-save-state" id="note-saved">Auto-saved in this browser</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn small${note.pin ? ' on' : ''}" data-act="note-pin" data-id="${esc(note.id)}" aria-pressed="${note.pin ? 'true' : 'false'}" title="${note.pin ? 'Unpin this note' : 'Keep this note at the top of the list'}">${icon('bookmark', 13)} ${note.pin ? 'Pinned' : 'Pin'}</button>
+        <button type="button" class="btn small" data-act="note-dup" data-id="${esc(note.id)}" title="Make a copy of this note">${icon('doc', 13)} Duplicate</button>
         <button type="button" class="btn small" data-act="obj-open" data-object="note" data-id="${esc(note.id)}" title="View and edit note details">${icon('edit', 13)} Details</button>
         <button type="button" class="btn small" data-act="note-syncraft" title="Put a copy of this note on a Syncraft board">${icon('link', 13)} Send to Syncraft</button>
         <button type="button" class="btn small danger" data-act="note-del" data-id="${esc(note.id)}">${icon('trash', 13)} Delete</button>
@@ -135,7 +131,7 @@ export function noteEditorHtml(ctx) {
     </div>
     ${noteToolbarHtml()}
     <div class="note-body note-paper-${paper}" id="note-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note body">${note.body || ''}</div>
-    <p class="hint" style="margin-top:14px">Updated ${esc(formatDayMonth(updatedKey, true))} at ${esc(formatTime(note.updatedAt))} · ${esc(timeAgo(note.updatedAt))}</p>
+    <p class="hint" style="margin-top:14px">Updated ${esc(formatDayMonth(updatedKey, true))} at ${esc(formatTime(note.updatedAt))} · ${esc(timeAgo(note.updatedAt))} · <span id="note-count">${noteWordCount(note.body)} ${noteWordCount(note.body) === 1 ? 'word' : 'words'} · ${noteCharCount(note.body)} characters</span></p>
     ${linkedHtml}`;
 }
 
@@ -151,6 +147,7 @@ export function viewNotes(ctx) {
         <p class="page-sub">Write it once. Tag it, search it and keep it in one place with your tasks and cards.</p>
       </div>
       <div class="page-actions">
+        <button type="button" class="btn" data-nav="notetemplates" title="Open note templates">${icon('doc', 15)} Templates</button>
         <button type="button" class="btn primary" data-act="note-new">${icon('plus', 15)} New note</button>
       </div>
     </div>

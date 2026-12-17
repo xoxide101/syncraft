@@ -1,12 +1,12 @@
 // Monthly habit tracker for the Student planner mockup. It shares habits and
 // logs with Health & fitness, so a tick in either place counts in both.
 
-import { icon } from './icons.js?v=20261217x';
+import { icon } from './icons.js?v=20261217y';
 import {
   esc, addDays, formatDayLong, monthGrid, parseKey, monthName, weekdayShort, weekDates,
   habitStreak, habitConsistency,
-} from './logic.js?v=20261217x';
-import { pl } from './views-core.js?v=20261217x';
+} from './logic.js?v=20261217y';
+import { pl } from './views-core.js?v=20261217y';
 
 export const HABIT_CATEGORIES = ['Health', 'Sleep', 'Mind', 'Study', 'Life'];
 const CAT_COLOR = {

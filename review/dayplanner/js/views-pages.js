@@ -2,19 +2,20 @@
 // monthly review, quarterly and year overviews, note templates and custom
 // pages. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217x';
+import { icon } from './icons.js?v=20261217y';
 import {
   esc, addDays, addMonths, dateKey, monthGrid, startOfWeek, tasksDueOn, formatDayLong, formatDayMonth,
   MONTHS_LONG, MONTHS_SHORT,
-} from './logic.js?v=20261217x';
-import { pl } from './views-core.js?v=20261217x';
+} from './logic.js?v=20261217y';
+import { pl } from './views-core.js?v=20261217y';
 import {
   normalizePlannerPages, validMonth, monthKeyOf, monthStart, shiftMonth, validYear, budgetTotals, reviewFor,
   quarterFor, yearFor, PAGE_SECTIONS, NOTE_PAPERS, plannerPagesSummary,
   CUSTOM_TEMPLATES, CUSTOM_PAPERS, customTemplate, LEVEL10_AREAS, WEEK_DAYS, TABLE_ROWS, TABLE_COLS,
   CHECKLIST_COUNT, CHALLENGE_DAYS, PHOTO_COUNT,
-} from './planner-pages.js?v=20261217x';
-import { BORDER_STYLES, ACCENTS, accentColor, borderHtml } from './ornaments.js?v=20261217x';
+} from './planner-pages.js?v=20261217y';
+import { BORDER_STYLES, ACCENTS, accentColor, borderHtml } from './ornaments.js?v=20261217y';
+import { NOTE_TEMPLATES } from './note-templates.js?v=20261217y';
 
 const PAGE_TABS = [
   ['index', 'Index'],
@@ -479,12 +480,23 @@ export function viewNoteTemplates(ctx) {
         <button type="button" class="btn small" data-act="note-template-new" data-paper="${tpl.id}">${icon('plus', 13)} Start ${esc(tpl.label.toLowerCase())} note</button>
       </div>
     </section>`).join('');
+  const structured = NOTE_TEMPLATES.map((tpl) => `<section class="card nt-card">
+      <div class="nt-head">
+        <span class="nt-icon">${icon('doc', 16)}</span>
+        <div><b>${esc(tpl.label)}</b><small>${esc(tpl.desc)}</small></div>
+      </div>
+      <div class="nt-preview nt-paper-${esc(tpl.paper)}" aria-hidden="true">${tpl.body}</div>
+      <button type="button" class="btn small" data-act="note-template-new" data-template="${esc(tpl.id)}">${icon('plus', 13)} Start ${esc(tpl.label.toLowerCase())}</button>
+    </section>`).join('');
   return `${pageHead(
     'Pages · Note templates',
     'Notes Templates',
-    'Start a note on the paper you need. The note opens in Notes with that paper style, and every change saves as you type.',
+    'Start a note on the paper you need, or pick a structured template with headings and prompts ready to fill in. Every change saves as you type.',
   )}
     ${pagesTabs('notetemplates')}
+    <h2 class="nt-section-title">Structured templates</h2>
+    <div class="nt-grid">${structured}</div>
+    <h2 class="nt-section-title">Paper styles</h2>
     <div class="pp-tpl-grid">${cards}</div>
     <div class="mock-note">${icon('info', 15)}<span>You can change the paper style of any note with the Paper picker in the Notes editor.</span></div>`;
 }

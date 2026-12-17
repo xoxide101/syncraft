@@ -1,14 +1,14 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217x';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217x';
-import { makeWeatherSeed } from './weather.js?v=20261217x';
-import { NEEDED_DEFAULT } from './needed.js?v=20261217x';
-import { defaultWorkday } from './workday.js?v=20261217x';
-import { defaultPlannerPages } from './planner-pages.js?v=20261217x';
-import { defaultHealthTrackers } from './health-trackers.js?v=20261217x';
-import { defaultLifestyle } from './lifestyle.js?v=20261217x';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217y';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217y';
+import { makeWeatherSeed } from './weather.js?v=20261217y';
+import { NEEDED_DEFAULT } from './needed.js?v=20261217y';
+import { defaultWorkday } from './workday.js?v=20261217y';
+import { defaultPlannerPages } from './planner-pages.js?v=20261217y';
+import { defaultHealthTrackers } from './health-trackers.js?v=20261217y';
+import { defaultLifestyle } from './lifestyle.js?v=20261217y';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -133,6 +133,7 @@ export function makeSeed(today = dateKey()) {
       id: 'n1',
       title: 'Cell cycle & mitosis',
       subject: 'bio',
+      pin: true,
       tags: ['unit 2', 'exam'],
       createdAt: at(addDays(t, -6), 11, 0),
       updatedAt: at(addDays(t, -1), 16, 20),

@@ -55,6 +55,7 @@ import {
   TABLE_ROWS, TABLE_COLS, CHECKLIST_COUNT, CHALLENGE_DAYS, PHOTO_COUNT,
 } from '../js/planner-pages.js';
 import { BORDER_STYLES, ACCENTS, accentColor, edgeSvg, cornerSvg, borderHtml } from '../js/ornaments.js';
+import { NOTE_TEMPLATES, NOTE_TEMPLATE_IDS, noteTemplate, noteFromTemplate, notePlainText, noteWordCount, noteCharCount, sortNotes } from '../js/note-templates.js';
 import {
   defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
   waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
@@ -3372,4 +3373,51 @@ test('sidebar sections: All stays open, one section opens at a time', () => {
   const badHtml = sidebarHtml(ctxFor('nope'));
   assert.equal((badHtml.match(/nav-group open/g) || []).length, NAV_GROUPS.length);
   assert.ok(badHtml.includes('nav-switch-btn on'));
+});
+
+test('notes: structured templates, pin order, word count and duplicate helpers', () => {
+  assert.equal(NOTE_TEMPLATES.length, 10);
+  assert.equal(new Set(NOTE_TEMPLATE_IDS).size, NOTE_TEMPLATES.length);
+  for (const t of NOTE_TEMPLATES) {
+    assert.ok(t.id && t.label && t.desc && t.title, t.id);
+    assert.ok(['plain', 'line', 'grid', 'table'].includes(t.paper), t.id);
+    assert.ok(Array.isArray(t.tags) && t.tags.length > 0, t.id);
+    assert.ok(t.body.includes('<h2') || t.body.includes('<table'), t.id);
+  }
+  assert.equal(noteTemplate('cornell').label, 'Cornell notes');
+  assert.equal(noteTemplate('nope'), null);
+
+  const now = '2026-12-15T10:00:00.000Z';
+  const note = noteFromTemplate('meeting', now);
+  assert.equal(note.title, 'Meeting notes');
+  assert.equal(note.paper, 'plain');
+  assert.deepEqual(note.tags, ['meeting']);
+  assert.equal(note.createdAt, now);
+  assert.equal(note.updatedAt, now);
+  assert.equal(note.pin, false);
+  assert.ok(note.id.startsWith('n'));
+  assert.ok(note.body.includes('<h2>Agenda</h2>'));
+  assert.equal(noteFromTemplate('nope', now), null);
+  // Each call makes a fresh note with its own id.
+  assert.notEqual(noteFromTemplate('meeting', now).id, note.id);
+
+  // Plain text, word count and character count.
+  assert.equal(notePlainText('<h2>Hello</h2><p>World &amp; friends</p>'), 'Hello World & friends');
+  assert.equal(notePlainText('<p>One</p><p>Two</p>'), 'One Two');
+  assert.equal(notePlainText(''), '');
+  assert.equal(noteWordCount('<h2>One two</h2><p>three four five</p>'), 5);
+  assert.equal(noteWordCount('<p> </p>'), 0);
+  assert.equal(noteCharCount('<p>abc de</p>'), 6);
+
+  // Pinned notes come first, then newest updated.
+  const list = [
+    { id: 'a', updatedAt: '2026-12-14T10:00:00.000Z', pin: false },
+    { id: 'b', updatedAt: '2026-12-10T10:00:00.000Z', pin: true },
+    { id: 'c', updatedAt: '2026-12-15T10:00:00.000Z', pin: false },
+    { id: 'd', updatedAt: '2026-12-11T10:00:00.000Z', pin: true },
+  ];
+  assert.deepEqual(sortNotes(list).map((n) => n.id), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(sortNotes([]), []);
+  // The seed pins the first note.
+  assert.equal(makeSeed(T).notes.find((n) => n.id === 'n1').pin, true);
 });

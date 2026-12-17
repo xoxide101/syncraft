@@ -5941,3 +5941,34 @@ html[data-theme="ruby-red-dark"] {
   .pp-frame-left, .pp-frame-right { top: 44px; bottom: 44px; }
   .pp-frame-corner { width: 38px; height: 38px; }
 }
+
+/* Notes: structured templates, pin, tables and word count */
+.btn.on { background: var(--accent-soft); border-color: var(--accent-deep); color: var(--ink); }
+.note-pin-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-deep); background: var(--accent-soft); border-radius: 99px; padding: 1px 6px; margin-right: 5px; vertical-align: 1px; }
+.note-body table, .note-table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px; }
+.note-body th, .note-body td, .note-table th, .note-table td { border: 1px solid var(--card-line); padding: 6px 8px; text-align: left; vertical-align: top; }
+.note-body th, .note-table th { background: var(--paper-2); font-weight: 700; }
+.note-body hr { border: 0; border-top: 1px solid var(--card-line); margin: 16px 0; }
+.note-body ul.note-checklist { list-style: none; padding-left: 2px; }
+.note-body ul.note-checklist li { margin: 4px 0; }
+.nt-section-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 18px 0 10px; }
+.nt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 8px; }
+.nt-card { display: flex; flex-direction: column; gap: 10px; }
+.nt-head { display: flex; align-items: flex-start; gap: 8px; }
+.nt-head b { display: block; font-size: 13.5px; }
+.nt-head small { display: block; font-size: 11.5px; color: var(--ink-dim); line-height: 1.4; }
+.nt-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-deep); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.nt-preview { border: 1px solid var(--card-line); border-radius: 8px; background-color: var(--card); padding: 10px 12px; font-size: 10.5px; line-height: 1.45; color: var(--ink-soft); max-height: 150px; overflow: hidden; pointer-events: none; position: relative; }
+.nt-preview::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(transparent, var(--card)); }
+.nt-preview h2, .nt-preview h3 { font-size: 11.5px; margin: 6px 0 2px; color: var(--ink); }
+.nt-preview h2:first-child, .nt-preview h3:first-child { margin-top: 0; }
+.nt-preview p, .nt-preview ul, .nt-preview ol, .nt-preview blockquote, .nt-preview pre { margin: 3px 0; }
+.nt-preview ul, .nt-preview ol { padding-left: 16px; }
+.nt-preview blockquote { border-left: 2px solid var(--accent-deep); padding-left: 6px; font-style: italic; }
+.nt-preview pre { background: var(--paper-2); border-radius: 5px; padding: 4px 6px; font-size: 9.5px; overflow: hidden; }
+.nt-preview table { border-collapse: collapse; width: 100%; font-size: 9.5px; }
+.nt-preview th, .nt-preview td { border: 1px solid var(--card-line); padding: 2px 4px; text-align: left; }
+.nt-preview th { background: var(--paper-2); }
+.nt-paper-line { background-image: repeating-linear-gradient(transparent, transparent 17px, var(--card-line-soft) 17px, var(--card-line-soft) 18px); }
+.nt-paper-grid { background-image: repeating-linear-gradient(transparent, transparent 15px, var(--card-line-soft) 15px, var(--card-line-soft) 16px), repeating-linear-gradient(90deg, transparent, transparent 15px, var(--card-line-soft) 15px, var(--card-line-soft) 16px); }
+.nt-paper-table { background-image: repeating-linear-gradient(transparent, transparent 17px, var(--card-line-soft) 17px, var(--card-line-soft) 18px), repeating-linear-gradient(90deg, transparent, transparent 59px, var(--card-line-soft) 59px, var(--card-line-soft) 60px); }
