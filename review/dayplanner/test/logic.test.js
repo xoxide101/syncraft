@@ -76,7 +76,10 @@ import {
   listRevisions, getRevision, saveRevision, deleteRevision, countRevisions,
 } from '../js/revisions.js';
 import { backupSummary, backupSummaryRows } from '../js/backup.js';
-import { TILE_LANGUAGE_FIELDS, TILE_CONTENT_MODES } from '../js/tile-language.js';
+import {
+  TILE_LANGUAGE_FIELDS, TILE_CONTENT_MODES, TILE_SIZES, TILE_SIZE_RULES, tileSizeForWidth,
+  normalizeTileVariant, resolveTileVariant, parseShortcutLines, shortcutsToLines,
+} from '../js/tile-language.js';
 
 const T = '2026-12-15';
 
@@ -2491,7 +2494,101 @@ test('tile language: custom tiles share template data, layout and inline editing
   assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'templateId'));
   assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'contentMode'));
   assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'blocks'));
+  assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'shortcuts'));
+  assert.ok(TILE_LANGUAGE_FIELDS.some(([name]) => name === 'variants'));
   assert.deepEqual(TILE_CONTENT_MODES, ['blocks', 'layout', 'template']);
+  resetBuilderStore(storage);
+  resetTileTemplates(storage);
+});
+
+test('tile language: size conditions, shortcuts and template size previews', () => {
+  assert.deepEqual(TILE_SIZES, ['micro', 'compact', 'regular', 'wide']);
+  assert.equal(TILE_SIZE_RULES.length, 4);
+  assert.equal(tileSizeForWidth(3), 'micro');
+  assert.equal(tileSizeForWidth(4), 'micro');
+  assert.equal(tileSizeForWidth(5), 'compact');
+  assert.equal(tileSizeForWidth(6), 'compact');
+  assert.equal(tileSizeForWidth(7), 'regular');
+  assert.equal(tileSizeForWidth(12), 'regular');
+  assert.equal(tileSizeForWidth(13), 'wide');
+  assert.equal(tileSizeForWidth(24), 'wide');
+  assert.equal(parseShortcutLines('Today | nav:today\nDocs | https://example.com\nEdit | act:dash-edit').length, 3);
+  assert.equal(shortcutsToLines(parseShortcutLines('Today | nav:today\nDocs | https://example.com')), 'Today | nav:today\nDocs | https://example.com');
+  assert.equal(normalizeTileVariant({ showShortcuts: true, showContent: false, clickable: false, columns: 2 }).showShortcuts, true);
+  assert.equal(normalizeTileVariant({}).showShortcuts, null);
+  assert.deepEqual(
+    resolveTileVariant({ showShortcuts: true }, { showShortcuts: false, showContent: false, clickable: false }),
+    { columns: 1, hide: [], showShortcuts: true, showContent: false, clickable: false },
+  );
+  assert.equal(resolveTileVariant(null, { columns: 2, showShortcuts: true }).columns, 2);
+
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetTileTemplates(storage);
+  resetBuilderStore(storage);
+  const tplId = createTileTemplate({
+    title: 'Shortcut template',
+    body: '<p class="tpl-content">Full content</p>',
+    shortcuts: 'Today | nav:today\nDocs | https://example.com',
+    variants: {
+      micro: { columns: 1, showShortcuts: true, showContent: false, clickable: false },
+      wide: { columns: 2, showShortcuts: true, showContent: true },
+    },
+  }, storage);
+  const savedTpl = resolveTileTemplate(tplId);
+  assert.equal(savedTpl.variants.micro.showShortcuts, true);
+  assert.equal(savedTpl.variants.micro.showContent, false);
+  assert.equal(savedTpl.variants.micro.clickable, false);
+  assert.equal(savedTpl.shortcuts.includes('Today | nav:today'), true);
+
+  const microCard = tileCard('ideas', { template: tplId, density: 'micro' });
+  assert.match(microCard, /data-tile-density="micro"/);
+  assert.match(microCard, /data-tile-clickable="false"/);
+  assert.match(microCard, /tb-shortcuts/);
+  assert.match(microCard, /Today/);
+  assert.doesNotMatch(microCard, /Full content/);
+  const regularCard = tileCard('ideas', { template: tplId, density: 'regular' });
+  assert.match(regularCard, /Full content/);
+  assert.doesNotMatch(regularCard, /data-show-shortcuts="true"/);
+  assert.match(regularCard, /data-tile-clickable="true"/);
+  const wideCard = tileCard('ideas', { template: tplId, density: 'wide' });
+  assert.match(wideCard, /tb-cols-2/);
+  assert.match(wideCard, /tb-shortcuts/);
+  assert.match(wideCard, /Full content/);
+
+  // Custom tiles inherit template conditions and can override them.
+  const doc = saveBuilderTile({
+    title: 'Shortcut tile',
+    templateId: tplId,
+    contentMode: 'template',
+    shortcuts: 'Own | nav:today',
+    blocks: [{ id: 'b1', type: 'text', text: 'Block content' }],
+    variants: { micro: { showContent: true } },
+  }, storage);
+  const tplDef = resolveTileTemplate(tplId);
+  const microBody = builderBodyHtml(doc, 'micro', { templateDef: tplDef });
+  assert.match(microBody, /data-show-shortcuts="true"/);
+  assert.match(microBody, /data-show-content="true"/);
+  assert.match(microBody, /Own/);
+  assert.match(microBody, /Full content/);
+  assert.match(builderDocCard(doc, 'micro', { templateDef: tplDef }), /data-tile-clickable="false"/);
+  const regularBody = builderBodyHtml(doc, 'regular', { templateDef: tplDef });
+  assert.match(regularBody, /Full content/);
+  assert.doesNotMatch(regularBody, /Own/);
+
+  // Links blocks also feed the shortcut row.
+  const linksDoc = saveBuilderTile({
+    title: 'Links tile',
+    blocks: [
+      { id: 'b1', type: 'links', links: [{ label: 'Open', nav: 'today' }] },
+      { id: 'b2', type: 'text', text: 'Body text' },
+    ],
+    variants: { micro: { showShortcuts: true, showContent: false } },
+  }, storage);
+  const linksMicro = builderBodyHtml(linksDoc, 'micro');
+  assert.match(linksMicro, /Open/);
+  assert.doesNotMatch(linksMicro, /Body text/);
+  assert.match(builderBodyHtml(linksDoc, 'regular'), /Body text/);
   resetBuilderStore(storage);
   resetTileTemplates(storage);
 });

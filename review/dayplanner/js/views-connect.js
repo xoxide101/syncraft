@@ -1,12 +1,12 @@
 // Connect views for the day planner mockup: AI helper, Shared rooms.
 
-import { icon } from './icons.js?v=20261217o';
+import { icon } from './icons.js?v=20261217p';
 import {
   esc, colorForName, initials, timeAgo, formatTime, addDays, relativeDue, monthShort, dayDiff,
   openTasks, dueCards, minutesOn, formatDayMonth,
-} from './logic.js?v=20261217o';
-import { subjectOf, subjChip, optionsSubjects, pl, cut } from './views-core.js?v=20261217o';
-import { calendarItems, eventCategory, calCatStyle, calCatLabel } from './calendar.js?v=20261217o';
+} from './logic.js?v=20261217p';
+import { subjectOf, subjChip, optionsSubjects, pl, cut } from './views-core.js?v=20261217p';
+import { calendarItems, eventCategory, calCatStyle, calCatLabel } from './calendar.js?v=20261217p';
 
 /* ---------------------------------------------------------------------- AI */
 

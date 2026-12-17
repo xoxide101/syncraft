@@ -2,17 +2,19 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217o';
-import { esc } from './logic.js?v=20261217o';
+import { icon } from './icons.js?v=20261217p';
+import { esc } from './logic.js?v=20261217p';
 import {
-  tileCard, tileDensity, normalizeTemplateId, getTileTemplateDef, normalizeTemplateVars, normalizeTemplateSample, renderTemplateBody,
-} from './tile-templates.js?v=20261217o';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217o';
+  tileCard, tileDensity, normalizeTemplateId, getTileTemplateDef, normalizeTemplateVars, normalizeTemplateSample, renderTemplateBody, shortcutListHtml,
+} from './tile-templates.js?v=20261217p';
+import {
+  TILE_CONTENT_MODES, TILE_SIZES, TILE_SIZE_LABELS, normalizeTileVariant, resolveTileVariant, parseShortcutLines, shortcutsToLines,
+} from './tile-language.js?v=20261217p';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
-export const BUILDER_SIZES = ['micro', 'compact', 'regular', 'wide'];
-export const BUILDER_SIZE_LABELS = { micro: 'Micro (3–4 cols)', compact: 'Compact (5–6 cols)', regular: 'Regular (7–12 cols)', wide: 'Wide (13+ cols)' };
+export const BUILDER_SIZES = TILE_SIZES;
+export const BUILDER_SIZE_LABELS = TILE_SIZE_LABELS;
 export const BUILDER_BLOCK_TYPES = ['text', 'list', 'checklist', 'stat', 'progress', 'links', 'note', 'divider'];
 export const BUILDER_BLOCK_LABELS = {
   text: 'Text', list: 'List', checklist: 'Checklist', stat: 'Stat', progress: 'Progress bar', links: 'Links / buttons', note: 'Note box', divider: 'Divider',
@@ -68,12 +70,9 @@ export function normalizeBuilderId(raw) {
 }
 
 function defaultVariants() {
-  return {
-    micro: { columns: 1, hide: [] },
-    compact: { columns: 1, hide: [] },
-    regular: { columns: 1, hide: [] },
-    wide: { columns: 2, hide: [] },
-  };
+  const out = {};
+  for (const size of BUILDER_SIZES) out[size] = normalizeTileVariant(null, []);
+  return out;
 }
 
 function normalizeLines(raw) {
@@ -100,24 +99,11 @@ export function checklistToLines(items) {
 }
 
 export function parseLinkLines(raw) {
-  const lines = Array.isArray(raw) ? raw : String(raw == null ? '' : raw).split(/\r?\n/);
-  const links = [];
-  for (const line of lines) {
-    const s = String(line == null ? '' : line).trim();
-    if (!s) continue;
-    const parts = s.split('|').map((p) => p.trim());
-    const label = text(parts[0], 60);
-    const target = text(parts[1] || '', 200);
-    if (!label) continue;
-    if (/^https?:\/\//i.test(target) || target.startsWith('/') || target.startsWith('#')) links.push({ label, href: target, external: /^https?:\/\//i.test(target) });
-    else if (target.startsWith('act:')) links.push({ label, act: text(target.slice(4), 60) });
-    else if (target.startsWith('nav:')) links.push({ label, nav: text(target.slice(4), 60) });
-  }
-  return links.slice(0, 8);
+  return parseShortcutLines(raw);
 }
 
 export function linksToLines(links) {
-  return (Array.isArray(links) ? links : []).map((l) => `${l.label || ''} | ${l.href || (l.act ? `act:${l.act}` : l.nav ? `nav:${l.nav}` : '')}`).join('\n');
+  return shortcutsToLines(links);
 }
 
 function normalizeBlock(raw, index) {
@@ -135,9 +121,7 @@ function normalizeBlock(raw, index) {
 }
 
 function normalizeVariant(raw, blockIds) {
-  const v = raw && typeof raw === 'object' ? raw : {};
-  const hide = Array.isArray(v.hide) ? v.hide.filter((id) => blockIds.includes(id)) : [];
-  return { columns: Number(v.columns) === 2 ? 2 : 1, hide: Array.from(new Set(hide)) };
+  return normalizeTileVariant(raw, blockIds);
 }
 
 export function normalizeBuilderTile(raw) {
@@ -184,6 +168,7 @@ export function normalizeBuilderTile(raw) {
     vars: normalizeTemplateVars(raw.vars),
     sample: normalizeTemplateSample(raw.sample),
     body: text(raw.body, 20000),
+    shortcuts: text(raw.shortcuts, 2000),
     blocks,
     variants,
   };
@@ -199,6 +184,7 @@ export function defaultBuilderTile(overrides = {}) {
     width: 8,
     minW: 3,
     defaultH: 0,
+    shortcuts: '',
     blocks: [
       { id: 'b1', type: 'text', heading: '', text: 'Add your own text, lists, checklists, stats or links.' },
     ],
@@ -470,23 +456,51 @@ function builderContent(t, opts = {}) {
   const vars = t.vars && Object.keys(t.vars).length ? t.vars : (tpl && tpl.vars) || {};
   const sample = t.sample || (tpl && tpl.sample) || '';
   const source = t.source || (tpl && tpl.source) || '';
-  return { mode, tpl, layout, vars, sample, source };
+  const shortcuts = t.shortcuts || (tpl && tpl.shortcuts) || '';
+  return { mode, tpl, layout, vars, sample, source, shortcuts };
+}
+
+function builderShortcuts(t, content) {
+  const list = [];
+  const seen = new Set();
+  const add = (link) => {
+    if (!link || !link.label) return;
+    const key = `${link.label}|${link.href || ''}|${link.act || ''}|${link.nav || ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push(link);
+  };
+  for (const link of parseShortcutLines(content.shortcuts)) add(link);
+  for (const block of t.blocks) {
+    if (block.type !== 'links' || !Array.isArray(block.links)) continue;
+    for (const link of block.links) add(link);
+  }
+  return list.slice(0, 8);
 }
 
 export function builderBodyHtml(doc, density = 'regular', opts = {}) {
   const t = normalizeBuilderTile(doc);
   if (!t) return '';
   const d = BUILDER_SIZES.includes(density) ? density : 'regular';
-  const variant = t.variants[d] || { columns: 1, hide: [] };
   const content = builderContent(t, opts);
-  if (content.mode !== 'blocks' && content.layout) {
-    const html = renderTemplateBody({ body: content.layout, vars: content.vars, sample: content.sample, source: content.source });
-    return `<div class="tb-body tb-layout tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}" data-builder-mode="${content.mode}">${html}</div>`;
+  const baseVariant = content.tpl && content.tpl.variants ? content.tpl.variants[d] : null;
+  const variant = resolveTileVariant(t.variants[d], baseVariant);
+  const parts = [];
+  if (variant.showShortcuts) {
+    const shortcutsHtml = shortcutListHtml(builderShortcuts(t, content));
+    if (shortcutsHtml) parts.push(shortcutsHtml);
   }
-  const hide = new Set(variant.hide || []);
-  const blocks = t.blocks.filter((b) => !hide.has(b.id));
-  const html = blocks.map((b) => builderBlockHtml(t, b, opts)).join('');
-  return `<div class="tb-body tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}" data-builder-mode="blocks">${html || '<div class="hint tb-empty">No blocks show at this size.</div>'}</div>`;
+  if (variant.showContent) {
+    if (content.mode !== 'blocks' && content.layout) {
+      parts.push(renderTemplateBody({ body: content.layout, vars: content.vars, sample: content.sample, source: content.source }));
+    } else {
+      const hide = new Set(variant.hide || []);
+      const blocks = t.blocks.filter((b) => !hide.has(b.id));
+      parts.push(blocks.map((b) => builderBlockHtml(t, b, opts)).join(''));
+    }
+  }
+  const html = parts.join('');
+  return `<div class="tb-body tb-cols-${variant.columns === 2 ? 2 : 1}" data-builder-density="${d}" data-builder-mode="${content.mode}" data-show-shortcuts="${variant.showShortcuts ? 'true' : 'false'}" data-show-content="${variant.showContent ? 'true' : 'false'}">${html || '<div class="hint tb-empty">Nothing shows at this size.</div>'}</div>`;
 }
 
 export function builderDocCard(docOrId, density = 'regular', opts = {}) {
@@ -494,6 +508,9 @@ export function builderDocCard(docOrId, density = 'regular', opts = {}) {
   const t = normalizeBuilderTile(raw);
   if (!t) return '';
   const d = BUILDER_SIZES.includes(density) ? density : 'regular';
+  const tpl = opts.templateDef !== undefined ? opts.templateDef : (t.templateId ? getTileTemplateDef(t.templateId) : null);
+  const baseVariant = tpl && tpl.variants ? tpl.variants[d] : null;
+  const variant = resolveTileVariant(t.variants[d], baseVariant);
   const cardClass = ['builder-card', t.cardClass].filter(Boolean).join(' ');
   return tileCard(t.id, {
     title: t.title,
@@ -502,7 +519,7 @@ export function builderDocCard(docOrId, density = 'regular', opts = {}) {
     tools: t.tools,
     cardClass,
     meta: t.meta || '',
-    attrs: `data-builder-tile="${esc(t.id)}"`,
+    attrs: `data-builder-tile="${esc(t.id)}" data-tile-clickable="${variant.clickable ? 'true' : 'false'}" data-tile-density="${d}"`,
     body: builderBodyHtml(t, d, opts),
   });
 }

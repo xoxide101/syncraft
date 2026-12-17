@@ -1,29 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217o';
-import { loadState, saveState, resetState } from './store.js?v=20261217o';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217p';
+import { loadState, saveState, resetState } from './store.js?v=20261217p';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217o';
-import { objectInfo } from './objects.js?v=20261217o';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217o';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217o';
+} from './views.js?v=20261217p';
+import { objectInfo } from './objects.js?v=20261217p';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217p';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217p';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217o';
-import { icon } from './icons.js?v=20261217o';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217o';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217o';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217o';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217o';
+} from './dashboard.js?v=20261217p';
+import { icon } from './icons.js?v=20261217p';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217p';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217p';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217p';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217p';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217o';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217o';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217o';
+} from './stat-links.js?v=20261217p';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217p';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217p';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -84,6 +84,7 @@ const ui = {
   tileZoom: null,
   tileTemplateEdit: null,
   tileTemplateDraft: null,
+  tileTemplateSize: 'regular',
   builderEdit: '',
   builderDraft: null,
   builderSize: 'regular',
@@ -502,6 +503,7 @@ function openTileTemplates(id = '') {
   if (target) {
     ui.tileTemplateEdit = target;
     ui.tileTemplateDraft = { title: '', icon: 'spark', head: true, tools: 'head', ...resolveTileTemplate(target) };
+    ui.tileTemplateSize = 'regular';
   } else if (!ui.tileTemplateEdit) ui.tileTemplateEdit = '';
   if (!ui.tileTemplateDraft) {
     if (ui.tileTemplateEdit && ui.tileTemplateEdit !== '__new') {
@@ -1618,7 +1620,9 @@ function bindEvents() {
     if (ui.view === 'today' && !ui.dashEdit && !document.querySelector('dialog[open]')) {
       const zoomWidget = t.closest('.dash-page .dash-pane.on .dash-widget');
       const zoomControl = t.closest('button, a, input, select, textarea, label, form, [data-act], [data-nav], [data-cmd]');
-      if (zoomWidget && !zoomControl && Number(zoomWidget.dataset.w || 24) <= TILE_ZOOM_MAX_W) {
+      const zoomCard = zoomWidget ? zoomWidget.querySelector(':scope > .card') : null;
+      const zoomClickable = !zoomCard || zoomCard.dataset.tileClickable !== 'false';
+      if (zoomWidget && zoomClickable && !zoomControl && Number(zoomWidget.dataset.w || 24) <= TILE_ZOOM_MAX_W) {
         e.preventDefault();
         openTileZoom(zoomWidget.dataset.widget);
         return;

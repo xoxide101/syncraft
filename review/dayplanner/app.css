@@ -5502,6 +5502,21 @@ html[data-theme="ruby-red-dark"] {
 .builder-content-hint { margin: 4px 0; }
 .builder-template-link { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+/* Tile language: shortcuts and size conditions */
+.tb-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.tb-shortcut { margin-left: 0; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--ink); padding: 4px 9px; font-size: 12px; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.tb-shortcut:hover { border-color: var(--accent-deep); background: var(--accent-soft); }
+.size-cond-list { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--card-line); border-radius: 10px; padding: 8px; }
+.size-cond-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--card-line-soft); }
+.size-cond-row:last-child { border-bottom: 0; }
+.size-cond-name { display: flex; flex-direction: column; min-width: 70px; }
+.size-cond-name b { font-size: 12px; }
+.size-cond-name small { font-size: 10px; color: var(--ink-dim); }
+.size-cond-col { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-soft); }
+.size-cond-col .input { width: auto; min-width: 48px; }
+.size-cond-reset { margin-left: auto; font-size: 10px; }
+.tpl-size-studio { margin-top: 4px; }
+
 /* Tile templates: content layout, revisions, help and preview */
 .tpl-preview { max-width: 420px; pointer-events: none; }
 .tpl-preview .card { width: 100%; }

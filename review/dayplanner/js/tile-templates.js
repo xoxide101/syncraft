@@ -17,9 +17,11 @@
 // `title -> data.title`). `sample` is the JSON the script prints. The browser
 // mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217o';
-import { esc } from './logic.js?v=20261217o';
-import { TILE_LANGUAGE_FIELDS } from './tile-language.js?v=20261217o';
+import { icon } from './icons.js?v=20261217p';
+import { esc } from './logic.js?v=20261217p';
+import {
+  TILE_LANGUAGE_FIELDS, TILE_SIZES, normalizeTileVariant, resolveTileVariant, tileSizeForWidth, parseShortcutLines,
+} from './tile-language.js?v=20261217p';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -33,7 +35,7 @@ export const TILE_TEMPLATE_VARIABLES = [
 export const TILE_TEMPLATE_FIELDS = TILE_LANGUAGE_FIELDS;
 
 const TEMPLATE_TOOLS = ['head', 'corner', 'none'];
-const TEXT_FIELDS = ['title', 'titleHtml', 'tip', 'icon', 'meta', 'headExtra', 'cardClass', 'headClass', 'className', 'attrs', 'source', 'body'];
+const TEXT_FIELDS = ['title', 'titleHtml', 'tip', 'icon', 'meta', 'headExtra', 'cardClass', 'headClass', 'className', 'attrs', 'source', 'body', 'shortcuts'];
 const TEMPLATE_VAR_NAME = /^[A-Za-z_][\w.-]*$/;
 
 // Default variables for each dashboard widget. Change a value here to change
@@ -64,11 +66,7 @@ export const TILE_TEMPLATES = {
 
 // Tile density comes from the tile width in 24-column units.
 export function tileDensity(columns) {
-  const w = Math.round(Number(columns) || 0);
-  if (w <= 4) return 'micro';
-  if (w <= 6) return 'compact';
-  if (w <= 12) return 'regular';
-  return 'wide';
+  return tileSizeForWidth(columns);
 }
 
 function defaultStorage() {
@@ -177,7 +175,7 @@ export function normalizeTileTemplate(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
   for (const key of TEXT_FIELDS) {
-    const value = cleanText(raw[key], key === 'body' ? 20000 : key === 'source' ? 500 : 400);
+    const value = cleanText(raw[key], key === 'body' ? 20000 : key === 'source' ? 500 : key === 'shortcuts' ? 2000 : 400);
     if (value) out[key] = value;
   }
   if (raw.head !== undefined) out.head = raw.head !== false && raw.head !== 'false' && raw.head !== 0;
@@ -190,6 +188,14 @@ export function normalizeTileTemplate(raw) {
   if (Object.keys(vars).length) out.vars = vars;
   const sample = normalizeTemplateSample(raw.sample);
   if (sample) out.sample = sample;
+  if (raw.variants && typeof raw.variants === 'object') {
+    const variants = {};
+    for (const size of TILE_SIZES) {
+      const v = normalizeTileVariant(raw.variants[size], []);
+      if (v.columns !== null || v.showShortcuts !== null || v.showContent !== null || v.clickable !== null) variants[size] = v;
+    }
+    if (Object.keys(variants).length) out.variants = variants;
+  }
   return out;
 }
 
@@ -412,6 +418,24 @@ function tileLinksHtml(links) {
   return html ? `<div class="tile-head-links">${html}</div>` : '';
 }
 
+// Clickable shortcut buttons shown inside a tile when a size turns shortcuts on.
+export function shortcutLinkHtml(link) {
+  if (!link || !link.label) return '';
+  const label = esc(link.label);
+  if (link.href) {
+    const external = link.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return `<a class="card-link tb-shortcut" href="${esc(link.href)}"${external}>${label}</a>`;
+  }
+  const attrs = link.act ? ` data-act="${esc(link.act)}"` : link.nav ? ` data-nav="${esc(link.nav)}"` : '';
+  return `<button type="button" class="card-link tb-shortcut"${attrs}>${label}</button>`;
+}
+
+export function shortcutListHtml(links) {
+  const list = Array.isArray(links) ? links.filter((l) => l && l.label) : [];
+  if (!list.length) return '';
+  return `<div class="tb-shortcuts">${list.map(shortcutLinkHtml).join('')}</div>`;
+}
+
 function pathValue(data, rawPath) {
   const path = String(rawPath || '').trim();
   if (!path) return undefined;
@@ -507,8 +531,17 @@ export function tileCard(widgetId, vars = {}) {
   for (const name of ['source', 'vars', 'sample']) {
     if (vars[name] !== undefined) t[name] = vars[name];
   }
+  const density = TILE_SIZES.includes(vars.density) ? vars.density : '';
+  const baseVariant = density && t.variants && typeof t.variants === 'object' ? t.variants[density] : null;
+  const variant = density ? resolveTileVariant(vars.variant, baseVariant) : null;
   const classes = ['card', t.cardClass, t.className].filter(Boolean).join(' ');
-  const attrs = t.attrs ? ` ${String(t.attrs).trim()}` : '';
+  const extraAttrs = [];
+  if (t.attrs) extraAttrs.push(String(t.attrs).trim());
+  if (variant) {
+    extraAttrs.push(`data-tile-density="${esc(density)}"`);
+    extraAttrs.push(`data-tile-clickable="${variant.clickable ? 'true' : 'false'}"`);
+  }
+  const attrs = extraAttrs.length ? ` ${extraAttrs.join(' ')}` : '';
   const tools = t.tools === 'none'
     ? ''
     : t.tools === 'corner'
@@ -526,6 +559,13 @@ export function tileCard(widgetId, vars = {}) {
   const templateAttrs = templateId !== wid
     ? ` data-tile-template="${esc(templateId)}" data-tile-widget="${esc(wid)}"`
     : ` data-tile-template="${esc(wid)}"`;
-  const body = renderTemplateBody(t);
+  let body = renderTemplateBody(t);
+  if (variant) {
+    const shortcuts = parseShortcutLines(vars.shortcuts !== undefined ? vars.shortcuts : t.shortcuts);
+    const parts = [];
+    if (variant.showShortcuts) parts.push(shortcutListHtml(shortcuts));
+    if (variant.showContent) parts.push(body);
+    body = `<div class="tb-body tb-cols-${variant.columns === 2 ? 2 : 1}" data-show-shortcuts="${variant.showShortcuts ? 'true' : 'false'}" data-show-content="${variant.showContent ? 'true' : 'false'}">${parts.join('') || '<div class="hint tb-empty">Nothing shows at this size.</div>'}</div>`;
+  }
   return `<section class="${classes}"${templateAttrs}${attrs}>${head}${tools}${body}</section>`;
 }
