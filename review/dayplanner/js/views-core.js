@@ -1,17 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217j';
+import { icon } from './icons.js?v=20261217k';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217j';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217j';
-import { coverArtHtml, coverById } from './covers.js?v=20261217j';
-import { normalizeNeeded } from './needed.js?v=20261217j';
+} from './logic.js?v=20261217k';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217k';
+import { coverArtHtml, coverById } from './covers.js?v=20261217k';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217k';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217j';
+} from './calendar.js?v=20261217k';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -557,10 +557,10 @@ export function searchEverything(state, rawQuery, todayKey) {
 
   push('Needed list', normalizeNeeded(state.needed).categories
     .flatMap((cat) => cat.items
-      .filter((item) => hit(item.text, cat.name))
+      .filter((item) => hit(item.text, cat.name, neededKindLabel(item.kind), item.note || ''))
       .map((item) => ({
         type: 'needed', id: `${cat.id}:${item.id}`, title: item.text, icon: 'check',
-        sub: `${cat.name} · ${item.done ? 'Done' : 'Needed'}`,
+        sub: `${cat.name} · ${neededKindLabel(item.kind)} · ${item.done ? 'Done' : 'Needed'}`,
         tone: item.done ? 'green' : 'yellow',
       })))
     .slice(0, 6));

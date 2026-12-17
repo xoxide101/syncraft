@@ -1,27 +1,38 @@
 // Needed list: reusable categories for groceries, toiletries, paper goods,
 // computer gear, school and gym items, and anything else the user adds.
 
+export const NEEDED_KINDS = ['buy', 'get', 'lookinto', 'do', 'ask', 'check'];
+export const NEEDED_KIND_LABELS = { buy: 'Buy', get: 'Get', lookinto: 'Look into', do: 'Do', ask: 'Ask', check: 'Check' };
+
+export function neededKindLabel(kind) {
+  return NEEDED_KIND_LABELS[kind] || 'Buy';
+}
+
+export function normalizeNeededKind(kind) {
+  return NEEDED_KINDS.includes(kind) ? kind : 'buy';
+}
+
 export const NEEDED_DEFAULT = [
   { id: 'groceries', name: 'Groceries', items: [
-    { id: 'g1', text: 'Milk', done: false },
-    { id: 'g2', text: 'Eggs', done: false },
-    { id: 'g3', text: 'Oats', done: true },
+    { id: 'g1', text: 'Milk', kind: 'buy', note: '2% if in stock', done: false },
+    { id: 'g2', text: 'Eggs', kind: 'buy', done: false },
+    { id: 'g3', text: 'Oats', kind: 'buy', done: true },
   ] },
   { id: 'toiletries', name: 'Toiletries', items: [
-    { id: 't1', text: 'Toothpaste', done: false },
-    { id: 't2', text: 'Shampoo', done: false },
+    { id: 't1', text: 'Toothpaste', kind: 'buy', done: false },
+    { id: 't2', text: 'Shampoo', kind: 'get', done: false },
   ] },
   { id: 'papergoods', name: 'Paper goods', items: [
-    { id: 'p1', text: 'Toilet paper', done: false },
-    { id: 'p2', text: 'Printer paper', done: false },
+    { id: 'p1', text: 'Toilet paper', kind: 'buy', done: false },
+    { id: 'p2', text: 'Printer paper', kind: 'buy', done: false },
   ] },
   { id: 'computers', name: 'Computers', items: [
-    { id: 'c1', text: 'USB-C cable', done: false },
-    { id: 'c2', text: 'Laptop stand', done: false },
+    { id: 'c1', text: 'USB-C cable', kind: 'get', done: false },
+    { id: 'c2', text: 'Laptop stand', kind: 'lookinto', note: 'Check second-hand shops', done: false },
   ] },
   { id: 'schoolgym', name: 'School & gym', items: [
-    { id: 's1', text: 'Notebook refill', done: false },
-    { id: 's2', text: 'Gym towel', done: false },
+    { id: 's1', text: 'Notebook refill', kind: 'buy', done: false },
+    { id: 's2', text: 'Gym towel', kind: 'get', done: false },
   ] },
 ];
 
@@ -54,7 +65,7 @@ export function normalizeNeeded(raw, base = NEEDED_DEFAULT) {
       let itemId = cleanText(item.id, 60) || `item-${items.length + 1}`;
       while (itemSeen.has(itemId)) itemId = `${itemId}-${items.length + 1}`;
       itemSeen.add(itemId);
-      items.push({ id: itemId, text, done: item.done === true });
+      items.push({ id: itemId, text, kind: normalizeNeededKind(item.kind), note: cleanText(item.note, 240), done: item.done === true });
     }
     categories.push({ id, name, items });
   }
@@ -71,7 +82,34 @@ export function neededSummary(needed) {
       else open += 1;
     }
   }
-  return { categories: norm.categories.length, open, done, total: open + done };
+  const kinds = {};
+  for (const kind of NEEDED_KINDS) kinds[kind] = { open: 0, total: 0 };
+  for (const cat of norm.categories) {
+    for (const item of cat.items) {
+      const k = normalizeNeededKind(item.kind);
+      kinds[k].total += 1;
+      if (!item.done) kinds[k].open += 1;
+    }
+  }
+  return { categories: norm.categories.length, open, done, total: open + done, kinds };
+}
+
+export function renameNeededCategory(needed, categoryId, name) {
+  const norm = normalizeNeeded(needed);
+  const cat = norm.categories.find((c) => c.id === categoryId);
+  const label = cleanText(name, 60);
+  if (cat && label) cat.name = label;
+  return norm;
+}
+
+export function moveNeededCategory(needed, categoryId, dir) {
+  const norm = normalizeNeeded(needed);
+  const at = norm.categories.findIndex((c) => c.id === categoryId);
+  const next = at + (Number(dir) < 0 ? -1 : 1);
+  if (at < 0 || next < 0 || next >= norm.categories.length) return norm;
+  const [cat] = norm.categories.splice(at, 1);
+  norm.categories.splice(next, 0, cat);
+  return norm;
 }
 
 export function addNeededCategory(needed, name) {
@@ -90,14 +128,45 @@ export function removeNeededCategory(needed, categoryId) {
   return norm;
 }
 
-export function addNeededItem(needed, categoryId, text) {
+export function addNeededItem(needed, categoryId, text, kind = 'buy', note = '') {
   const norm = normalizeNeeded(needed);
   const cat = norm.categories.find((c) => c.id === categoryId);
   const label = cleanText(text, 120);
   if (!cat || !label) return norm;
   let id = `item-${Date.now().toString(36)}-${cat.items.length + 1}`;
   while (cat.items.some((i) => i.id === id)) id = `${id}-${cat.items.length + 1}`;
-  cat.items.push({ id, text: label, done: false });
+  cat.items.push({ id, text: label, kind: normalizeNeededKind(kind), note: cleanText(note, 240), done: false });
+  return norm;
+}
+
+export function updateNeededItem(needed, categoryId, itemId, patch = {}) {
+  const norm = normalizeNeeded(needed);
+  const cat = norm.categories.find((c) => c.id === categoryId);
+  const item = cat && cat.items.find((i) => i.id === itemId);
+  if (!item) return norm;
+  const label = cleanText(patch.text, 120);
+  if (label) item.text = label;
+  if (patch.kind !== undefined) item.kind = normalizeNeededKind(patch.kind);
+  if (patch.note !== undefined) item.note = cleanText(patch.note, 240);
+  return norm;
+}
+
+export function moveNeededItem(needed, categoryId, itemId, dir) {
+  const norm = normalizeNeeded(needed);
+  const cat = norm.categories.find((c) => c.id === categoryId);
+  if (!cat) return norm;
+  const at = cat.items.findIndex((i) => i.id === itemId);
+  const next = at + (Number(dir) < 0 ? -1 : 1);
+  if (at < 0 || next < 0 || next >= cat.items.length) return norm;
+  const [item] = cat.items.splice(at, 1);
+  cat.items.splice(next, 0, item);
+  return norm;
+}
+
+export function filterNeededByKind(needed, kind = 'all') {
+  const norm = normalizeNeeded(needed);
+  if (!NEEDED_KINDS.includes(kind)) return norm;
+  for (const cat of norm.categories) cat.items = cat.items.filter((item) => item.kind === kind);
   return norm;
 }
 
@@ -131,7 +200,10 @@ export function neededText(needed) {
   for (const cat of norm.categories) {
     lines.push('', cat.name.toUpperCase());
     if (!cat.items.length) lines.push('  (empty)');
-    for (const item of cat.items) lines.push(`  [${item.done ? 'x' : ' '}] ${item.text}`);
+    for (const item of cat.items) {
+      const tag = neededKindLabel(item.kind);
+      lines.push(`  [${item.done ? 'x' : ' '}] ${item.text} (${tag})${item.note ? ` — ${item.note}` : ''}`);
+    }
   }
   return lines.join('\n');
 }
@@ -140,7 +212,7 @@ export function neededPrintHtml(needed) {
   const norm = normalizeNeeded(needed);
   const sections = norm.categories.map((cat) => {
     const items = cat.items.length
-      ? cat.items.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="box">${item.done ? '✓' : ''}</span>${escapeHtml(item.text)}</li>`).join('')
+      ? cat.items.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="box">${item.done ? '✓' : ''}</span><span class="item-main"><b>${escapeHtml(item.text)}</b><em>${escapeHtml(neededKindLabel(item.kind))}</em>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</span></li>`).join('')
       : '<li class="empty">No items yet</li>';
     return `<section><h2>${escapeHtml(cat.name)}</h2><ul>${items}</ul></section>`;
   }).join('');
@@ -151,7 +223,7 @@ h1{font-size:22px;margin:0 0 4px}p.meta{margin:0 0 18px;color:#6b6458;font-size:
 section{break-inside:avoid;margin:0 0 16px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #d8d2c4;padding-bottom:4px;margin:0 0 6px}
 ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px;border-bottom:1px dotted #e6e0d2}
 li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:14px;height:14px;border:1.5px solid #6b6458;border-radius:3px;align-items:center;justify-content:center;font-size:10px;line-height:1}
-li.empty{color:#8a8377;font-style:italic}@media print{body{margin:12mm}}
+li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-main em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border:1px solid #b9b09f;border-radius:999px;padding:1px 5px;color:#6b6458}.item-main small{width:100%;color:#6b6458;font-size:11px}@media print{body{margin:12mm}}
 </style></head><body><h1>Needed list</h1><p class="meta">${new Date().toLocaleString()}</p>${sections}</body></html>`;
 }
 

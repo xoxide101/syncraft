@@ -2,9 +2,9 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217j';
-import { esc } from './logic.js?v=20261217j';
-import { tileCard, tileDensity } from './tile-templates.js?v=20261217j';
+import { icon } from './icons.js?v=20261217k';
+import { esc } from './logic.js?v=20261217k';
+import { tileCard, tileDensity } from './tile-templates.js?v=20261217k';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
@@ -35,7 +35,7 @@ export const BUILTIN_TILE_SPECS = [
   { id: 'todos', title: 'To-dos', icon: 'check', span: 8, minW: 3, defaultH: 0, options: [] },
   { id: 'loose', title: 'Loose notes & scraps', icon: 'spark', span: 8, minW: 3, defaultH: 0, options: [] },
   { id: 'checklists', title: 'Checklists', icon: 'notes', span: 8, minW: 3, defaultH: 0, options: [] },
-  { id: 'needed', title: 'Needed list', icon: 'check', span: 8, minW: 3, defaultH: 0, options: ['Categories, items, print and share'] },
+  { id: 'needed', title: 'Needed list', icon: 'check', span: 8, minW: 3, defaultH: 0, options: ['Categories, item types, notes, filter, print and share'] },
   { id: 'emails', title: 'Emails', icon: 'mail', span: 24, minW: 8, defaultH: 0, options: ['5 / 10 / 15 / 20 / 30 emails'] },
   { id: 'timeDate', title: 'Time & date', icon: 'clock', span: 12, minW: 3, defaultH: 0, options: ['Clock style', 'Font', '12 / 24 hour', 'Date format', 'Seconds'] },
   { id: 'weather', title: 'Weather', icon: 'cloud', span: 12, minW: 6, defaultH: 0, options: ['Outlook range', '°F / °C', 'Place'] },

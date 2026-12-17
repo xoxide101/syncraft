@@ -1,29 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217j';
-import { loadState, saveState, resetState } from './store.js?v=20261217j';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217k';
+import { loadState, saveState, resetState } from './store.js?v=20261217k';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217j';
-import { objectInfo } from './objects.js?v=20261217j';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217j';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217j';
+} from './views.js?v=20261217k';
+import { objectInfo } from './objects.js?v=20261217k';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217k';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217k';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217j';
-import { icon } from './icons.js?v=20261217j';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217j';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217j';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217j';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217j';
+} from './dashboard.js?v=20261217k';
+import { icon } from './icons.js?v=20261217k';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217k';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217k';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217k';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217k';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217j';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217j';
-import { resetTileTemplates } from './tile-templates.js?v=20261217j';
+} from './stat-links.js?v=20261217k';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217k';
+import { resetTileTemplates } from './tile-templates.js?v=20261217k';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -86,6 +86,9 @@ const ui = {
   builderEdit: '',
   builderDraft: null,
   builderSize: 'regular',
+  neededKind: 'all',
+  neededItemEdit: null,
+  neededCatEdit: null,
   calculator: calcInitial(),
   weatherBusy: false,
   weatherError: '',

@@ -34,7 +34,8 @@ import {
 } from '../js/dashboard.js';
 import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
-  toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml,
+  toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
+  updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, filterNeededByKind,
 } from '../js/needed.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, loadProfiles, saveProfile } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
@@ -2184,4 +2185,80 @@ test('tile builder: custom blocks, size variants, checklist toggle and dashboard
   assert.equal(deleteBuilderTile(copy.id, storage), true);
   assert.ok(!getCustomTileWidgets().some((w) => w.id === copy.id));
   resetBuilderStore(storage);
+});
+
+test('needed list editor: kinds, notes, edit, rename, move and filter', () => {
+  const seed = makeSeed(T);
+  assert.deepEqual(NEEDED_KINDS, ['buy', 'get', 'lookinto', 'do', 'ask', 'check']);
+  assert.equal(neededKindLabel('lookinto'), 'Look into');
+  assert.equal(neededKindLabel('other'), 'Buy');
+  const norm = normalizeNeeded(seed.needed);
+  const stand = norm.categories.find((c) => c.id === 'computers').items.find((i) => i.text === 'Laptop stand');
+  assert.equal(stand.kind, 'lookinto');
+  assert.equal(stand.note, 'Check second-hand shops');
+  const milk = norm.categories.find((c) => c.id === 'groceries').items[0];
+  assert.equal(milk.kind, 'buy');
+  assert.equal(milk.note, '2% if in stock');
+  // Old saves without kind or note get safe defaults.
+  const old = normalizeNeeded({ categories: [{ id: 'old', name: 'Old list', items: [{ id: 'a', text: 'Bread', done: false }] }] });
+  assert.equal(old.categories[0].items[0].kind, 'buy');
+  assert.equal(old.categories[0].items[0].note, '');
+  const sum = neededSummary(norm);
+  assert.ok(sum.kinds.buy.open >= 4);
+  assert.ok(sum.kinds.lookinto.open >= 1);
+  let n = addNeededCategory(norm, 'Pharmacy');
+  const catId = n.categories.at(-1).id;
+  n = addNeededItem(n, catId, 'Bandages', 'get', 'Large box');
+  let item = n.categories.at(-1).items.at(-1);
+  assert.equal(item.kind, 'get');
+  assert.equal(item.note, 'Large box');
+  n = updateNeededItem(n, catId, item.id, { text: 'Plasters', kind: 'lookinto', note: 'Ask the chemist' });
+  item = n.categories.at(-1).items.at(-1);
+  assert.equal(item.text, 'Plasters');
+  assert.equal(item.kind, 'lookinto');
+  assert.equal(item.note, 'Ask the chemist');
+  n = addNeededItem(n, catId, 'Vitamins', 'buy');
+  const beforeMove = n.categories.at(-1).items.map((i) => i.text);
+  n = moveNeededItem(n, catId, n.categories.at(-1).items[1].id, -1);
+  assert.deepEqual(n.categories.at(-1).items.map((i) => i.text), [beforeMove[1], beforeMove[0]]);
+  n = renameNeededCategory(n, catId, 'Health');
+  assert.equal(n.categories.at(-1).name, 'Health');
+  const beforeCat = n.categories.map((c) => c.id);
+  n = moveNeededCategory(n, catId, -1);
+  assert.equal(n.categories.at(-2).id, catId);
+  assert.equal(n.categories.length, beforeCat.length);
+  const onlyLook = filterNeededByKind(norm, 'lookinto');
+  assert.ok(onlyLook.categories.every((c) => c.items.every((i) => i.kind === 'lookinto')));
+  assert.ok(onlyLook.categories.some((c) => c.items.some((i) => i.text === 'Laptop stand')));
+  assert.equal(filterNeededByKind(norm, 'all').categories.length, norm.categories.length);
+  const text = neededText(norm);
+  assert.match(text, /Milk \(Buy\)/);
+  assert.match(text, /Laptop stand \(Look into\) — Check second-hand shops/);
+  const html = neededPrintHtml(norm);
+  assert.match(html, /Look into/);
+  assert.match(html, /Check second-hand shops/);
+});
+
+test('needed list: tile supports every dashboard width from 3 to 24 columns', () => {
+  const spec = builtinTileSpec('needed');
+  assert.ok(spec);
+  assert.equal(spec.span, 8);
+  assert.equal(spec.minW, 3);
+  assert.ok(spec.options.some((o) => /Categories/.test(o)));
+  assert.equal(widgetMinW('needed'), 3);
+  let layout = defaultDashLayout();
+  assert.ok(layout.pages[0].includes('needed'));
+  for (const width of WIDTH_STEPS) {
+    if (width < 3) continue;
+    layout = setWidgetSize(layout, 'needed', { w: width, h: 0 });
+    assert.equal(widgetSize(layout, 'needed').w, width);
+    const density = tileDensity(width);
+    assert.ok(['micro', 'compact', 'regular', 'wide'].includes(density));
+  }
+  assert.equal(tileDensity(3), 'micro');
+  assert.equal(tileDensity(6), 'compact');
+  assert.equal(tileDensity(8), 'regular');
+  assert.equal(tileDensity(12), 'regular');
+  assert.equal(tileDensity(16), 'wide');
+  assert.equal(tileDensity(24), 'wide');
 });

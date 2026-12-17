@@ -8,26 +8,26 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217j';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217j';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217j';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml } from './needed.js?v=20261217j';
-import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217j';
+} from './logic.js?v=20261217k';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217k';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217k';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217k';
+import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217k';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217j';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217j';
-import { subjectOf } from './views-core.js?v=20261217j';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217j';
-import { coverById } from './covers.js?v=20261217j';
-import { normalizeState } from './store.js?v=20261217j';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217j';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217j';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217j';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217j';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217j';
+} from './tile-builder.js?v=20261217k';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217k';
+import { subjectOf } from './views-core.js?v=20261217k';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217k';
+import { coverById } from './covers.js?v=20261217k';
+import { normalizeState } from './store.js?v=20261217k';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217k';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217k';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217k';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217k';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217k';
 
 let aiTimer = null;
 
@@ -1599,10 +1599,48 @@ export function handleClick(app, el) {
       app.toggleTileExpand(el.dataset.widget);
       break;
     }
+    case 'needed-filter': {
+      ui.neededKind = el.dataset.kind || 'all';
+      app.render();
+      break;
+    }
+    case 'needed-edit-item': {
+      ui.neededItemEdit = `${el.dataset.cat || ''}:${el.dataset.id || ''}`;
+      ui.neededCatEdit = null;
+      app.render();
+      break;
+    }
+    case 'needed-cancel-edit': {
+      ui.neededItemEdit = null;
+      ui.neededCatEdit = null;
+      app.render();
+      break;
+    }
+    case 'needed-edit-cat': {
+      ui.neededCatEdit = el.dataset.cat || null;
+      ui.neededItemEdit = null;
+      ui.neededOpen = { ...(ui.neededOpen || {}), [el.dataset.cat || '']: true };
+      app.render();
+      break;
+    }
+    case 'needed-move-cat': {
+      state.needed = moveNeededCategory(state.needed, el.dataset.cat || '', Number(el.dataset.dir) < 0 ? -1 : 1);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-move-item': {
+      state.needed = moveNeededItem(state.needed, el.dataset.cat || '', el.dataset.id || '', Number(el.dataset.dir) < 0 ? -1 : 1);
+      app.save();
+      app.render();
+      break;
+    }
     case 'needed-del-cat': {
       const cat = (state.needed && state.needed.categories || []).find((c) => c.id === el.dataset.cat);
       if (!cat) return;
       state.needed = removeNeededCategory(state.needed, cat.id);
+      if (ui.neededCatEdit === cat.id) ui.neededCatEdit = null;
+      if (typeof ui.neededItemEdit === 'string' && ui.neededItemEdit.startsWith(`${cat.id}:`)) ui.neededItemEdit = null;
       addHistory(state, 'capture', `Removed needed category · ${cat.name}`);
       app.toast(`Removed ${cat.name}`);
       app.save();
@@ -1616,13 +1654,16 @@ export function handleClick(app, el) {
       break;
     }
     case 'needed-del-item': {
+      const editKey = `${el.dataset.cat || ''}:${el.dataset.id || ''}`;
       state.needed = removeNeededItem(state.needed, el.dataset.cat || '', el.dataset.id || '');
+      if (ui.neededItemEdit === editKey) ui.neededItemEdit = null;
       app.save();
       app.render();
       break;
     }
     case 'needed-clear-done': {
       state.needed = clearDoneNeeded(state.needed, el.dataset.cat || '');
+      if (ui.neededItemEdit) ui.neededItemEdit = null;
       app.toast('Cleared done items');
       app.save();
       app.render();
@@ -1668,6 +1709,9 @@ export function handleClick(app, el) {
       ui.dashEdit = true;
       ui.tileSetup = null;
       ui.expandedTile = null;
+      ui.neededKind = 'all';
+      ui.neededItemEdit = null;
+      ui.neededCatEdit = null;
       app.saveDash();
       app.toast('Dashboard layout reset and saved');
       app.render();
@@ -2392,6 +2436,29 @@ export function handleSubmit(app, form, submitter = null) {
       app.renderTileTemplates();
       break;
     }
+    case 'needed-rename-cat': {
+      const name = val(form, 'name');
+      if (!name.trim()) return;
+      state.needed = renameNeededCategory(state.needed, form.dataset.cat || '', name);
+      ui.neededCatEdit = null;
+      addHistory(state, 'capture', `Renamed needed category · ${name.trim().slice(0, 60)}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-edit-item': {
+      const text = val(form, 'text');
+      if (!text.trim()) return;
+      state.needed = updateNeededItem(state.needed, form.dataset.cat || '', form.dataset.id || '', {
+        text, kind: val(form, 'kind'), note: val(form, 'note'),
+      });
+      ui.neededItemEdit = null;
+      addHistory(state, 'capture', `Updated needed item · ${text.trim().slice(0, 120)}`);
+      app.toast('Item updated');
+      app.save();
+      app.render();
+      break;
+    }
     case 'needed-cat': {
       const name = val(form, 'name');
       if (!name.trim()) return;
@@ -2406,7 +2473,7 @@ export function handleSubmit(app, form, submitter = null) {
     case 'needed-item': {
       const text = val(form, 'text');
       if (!text.trim()) return;
-      state.needed = addNeededItem(state.needed, form.dataset.cat || '', text);
+      state.needed = addNeededItem(state.needed, form.dataset.cat || '', text, val(form, 'kind') || 'buy');
       if (form.dataset.cat) ui.neededOpen = { ...(ui.neededOpen || {}), [form.dataset.cat]: true };
       app.save();
       app.render();
