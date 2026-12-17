@@ -2,36 +2,36 @@
 // receives the HTML for the active section.
 
 export {
-  VIEW_META, NAV_GROUPS, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml,
+  VIEW_META, NAV_GROUPS, NAV_ALL, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml,
   searchDialogHtml, searchResultsHtml, searchEverything, subjectOf, themeDialogHtml, itemDialogHtml,
-} from './views-core.js?v=20261217w';
+} from './views-core.js?v=20261217x';
 
-export { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks, formatClock } from './views-plan.js?v=20261217w';
-export { viewTimer, viewProgress, viewFlashcards, dayLabel } from './views-study.js?v=20261217w';
-export { viewNotes, viewGrades, viewVideos, notesListHtml, noteEditorHtml, filteredNotes, videoGridHtml } from './views-know.js?v=20261217w';
-export { viewAi, viewRooms, aiMessagesHtml } from './views-connect.js?v=20261217w';
-export { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217w';
-export { viewWorkday, viewMatrix, viewSlots, viewMeetings, viewProjects, viewBreakdown, viewDeadlines, viewWeeklyReview } from './views-workday.js?v=20261217w';
-export { viewIndex, viewMonthPlanner, viewBudget, viewMonthReview, viewQuarterly, viewYear, viewNoteTemplates, viewCustomPages } from './views-pages.js?v=20261217w';
-export { viewHealthTrackers } from './views-health-trackers.js?v=20261217w';
-export { viewYearlyGoals, viewYearlyReview, viewLetter, viewReadingList, viewBucketList, viewBirthdays, viewSelfcare, viewCleaning, viewGrocery, viewBills } from './views-lifestyle.js?v=20261217w';
-export { viewTrack } from './views-track.js?v=20261217w';
-export { viewLife, viewBackup } from './views-life.js?v=20261217w';
-export { viewHabits } from './views-habits.js?v=20261217w';
-export { objectDialogHtml } from './views-object.js?v=20261217w';
+export { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks, formatClock } from './views-plan.js?v=20261217x';
+export { viewTimer, viewProgress, viewFlashcards, dayLabel } from './views-study.js?v=20261217x';
+export { viewNotes, viewGrades, viewVideos, notesListHtml, noteEditorHtml, filteredNotes, videoGridHtml } from './views-know.js?v=20261217x';
+export { viewAi, viewRooms, aiMessagesHtml } from './views-connect.js?v=20261217x';
+export { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217x';
+export { viewWorkday, viewMatrix, viewSlots, viewMeetings, viewProjects, viewBreakdown, viewDeadlines, viewWeeklyReview } from './views-workday.js?v=20261217x';
+export { viewIndex, viewMonthPlanner, viewBudget, viewMonthReview, viewQuarterly, viewYear, viewNoteTemplates, viewCustomPages } from './views-pages.js?v=20261217x';
+export { viewHealthTrackers } from './views-health-trackers.js?v=20261217x';
+export { viewYearlyGoals, viewYearlyReview, viewLetter, viewReadingList, viewBucketList, viewBirthdays, viewSelfcare, viewCleaning, viewGrocery, viewBills } from './views-lifestyle.js?v=20261217x';
+export { viewTrack } from './views-track.js?v=20261217x';
+export { viewLife, viewBackup } from './views-life.js?v=20261217x';
+export { viewHabits } from './views-habits.js?v=20261217x';
+export { objectDialogHtml } from './views-object.js?v=20261217x';
 
-import { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks } from './views-plan.js?v=20261217w';
-import { viewTrack } from './views-track.js?v=20261217w';
-import { viewLife, viewBackup } from './views-life.js?v=20261217w';
-import { viewHabits } from './views-habits.js?v=20261217w';
-import { viewTimer, viewProgress, viewFlashcards } from './views-study.js?v=20261217w';
-import { viewNotes, viewGrades, viewVideos } from './views-know.js?v=20261217w';
-import { viewAi, viewRooms } from './views-connect.js?v=20261217w';
-import { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217w';
-import { viewWorkday, viewMatrix, viewSlots, viewMeetings, viewProjects, viewBreakdown, viewDeadlines, viewWeeklyReview } from './views-workday.js?v=20261217w';
-import { viewIndex, viewMonthPlanner, viewBudget, viewMonthReview, viewQuarterly, viewYear, viewNoteTemplates, viewCustomPages } from './views-pages.js?v=20261217w';
-import { viewHealthTrackers } from './views-health-trackers.js?v=20261217w';
-import { viewYearlyGoals, viewYearlyReview, viewLetter, viewReadingList, viewBucketList, viewBirthdays, viewSelfcare, viewCleaning, viewGrocery, viewBills } from './views-lifestyle.js?v=20261217w';
+import { viewToday, viewLibrary, viewDaily, viewWeekly, viewCalendar, viewTasks } from './views-plan.js?v=20261217x';
+import { viewTrack } from './views-track.js?v=20261217x';
+import { viewLife, viewBackup } from './views-life.js?v=20261217x';
+import { viewHabits } from './views-habits.js?v=20261217x';
+import { viewTimer, viewProgress, viewFlashcards } from './views-study.js?v=20261217x';
+import { viewNotes, viewGrades, viewVideos } from './views-know.js?v=20261217x';
+import { viewAi, viewRooms } from './views-connect.js?v=20261217x';
+import { viewProductivity, viewHealth, viewCovers } from './views-more.js?v=20261217x';
+import { viewWorkday, viewMatrix, viewSlots, viewMeetings, viewProjects, viewBreakdown, viewDeadlines, viewWeeklyReview } from './views-workday.js?v=20261217x';
+import { viewIndex, viewMonthPlanner, viewBudget, viewMonthReview, viewQuarterly, viewYear, viewNoteTemplates, viewCustomPages } from './views-pages.js?v=20261217x';
+import { viewHealthTrackers } from './views-health-trackers.js?v=20261217x';
+import { viewYearlyGoals, viewYearlyReview, viewLetter, viewReadingList, viewBucketList, viewBirthdays, viewSelfcare, viewCleaning, viewGrocery, viewBills } from './views-lifestyle.js?v=20261217x';
 
 const VIEWS = {
   today: viewToday,

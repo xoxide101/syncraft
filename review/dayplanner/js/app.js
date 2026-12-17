@@ -1,29 +1,30 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217w';
-import { loadState, saveState, resetState } from './store.js?v=20261217w';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217x';
+import { loadState, saveState, resetState } from './store.js?v=20261217x';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217w';
-import { objectInfo } from './objects.js?v=20261217w';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217w';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217w';
+} from './views.js?v=20261217x';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217x';
+import { objectInfo } from './objects.js?v=20261217x';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217x';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217x';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217w';
-import { icon } from './icons.js?v=20261217w';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217w';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217w';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217w';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217w';
+} from './dashboard.js?v=20261217x';
+import { icon } from './icons.js?v=20261217x';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217x';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217x';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217x';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217x';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217w';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217w';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217w';
+} from './stat-links.js?v=20261217x';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217x';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217x';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -45,15 +46,23 @@ const bootDashNeedsTidy = dashNeedsAutoTidy();
 const bootDashLayout = loadDashLayout();
 const NAV_PREF_KEY = 'studyplanner.mock.nav.v1';
 const TILE_ZOOM_MAX_W = 6;
-function loadNavCollapsed() {
-  try { return window.localStorage.getItem(NAV_PREF_KEY) === '1'; } catch (err) { return false; }
+function loadNavPrefs() {
+  try {
+    const raw = String(window.localStorage.getItem(NAV_PREF_KEY) || '');
+    const [col, grp] = raw.split('|');
+    return { collapsed: col === '1', group: normalizeNavGroup(grp) };
+  } catch (err) {
+    return { collapsed: false, group: 'all' };
+  }
 }
+const bootNav = loadNavPrefs();
 
 const ui = {
   theme: initialTheme,
   view: 'today',
   navOpen: false,
-  navCollapsed: loadNavCollapsed(),
+  navCollapsed: bootNav.collapsed,
+  navGroup: bootNav.group,
   calMonth: `${todayKey.slice(0, 7)}-01`,
   calSelected: todayKey,
   calMode: 'month',
@@ -839,6 +848,13 @@ function go(view) {
   const changed = ui.view !== view;
   ui.view = view;
   ui.navOpen = false;
+  if (ui.navGroup !== 'all') {
+    const group = navGroupOf(view);
+    if (group !== ui.navGroup) {
+      ui.navGroup = group;
+      saveNavPrefs();
+    }
+  }
   if (view !== 'flashcards') {
     ui.deckId = null;
     app.review = null;
@@ -854,10 +870,24 @@ function go(view) {
   }
 }
 
+function saveNavPrefs() {
+  try {
+    window.localStorage.setItem(NAV_PREF_KEY, `${ui.navCollapsed ? '1' : '0'}|${normalizeNavGroup(ui.navGroup)}`);
+  } catch (err) { /* ignore */ }
+}
+
+function setNavGroup(group) {
+  const next = normalizeNavGroup(group);
+  if (next === normalizeNavGroup(ui.navGroup)) return;
+  ui.navGroup = next;
+  saveNavPrefs();
+  render();
+}
+
 function toggleNav() {
   if (window.innerWidth > 1040) {
     ui.navCollapsed = !ui.navCollapsed;
-    try { window.localStorage.setItem(NAV_PREF_KEY, ui.navCollapsed ? '1' : '0'); } catch (err) { /* ignore */ }
+    saveNavPrefs();
   } else {
     ui.navOpen = !ui.navOpen;
   }
@@ -1605,6 +1635,7 @@ const app = {
   tidyDashScreen,
   smartTidyDashScreen,
   toggleNav,
+  setNavGroup,
   setDashSlide,
   scrollDashStats,
   syncDashStatsScroll,

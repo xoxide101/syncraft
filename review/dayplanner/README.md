@@ -100,6 +100,7 @@ Global pieces:
   focus session and mark edit by month and day. On the Dashboard it sits in the
   topbar on web (or the sticky header on tablet and phone) next to Search.
 - **Content detail sheet** opens from active points on tasks, events, loose cards, thoughts, checklists, goals, notes, modules, assessments, videos, bookmarks, flashcards, decks, subjects, projects, phases, life items, habits, health items, productive to-dos, routines, shared-room content and Syncraft library shelves, binders, folders, boards and cards. Every sheet shows the item's main storage place and record path, edits the real saved object, and has an **Open in ...** button that jumps back to the owning view and highlights the item. The note detail editor keeps rich note formatting. Existing task, event and loose-item sheets also show their storage reference.
+- **Sidebar sections** (Plan, Pages, Lifestyle, Workday, Learn, Know, Connect, Life, More): every section title is a button. Click a title to open that one section and minimize the rest; click **All** above the list (the default, always-open choice) to open every section again. A section title shows a count of its pages and a small arrow. In one-section mode, opening a page from another section switches the open section to that page's section. The choice saves in `studyplanner.mock.nav.v1` next to the sidebar collapsed state.
 - **Reset demo data** in the sidebar restores the sample state.
 
 ## Mock and real build

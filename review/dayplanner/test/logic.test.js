@@ -70,7 +70,7 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything } from '../js/views-core.js';
+import { searchEverything, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -3335,4 +3335,41 @@ test('custom pages: templates, fields and parametric borders', () => {
   assert.equal(seed.custom[0].border, 'wave');
   assert.equal(seed.custom[0].accent, 'rose');
   assert.equal(seed.custom[0].fields.morning, 'Review flashcards for 15 minutes.');
+});
+
+test('sidebar sections: All stays open, one section opens at a time', () => {
+  assert.equal(NAV_GROUPS.every((g) => g.id && g.label && g.items.length > 0), true);
+  assert.equal(new Set(NAV_GROUPS.map((g) => g.id)).size, NAV_GROUPS.length);
+  assert.equal(normalizeNavGroup('pages'), 'pages');
+  assert.equal(normalizeNavGroup('nope'), 'all');
+  assert.equal(normalizeNavGroup(undefined), 'all');
+  assert.equal(navGroupOf('readinglist'), 'lifestyle');
+  assert.equal(navGroupOf('custompages'), 'pages');
+  assert.equal(navGroupOf('missing'), 'all');
+
+  const ctxFor = (navGroup) => ({ state: { tasks: [], decks: [] }, ui: { view: 'grocery', navGroup }, todayKey: T });
+
+  // All: every section is open and the All button is on.
+  const allHtml = sidebarHtml(ctxFor('all'));
+  assert.equal((allHtml.match(/data-nav-section="/g) || []).length, NAV_GROUPS.length);
+  assert.equal((allHtml.match(/nav-group open/g) || []).length, NAV_GROUPS.length);
+  assert.ok(!allHtml.includes(' hidden>'));
+  assert.ok(allHtml.includes('nav-switch-btn on'));
+
+  // One section: only Lifestyle is open, the others are collapsed and marked closed.
+  const oneHtml = sidebarHtml(ctxFor('lifestyle'));
+  assert.equal((oneHtml.match(/nav-group open/g) || []).length, 1);
+  assert.equal((oneHtml.match(/nav-group closed/g) || []).length, NAV_GROUPS.length - 1);
+  assert.ok(oneHtml.includes('class="nav-group open has-active" data-nav-section="lifestyle"'));
+  assert.ok(oneHtml.includes('id="nav-items-lifestyle"'));
+  assert.ok(oneHtml.includes('id="nav-items-pages" hidden'));
+  assert.ok(oneHtml.includes('aria-expanded="true" aria-controls="nav-items-lifestyle"'));
+  assert.ok(oneHtml.includes('aria-expanded="false" aria-controls="nav-items-pages"'));
+  assert.ok(!oneHtml.includes('nav-switch-btn on'));
+  assert.ok(oneHtml.includes('One section open'));
+
+  // Bad group names fall back to All.
+  const badHtml = sidebarHtml(ctxFor('nope'));
+  assert.equal((badHtml.match(/nav-group open/g) || []).length, NAV_GROUPS.length);
+  assert.ok(badHtml.includes('nav-switch-btn on'));
 });

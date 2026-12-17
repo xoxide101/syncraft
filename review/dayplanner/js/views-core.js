@@ -1,17 +1,17 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217w';
+import { icon } from './icons.js?v=20261217x';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217w';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217w';
-import { coverArtHtml, coverById } from './covers.js?v=20261217w';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217w';
+} from './logic.js?v=20261217x';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217x';
+import { coverArtHtml, coverById } from './covers.js?v=20261217x';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217x';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217w';
+} from './calendar.js?v=20261217x';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },
@@ -64,17 +64,27 @@ export const VIEW_META = {
   backup: { title: 'Settings & backup', icon: 'download', group: 'Life' },
 };
 
+export const NAV_ALL = 'all';
 export const NAV_GROUPS = [
-  { label: 'Plan', items: ['today', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
-  { label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers'] },
-  { label: 'Lifestyle', items: ['readinglist', 'bucketlist', 'birthdays', 'selfcare', 'cleaning', 'grocery', 'bills'] },
-  { label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
-  { label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
-  { label: 'Know', items: ['notes', 'grades', 'videos'] },
-  { label: 'Connect', items: ['ai', 'rooms'] },
-  { label: 'Life', items: ['life', 'habits', 'backup'] },
-  { label: 'More', items: ['productivity', 'health', 'covers'] },
+  { id: 'plan', label: 'Plan', items: ['today', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track'] },
+  { id: 'pages', label: 'Pages', items: ['monthplanner', 'budget', 'monthreview', 'quarterly', 'year', 'yearlygoals', 'yearlyreview', 'letter', 'notetemplates', 'custompages', 'healthtrackers'] },
+  { id: 'lifestyle', label: 'Lifestyle', items: ['readinglist', 'bucketlist', 'birthdays', 'selfcare', 'cleaning', 'grocery', 'bills'] },
+  { id: 'workday', label: 'Workday', items: ['workday', 'matrix', 'slots', 'meetings', 'projects', 'breakdown', 'deadlines', 'weeklyreview'] },
+  { id: 'learn', label: 'Learn', items: ['timer', 'progress', 'flashcards'] },
+  { id: 'know', label: 'Know', items: ['notes', 'grades', 'videos'] },
+  { id: 'connect', label: 'Connect', items: ['ai', 'rooms'] },
+  { id: 'life', label: 'Life', items: ['life', 'habits', 'backup'] },
+  { id: 'more', label: 'More', items: ['productivity', 'health', 'covers'] },
 ];
+
+export function normalizeNavGroup(group) {
+  return NAV_GROUPS.some((g) => g.id === group) ? group : NAV_ALL;
+}
+
+export function navGroupOf(view) {
+  const g = NAV_GROUPS.find((x) => x.items.includes(view));
+  return g ? g.id : NAV_ALL;
+}
 
 export const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
 export const TYPE_LABEL = { assignment: 'Assignment', reading: 'Reading', revision: 'Revision', test: 'Test', lecture: 'Lecture', other: 'Task' };
@@ -176,17 +186,29 @@ export function sidebarHtml(ctx) {
     tasks: dueTaskCount ? { n: dueTaskCount, cls: 'hot' } : null,
     flashcards: dueCardCount ? { n: dueCardCount, cls: 'warm' } : null,
   };
-  const groups = NAV_GROUPS.map((g) => `<div class="nav-group">
-      <div class="nav-label">${esc(g.label)}</div>
-      ${g.items.map((id) => {
-        const meta = VIEW_META[id];
-        const b = badges[id];
-        const active = ui.view === id;
-        return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''}>
+  const navGroup = normalizeNavGroup(ui.navGroup);
+  const switcher = `<div class="nav-switch" role="group" aria-label="Sidebar sections">
+      <button type="button" class="nav-switch-btn${navGroup === NAV_ALL ? ' on' : ''}" data-act="nav-group" data-group="${NAV_ALL}" aria-pressed="${navGroup === NAV_ALL}" title="Keep every section open">${icon('menu', 13)}<span>All</span></button>
+      <span class="nav-switch-hint">${navGroup === NAV_ALL ? 'All sections stay open' : 'One section open'}</span>
+    </div>`;
+  const groups = NAV_GROUPS.map((g) => {
+    const open = navGroup === NAV_ALL || navGroup === g.id;
+    const activeHere = ui.view && g.items.includes(ui.view);
+    const items = g.items.map((id) => {
+      const meta = VIEW_META[id];
+      const b = badges[id];
+      const active = ui.view === id;
+      return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''}>
           ${icon(meta.icon, 17)}<span>${esc(meta.title)}</span>${b ? `<span class="nav-badge ${b.cls}">${b.n}</span>` : ''}
         </button>`;
-      }).join('')}
-    </div>`).join('');
+    }).join('');
+    return `<div class="nav-group ${open ? 'open' : 'closed'}${activeHere ? ' has-active' : ''}" data-nav-section="${g.id}">
+      <button type="button" class="nav-label" data-act="nav-group" data-group="${g.id}" aria-expanded="${open}" aria-controls="nav-items-${g.id}" title="${open ? `${esc(g.label)} is open` : `Open only ${esc(g.label)}`}">
+        <span>${esc(g.label)}</span>${icon('down', 12)}<small>${g.items.length}</small>
+      </button>
+      <div class="nav-items" id="nav-items-${g.id}"${open ? '' : ' hidden'}>${items}</div>
+    </div>`;
+  }).join('');
   return `<div class="brand">
       <div class="brand-text">
         <div class="brand-name">Dayplanner</div>
@@ -194,6 +216,7 @@ export function sidebarHtml(ctx) {
       </div>
       <span class="mock-pill" title="This is a mockup. Data stays in this browser.">Mock</span>
     </div>
+    ${switcher}
     ${groups}
     <div class="side-foot">
       <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Add a thought with where, how and why.</div></div>
