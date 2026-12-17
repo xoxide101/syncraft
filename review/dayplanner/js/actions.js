@@ -8,21 +8,21 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217h';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217h';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217h';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml } from './needed.js?v=20261217h';
-import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217h';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217h';
-import { subjectOf } from './views-core.js?v=20261217h';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217h';
-import { coverById } from './covers.js?v=20261217h';
-import { normalizeState } from './store.js?v=20261217h';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217h';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217h';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217h';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217h';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217h';
+} from './logic.js?v=20261217i';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217i';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217i';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml } from './needed.js?v=20261217i';
+import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217i';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217i';
+import { subjectOf } from './views-core.js?v=20261217i';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217i';
+import { coverById } from './covers.js?v=20261217i';
+import { normalizeState } from './store.js?v=20261217i';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217i';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217i';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217i';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217i';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217i';
 
 let aiTimer = null;
 

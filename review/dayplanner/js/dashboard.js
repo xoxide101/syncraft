@@ -2,11 +2,11 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217h';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217h';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217i';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217i';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 9;
+export const DASH_VERSION = 10;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
@@ -62,7 +62,7 @@ const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
-const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
+const LATER_WIDGETS = ['todos', 'loose', 'checklists', 'needed'];
 const CLOCK_WEATHER_WIDGETS = ['timeDate', 'weather'];
 
 export const CLOCK_WEATHER_DEFAULTS = {

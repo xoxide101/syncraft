@@ -953,7 +953,7 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   const oldStore = makeStore({ slides: 2, pages: [['ideas', 'plan'], ['library']], sizes: { plan: { w: 8, h: 1, x: 3 } }, calMode: 'day' });
   const migrated = loadDashLayout(oldStore);
-  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'timeDate', 'weather', 'calculator']);
+  assert.deepEqual(migrated.pages[0], ['ideas', 'plan', 'todos', 'loose', 'checklists', 'needed', 'timeDate', 'weather', 'calculator']);
   assert.deepEqual(migrated.pages[1], ['library', 'emails']);
   assert.equal(migrated.slides, 2);
   assert.deepEqual(migrated.sizes.plan, { w: 16, h: 2, x: 6 });
@@ -967,14 +967,14 @@ test('dashboard layout: older saves gain the new note tiles on screen 1', () => 
 
   // A save that already has one new tile keeps it in place and gains the rest.
   const partial = makeStore({ slides: 1, pages: [['loose', 'ideas']] });
-  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'timeDate', 'weather', 'emails', 'calculator']);
+  assert.deepEqual(loadDashLayout(partial).pages[0], ['loose', 'ideas', 'todos', 'checklists', 'needed', 'timeDate', 'weather', 'emails', 'calculator']);
 
   // Version 6 saves already use 24 columns: keep sizes and add the calculator.
   const v6Store = makeStore({ slides: 1, pages: [['timer', 'capture']], sizes: { timer: { w: 3, h: 0, x: 0 }, capture: { w: 6, h: 0 } }, v: 6 });
   const v6 = loadDashLayout(v6Store);
   assert.deepEqual(v6.sizes.timer, { w: 3, h: 0, x: 0 });
   assert.deepEqual(v6.sizes.capture, { w: 6, h: 0 });
-  assert.deepEqual(v6.pages[0], ['timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'timeDate', 'weather', 'emails']);
+  assert.deepEqual(v6.pages[0], ['timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'needed', 'timeDate', 'weather', 'emails']);
   assert.equal(JSON.parse(v6Store.data[DASH_KEY]).v, DASH_VERSION);
   assert.deepEqual(loadDashLayout(v6Store), v6);
 
@@ -2084,4 +2084,28 @@ test('search: needed list items appear in global search', () => {
   assert.equal(needed.items[0].id, 'toiletries:t1');
   const byCat = searchEverything(seed, 'groceries', T).find((g) => g.label === 'Needed list');
   assert.ok(byCat && byCat.items.length >= 3);
+});
+
+test('dashboard layout: version 9 saves gain the Needed list tile without height changes', () => {
+  const makeStore = (value) => ({
+    data: { [DASH_KEY]: JSON.stringify(value) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  });
+  const v9 = makeStore({
+    slides: 2,
+    pages: [
+      ['timeDate', 'weather', 'calculator', 'timer', 'pulse', 'capture', 'history', 'cards', 'calendarMini', 'plan', 'ideas', 'todos', 'loose', 'checklists', 'due'],
+      ['calendarMonth', 'library', 'emails'],
+    ],
+    sizes: { plan: { w: 6, h: 6, x: 6 }, library: { w: 13, h: 4, x: 11 } },
+    v: 9,
+  });
+  const migrated = loadDashLayout(v9);
+  assert.ok(migrated.pages[0].includes('needed'));
+  assert.equal(migrated.pages[0].length, 16);
+  assert.deepEqual(migrated.sizes.plan, { w: 6, h: 6, x: 6 });
+  assert.deepEqual(migrated.sizes.library, { w: 13, h: 4, x: 11 });
+  assert.equal(JSON.parse(v9.data[DASH_KEY]).v, DASH_VERSION);
 });

@@ -4,7 +4,7 @@
 // into the same shape. The demo seed uses the same shape so the tile works
 // offline or when a request fails.
 
-import { addDays } from './logic.js?v=20261217h';
+import { addDays } from './logic.js?v=20261217i';
 
 export const WEATHER_MODES = ['today', 'todayTomorrow', '5day', '7day', '14day'];
 export const WEATHER_UNITS = ['f', 'c'];
