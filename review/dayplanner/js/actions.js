@@ -8,31 +8,32 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217s';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217s';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217s';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217s';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217s';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217s';
+} from './logic.js?v=20261217t';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217t';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217t';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217t';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217t';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217t';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217t';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217s';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217s';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217s';
-import { subjectOf } from './views-core.js?v=20261217s';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217s';
-import { coverById } from './covers.js?v=20261217s';
-import { normalizeState } from './store.js?v=20261217s';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217s';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217s';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217s';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217s';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217s';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217s';
-import { backupSummary } from './backup.js?v=20261217s';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217s';
+} from './tile-builder.js?v=20261217t';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217t';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217t';
+import { subjectOf } from './views-core.js?v=20261217t';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217t';
+import { coverById } from './covers.js?v=20261217t';
+import { normalizeState } from './store.js?v=20261217t';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217t';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217t';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217t';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217t';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217t';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217t';
+import { backupSummary } from './backup.js?v=20261217t';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217t';
 
 let aiTimer = null;
 
@@ -1918,6 +1919,102 @@ export function handleClick(app, el) {
     case 'needed-filter': {
       ui.neededKind = el.dataset.kind || 'all';
       app.render();
+      break;
+    }
+    case 'planner-open-month': {
+      const m = validMonth(el.dataset.month || '');
+      if (!m) break;
+      ui.plannerMonth = m;
+      app.go('monthplanner');
+      break;
+    }
+    case 'planner-month-prev': {
+      ui.plannerMonth = shiftMonth(ui.plannerMonth, -1);
+      app.render(); break;
+    }
+    case 'planner-month-next': {
+      ui.plannerMonth = shiftMonth(ui.plannerMonth, 1);
+      app.render(); break;
+    }
+    case 'planner-month-today': {
+      ui.plannerMonth = '';
+      app.render(); break;
+    }
+    case 'planner-year-prev': {
+      const cur = Number(validYear(ui.plannerYear) || todayKey.slice(0, 4));
+      ui.plannerYear = String(cur - 1);
+      app.render(); break;
+    }
+    case 'planner-year-next': {
+      const cur = Number(validYear(ui.plannerYear) || todayKey.slice(0, 4));
+      ui.plannerYear = String(cur + 1);
+      app.render(); break;
+    }
+    case 'planner-year-today': {
+      ui.plannerYear = '';
+      app.render(); break;
+    }
+    case 'planner-open-day': {
+      const key = el.dataset.key || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) break;
+      ui.daySelected = key;
+      ui.dayMonth = `${key.slice(0, 7)}-01`;
+      app.go('daily');
+      break;
+    }
+    case 'planner-open-week': {
+      const key = el.dataset.key || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) break;
+      ui.weekSelected = startOfWeek(key);
+      app.go('weekly');
+      break;
+    }
+    case 'pp-month-todo-toggle': {
+      state.plannerPages = toggleMonthTodo(state.plannerPages, el.dataset.month || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'pp-month-todo-del': {
+      state.plannerPages = removeMonthTodo(state.plannerPages, el.dataset.month || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'pp-budget-del': {
+      state.plannerPages = removeBudgetRow(state.plannerPages, el.dataset.month || '', el.dataset.kind || '', el.dataset.id || '');
+      app.save(); app.render(); break;
+    }
+    case 'pp-review-rating': {
+      state.plannerPages = setReviewRating(state.plannerPages, el.dataset.month || '', el.dataset.value);
+      app.save(); app.render(); break;
+    }
+    case 'pp-custom-del': {
+      const customId = el.dataset.id || '';
+      state.plannerPages = removeCustomPage(state.plannerPages, customId);
+      if (ui.customPageId === customId) ui.customPageId = null;
+      app.save(); app.render(); break;
+    }
+    case 'planner-open-custom': {
+      const customId = el.dataset.id || '';
+      ui.customPageId = customId || null;
+      app.go('custompages');
+      setTimeout(() => {
+        const card = customId ? document.querySelector(`[data-pp-custom-card="${customId}"]`) : null;
+        if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+      }, 60);
+      break;
+    }
+    case 'note-template-new': {
+      const paper = ['line', 'grid', 'table', 'graph', 'plain'].includes(el.dataset.paper) ? el.dataset.paper : 'plain';
+      const labels = { plain: 'Plain paper', line: 'Lined page', grid: 'Grid page', table: 'Table page', graph: 'Graph page' };
+      const now = new Date().toISOString();
+      const note = { id: uid('n'), title: labels[paper], subject: defaultSubject(state), tags: ['template'], createdAt: now, updatedAt: now, body: '', paper };
+      state.notes = state.notes || [];
+      state.notes.unshift(note);
+      ui.noteId = note.id;
+      ui.noteTag = '__all';
+      ui.noteQuery = '';
+      app.toast(`${labels[paper]} note created`);
+      app.save();
+      app.go('notes');
+      setTimeout(() => { const t = document.getElementById('note-title'); if (t) { t.focus(); t.select(); } }, 40);
       break;
     }
     case 'wd-matrix-toggle': {
@@ -4058,6 +4155,26 @@ export function handleSubmit(app, form, submitter = null) {
       state.workday = addDeadline(state.workday, { title, date: val(form, 'date'), priority: val(form, 'priority') });
       app.save(); app.render(); break;
     }
+    case 'pp-month-todo': {
+      const text = val(form, 'text');
+      if (!text) return;
+      state.plannerPages = addMonthTodo(state.plannerPages, form.dataset.month || '', text);
+      app.save(); app.render(); break;
+    }
+    case 'pp-budget-add': {
+      const label = val(form, 'label');
+      if (!label) return;
+      state.plannerPages = addBudgetRow(state.plannerPages, form.dataset.month || '', form.dataset.kind || '', label, val(form, 'amount'));
+      app.save(); app.render(); break;
+    }
+    case 'pp-custom-add': {
+      const title = val(form, 'title');
+      if (!title) return;
+      state.plannerPages = addCustomPage(state.plannerPages, { title, section: val(form, 'section') });
+      const added = state.plannerPages.custom[state.plannerPages.custom.length - 1];
+      if (added) ui.customPageId = added.id;
+      app.save(); app.render(); break;
+    }
     default: break;
   }
 }
@@ -4347,6 +4464,43 @@ export function handleInput(app, target) {
     markSaved();
     return;
   }
+  if (target.matches('[data-pp-month-notes]')) {
+    state.plannerPages = setMonthNotes(state.plannerPages, target.dataset.month, target.value);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-pp-budget]')) {
+    const patch = target.dataset.field === 'amount' ? { amount: target.value } : { label: target.value };
+    state.plannerPages = updateBudgetRow(state.plannerPages, target.dataset.month, target.dataset.ppBudget, target.dataset.id, patch);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-pp-review-field]')) {
+    state.plannerPages = setPlannerReviewField(state.plannerPages, target.dataset.month, target.dataset.ppReviewField, target.value);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-pp-quarter]')) {
+    state.plannerPages = setQuarterField(state.plannerPages, target.dataset.year, target.dataset.ppQuarter, target.dataset.field, target.value, target.dataset.index);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-pp-year]')) {
+    state.plannerPages = setYearField(state.plannerPages, target.dataset.ppYear, target.dataset.field, target.value, target.dataset.index);
+    app.save();
+    markSaved();
+    return;
+  }
+  if (target.matches('[data-pp-custom]')) {
+    state.plannerPages = updateCustomPage(state.plannerPages, target.dataset.ppCustom, { [target.dataset.field]: target.value });
+    app.save();
+    markSaved();
+    return;
+  }
   if (target.matches('[data-life-goal-notes]')) {
     const life = ensureLife(state);
     const goal = life.goals.find((g) => g.id === target.dataset.lifeGoalNotes);
@@ -4562,6 +4716,20 @@ export async function handleChange(app, target) {
     const note = currentNote(state, ui);
     if (!note) return;
     note.subject = target.value;
+    note.updatedAt = new Date().toISOString();
+    app.save();
+    app.render();
+    return;
+  }
+  if (target.matches('[data-pp-budget]')) {
+    // Refresh the budget totals on blur or spinner change.
+    app.render();
+    return;
+  }
+  if (id === 'note-paper') {
+    const note = currentNote(state, ui);
+    if (!note) return;
+    note.paper = ['line', 'grid', 'table', 'graph'].includes(target.value) ? target.value : '';
     note.updatedAt = new Date().toISOString();
     app.save();
     app.render();

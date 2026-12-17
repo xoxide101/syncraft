@@ -2,11 +2,11 @@
 // with one target: a page view or a spot on the dashboard. Tiles and links are
 // saved in localStorage so the user can add, rename or rewire them.
 
-import { esc, uid } from './logic.js?v=20261217s';
-import { icon } from './icons.js?v=20261217s';
-import { VIEW_META } from './views-core.js?v=20261217s';
-import { DASH_WIDGETS } from './dashboard.js?v=20261217s';
-import { LIB_LADDER } from './library.js?v=20261217s';
+import { esc, uid } from './logic.js?v=20261217t';
+import { icon } from './icons.js?v=20261217t';
+import { VIEW_META } from './views-core.js?v=20261217t';
+import { DASH_WIDGETS } from './dashboard.js?v=20261217t';
+import { LIB_LADDER } from './library.js?v=20261217t';
 
 export const STAT_KEY = 'studyplanner.mock.stats.v1';
 export const STAT_MAX = 24;

@@ -5649,3 +5649,81 @@ html[data-theme="ruby-red-dark"] {
   .wd-dead-when { min-width: 0; text-align: left; }
   .wd-actions-count { margin-left: 0; }
 }
+
+/* Planner index and monthly pages */
+.pi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.pi-card { display: flex; flex-direction: column; gap: 8px; }
+.pi-months { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pi-month { border: 1px solid var(--card-line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 7px 8px; text-align: left; font: inherit; font-size: 12.5px; cursor: pointer; }
+.pi-month:hover { border-color: var(--accent-deep); background: var(--paper-2); }
+.pi-month.on { border-color: var(--accent-deep); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.pi-links { display: flex; flex-direction: column; }
+.pi-link { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; border-bottom: 1px solid var(--card-line-soft); background: transparent; padding: 7px 2px; cursor: pointer; color: var(--ink); font: inherit; width: 100%; }
+.pi-link:last-child { border-bottom: none; }
+.pi-link:hover { background: var(--paper-2); }
+.pi-link-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pi-link-text b { font-size: 12.5px; font-weight: 600; }
+.pi-link-text small { color: var(--ink-dim); font-size: 11px; line-height: 1.3; }
+.pi-link > svg { flex: none; color: var(--ink-dim); }
+.pi-custom-group { display: flex; flex-direction: column; }
+.pi-custom-sec { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); margin: 4px 0 2px; }
+.pp-month-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+.pp-notes-card { display: flex; flex-direction: column; gap: 6px; }
+.pp-month-notes { width: 100%; }
+.pp-week-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pp-week-link { border: 1px solid var(--card-line); background: var(--card); color: var(--ink-soft); border-radius: 999px; padding: 3px 9px; font-size: 11px; cursor: pointer; }
+.pp-week-link:hover { color: var(--ink); border-color: var(--accent-deep); }
+.pp-mini .mini-cal-day { cursor: pointer; }
+.pp-mini.compact { gap: 1px; }
+.pp-mini.compact .mini-cal-day { padding: 1px 0; font-size: 10.5px; min-height: 0; }
+.pp-mini.compact .mini-cal-dow { font-size: 9px; }
+.pp-budget-stats .stat-val { font-size: 22px; }
+.pp-neg { color: var(--high) !important; }
+.pp-pos { color: #24633a !important; }
+.pp-budget-list { display: flex; flex-direction: column; gap: 4px; }
+.pp-budget-row { display: flex; align-items: center; gap: 6px; }
+.pp-budget-label { flex: 1; min-width: 0; }
+.pp-money { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--ink-dim); }
+.pp-money .pp-budget-amount { width: 92px; flex: none; text-align: right; }
+.pp-month-val { font-size: 20px; }
+.pp-rating-row { display: flex; align-items: center; gap: 10px; }
+.pp-stars { display: inline-flex; gap: 2px; }
+.pp-star { border: 0; background: transparent; color: var(--card-line); cursor: pointer; padding: 2px; display: inline-flex; }
+.pp-star.on, .pp-star:hover { color: var(--accent-deep); }
+.pp-quarter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.pp-quarter-title { font-size: 14px; }
+.pp-word-input { font-family: var(--hand); font-size: 22px; }
+.pp-year-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 2px; }
+.pp-year-month { display: flex; flex-direction: column; gap: 4px; padding: 8px; }
+.pp-year-month.on { border-color: var(--accent-deep); box-shadow: 0 0 0 1px var(--accent-deep) inset; }
+.pp-year-month-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; border: 0; background: transparent; padding: 0; margin-bottom: 2px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; }
+.pp-year-month-head:hover { color: var(--accent-deep); }
+.pp-year-month-stat { font-size: 10.5px; margin-top: 2px; }
+.pp-tpl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.pp-tpl-card { display: flex; flex-direction: column; gap: 10px; }
+.pp-tpl-body { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.pp-tpl-body small { color: var(--ink-soft); font-size: 11.5px; line-height: 1.35; }
+.pp-tpl-body .btn { margin-top: 6px; }
+.pp-paper-preview { height: 120px; border-radius: 8px; border: 1px solid var(--card-line); background-color: var(--card); width: 100%; }
+.pp-custom-section { width: 130px; flex: none; }
+.pp-custom-card.on { border-color: var(--accent-deep); box-shadow: 0 0 0 2px var(--accent-soft); }
+.pp-custom-body { width: 100%; }
+@media (max-width: 1080px) {
+  .pi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-year-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pp-tpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .pi-grid, .pp-month-layout, .pp-quarter-grid, .pp-tpl-grid { grid-template-columns: 1fr; }
+  .pp-year-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-custom-section { width: 100%; flex: 1 1 100%; }
+  .pp-money .pp-budget-amount { width: 80px; }
+}
+
+/* Note paper styles: also used by the template previews */
+.note-paper-line, .note-paper-grid, .note-paper-table, .note-paper-graph { padding: 8px 10px; border-radius: 8px; line-height: 28px; }
+.note-paper-line, .pp-paper-line { background-image: repeating-linear-gradient(transparent, transparent 27px, var(--card-line-soft) 27px, var(--card-line-soft) 28px); background-size: 100% 28px; }
+.note-paper-grid, .pp-paper-grid { background-image: repeating-linear-gradient(transparent, transparent 27px, var(--card-line-soft) 27px, var(--card-line-soft) 28px), repeating-linear-gradient(90deg, transparent, transparent 27px, var(--card-line-soft) 27px, var(--card-line-soft) 28px); }
+.note-paper-table, .pp-paper-table { background-image: repeating-linear-gradient(transparent, transparent 27px, var(--card-line-soft) 27px, var(--card-line-soft) 28px), repeating-linear-gradient(90deg, transparent, transparent 119px, var(--card-line-soft) 119px, var(--card-line-soft) 120px); }
+.note-paper-graph, .pp-paper-graph { background-image: repeating-linear-gradient(transparent, transparent 13px, var(--card-line-soft) 13px, var(--card-line-soft) 14px), repeating-linear-gradient(90deg, transparent, transparent 13px, var(--card-line-soft) 13px, var(--card-line-soft) 14px); background-size: 14px 14px; }
+.note-paper-graph { line-height: 14px; font-size: 13px; }

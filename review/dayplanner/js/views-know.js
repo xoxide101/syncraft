@@ -1,13 +1,13 @@
 // Know views for the day planner mockup: Notes, Grade calculator, Videos.
 
-import { icon } from './icons.js?v=20261217s';
+import { icon } from './icons.js?v=20261217t';
 import {
   esc, clamp, dateKey, timeAgo, formatDayMonth, formatTime, moduleStats, letterGrade, overallAverage, ideaWhen,
-} from './logic.js?v=20261217s';
-import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217s';
+} from './logic.js?v=20261217t';
+import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217t';
 import {
   subjectOf, optionsSubjects, optionsAssessType, ASSESS_TYPES, pl, cut, subjChip,
-} from './views-core.js?v=20261217s';
+} from './views-core.js?v=20261217t';
 
 /* ------------------------------------------------------------------- notes */
 
@@ -101,6 +101,7 @@ export function noteEditorHtml(ctx) {
     return '<div class="empty">Pick a note on the left, or make a new one.</div>';
   }
   const updatedKey = dateKey(note.updatedAt);
+  const paper = ['line', 'grid', 'table', 'graph'].includes(note.paper) ? note.paper : 'plain';
   const linkedIdeas = (state.ideas || []).filter((i) => i && i.noteId === note.id);
   const linkedHtml = linkedIdeas.length ? `<div class="note-sources">
       <div class="life-milestone-head"><span>Staged thoughts in this note</span><span>${linkedIdeas.length}</span></div>
@@ -120,6 +121,7 @@ export function noteEditorHtml(ctx) {
   return `<input class="note-title-input" id="note-title" value="${esc(note.title || '')}" placeholder="Note title" aria-label="Note title" maxlength="120" autocomplete="off" />
     <div class="note-meta-row">
       <select class="input small" id="note-subject" aria-label="Subject">${optionsSubjects(state, note.subject)}</select>
+      <select class="input small" id="note-paper" aria-label="Paper style">${[['plain', 'Plain paper'], ['line', 'Lined'], ['grid', 'Grid'], ['table', 'Table'], ['graph', 'Graph']].map(([id, label]) => `<option value="${id}"${paper === id ? ' selected' : ''}>${label}</option>`).join('')}</select>
       ${(note.tags || []).map((t) => `<span class="tag-chip">${esc(t)}<button type="button" data-act="note-tag-del" data-tag="${esc(t)}" aria-label="Remove tag ${esc(t)}">${icon('close', 11)}</button></span>`).join('')}
       <form data-form="note-tag-add" class="form-row" style="gap:4px">
         <input class="input small" name="tag" placeholder="+ tag" aria-label="Add tag" maxlength="24" style="width:72px" />
@@ -132,7 +134,7 @@ export function noteEditorHtml(ctx) {
       </span>
     </div>
     ${noteToolbarHtml()}
-    <div class="note-body" id="note-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note body">${note.body || ''}</div>
+    <div class="note-body note-paper-${paper}" id="note-body" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Note body">${note.body || ''}</div>
     <p class="hint" style="margin-top:14px">Updated ${esc(formatDayMonth(updatedKey, true))} at ${esc(formatTime(note.updatedAt))} · ${esc(timeAgo(note.updatedAt))}</p>
     ${linkedHtml}`;
 }

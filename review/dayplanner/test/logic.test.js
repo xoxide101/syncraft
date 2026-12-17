@@ -45,6 +45,12 @@ import {
   addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField, reviewFor, workdaySummary,
   MATRIX_QUADRANTS, SLOT_TIMES, PROJECT_STATUSES,
 } from '../js/workday.js';
+import {
+  defaultPlannerPages, normalizePlannerPages, addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes,
+  addBudgetRow, updateBudgetRow, removeBudgetRow, budgetTotals, reviewFor as plannerReviewFor, setReviewField as setPlannerReviewField,
+  setReviewRating, quarterFor, setQuarterField, yearFor, setYearField, addCustomPage, updateCustomPage, removeCustomPage,
+  validMonth, shiftMonth, plannerPagesSummary, NOTE_PAPERS, PAGE_SECTIONS,
+} from '../js/planner-pages.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
@@ -2444,6 +2450,102 @@ test('workday pages: matrix, 15-minute schedule, meetings, projects, breakdown, 
   assert.equal(dirty.deadlines[0].date, '');
   assert.equal(dirty.deadlines[0].priority, 'medium');
   assert.equal(Object.keys(dirty.reviews).length, 0);
+});
+
+test('planner pages: index data, monthly planner, budget, review, quarterly, year, templates and custom pages', () => {
+  const p0 = defaultPlannerPages(T);
+  const month = T.slice(0, 7);
+  const year = T.slice(0, 4);
+  assert.equal(NOTE_PAPERS.length, 5);
+  assert.ok(NOTE_PAPERS.some((t) => t.id === 'grid'));
+  assert.ok(PAGE_SECTIONS.includes('Personal'));
+  assert.equal(validMonth('2026-12'), '2026-12');
+  assert.equal(validMonth('bad'), '');
+  assert.equal(shiftMonth('2026-12', 1), '2027-01');
+  assert.equal(shiftMonth('2026-01', -1), '2025-12');
+
+  // Monthly planner to-dos and notes.
+  let p = addMonthTodo(p0, month, 'Print the revision timetable');
+  const todo = p.months[month].todos.at(-1);
+  assert.equal(todo.text, 'Print the revision timetable');
+  p = toggleMonthTodo(p, month, todo.id);
+  assert.equal(p.months[month].todos.at(-1).done, true);
+  p = removeMonthTodo(p, month, todo.id);
+  assert.ok(!p.months[month].todos.some((t) => t.id === todo.id));
+  p = setMonthNotes(p, month, 'Quiet week planned.');
+  assert.equal(p.months[month].notes, 'Quiet week planned.');
+  assert.equal(addMonthTodo(p, 'bad', 'x').months[month].todos.length, p.months[month].todos.length);
+
+  // Budget planner totals and rows.
+  const base = budgetTotals(p.budgets[month]);
+  assert.equal(base.income, 1380);
+  assert.equal(base.expenses, 902);
+  assert.equal(base.balance, 478);
+  p = addBudgetRow(p0, month, 'expenses', 'Coffee', '5.50');
+  let row = p.budgets[month].expenses.at(-1);
+  assert.equal(row.amount, 5.5);
+  p = updateBudgetRow(p, month, 'expenses', row.id, { label: 'Coffee and snacks', amount: 9 });
+  row = p.budgets[month].expenses.find((r) => r.id === row.id);
+  assert.equal(row.label, 'Coffee and snacks');
+  assert.equal(row.amount, 9);
+  assert.equal(budgetTotals(p.budgets[month]).balance, 478 - 9);
+  p = removeBudgetRow(p, month, 'expenses', row.id);
+  assert.ok(!p.budgets[month].expenses.some((r) => r.id === row.id));
+
+  // Monthly review fields and rating.
+  const prev = shiftMonth(month, -1);
+  assert.equal(plannerReviewFor(p0, prev).rating, 4);
+  p = setPlannerReviewField(p0, month, 'achievements', 'Finished the lab report');
+  p = setPlannerReviewField(p, month, 'focus', 'Keep mornings for essays');
+  p = setReviewRating(p, month, 5);
+  assert.equal(plannerReviewFor(p, month).achievements, 'Finished the lab report');
+  assert.equal(plannerReviewFor(p, month).focus, 'Keep mornings for essays');
+  assert.equal(plannerReviewFor(p, month).rating, 5);
+  p = setReviewRating(p, month, 5);
+  assert.equal(plannerReviewFor(p, month).rating, 0);
+  assert.equal(plannerReviewFor(p, 'bad').achievements, '');
+
+  // Quarterly and year overviews.
+  p = setQuarterField(p0, year, 2, 'theme', 'Exams and essays');
+  p = setQuarterField(p, year, 2, 'goal', 'Finish the essay', 0);
+  p = setQuarterField(p, year, 2, 'notes', 'Weekly check-in');
+  assert.equal(quarterFor(p, year, 2).theme, 'Exams and essays');
+  assert.equal(quarterFor(p, year, 2).goals[0], 'Finish the essay');
+  assert.equal(quarterFor(p, year, 2).notes, 'Weekly check-in');
+  assert.equal(quarterFor(p, year, 3).theme, '');
+  p = setYearField(p, year, 'word', 'Calm');
+  p = setYearField(p, year, 'goal', 'Read every day', 2);
+  assert.equal(yearFor(p, year).word, 'Calm');
+  assert.equal(yearFor(p, year).goals[2], 'Read every day');
+  assert.equal(yearFor(p, '2030').word, '');
+
+  // Custom pages.
+  p = addCustomPage(p0, { title: 'Reading list', section: 'Education' });
+  const custom = p.custom.at(-1);
+  assert.equal(custom.title, 'Reading list');
+  assert.equal(custom.section, 'Education');
+  p = updateCustomPage(p, custom.id, { title: 'Reading list 2027', body: 'Two books a month', section: 'Personal' });
+  const updated = p.custom.find((c) => c.id === custom.id);
+  assert.equal(updated.title, 'Reading list 2027');
+  assert.equal(updated.body, 'Two books a month');
+  assert.equal(updated.section, 'Personal');
+  p = removeCustomPage(p, custom.id);
+  assert.ok(!p.custom.some((c) => c.id === custom.id));
+
+  // Summary and old-save fallback.
+  const sum = plannerPagesSummary(p0, T);
+  assert.equal(sum.monthTodosOpen, 2);
+  assert.equal(sum.customPages, 1);
+  assert.equal(sum.budgetBalance, 478);
+  const fallback = normalizePlannerPages(undefined, p0);
+  assert.equal(fallback.months[month].todos.length, 3);
+  const dirty = normalizePlannerPages({ months: { bad: { todos: [{ text: 'x' }] } }, budgets: { '2026-12': { income: [{ label: '', amount: 5 }, { label: 'Gift', amount: '12.5' }] } }, reviews: { bad: {} }, custom: [{ title: '' }, { title: 'Ideas' }] });
+  assert.equal(Object.keys(dirty.months).length, 0);
+  assert.equal(dirty.budgets['2026-12'].income.length, 1);
+  assert.equal(dirty.budgets['2026-12'].income[0].amount, 12.5);
+  assert.equal(Object.keys(dirty.reviews).length, 0);
+  assert.equal(dirty.custom.length, 1);
+  assert.equal(dirty.custom[0].section, 'Personal');
 });
 
 test('tile builder: reorder blocks keeps variants and backup data roundtrips', () => {
