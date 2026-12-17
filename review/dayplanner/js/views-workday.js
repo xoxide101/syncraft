@@ -3,15 +3,15 @@
 // deadline tracker and weekly review. These pages read state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261217zd';
+import { icon } from './icons.js?v=20261217ze';
 import {
   esc, addDays, startOfWeek, dateKey, formatDayMonth, formatDayLong, relativeDue,
-} from './logic.js?v=20261217zd';
-import { pl, PRIORITY_LABEL } from './views-core.js?v=20261217zd';
+} from './logic.js?v=20261217ze';
+import { pl, PRIORITY_LABEL } from './views-core.js?v=20261217ze';
 import {
   MATRIX_QUADRANTS, PROJECT_STATUSES, DEADLINE_PRIORITIES, SLOT_TIMES,
   normalizeWorkday, reviewFor, workdaySummary,
-} from './workday.js?v=20261217zd';
+} from './workday.js?v=20261217ze';
 
 const WORKDAY_TABS = [
   ['workday', 'Overview'],

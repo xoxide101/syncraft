@@ -49,7 +49,7 @@ export function taskRecord(task) {
     title: task.title || 'Untitled task',
     body: task.notes || '',
     date: task.due || '',
-    time: task.dueTime || '',
+    time: task.time || task.dueTime || '',
     done: task.done,
     tags: task.tags || [],
     subject: task.subject || '',
@@ -179,7 +179,13 @@ export function summarizeRecords(records) {
 export function recordsOn(records, day) {
   const date = dateOnly(day);
   if (!date) return [];
-  return (Array.isArray(records) ? records : []).filter((r) => r && r.date === date);
+  return (Array.isArray(records) ? records : []).filter((r) => {
+    if (!r) return false;
+    const start = dateOnly(r.date);
+    if (!start) return false;
+    const end = dateOnly(r.meta && r.meta.endDate);
+    return start === date || (!!end && start <= date && date <= end);
+  });
 }
 
 export function findRecord(records, type, id) {

@@ -1,6 +1,6 @@
 // Saved dashboard layout profiles for work, study, evening and the launch pad.
 
-import { LAUNCH_WIDGETS, defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zd';
+import { LAUNCH_WIDGETS, defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217ze';
 
 export const PROFILES_KEY = 'studyplanner.mock.profiles.v1';
 export const PROFILE_IDS = ['work', 'study', 'evening', 'launch'];

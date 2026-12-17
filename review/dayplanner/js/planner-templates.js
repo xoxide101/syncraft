@@ -3,8 +3,8 @@
 // Built-ins reuse the default layout and the saved layout profiles. Saved
 // templates live in localStorage under USER_TEMPLATES_KEY.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zd';
-import { defaultProfiles } from './profiles.js?v=20261217zd';
+import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217ze';
+import { defaultProfiles } from './profiles.js?v=20261217ze';
 
 export const PLANNER_TEMPLATE_IDS = ['starter', 'launch', 'study', 'work', 'evening', 'exam', 'holiday'];
 export const USER_TEMPLATES_KEY = 'studyplanner.mock.plannertemplates.v1';
@@ -85,6 +85,10 @@ export function defaultPlannerTemplates() {
   ];
 }
 
+function defaultTemplateDesc(layout) {
+  return `${layout && Array.isArray(layout.pages) ? layout.pages.length : 1} screen layout saved from your dashboard.`;
+}
+
 function normalizeUserTemplate(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id || '').trim().slice(0, 60);
@@ -146,7 +150,7 @@ export function saveUserTemplate({ title, desc = '', layout, id = '' }, storage)
   const entry = normalizeUserTemplate({
     id: tid,
     title: name,
-    desc: String(desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX) || `${layout && Array.isArray(layout.pages) ? layout.pages.length : 1} screen layout saved from your dashboard.`,
+    desc: String(desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX) || defaultTemplateDesc(layout),
     layout: layout || defaultDashLayout(),
     savedAt: new Date().toISOString(),
   });
@@ -177,7 +181,8 @@ export function overwriteUserTemplate(id, layout, storage) {
   const list = loadUserTemplates(storage);
   const at = list.findIndex((t) => t.id === id);
   if (at < 0) return { ok: false, reason: 'missing', templates: list };
-  list[at] = { ...list[at], layout: normalizeDashLayout(layout), savedAt: new Date().toISOString() };
+  const next = normalizeDashLayout(layout);
+  list[at] = { ...list[at], layout: next, desc: defaultTemplateDesc(next), savedAt: new Date().toISOString() };
   return { ok: true, template: list[at], templates: saveUserTemplates(list, storage) };
 }
 
@@ -206,17 +211,21 @@ function fromBase64(b64) {
   return Buffer.from(b64, 'base64').toString('utf8');
 }
 
-function shareCode(template) {
-  const payload = {
+// One payload for both the share link and the exported file.
+function sharePayload(template) {
+  return {
     type: SHARE_TYPE,
     v: SHARE_VERSION,
     template: {
       title: String(template.title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX),
       desc: String(template.desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX),
-      layout: template.layout || defaultDashLayout(),
+      layout: normalizeDashLayout(template.layout || defaultDashLayout()),
     },
   };
-  return toBase64(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function shareCode(template) {
+  return toBase64(JSON.stringify(sharePayload(template))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 // A small link that carries one template in the ?t= part.
@@ -227,15 +236,7 @@ export function templateShareLink(template, baseUrl = '') {
 
 // The small file form of one template: { type, v, template: { title, desc, layout } }.
 export function templateShareFile(template) {
-  return {
-    type: SHARE_TYPE,
-    v: SHARE_VERSION,
-    template: {
-      title: String(template.title || '').trim().slice(0, USER_TEMPLATE_TITLE_MAX),
-      desc: String(template.desc || '').trim().slice(0, USER_TEMPLATE_DESC_MAX),
-      layout: normalizeDashLayout(template.layout),
-    },
-  };
+  return sharePayload(template);
 }
 
 // Accepts a share link, a bare code, or the text of an exported file.
@@ -245,7 +246,9 @@ export function decodeTemplateShare(raw) {
   if (text.length > SHARE_MAX_CHARS) return { ok: false, reason: 'large' };
   let code = text;
   const m = text.match(/[?&]t=([^&#\s]+)/);
-  if (m) code = decodeURIComponent(m[1]);
+  if (m) {
+    try { code = decodeURIComponent(m[1]); } catch (err) { return { ok: false, reason: 'format' }; }
+  }
   let obj = null;
   if (code.startsWith('{')) {
     try { obj = JSON.parse(code); } catch (err) { return { ok: false, reason: 'format' }; }

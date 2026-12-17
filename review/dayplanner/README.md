@@ -99,7 +99,7 @@ Global pieces:
   flashcard, focus log and whiteboard. Only the main field shows first; subject, priority, due date, type, class, tags and extra notes sit under **More options**. The whiteboard entry adds the thought to Thought inbox and places it as a sticky note on a chosen Shared rooms whiteboard. Each save adds a line to the history with a date and time.
 - **Quick capture** from any page with `Alt + Q` opens a small dialog with one text field. Type the text and press Enter or **Save**. Scrap is the default type; change it to To-do if you want an optional due date. The card saves to the Syncraft Inbox and shows in Loose notes & scraps (or To-dos). Escape closes the dialog.
 - **Search** in the topbar (or `Ctrl/Cmd + K`) searches sections, tasks, notes,
-  cards, videos, rooms and grade modules, and jumps to the result.
+  cards, videos, rooms and grade modules, and jumps to the result. Tasks, notes, events and tracker entries come from the shared record model (`js/record-model.js`), so they show together in one **Records** group and open their own page when clicked.
 - **Full history** groups every thought, addition, completed task, note, card review,
   focus session and mark edit by month and day. On the Dashboard it sits in the
   topbar on web (or the sticky header on tablet and phone) next to Search.
@@ -162,8 +162,8 @@ js/views.js           view index, dialog helpers and renderView(ctx)
 js/needed.js          Needed list categories, items, text and print sheet
 js/profiles.js        Work, Study, Evening and Launch pad layout profiles
 js/widget-registry.js One registry for every dashboard widget: builder spec, template look, priority, launch target and mini map page
-js/page-registry.js   One registry for every page: title, icon, sidebar group and sidebar visibility; builds VIEW_META and NAV_GROUPS
-js/record-model.js    One record shape for tasks, notes, events and tracker entries (adapters, summary, day filter)
+js/page-registry.js   One registry for every page: title, icon, sidebar group and sidebar visibility; builds VIEW_META and NAV_GROUPS (sidebar items derive from it, `sidebar: false` pages stay out)
+js/record-model.js    One record shape for tasks, notes, events and tracker entries (adapters, summary, day filter); feeds the search Records group
 js/start-pref.js      Phone start preference: open the Mini map first on small screens with no page in the address
 js/mini-map.js       Tiny pixel map model: packs each dashboard screen into small tiles for the mini launcher
 js/planner-templates.js Planner templates: ready-made layouts (starter, launch, study, work, evening, exam, holiday), saved own templates, rename, overwrite, share link/file and import

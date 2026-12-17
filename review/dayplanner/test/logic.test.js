@@ -3759,7 +3759,7 @@ test('saved templates: rename, overwrite, share link and file, import', () => {
   const decoded = decodeTemplateShare(link);
   assert.equal(decoded.ok, true);
   assert.equal(decoded.template.title, 'New name');
-  assert.equal(decoded.template.desc, 'First');
+  assert.equal(decoded.template.desc, '1 screen layout saved from your dashboard.');
   assert.deepEqual(decoded.template.layout, normalizeDashLayout(holiday));
   // File form and JSON text round trip.
   const file = templateShareFile(tpl);
@@ -3775,6 +3775,8 @@ test('saved templates: rename, overwrite, share link and file, import', () => {
   assert.equal(loadUserTemplates(storage).length, 3);
   // Bad inputs are refused and say why.
   assert.deepEqual([decodeTemplateShare('').reason, decodeTemplateShare('not-a-link').reason, decodeTemplateShare('{"type":"other"}').reason], ['empty', 'format', 'format']);
+  assert.equal(decodeTemplateShare('https://example.com/?t=%ZZ#templates').reason, 'format');
+  assert.equal(decodeTemplateShare('https://example.com/?t=%ZZ#templates').ok, false);
   assert.equal(decodeTemplateShare('x'.repeat(25000)).reason, 'large');
   assert.equal(importSharedTemplate('garbage', storage).ok, false);
   assert.equal(loadUserTemplates(storage).length, 3);
@@ -3796,6 +3798,9 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
   assert.equal(pageGroupLabel('lifestyle'), 'Lifestyle');
   assert.equal(pageGroupLabel('missing'), 'Plan');
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), PAGE_GROUP_ITEMS.map((g) => g.id));
+  // Sidebar items come straight from PAGE_REGISTRY: same group and sidebar not false.
+  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'plan').items, ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track']);
+  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'pages').items.slice(-2), ['healthtrackers', 'templates']);
   assert.equal(NAV_GROUPS.map((g) => g.label).join(','), 'Plan,Pages,Lifestyle,Workday,Learn,Know,Connect,Life,More');
   assert.equal(NAV_GROUPS.flatMap((g) => g.items).includes('library'), false);
   assert.equal(VIEW_META.library.title, 'Syncraft library');
@@ -3835,14 +3840,24 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
   assert.equal(sum.byType.note, seed.notes.length);
   assert.equal(sum.byType.event, events.length);
   assert.equal(sum.byType.tracker, trackers.length);
+  // A multi-day event shows on each day of its span.
+  const span = stateRecords({ planner: { events: [{ id: 'span1', title: 'Trip', date: '2026-12-14', endDate: '2026-12-16' }] } });
+  assert.equal(recordsOn(span, '2026-12-13').length, 0);
+  assert.equal(recordsOn(span, '2026-12-14').length, 1);
+  assert.equal(recordsOn(span, '2026-12-15').length, 1);
+  assert.equal(recordsOn(span, '2026-12-16').length, 1);
+  assert.equal(recordsOn(span, '2026-12-17').length, 0);
   // Adapters keep the facts of one item each.
-  const task = taskRecord({ id: 't1', title: 'Essay <b>draft</b>', due: `${T}T10:00:00`, done: true, priority: 'high', subject: 'hist', notes: 'Intro first', tags: ['essay'] });
+  const task = taskRecord({ id: 't1', title: 'Essay <b>draft</b>', due: T, time: '17:00', done: true, priority: 'high', subject: 'hist', notes: 'Intro first', tags: ['essay'] });
   assert.equal(task.key, 'task:t1');
   assert.equal(task.title, 'Essay draft');
   assert.equal(task.date, T);
+  assert.equal(task.time, '17:00');
   assert.equal(task.status, 'done');
   assert.equal(task.meta.priority, 'high');
   assert.deepEqual(task.tags, ['essay']);
+  // Seed tasks keep their time in the record.
+  assert.ok(stateRecords(seed).some((r) => r.type === 'task' && r.id === 't1' && r.time === '17:00'));
   const note = noteRecord({ id: 'n1', title: 'Cell cycle', body: '<h2>Hello</h2><p>World</p>', tags: ['exam'], pin: true });
   assert.equal(note.key, 'note:n1');
   assert.equal(note.body, 'Hello World');

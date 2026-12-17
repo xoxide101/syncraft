@@ -1,13 +1,13 @@
 // Task tracker views for the Student planner mockup: an overview dashboard,
 // a Kanban board and a project timeline (Gantt chart). No state changes here.
 
-import { icon } from './icons.js?v=20261217zd';
+import { icon } from './icons.js?v=20261217ze';
 import {
   esc, addDays, startOfWeek, weekDates, monthGrid, parseKey, formatDayLong, formatDayMonth, monthName,
   weekdayShort, relativeDue, dayDiff, clamp, taskStage, KANBAN_STAGES, DECISION_QUADRANTS,
   decisionQuadrant, projectProgress, phaseStatus,
-} from './logic.js?v=20261217zd';
-import { subjectOf, pl } from './views-core.js?v=20261217zd';
+} from './logic.js?v=20261217ze';
+import { subjectOf, pl } from './views-core.js?v=20261217ze';
 
 const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
 const TRACK_TABS = [

@@ -1,19 +1,20 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zd';
+import { icon } from './icons.js?v=20261217ze';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zd';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zd';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zd';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zd';
+} from './logic.js?v=20261217ze';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217ze';
+import { coverArtHtml, coverById } from './covers.js?v=20261217ze';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217ze';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zd';
+} from './calendar.js?v=20261217ze';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel } from './page-registry.js?v=20261217zd';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217ze';
+import { stateRecords, RECORD_TYPE_LABELS } from './record-model.js?v=20261217ze';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -26,8 +27,7 @@ export function normalizeNavGroup(group) {
 }
 
 export function navGroupOf(view) {
-  const g = NAV_GROUPS.find((x) => x.items.includes(view));
-  return g ? g.id : NAV_ALL;
+  return pageNavGroup(view);
 }
 
 export const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -493,7 +493,7 @@ export function searchDialogHtml() {
   return `<div class="dialog-inner">
     <div class="search-input-row">
       ${icon('search', 16)}
-      <input id="search-input" type="search" placeholder="Search tasks, notes, cards, needed items…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
+      <input id="search-input" type="search" placeholder="Search records, tasks, notes, cards, needed items…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
       <button type="button" class="icon-btn tiny" data-act="close-dialog" data-dialog="search-dialog" aria-label="Close search">${icon('close', 15)}</button>
     </div>
     <div class="search-results" id="search-results"></div>
@@ -511,22 +511,25 @@ export function searchEverything(state, rawQuery, todayKey) {
     .filter(([, m]) => hit(m.title, m.group))
     .map(([id, m]) => ({ type: 'view', id, title: m.title, sub: `Section · ${m.group}`, icon: m.icon, tone: 'neutral' })));
 
-  push('Tasks', (state.tasks || [])
-    .filter((t) => hit(t.title, subjectOf(state, t.subject).name, TYPE_LABEL[t.type] || ''))
-    .slice(0, 6)
-    .map((t) => ({
-      type: 'task', id: t.id, title: t.title, icon: 'tasks',
-      sub: `${subjectOf(state, t.subject).name} · ${t.done ? 'Done' : (t.due ? relativeDue(t.due, todayKey) : 'No date')}`,
-      tone: t.priority === 'high' ? 'red' : t.priority === 'low' ? 'green' : 'yellow',
-    })));
-
-  push('Notes', (state.notes || [])
-    .filter((n) => hit(n.title || '', (n.tags || []).join(' '), String(n.body || '').replace(/<[^>]+>/g, ' ')))
-    .slice(0, 6)
-    .map((n) => ({
-      type: 'note', id: n.id, title: n.title || 'Untitled note', icon: 'notes', tone: 'yellow',
-      sub: `${subjectOf(state, n.subject).name} · ${(n.tags || []).join(', ') || 'note'}`,
-    })));
+  // Records: tasks, notes, events and tracker entries share one shape.
+  const recordIcons = { task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart' };
+  const recordTones = { note: 'yellow', event: 'teal', tracker: 'green' };
+  push('Records', stateRecords(state)
+    .filter((r) => (r.type === 'task'
+      ? hit(r.title, r.body, subjectOf(state, r.subject).name, TYPE_LABEL[r.meta.kind] || '')
+      : hit(r.title, r.body, r.subject ? subjectOf(state, r.subject).name : '', r.tags.join(' '))))
+    .slice(0, 14)
+    .map((r) => {
+      let sub = '';
+      if (r.type === 'task') sub = `${subjectOf(state, r.subject).name} · ${r.done ? 'Done' : (r.date ? relativeDue(r.date, todayKey) : 'No date')}`;
+      else if (r.type === 'event') sub = `${RECORD_TYPE_LABELS.event} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
+      else if (r.type === 'tracker') sub = `${RECORD_TYPE_LABELS.tracker} · ${r.date || 'No date'}`;
+      else sub = `${RECORD_TYPE_LABELS.note} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
+      const tone = r.type === 'task'
+        ? (r.meta.priority === 'high' ? 'red' : r.meta.priority === 'low' ? 'green' : 'yellow')
+        : (recordTones[r.type] || 'yellow');
+      return { type: r.type, id: r.id, day: r.date, title: r.title, sub, icon: recordIcons[r.type] || 'tasks', tone };
+    }));
 
   push('Flashcards', (state.decks || [])
     .filter((d) => hit(d.name || '', (d.tags || []).join(' '), ...(d.cards || []).map((c) => `${c.front} ${c.back}`)))
@@ -576,11 +579,11 @@ export function searchEverything(state, rawQuery, todayKey) {
 export function searchResultsHtml(ctx, query) {
   const q = String(query || '').trim();
   if (!q) {
-    return `<div class="empty">Type to search tasks, notes, flashcards, videos, rooms, needed items and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
+    return `<div class="empty">Type to search records (tasks, notes, events, tracker entries), flashcards, videos, rooms, needed items and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
   }
   const groups = searchEverything(ctx.state, q, ctx.todayKey);
   if (!groups.length) return `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
-  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}">
+  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}"${it.day ? ` data-day="${esc(it.day)}"` : ''}>
       <span class="ico-wrap tone-${esc(it.tone)}">${icon(it.icon, 16)}</span>
       <span><div class="sr-title">${esc(it.title)}</div><div class="sr-sub">${esc(it.sub)}</div></span>
     </button>`).join('')}`).join('');
