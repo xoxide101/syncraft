@@ -5192,6 +5192,17 @@ html[data-theme="ruby-red-dark"] {
   .today-page .dash-widget .task-meta { font-size: 9px; gap: 2px 4px; }
 }
 
+/* Plan tile: keep compact rows to one detail line without redundant labels */
+@container tile (max-width: 320px) {
+  .today-page .dash-widget[data-widget="plan"] .task-x { display: none; }
+  .today-page .dash-widget[data-widget="plan"] .task-meta .type-chip { display: none; }
+  .today-page .dash-widget[data-widget="plan"] .task-meta .cat-chip {
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--ev-c, var(--ink-dim)); color: transparent; font-size: 0; line-height: 0;
+    flex: 0 0 auto; overflow: hidden;
+  }
+}
+
 /* Mini calendar: compact month grid at narrow widths */
 @container tile (min-width: 191px) and (max-width: 230px) {
   .today-page .dash-widget .mini-cal-modes-row { margin-bottom: 3px; gap: 3px; }

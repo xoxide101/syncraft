@@ -593,7 +593,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.equal(DASH_COLUMNS, 24);
   assert.equal(widgetDef('calendarMonth').span, 16);
   assert.equal(widgetDef('missing'), null);
-  assert.deepEqual(base.pages[0].slice(-5), ['todos', 'loose', 'checklists', 'timeDate', 'weather']);
+  assert.deepEqual(base.pages[0].slice(4), ['timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists']);
   assert.equal(base.pages[0].length, 12);
   assert.equal(widgetDef('loose').title, 'Loose notes & scraps');
   assert.equal(widgetDef('calculator').title, 'Calculator');
@@ -601,6 +601,8 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.deepEqual(base.sizes.calculator, { w: 6, h: 0 });
   assert.ok(base.pages[0].includes('calculator'));
   assert.equal(widgetMinW('calculator'), 3);
+  assert.equal(widgetDef('cards').span, 8);
+  assert.equal(widgetDef('pulse').span, 8);
   assert.equal(widgetDef('todos').span, 8);
   assert.deepEqual(base.sizes.todos, { w: 8, h: 0 });
   assert.deepEqual(base.sizes.checklists, { w: 8, h: 0 });

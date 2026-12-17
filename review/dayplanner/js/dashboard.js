@@ -32,8 +32,8 @@ export const DASH_WIDGETS = [
   { id: 'library', title: 'Syncraft library', span: 24, minW: 8 },
   { id: 'calendarMonth', title: 'Month calendar', span: 16, minW: 8 },
   { id: 'history', title: 'Today’s history', span: 8, minW: 4 },
-  { id: 'cards', title: 'Flashcards ready', span: 12, minW: 4 },
-  { id: 'pulse', title: 'Subject pulse', span: 12, minW: 3 },
+  { id: 'cards', title: 'Flashcards ready', span: 8, minW: 4 },
+  { id: 'pulse', title: 'Subject pulse', span: 8, minW: 3 },
   { id: 'todos', title: 'To-dos', span: 8, minW: 3 },
   { id: 'loose', title: 'Loose notes & scraps', span: 8, minW: 3 },
   { id: 'checklists', title: 'Checklists', span: 8, minW: 3 },
@@ -44,7 +44,7 @@ export const DASH_WIDGETS = [
 
 const WIDGET_MAP = new Map(DASH_WIDGETS.map((w) => [w.id, w]));
 const DEFAULT_PAGES = [
-  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'capture', 'calculator', 'todos', 'loose', 'checklists', 'timeDate', 'weather'],
+  ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
 ];
 const LATER_WIDGETS = ['todos', 'loose', 'checklists'];
