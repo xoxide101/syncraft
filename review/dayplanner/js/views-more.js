@@ -1,12 +1,12 @@
 // More views for the Student planner mockup: Productivity, Health & fitness,
 // and Covers. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217q';
+import { icon } from './icons.js?v=20261217r';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekDates, weekdayShort, goalValue, GOAL_METRICS, dayDiff,
-} from './logic.js?v=20261217q';
-import { pl } from './views-core.js?v=20261217q';
-import { COVERS, coverById } from './covers.js?v=20261217q';
+} from './logic.js?v=20261217r';
+import { pl } from './views-core.js?v=20261217r';
+import { COVERS, coverById } from './covers.js?v=20261217r';
 
 const ROUTINE_PERIODS = [
   ['morning', 'Morning routine', 'tone-violet'],

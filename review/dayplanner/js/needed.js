@@ -179,6 +179,20 @@ export function moveNeededItemToCategory(needed, categoryId, itemId, targetCateg
   return norm;
 }
 
+// One flat list of every needed item, with its group name. Open items come first, then done ones.
+export function neededFlatItems(needed, kind = 'all') {
+  const norm = normalizeNeeded(needed);
+  const k = NEEDED_KINDS.includes(kind) ? kind : 'all';
+  const rows = [];
+  for (const cat of norm.categories) {
+    for (const item of cat.items) {
+      if (k !== 'all' && item.kind !== k) continue;
+      rows.push({ categoryId: cat.id, categoryName: cat.name, id: item.id, text: item.text, kind: item.kind, note: item.note, done: item.done });
+    }
+  }
+  return rows.filter((r) => !r.done).concat(rows.filter((r) => r.done));
+}
+
 export function filterNeededByKind(needed, kind = 'all') {
   const norm = normalizeNeeded(needed);
   if (!NEEDED_KINDS.includes(kind)) return norm;

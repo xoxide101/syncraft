@@ -35,7 +35,7 @@ import {
 import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
-  updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind,
+  updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind, neededFlatItems,
 } from '../js/needed.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
@@ -2259,6 +2259,20 @@ test('needed list editor: kinds, notes, edit, rename, move and filter', () => {
   const html = neededPrintHtml(norm);
   assert.match(html, /Look into/);
   assert.match(html, /Check second-hand shops/);
+  // Grand list: every item once, open items first, with its group name and kind filter.
+  const flat = neededFlatItems(norm);
+  assert.equal(flat.length, neededSummary(norm).total);
+  const firstDone = flat.findIndex((r) => r.done);
+  assert.ok(firstDone > 0);
+  assert.ok(flat.slice(firstDone).every((r) => r.done));
+  assert.ok(flat.slice(0, firstDone).every((r) => !r.done));
+  const standRow = flat.find((r) => r.text === 'Laptop stand');
+  assert.equal(standRow.categoryId, 'computers');
+  assert.equal(standRow.categoryName, 'Computers');
+  assert.equal(standRow.kind, 'lookinto');
+  const flatLook = neededFlatItems(norm, 'lookinto');
+  assert.ok(flatLook.length >= 1);
+  assert.ok(flatLook.every((r) => r.kind === 'lookinto'));
 });
 
 test('needed list: tile supports every dashboard width from 3 to 24 columns', () => {

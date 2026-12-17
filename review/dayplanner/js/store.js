@@ -1,12 +1,12 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217q';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217q';
-import { normalizeLibrary } from './library.js?v=20261217q';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217q';
-import { normalizeWeather } from './weather.js?v=20261217q';
-import { normalizeNeeded } from './needed.js?v=20261217q';
+import { makeSeed } from './seed.js?v=20261217r';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217r';
+import { normalizeLibrary } from './library.js?v=20261217r';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217r';
+import { normalizeWeather } from './weather.js?v=20261217r';
+import { normalizeNeeded } from './needed.js?v=20261217r';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
