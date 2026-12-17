@@ -37,12 +37,12 @@ import {
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
   updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, filterNeededByKind,
 } from '../js/needed.js';
-import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, loadProfiles, saveProfile } from '../js/profiles.js';
+import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
-  checklistToLines, parseLinkLines, linksToLines, resetBuilderStore, getBuilderTile, moveBuilderBlock, saveBuilderStore, getBuilderStore, BUILDER_KEY,
+  checklistToLines, parseLinkLines, linksToLines, resetBuilderStore, getBuilderTile, moveBuilderBlock, duplicateBuilderBlock, saveBuilderStore, getBuilderStore, BUILDER_KEY,
 } from '../js/tile-builder.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
@@ -2290,8 +2290,21 @@ test('tile builder: reorder blocks keeps variants and backup data roundtrips', (
   let needed = addNeededCategory(seed.needed, 'Pharmacy');
   const catId = needed.categories.at(-1).id;
   needed = addNeededItem(needed, catId, 'Plasters', 'get', 'Large box');
+  const dup = duplicateBuilderBlock(moved, 'b2');
+  assert.deepEqual(dup.blocks.map((b) => b.id), ['b2', 'b2-copy', 'b3', 'b1']);
+  assert.notEqual(dup.blocks[1], dup.blocks[0]);
+  assert.deepEqual(dup.blocks[1].lines, ['A', 'B']);
+  assert.equal(duplicateBuilderBlock(dup, 'b2').blocks[1].id, 'b2-copy-2');
+  const hiddenCopy = duplicateBuilderBlock(doc, 'b3');
+  assert.deepEqual(hiddenCopy.blocks.map((b) => b.id), ['b1', 'b2', 'b3', 'b3-copy']);
+  assert.deepEqual(hiddenCopy.variants.micro.hide, ['b3', 'b3-copy']);
+  assert.deepEqual(duplicateBuilderBlock(doc, 'missing').blocks.map((b) => b.id), ['b1', 'b2', 'b3']);
+
   const layout = addWidget(defaultDashLayout(), doc.id, 0);
   layout.sizes[doc.id] = { w: 14, h: 2 };
+  const customProfiles = defaultProfiles();
+  customProfiles.work = normalizeDashLayout({ ...customProfiles.work, pages: [[doc.id, 'plan']], slides: 1 });
+  const customStats = addStatTile(defaultStatLinks(), { label: 'Order link', target: 'view:tasks' });
   const payload = JSON.parse(JSON.stringify({
     ...seed,
     needed,
@@ -2300,6 +2313,8 @@ test('tile builder: reorder blocks keeps variants and backup data roundtrips', (
       dashCalMode: 'week',
       tileTemplates: { v: 1, templates: { 'my-card': { title: 'My card' } }, assignments: {} },
       tileBuilder: getBuilderStore(),
+      profiles: customProfiles,
+      statLinks: customStats,
     },
   }));
   const restored = normalizeState(payload);
@@ -2319,6 +2334,11 @@ test('tile builder: reorder blocks keeps variants and backup data roundtrips', (
   assert.equal(getBuilderTile(doc.id).title, 'Order test');
   assert.deepEqual(getBuilderTile(doc.id).blocks.map((b) => b.id), ['b1', 'b2', 'b3']);
   assert.equal(getCustomTileWidgets().length, 1);
+  saveProfiles(payload.settings.profiles, freshStorage);
+  assert.deepEqual(loadProfiles(freshStorage).work.pages[0], [doc.id, 'plan']);
+  saveStatLinks(payload.settings.statLinks, freshStorage);
+  assert.equal(loadStatLinks(freshStorage).at(-1).label, 'Order link');
+  assert.equal(loadStatLinks(freshStorage).at(-1).target, 'view:tasks');
   resetBuilderStore(storage);
   resetBuilderStore(freshStorage);
 });

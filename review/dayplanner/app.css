@@ -5461,3 +5461,16 @@ html[data-theme="ruby-red-dark"] {
 .builder-block-actions .tile-setup-btn:disabled { opacity: .35; cursor: default; }
 .builder-builtin-preview .card { width: 100%; }
 .builder-builtin-preview .tb-block { margin: 0; }
+
+/* Tile builder: drag handles and built-in preview sizes */
+.builder-block-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.builder-block-grip { border: 0; background: transparent; color: var(--ink-dim); padding: 2px; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; border-radius: 6px; }
+.builder-block-grip:hover { color: var(--ink); background: var(--card-line-soft); }
+.builder-block-grip:active { cursor: grabbing; }
+.builder-block.builder-block-dragging { opacity: .72; border-color: var(--accent-deep); box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.builder-preview.builder-builtin-preview { max-width: 100%; width: 100%; }
+.builder-preview-widget { width: 100%; }
+.builder-preview-widget[data-density="micro"] { max-width: 160px; }
+.builder-preview-widget[data-density="compact"] { max-width: 240px; }
+.builder-preview-widget[data-density="regular"] { max-width: 340px; }
+.builder-preview-widget[data-density="wide"] { max-width: 100%; }

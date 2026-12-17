@@ -1,6 +1,6 @@
 // Saved dashboard layout profiles for work, study and evening.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217l';
+import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217m';
 
 export const PROFILES_KEY = 'studyplanner.mock.profiles.v1';
 export const PROFILE_IDS = ['work', 'study', 'evening'];
@@ -66,15 +66,20 @@ export function loadProfiles(storage) {
   }
 }
 
-export function saveProfile(id, layout, storage) {
-  if (!PROFILE_IDS.includes(id)) return loadProfiles(storage);
-  const profiles = loadProfiles(storage);
-  profiles[id] = normalizeDashLayout(layout);
+export function saveProfiles(raw, storage) {
+  const profiles = normalizeProfiles(raw);
   try {
     const store = storage || globalThis.localStorage;
     if (store) store.setItem(PROFILES_KEY, JSON.stringify(profiles));
   } catch (err) {
-    // Keep the profile in memory if storage is blocked.
+    // Keep the profiles in memory if storage is blocked.
   }
   return profiles;
+}
+
+export function saveProfile(id, layout, storage) {
+  if (!PROFILE_IDS.includes(id)) return loadProfiles(storage);
+  const profiles = loadProfiles(storage);
+  profiles[id] = normalizeDashLayout(layout);
+  return saveProfiles(profiles, storage);
 }

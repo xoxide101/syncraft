@@ -8,26 +8,26 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217l';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217l';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217l';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217l';
-import { loadProfiles, saveProfile, PROFILE_LABELS } from './profiles.js?v=20261217l';
+} from './logic.js?v=20261217m';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217m';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217m';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217m';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217m';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
-  newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
+  newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217l';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217l';
-import { subjectOf } from './views-core.js?v=20261217l';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217l';
-import { coverById } from './covers.js?v=20261217l';
-import { normalizeState } from './store.js?v=20261217l';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217l';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217l';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217l';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217l';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217l';
+} from './tile-builder.js?v=20261217m';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217m';
+import { subjectOf } from './views-core.js?v=20261217m';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217m';
+import { coverById } from './covers.js?v=20261217m';
+import { normalizeState } from './store.js?v=20261217m';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217m';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217m';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217m';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217m';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217m';
 
 let aiTimer = null;
 
@@ -1164,7 +1164,7 @@ export function handleClick(app, el) {
     case 'export-backup': {
       try {
         const layout = setDashCalMode(ui.dashLayout, ui.dashCalMode);
-        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode, tileTemplates: getTileTemplateStore(), tileBuilder: getBuilderStore() } }, null, 2);
+        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode, tileTemplates: getTileTemplateStore(), tileBuilder: getBuilderStore(), profiles: loadProfiles(), statLinks: normalizeStatLinks(ui.statLinks) } }, null, 2);
         const blob = new Blob([payload], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1392,6 +1392,13 @@ export function handleClick(app, el) {
     case 'builder-move-block': {
       const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
       const next = moveBuilderBlock(draft, el.dataset.id || '', Number(el.dataset.dir));
+      ui.builderDraft = normalizeBuilderTile(next);
+      app.renderTileBuilder();
+      break;
+    }
+    case 'builder-duplicate-block': {
+      const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
+      const next = duplicateBuilderBlock(draft, el.dataset.id || '');
       ui.builderDraft = normalizeBuilderTile(next);
       app.renderTileBuilder();
       break;
@@ -3995,6 +4002,11 @@ export async function handleChange(app, target) {
       // in the saved layout are recognized on a fresh browser.
       if (data.settings && data.settings.tileBuilder) saveBuilderStore(data.settings.tileBuilder);
       else resetBuilderStore();
+      if (data.settings && data.settings.profiles) saveProfiles(data.settings.profiles);
+      else saveProfiles(defaultProfiles());
+      if (data.settings && data.settings.statLinks) ui.statLinks = normalizeStatLinks(data.settings.statLinks);
+      else ui.statLinks = defaultStatLinks();
+      saveStatLinks(ui.statLinks);
       const savedDash = data.settings && data.settings.dashLayout;
       if (savedDash && Array.isArray(savedDash.pages)) {
         const layout = normalizeDashLayout(savedDash);

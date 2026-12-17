@@ -1,29 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217l';
-import { loadState, saveState, resetState } from './store.js?v=20261217l';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217m';
+import { loadState, saveState, resetState } from './store.js?v=20261217m';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217l';
-import { objectInfo } from './objects.js?v=20261217l';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217l';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217l';
+} from './views.js?v=20261217m';
+import { objectInfo } from './objects.js?v=20261217m';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217m';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217m';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217l';
-import { icon } from './icons.js?v=20261217l';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217l';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217l';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217l';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217l';
+} from './dashboard.js?v=20261217m';
+import { icon } from './icons.js?v=20261217m';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217m';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217m';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217m';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217m';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217l';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217l';
-import { resetTileTemplates } from './tile-templates.js?v=20261217l';
+} from './stat-links.js?v=20261217m';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217m';
+import { resetTileTemplates } from './tile-templates.js?v=20261217m';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -1999,6 +1999,54 @@ function bindEvents() {
     saveDash();
     render();
   }
+
+  // Tile builder: drag a block by its grip with mouse, pen or touch.
+  let builderBlockDrag = null;
+  function finishBuilderBlockDrag(e, cancelled) {
+    const d = builderBlockDrag;
+    if (!d || (e && e.pointerId !== d.pointerId)) return;
+    builderBlockDrag = null;
+    d.block.classList.remove('builder-block-dragging');
+    try {
+      if (d.grip.hasPointerCapture && d.grip.hasPointerCapture(d.pointerId)) d.grip.releasePointerCapture(d.pointerId);
+    } catch (err) { /* ignore */ }
+    if (!d.moved && !cancelled) return;
+    if (!cancelled) {
+      const ids = Array.from(d.list.querySelectorAll('.builder-block')).map((el) => el.dataset.builderBlockId).filter(Boolean);
+      const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
+      const byId = new Map(draft.blocks.map((b) => [b.id, b]));
+      const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+      if (ordered.length === draft.blocks.length) draft.blocks = ordered;
+      ui.builderDraft = normalizeBuilderTile(draft);
+    }
+    renderTileBuilder();
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const grip = e.target && e.target.closest ? e.target.closest('[data-builder-drag]') : null;
+    if (!grip) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const block = grip.closest('.builder-block');
+    const list = block && block.closest('.builder-blocks');
+    if (!block || !list) return;
+    if (e.cancelable) e.preventDefault();
+    builderBlockDrag = { grip, block, list, pointerId: e.pointerId, moved: false };
+    block.classList.add('builder-block-dragging');
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  document.addEventListener('pointermove', (e) => {
+    const d = builderBlockDrag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (e.cancelable) e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const target = el && el.closest ? el.closest('.builder-block') : null;
+    if (!target || target === d.block || !d.list.contains(target)) return;
+    const rect = target.getBoundingClientRect();
+    const before = e.clientY < rect.top + rect.height / 2;
+    d.list.insertBefore(d.block, before ? target : target.nextSibling);
+    d.moved = true;
+  });
+  document.addEventListener('pointerup', (e) => finishBuilderBlockDrag(e, false));
+  document.addEventListener('pointercancel', (e) => finishBuilderBlockDrag(e, true));
 
   document.addEventListener('pointerdown', (e) => {
     if (ui.view !== 'today' || !ui.dashEdit) return;

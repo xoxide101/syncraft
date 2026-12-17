@@ -2,9 +2,9 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217l';
-import { esc } from './logic.js?v=20261217l';
-import { tileCard, tileDensity } from './tile-templates.js?v=20261217l';
+import { icon } from './icons.js?v=20261217m';
+import { esc } from './logic.js?v=20261217m';
+import { tileCard, tileDensity } from './tile-templates.js?v=20261217m';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;
@@ -358,6 +358,27 @@ export function moveBuilderBlock(doc, blockId, dir) {
   const [block] = next.splice(from, 1);
   next.splice(to, 0, block);
   t.blocks = next;
+  return t;
+}
+
+export function duplicateBuilderBlock(doc, blockId) {
+  const t = normalizeBuilderTile(doc);
+  if (!t) return doc;
+  const index = t.blocks.findIndex((b) => b.id === blockId);
+  if (index < 0 || t.blocks.length >= BLOCK_LIMIT) return t;
+  const source = t.blocks[index];
+  const used = new Set(t.blocks.map((b) => b.id));
+  const base = `${source.id}-copy`.slice(0, 32);
+  let id = base;
+  let n = 2;
+  while (used.has(id)) id = `${base}-${n++}`.slice(0, 40);
+  const copy = JSON.parse(JSON.stringify(source));
+  copy.id = id;
+  t.blocks.splice(index + 1, 0, copy);
+  for (const size of BUILDER_SIZES) {
+    const variant = t.variants[size];
+    if (variant && Array.isArray(variant.hide) && variant.hide.includes(source.id)) variant.hide.push(id);
+  }
   return t;
 }
 
