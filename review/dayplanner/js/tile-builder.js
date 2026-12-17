@@ -2,9 +2,9 @@
 // Built-in specs keep the exact current titles, widths and options. Custom
 // tiles are data documents with content blocks and per-size variants.
 
-import { icon } from './icons.js?v=20261217m';
-import { esc } from './logic.js?v=20261217m';
-import { tileCard, tileDensity } from './tile-templates.js?v=20261217m';
+import { icon } from './icons.js?v=20261217n';
+import { esc } from './logic.js?v=20261217n';
+import { tileCard, tileDensity } from './tile-templates.js?v=20261217n';
 
 export const BUILDER_KEY = 'studyplanner.mock.builder.v1';
 export const BUILDER_VERSION = 1;

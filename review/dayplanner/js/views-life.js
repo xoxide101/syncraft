@@ -1,11 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217m';
+import { icon } from './icons.js?v=20261217n';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261217m';
-import { pl } from './views-core.js?v=20261217m';
+} from './logic.js?v=20261217n';
+import { pl } from './views-core.js?v=20261217n';
+import { backupSummaryRows } from './backup.js?v=20261217n';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },
@@ -533,6 +534,16 @@ export function viewLife(ctx) {
 
 export function viewBackup(ctx) {
   const { state } = ctx;
+  const summary = ctx.ui && ctx.ui.backupSummary && typeof ctx.ui.backupSummary === 'object' ? ctx.ui.backupSummary : null;
+  const summaryWhen = summary && summary.at ? new Date(summary.at).toLocaleString() : '';
+  const summaryHtml = summary ? `<section class="card backup-summary" aria-live="polite">
+        <div class="card-head">
+          <span class="card-title">${icon('check', 15)} Last import summary</span>
+          <button type="button" class="tile-setup-btn" data-act="backup-summary-dismiss" style="margin-left:auto">Dismiss</button>
+        </div>
+        <p class="hint" style="margin-bottom:8px">${summary.fileName ? `Restored from <code>${esc(summary.fileName)}</code>` : 'Backup restored'}${summaryWhen ? ` · ${esc(summaryWhen)}` : ''}${summary.profileName ? ` · ${esc(summary.profileName)}` : ''}.</p>
+        <div class="backup-summary-grid">${backupSummaryRows(summary).map(([label, value]) => `<div class="backup-summary-row"><span>${esc(label)}</span><b>${esc(String(value))}</b></div>`).join('')}</div>
+      </section>` : '';
   const cards = (state.decks || []).reduce((n, d) => n + (Array.isArray(d.cards) ? d.cards.length : 0), 0);
   const counts = [
     ['Tasks', (state.tasks || []).length],
@@ -571,7 +582,7 @@ export function viewBackup(ctx) {
 
       <section class="card">
         <div class="card-head"><span class="card-title">${icon('download', 15)} Export &amp; import</span></div>
-        <p class="hint" style="margin-bottom:10px">Download a JSON backup to move your planner to another device. Backup includes planner data, your dashboard layout and your tile templates. Import replaces all current data, layout settings and tile templates.</p>
+        <p class="hint" style="margin-bottom:10px">Download a JSON backup to move your planner to another device. Backup includes planner data, layout settings, profiles, tile templates, custom tiles and saved revisions. Import replaces all current data and settings, then shows a summary of what was restored.</p>
         <div class="backup-actions">
           <button type="button" class="btn small primary" data-act="export-backup">${icon('download', 14)} Export backup</button>
           <label class="backup-import">
@@ -590,5 +601,5 @@ export function viewBackup(ctx) {
         <div class="divider"></div>
         <button type="button" class="btn small danger" data-act="reset-demo">${icon('reset', 14)} Reset demo data</button>
       </section>
-    </div>`;
+    </div>${summaryHtml}`;
 }

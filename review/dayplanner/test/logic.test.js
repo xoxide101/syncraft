@@ -68,7 +68,14 @@ import {
   TILE_TEMPLATES, TILE_TEMPLATE_VARIABLES, TILE_TEMPLATE_KEY, tileDensity, resolveTileTemplate, tileCard,
   createTileTemplate, saveTileTemplate, duplicateTileTemplate, deleteTileTemplate, resetTileTemplates,
   listTileTemplates, assignTileTemplate, getAssignedTemplate, loadTileTemplateStore, getTileTemplateStore,
+  normalizeTileTemplate, normalizeTemplateVars, parseTemplateData, templateJsonError, templateContext,
+  interpolateTemplate, renderTemplateBody, TILE_TEMPLATE_FIELDS,
 } from '../js/tile-templates.js';
+import {
+  REVISIONS_KEY, normalizeRevisionStore, loadRevisionStore, saveRevisionStore, getRevisionStore, resetRevisions,
+  listRevisions, getRevision, saveRevision, deleteRevision, countRevisions,
+} from '../js/revisions.js';
+import { backupSummary, backupSummaryRows } from '../js/backup.js';
 
 const T = '2026-12-15';
 
@@ -2341,4 +2348,104 @@ test('tile builder: reorder blocks keeps variants and backup data roundtrips', (
   assert.equal(loadStatLinks(freshStorage).at(-1).target, 'view:tasks');
   resetBuilderStore(storage);
   resetBuilderStore(freshStorage);
+});
+
+test('tile templates: content layout, variable map, sample data and script fields', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetTileTemplates(storage);
+  const norm = normalizeTileTemplate({
+    title: 'Snapshot',
+    source: 'bash scripts/tile-data-example.sh',
+    vars: '{"heading":"data.title","rows":"data.items"}',
+    sample: JSON.stringify({ data: { title: 'Study <b>now</b>', items: [{ label: 'Tasks', value: 4 }, { label: 'Cards', value: 12 }] } }),
+    body: '<h3>{{heading}}</h3><ul>{{#rows}}<li>{{label}}: {{value}}</li>{{/rows}}</ul><p>{{missing}}</p>',
+  });
+  assert.equal(norm.source, 'bash scripts/tile-data-example.sh');
+  assert.deepEqual(norm.vars, { heading: 'data.title', rows: 'data.items' });
+  assert.deepEqual(normalizeTemplateVars('{"a":"b.c"}'), { a: 'b.c' });
+  assert.equal(parseTemplateData(norm.sample).data.items.length, 2);
+  assert.equal(templateJsonError('vars', '{"a":"b"}'), '');
+  assert.match(templateJsonError('vars', '[1,2]'), /JSON object/);
+  assert.match(templateJsonError('sample', '{bad'), /valid JSON/);
+  assert.ok(TILE_TEMPLATE_FIELDS.some(([name]) => name === 'source'));
+  assert.ok(TILE_TEMPLATE_FIELDS.some(([name]) => name === 'vars'));
+  const html = renderTemplateBody(norm);
+  assert.match(html, /<h3>Study &lt;b&gt;now&lt;\/b&gt;<\/h3>/);
+  assert.match(html, /<li>Tasks: 4<\/li><li>Cards: 12<\/li>/);
+  assert.match(html, /\{\{missing\}\}/);
+  assert.equal(interpolateTemplate('Hi {{name}}', { name: '<Ann>' }), 'Hi &lt;Ann&gt;');
+  assert.equal(templateContext({ title: 'Fallback', sample: '{"title":"From data"}' }).title, 'From data');
+  assert.equal(templateContext({ title: 'Fallback' }).title, 'Fallback');
+
+  const id = createTileTemplate({ title: 'Data card', body: norm.body, vars: norm.vars, sample: norm.sample, source: norm.source }, storage);
+  const card = tileCard('ideas', { template: id });
+  assert.match(card, /Study &lt;b&gt;now&lt;\/b&gt;/);
+  assert.match(card, /<li>Cards: 12<\/li>/);
+  assert.equal(getTileTemplateStore().templates[id].sample, norm.sample);
+  assert.equal(getTileTemplateStore().templates[id].source, 'bash scripts/tile-data-example.sh');
+  resetTileTemplates(storage);
+});
+
+test('revisions: save, list, use and delete per template and tile target', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetRevisions(storage);
+  const first = saveRevision('template', 'custom-1', 'Compact test', { title: 'A', body: '{{x}}' }, storage);
+  assert.ok(first && first.id);
+  const second = saveRevision('template', 'custom-1', '', { title: 'B' }, storage);
+  assert.equal(second.label, 'Revision 2');
+  const list = listRevisions('template', 'custom-1', storage);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].label, 'Revision 2');
+  assert.equal(list[1].label, 'Compact test');
+  assert.equal(getRevision('template', 'custom-1', first.id, storage).data.title, 'A');
+  assert.equal(saveRevision('tile', 'tile-1', 'Tile rev', { id: 'tile-1', blocks: [] }, storage).label, 'Tile rev');
+  assert.equal(listRevisions('template', 'custom-1', storage).length, 2);
+  assert.equal(listRevisions('tile', 'tile-1', storage).length, 1);
+  assert.equal(countRevisions(storage), 3);
+  assert.equal(deleteRevision('template', 'custom-1', first.id, storage), true);
+  assert.equal(listRevisions('template', 'custom-1', storage).length, 1);
+  assert.ok(mem.has(REVISIONS_KEY));
+  const saved = loadRevisionStore(storage);
+  assert.equal(saved.targets['tile:tile-1'].length, 1);
+  const payload = getRevisionStore();
+  resetRevisions(storage);
+  assert.equal(listRevisions('template', 'custom-1', storage).length, 0);
+  saveRevisionStore(payload, storage);
+  assert.equal(listRevisions('tile', 'tile-1', storage)[0].label, 'Tile rev');
+  assert.deepEqual(normalizeRevisionStore(saved).targets['template:custom-1'][0].data, { title: 'B' });
+  resetRevisions(storage);
+});
+
+test('backup summary: counts restored data, layout, templates, tiles and revisions', () => {
+  const seed = makeSeed(T);
+  const needed = normalizeNeeded(seed.needed);
+  const layout = defaultDashLayout();
+  const data = {
+    ...seed,
+    needed,
+    settings: {
+      dashLayout: layout,
+      tileTemplates: { v: 1, templates: { 'custom-1': { title: 'X' } }, assignments: { plan: 'custom-1' } },
+      tileBuilder: { v: 1, tiles: { 'tile-1': { title: 'Y' } } },
+      revisions: { v: 1, targets: { 'template:custom-1': [{ id: 'r1', label: 'R', data: { title: 'X' } }] } },
+      profiles: defaultProfiles(),
+      statLinks: defaultStatLinks(),
+    },
+  };
+  const s = backupSummary(data);
+  assert.equal(s.tasks, seed.tasks.length);
+  assert.equal(s.notes, seed.notes.length);
+  assert.equal(s.customTiles, 1);
+  assert.equal(s.templates, 1);
+  assert.equal(s.templateAssignments, 1);
+  assert.equal(s.revisions, 1);
+  assert.equal(s.profiles, 3);
+  assert.ok(s.statLinks > 0);
+  assert.equal(s.screens, layout.pages.length);
+  assert.ok(s.widgets > 0);
+  const totalNeeded = needed.categories.reduce((n, c) => n + c.items.length, 0);
+  assert.equal(s.neededItems, totalNeeded);
+  assert.ok(backupSummaryRows(s).some(([label, value]) => label === 'Saved revisions' && value === 1));
 });

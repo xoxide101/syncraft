@@ -1,16 +1,24 @@
 // Tile template system for dashboard widgets.
 //
-// Every tile card is built from a named template with variables:
-//   title, titleHtml, tip, icon, meta, links, headExtra, body,
-//   head, tools, cardClass, headClass, className, attrs.
+// Every tile card is built from a named template with shell and content fields:
+//   title, titleHtml, tip, icon, meta, links, headExtra, body, body layout,
+//   head, tools, cardClass, headClass, className, attrs,
+//   source (script command), vars (variable map), sample (JSON data).
 //
 // Built-in defaults live in TILE_TEMPLATES. Custom templates and per-tile
 // template choices live in localStorage under TILE_TEMPLATE_KEY. A tile can
 // call any template with tileCard(widgetId, { template: 'my-template', ... })
 // or by assigning a template to the widget in its setup panel.
+//
+// Content layout placeholders:
+//   {{name}}                    insert an escaped value
+//   {{#name}}...{{/name}}       repeat for each item in a list
+// `vars` maps a placeholder name to a path in the JSON data (for example
+// `title -> data.title`). `sample` is the JSON the script prints. The browser
+// mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217m';
-import { esc } from './logic.js?v=20261217m';
+import { icon } from './icons.js?v=20261217n';
+import { esc } from './logic.js?v=20261217n';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;
@@ -20,8 +28,25 @@ export const TILE_TEMPLATE_VARIABLES = [
   'head', 'tools', 'cardClass', 'headClass', 'className', 'attrs',
 ];
 
+export const TILE_TEMPLATE_FIELDS = [
+  ['title', 'Title', 'Shown in the tile header and picker.'],
+  ['icon', 'Icon', 'Icon name from js/icons.js.'],
+  ['head', 'Show title', 'Show or hide the tile title row.'],
+  ['tools', 'Gear position', 'head, corner or none.'],
+  ['cardClass', 'Card class', 'Extra CSS class on the section.card element.'],
+  ['headClass', 'Head class', 'CSS class on the header row.'],
+  ['className', 'Extra classes', 'More CSS classes on the card.'],
+  ['meta', 'Meta', 'Short HTML shown at the right of the header.'],
+  ['attrs', 'Attrs', 'Extra HTML attributes on the card.'],
+  ['source', 'Source script', 'Command or script path that prints the JSON data.'],
+  ['vars', 'Variables', 'JSON object: placeholder name to JSON path.'],
+  ['sample', 'Sample data', 'JSON output from the script, used for preview and rendering.'],
+  ['body', 'Content layout', 'HTML with {{name}} and {{#name}}...{{/name}} placeholders.'],
+];
+
 const TEMPLATE_TOOLS = ['head', 'corner', 'none'];
-const TEXT_FIELDS = ['title', 'titleHtml', 'tip', 'icon', 'meta', 'headExtra', 'cardClass', 'headClass', 'className', 'attrs', 'body'];
+const TEXT_FIELDS = ['title', 'titleHtml', 'tip', 'icon', 'meta', 'headExtra', 'cardClass', 'headClass', 'className', 'attrs', 'source', 'body'];
+const TEMPLATE_VAR_NAME = /^[A-Za-z_][\w.-]*$/;
 
 // Default variables for each dashboard widget. Change a value here to change
 // the tile everywhere, or pass the same name in the tileCard() call to change
@@ -107,12 +132,64 @@ function normalizeLinks(raw) {
   return out.length ? out.slice(0, 8) : undefined;
 }
 
-// Keep only known template variables and clean their values.
+// Variable map: placeholder name -> JSON path. Accepts an object or JSON text.
+export function normalizeTemplateVars(raw) {
+  let value = raw;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return {};
+    try { value = JSON.parse(text); } catch (err) { return {}; }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out = {};
+  for (const [rawName, rawPath] of Object.entries(value).slice(0, 40)) {
+    const name = String(rawName == null ? '' : rawName).trim().slice(0, 40);
+    const path = typeof rawPath === 'string' ? rawPath.trim().slice(0, 160) : '';
+    if (TEMPLATE_VAR_NAME.test(name) && path) out[name] = path;
+  }
+  return out;
+}
+
+// Sample data stays as JSON text so a half-written edit does not break the form.
+export function normalizeTemplateSample(raw) {
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw === 'string') return raw.trim().slice(0, 20000);
+  try { return JSON.stringify(raw, null, 2).slice(0, 20000); } catch (err) { return ''; }
+}
+
+// Parse sample JSON text. Invalid or empty data becomes an empty object.
+export function parseTemplateData(sample) {
+  if (sample === undefined || sample === null || sample === '') return {};
+  if (typeof sample === 'string') {
+    try { return JSON.parse(sample); } catch (err) { return {}; }
+  }
+  return sample;
+}
+
+// Return an error message for invalid JSON in a template field, or ''.
+export function templateJsonError(field, raw) {
+  const value = typeof raw === 'string' ? raw.trim() : raw;
+  if (value === '' || value === undefined || value === null) return '';
+  if (field === 'vars') {
+    if (typeof value === 'object' && !Array.isArray(value)) return '';
+    try {
+      const parsed = JSON.parse(value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 'Variables must be a JSON object.';
+      return '';
+    } catch (err) {
+      return 'Variables must be valid JSON.';
+    }
+  }
+  if (typeof value !== 'string') return '';
+  try { JSON.parse(value); return ''; } catch (err) { return 'Sample data must be valid JSON.'; }
+}
+
+// Keep only known template fields and clean their values.
 export function normalizeTileTemplate(raw) {
   if (!raw || typeof raw !== 'object') return {};
   const out = {};
   for (const key of TEXT_FIELDS) {
-    const value = cleanText(raw[key], key === 'body' ? 20000 : 400);
+    const value = cleanText(raw[key], key === 'body' ? 20000 : key === 'source' ? 500 : 400);
     if (value) out[key] = value;
   }
   if (raw.head !== undefined) out.head = raw.head !== false && raw.head !== 'false' && raw.head !== 0;
@@ -121,6 +198,10 @@ export function normalizeTileTemplate(raw) {
     const links = normalizeLinks(raw.links);
     if (links !== undefined) out.links = links;
   }
+  const vars = normalizeTemplateVars(raw.vars);
+  if (Object.keys(vars).length) out.vars = vars;
+  const sample = normalizeTemplateSample(raw.sample);
+  if (sample) out.sample = sample;
   return out;
 }
 
@@ -341,6 +422,78 @@ function tileLinksHtml(links) {
   return html ? `<div class="tile-head-links">${html}</div>` : '';
 }
 
+function pathValue(data, rawPath) {
+  const path = String(rawPath || '').trim();
+  if (!path) return undefined;
+  const walk = (root, parts) => {
+    let cur = root;
+    for (const part of parts) {
+      if (cur === null || cur === undefined) return undefined;
+      cur = cur[part];
+    }
+    return cur;
+  };
+  const parts = path.split('.').filter(Boolean);
+  let value = walk(data, parts);
+  if (value === undefined && parts[0] === 'data') value = walk(data, parts.slice(1));
+  return value;
+}
+
+// Build the placeholder context from a template's sample data and variable map.
+export function templateContext(def) {
+  const t = def && typeof def === 'object' ? def : {};
+  const data = parseTemplateData(t.sample);
+  const vars = normalizeTemplateVars(t.vars);
+  const ctx = {};
+  if (data && typeof data === 'object' && !Array.isArray(data)) Object.assign(ctx, data);
+  else if (data !== undefined && data !== null && data !== '') ctx.value = data;
+  if (t.title !== undefined && ctx.title === undefined) ctx.title = t.title;
+  if (t.icon !== undefined && ctx.icon === undefined) ctx.icon = t.icon;
+  if (t.meta !== undefined && ctx.meta === undefined) ctx.meta = t.meta;
+  for (const [name, path] of Object.entries(vars)) {
+    const value = pathValue(data, path);
+    if (value !== undefined) ctx[name] = value;
+  }
+  return ctx;
+}
+
+// Fill {{name}} and {{#name}}...{{/name}} placeholders in a content layout.
+// Values are HTML-escaped. Unresolved placeholders stay as written.
+export function interpolateTemplate(html, context = {}) {
+  let out = String(html == null ? '' : html);
+  if (!out.includes('{{')) return out;
+  const ctx = context && typeof context === 'object' ? context : {};
+  const loop = /\{\{\#\s*([A-Za-z0-9_.-]+)\s*\}\}([\s\S]*?)\{\{\/\s*\1\s*\}\}/g;
+  out = out.replace(loop, (match, name, inner) => {
+    if (!(name in ctx)) return match;
+    const value = ctx[name];
+    const list = Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : value ? [value] : [];
+    return list.map((item) => {
+      const innerCtx = { ...ctx };
+      if (item && typeof item === 'object' && !Array.isArray(item)) Object.assign(innerCtx, item);
+      innerCtx['.'] = item;
+      return interpolateTemplate(inner, innerCtx);
+    }).join('');
+  });
+  return out.replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+    let value;
+    if (name in ctx) value = ctx[name];
+    else if (name.includes('.')) value = pathValue(ctx, name);
+    if (value === undefined) return match;
+    if (value === null) return '';
+    if (typeof value === 'object') return esc(JSON.stringify(value));
+    return esc(String(value));
+  });
+}
+
+// Render a template body with its own sample data and variable map.
+export function renderTemplateBody(def) {
+  const t = def && typeof def === 'object' ? def : {};
+  const body = typeof t.body === 'string' ? t.body : '';
+  if (!body || !body.includes('{{')) return body;
+  return interpolateTemplate(body, templateContext(t));
+}
+
 // Build one tile card from its named template and variables.
 export function tileCard(widgetId, vars = {}) {
   const st = store();
@@ -359,6 +512,9 @@ export function tileCard(widgetId, vars = {}) {
   }
   const t = { ...base };
   for (const name of TILE_TEMPLATE_VARIABLES) {
+    if (vars[name] !== undefined) t[name] = vars[name];
+  }
+  for (const name of ['source', 'vars', 'sample']) {
     if (vars[name] !== undefined) t[name] = vars[name];
   }
   const classes = ['card', t.cardClass, t.className].filter(Boolean).join(' ');
@@ -380,5 +536,6 @@ export function tileCard(widgetId, vars = {}) {
   const templateAttrs = templateId !== wid
     ? ` data-tile-template="${esc(templateId)}" data-tile-widget="${esc(wid)}"`
     : ` data-tile-template="${esc(wid)}"`;
-  return `<section class="${classes}"${templateAttrs}${attrs}>${head}${tools}${t.body || ''}</section>`;
+  const body = renderTemplateBody(t);
+  return `<section class="${classes}"${templateAttrs}${attrs}>${head}${tools}${body}</section>`;
 }

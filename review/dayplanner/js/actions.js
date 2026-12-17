@@ -8,26 +8,29 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217m';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217m';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217m';
-import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217m';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217m';
+} from './logic.js?v=20261217n';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217n';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217n';
+import { normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, neededText, neededPrintHtml } from './needed.js?v=20261217n';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217n';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217m';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217m';
-import { subjectOf } from './views-core.js?v=20261217m';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217m';
-import { coverById } from './covers.js?v=20261217m';
-import { normalizeState } from './store.js?v=20261217m';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217m';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217m';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217m';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217m';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore } from './tile-templates.js?v=20261217m';
+} from './tile-builder.js?v=20261217n';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217n';
+import { subjectOf } from './views-core.js?v=20261217n';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml } from './views.js?v=20261217n';
+import { coverById } from './covers.js?v=20261217n';
+import { normalizeState } from './store.js?v=20261217n';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217n';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217n';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217n';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217n';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217n';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217n';
+import { backupSummary } from './backup.js?v=20261217n';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217n';
 
 let aiTimer = null;
 
@@ -93,6 +96,134 @@ function val(form, name) {
   const fd = new FormData(form);
   const v = fd.get(name);
   return typeof v === 'string' ? v.trim() : '';
+}
+
+function cloneJson(value) {
+  try { return JSON.parse(JSON.stringify(value)); } catch (err) { return null; }
+}
+
+function syncBuilderUndoButton(ui) {
+  const btn = typeof document !== 'undefined' ? document.querySelector('#tile-builder-dialog [data-act="builder-undo"]') : null;
+  if (!btn) return;
+  const stack = Array.isArray(ui.builderUndo) ? ui.builderUndo : [];
+  btn.disabled = stack.length === 0;
+  btn.textContent = stack.length ? `Undo (${stack.length})` : 'Undo';
+  btn.title = stack.length ? `Undo ${stack[stack.length - 1].label}` : 'Nothing to undo';
+}
+
+// Tile builder undo: keep snapshots before edits so one click can go back.
+export function resetBuilderUndo(ui) {
+  if (ui) ui.builderUndo = [];
+  syncBuilderUndoButton(ui);
+}
+
+export function recordBuilderUndo(ui, label, coalesceKey = '') {
+  if (!ui) return;
+  if (!Array.isArray(ui.builderUndo)) ui.builderUndo = [];
+  const now = Date.now();
+  const last = ui.builderUndo[ui.builderUndo.length - 1];
+  if (coalesceKey && last && last.coalesceKey === coalesceKey && now - last.at < 1200) {
+    syncBuilderUndoButton(ui);
+    return;
+  }
+  ui.builderUndo.push({
+    label: String(label || 'Edit').slice(0, 80),
+    coalesceKey,
+    at: now,
+    editId: String(ui.builderEdit || ''),
+    draft: ui.builderDraft ? cloneJson(ui.builderDraft) : null,
+    size: BUILDER_SIZES.includes(ui.builderSize) ? ui.builderSize : 'regular',
+    store: cloneJson(getBuilderStore()),
+    layout: cloneJson(normalizeDashLayout(ui.dashLayout)),
+  });
+  if (ui.builderUndo.length > 40) ui.builderUndo.shift();
+  syncBuilderUndoButton(ui);
+}
+
+function undoBuilder(app) {
+  const { ui } = app;
+  const stack = Array.isArray(ui.builderUndo) ? ui.builderUndo : [];
+  const snap = stack.pop();
+  if (!snap) return false;
+  if (snap.store) saveBuilderStore(snap.store);
+  if (snap.layout) {
+    ui.dashLayout = normalizeDashLayout(snap.layout);
+    app.saveDash();
+  }
+  ui.builderEdit = snap.editId || '';
+  ui.builderDraft = snap.draft ? normalizeBuilderTile(snap.draft) : null;
+  ui.builderSize = BUILDER_SIZES.includes(snap.size) ? snap.size : 'regular';
+  app.toast(`Undid: ${snap.label || 'Edit'}`);
+  app.render();
+  app.renderTileBuilder();
+  return true;
+}
+
+function formText(form, name) {
+  const el = form && form.elements ? form.elements[name] : null;
+  return el && typeof el.value === 'string' ? el.value : '';
+}
+
+// Read template editor fields (including JSON fields) with clear errors.
+function readTemplateForm(form) {
+  if (!form) return { draft: null, errors: ['Template form is missing.'] };
+  const headEl = form.elements ? form.elements['head'] : null;
+  const varsRaw = formText(form, 'vars');
+  const sampleRaw = formText(form, 'sample');
+  const draft = {
+    title: formText(form, 'title').trim().slice(0, 60),
+    icon: formText(form, 'icon').trim() || 'spark',
+    head: headEl ? Boolean(headEl.checked) : true,
+    tools: ['head', 'corner', 'none'].includes(formText(form, 'tools').trim()) ? formText(form, 'tools').trim() : 'head',
+    cardClass: formText(form, 'cardClass').trim().slice(0, 120),
+    headClass: formText(form, 'headClass').trim().slice(0, 120),
+    className: formText(form, 'className').trim().slice(0, 120),
+    meta: formText(form, 'meta').trim().slice(0, 400),
+    attrs: formText(form, 'attrs').trim().slice(0, 400),
+    source: formText(form, 'source').trim().slice(0, 500),
+    vars: {},
+    sample: sampleRaw.trim(),
+    body: formText(form, 'body').trim(),
+  };
+  const errors = [];
+  if (varsRaw.trim()) {
+    try {
+      const parsed = JSON.parse(varsRaw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) errors.push('Variables must be a JSON object.');
+      else draft.vars = parsed;
+    } catch (err) { errors.push('Variables must be valid JSON.'); }
+  }
+  if (sampleRaw.trim()) {
+    try { JSON.parse(sampleRaw); } catch (err) { errors.push('Sample data must be valid JSON.'); }
+  }
+  return { draft, errors };
+}
+
+function templateDraftWithDefaults(draft) {
+  return { title: '', icon: 'spark', head: true, tools: 'head', ...(draft && typeof draft === 'object' ? draft : {}) };
+}
+
+function updateTemplatePreview(ui, draft) {
+  const pane = typeof document !== 'undefined' ? document.getElementById('tile-template-preview') : null;
+  if (!pane) return;
+  const editId = ui.tileTemplateEdit === '__new' ? '' : String(ui.tileTemplateEdit || '');
+  pane.innerHTML = tileTemplatePreviewCard(editId, templateDraftWithDefaults(draft || ui.tileTemplateDraft));
+}
+
+function syncTemplateDraft(ui, form) {
+  const { draft, errors } = readTemplateForm(form);
+  if (!draft) return;
+  ui.tileTemplateDraft = templateDraftWithDefaults(draft);
+  updateTemplatePreview(ui, ui.tileTemplateDraft);
+  const status = document.getElementById('tile-template-json-status');
+  if (!status) return;
+  if (errors.length) {
+    status.textContent = errors.join(' ');
+    status.classList.add('tpl-error');
+  } else {
+    status.textContent = 'JSON fields are checked as you type. The preview uses the sample data.';
+    status.classList.remove('tpl-error');
+  }
 }
 
 function currentNote(state, ui) {
@@ -1161,10 +1292,15 @@ export function handleClick(app, el) {
       app.render();
       break;
     }
+    case 'backup-summary-dismiss': {
+      ui.backupSummary = null;
+      app.render();
+      break;
+    }
     case 'export-backup': {
       try {
         const layout = setDashCalMode(ui.dashLayout, ui.dashCalMode);
-        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode, tileTemplates: getTileTemplateStore(), tileBuilder: getBuilderStore(), profiles: loadProfiles(), statLinks: normalizeStatLinks(ui.statLinks) } }, null, 2);
+        const payload = JSON.stringify({ ...state, settings: { dashLayout: layout, dashCalMode: layout.calMode, tileTemplates: getTileTemplateStore(), tileBuilder: getBuilderStore(), profiles: loadProfiles(), statLinks: normalizeStatLinks(ui.statLinks), revisions: getRevisionStore() } }, null, 2);
         const blob = new Blob([payload], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1303,13 +1439,24 @@ export function handleClick(app, el) {
     case 'tile-zoom-close': app.closeDialog('tile-zoom-dialog'); break;
     case 'tile-templates-open': app.openTileTemplates(); break;
     case 'tile-template-close': app.closeDialog('tile-templates-dialog'); break;
-    case 'tile-template-new': ui.tileTemplateEdit = '__new'; app.renderTileTemplates(); break;
-    case 'tile-template-edit': ui.tileTemplateEdit = el.dataset.id || ''; app.renderTileTemplates(); break;
+    case 'tile-template-new':
+      ui.tileTemplateEdit = '__new';
+      ui.tileTemplateDraft = { title: '', icon: 'spark', head: true, tools: 'head' };
+      app.renderTileTemplates();
+      break;
+    case 'tile-template-edit': {
+      const id = el.dataset.id || '';
+      ui.tileTemplateEdit = id;
+      ui.tileTemplateDraft = id ? templateDraftWithDefaults(resolveTileTemplate(id)) : null;
+      app.renderTileTemplates();
+      break;
+    }
     case 'tile-template-duplicate': {
       const sourceId = el.dataset.id || '';
       if (!sourceId) return;
       const newId = duplicateTileTemplate(sourceId);
       ui.tileTemplateEdit = newId;
+      ui.tileTemplateDraft = templateDraftWithDefaults(resolveTileTemplate(newId));
       app.toast('Template copied');
       app.renderTileTemplates();
       break;
@@ -1319,7 +1466,7 @@ export function handleClick(app, el) {
       if (!templateId) return;
       if (!window.confirm('Delete this template? Tiles that use it go back to their default template.')) return;
       deleteTileTemplate(templateId);
-      if (ui.tileTemplateEdit === templateId) ui.tileTemplateEdit = '';
+      if (ui.tileTemplateEdit === templateId) { ui.tileTemplateEdit = ''; ui.tileTemplateDraft = null; }
       app.toast('Template removed');
       app.render();
       app.renderTileTemplates();
@@ -1329,18 +1476,52 @@ export function handleClick(app, el) {
       if (!window.confirm('Reset all tile templates? Custom templates and edits are removed.')) return;
       resetTileTemplates();
       ui.tileTemplateEdit = '';
+      ui.tileTemplateDraft = null;
       app.toast('Tile templates reset');
       app.render();
+      app.renderTileTemplates();
+      break;
+    }
+    case 'tile-template-revision-save': {
+      const targetId = String(ui.tileTemplateEdit || '');
+      if (!targetId || targetId === '__new') { app.toast('Save the template first to keep revisions.'); break; }
+      const form = typeof document !== 'undefined' ? document.querySelector('form[data-form="tile-template"]') : null;
+      const { draft, errors } = readTemplateForm(form);
+      if (!draft || errors.length) { app.toast(errors[0] || 'Could not read the template.'); break; }
+      const labelEl = document.getElementById('tile-template-revision-label');
+      const rev = saveRevision('template', targetId, labelEl ? labelEl.value.trim() : '', templateDraftWithDefaults(draft));
+      if (!rev) { app.toast('Could not save the revision.'); break; }
+      app.toast(`Revision saved · ${rev.label}`);
+      app.renderTileTemplates();
+      break;
+    }
+    case 'tile-template-revision-use': {
+      const targetId = String(ui.tileTemplateEdit || '');
+      if (!targetId || targetId === '__new') break;
+      const rev = getRevision('template', targetId, el.dataset.id || '');
+      if (!rev) { app.toast('Revision not found.'); break; }
+      ui.tileTemplateDraft = templateDraftWithDefaults(rev.data);
+      app.toast(`Loaded revision · ${rev.label}`);
+      app.renderTileTemplates();
+      break;
+    }
+    case 'tile-template-revision-delete': {
+      const targetId = String(ui.tileTemplateEdit || '');
+      if (!targetId || targetId === '__new') break;
+      if (!deleteRevision('template', targetId, el.dataset.id || '')) break;
+      app.toast('Revision deleted');
       app.renderTileTemplates();
       break;
     }
     case 'tile-builder-open': app.openTileBuilder(); break;
     case 'builder-open': app.openTileBuilder(el.dataset.id || ''); break;
     case 'builder-close': app.closeDialog('tile-builder-dialog'); break;
+    case 'builder-undo': undoBuilder(app); break;
     case 'builder-new': {
       ui.builderEdit = '';
       ui.builderDraft = defaultBuilderTile({ id: 'tile-custom', title: 'Custom tile' });
       ui.builderSize = 'regular';
+      resetBuilderUndo(ui);
       app.renderTileBuilder();
       break;
     }
@@ -1356,6 +1537,7 @@ export function handleClick(app, el) {
         ui.builderDraft = doc;
       }
       ui.builderSize = 'regular';
+      resetBuilderUndo(ui);
       app.renderTileBuilder();
       break;
     }
@@ -1368,10 +1550,12 @@ export function handleClick(app, el) {
         blocks: [{ id: 'b1', type: 'text', heading: '', text: `Custom version of ${spec.title}. Replace this text with your own content.` }],
       });
       ui.builderSize = 'regular';
+      resetBuilderUndo(ui);
       app.renderTileBuilder();
       break;
     }
     case 'builder-add-block': {
+      recordBuilderUndo(ui, 'Add block');
       const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
       draft.blocks.push(newBuilderBlock(el.dataset.type || 'text', draft.blocks.length));
       ui.builderDraft = draft;
@@ -1379,6 +1563,7 @@ export function handleClick(app, el) {
       break;
     }
     case 'builder-remove-block': {
+      recordBuilderUndo(ui, 'Remove block');
       const blockId = el.dataset.id || '';
       const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
       draft.blocks = draft.blocks.filter((b) => b.id !== blockId);
@@ -1390,6 +1575,7 @@ export function handleClick(app, el) {
       break;
     }
     case 'builder-move-block': {
+      recordBuilderUndo(ui, 'Move block');
       const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
       const next = moveBuilderBlock(draft, el.dataset.id || '', Number(el.dataset.dir));
       ui.builderDraft = normalizeBuilderTile(next);
@@ -1397,6 +1583,7 @@ export function handleClick(app, el) {
       break;
     }
     case 'builder-duplicate-block': {
+      recordBuilderUndo(ui, 'Copy block');
       const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
       const next = duplicateBuilderBlock(draft, el.dataset.id || '');
       ui.builderDraft = normalizeBuilderTile(next);
@@ -1410,6 +1597,7 @@ export function handleClick(app, el) {
       break;
     }
     case 'builder-duplicate': {
+      recordBuilderUndo(ui, 'Copy tile');
       const copy = duplicateBuilderTile(el.dataset.id || '');
       if (!copy) return;
       ui.builderEdit = copy.id;
@@ -1422,6 +1610,7 @@ export function handleClick(app, el) {
       const id = el.dataset.id || ui.builderEdit;
       if (!id) return;
       if (!window.confirm('Delete this custom tile? It is removed from the dashboard too.')) return;
+      recordBuilderUndo(ui, 'Delete tile');
       deleteBuilderTile(id);
       let layout = normalizeDashLayout(ui.dashLayout);
       layout = removeWidget(layout, id);
@@ -1435,10 +1624,47 @@ export function handleClick(app, el) {
       app.renderTileBuilder();
       break;
     }
+    case 'builder-revision-save': {
+      const targetId = el.dataset.id || (ui.builderDraft && ui.builderDraft.id) || '';
+      if (!targetId || !getBuilderTile(targetId)) { app.toast('Save the tile first to keep revisions.'); break; }
+      const labelEl = document.getElementById('builder-revision-label');
+      const data = normalizeBuilderTile(ui.builderDraft || getBuilderTile(targetId));
+      const rev = saveRevision('tile', targetId, labelEl ? labelEl.value.trim() : '', data);
+      if (!rev) { app.toast('Could not save the revision.'); break; }
+      app.toast(`Revision saved · ${rev.label}`);
+      app.renderTileBuilder();
+      break;
+    }
+    case 'builder-revision-use': {
+      const targetId = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile()).id;
+      const rev = getRevision('tile', targetId, el.dataset.id || '');
+      if (!rev) { app.toast('Revision not found.'); break; }
+      recordBuilderUndo(ui, `Use revision ${rev.label}`);
+      ui.builderDraft = normalizeBuilderTile(rev.data);
+      app.toast(`Loaded revision · ${rev.label}`);
+      app.renderTileBuilder();
+      break;
+    }
+    case 'builder-revision-delete': {
+      const targetId = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile()).id;
+      if (!deleteRevision('tile', targetId, el.dataset.id || '')) break;
+      app.toast('Revision deleted');
+      app.renderTileBuilder();
+      break;
+    }
     case 'builder-check': {
+      const builderOpen = Boolean(document.getElementById('tile-builder-dialog')?.open);
+      if (builderOpen && getBuilderTile(el.dataset.tile || '')) recordBuilderUndo(ui, 'Toggle check');
       const doc = toggleBuilderCheck(el.dataset.tile || '', el.dataset.block || '', Number(el.dataset.index));
       if (!doc) return;
-      if (document.getElementById('tile-builder-dialog')?.open) app.renderTileBuilder();
+      if (builderOpen) {
+        const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
+        const block = draft.blocks.find((b) => b.id === el.dataset.block && b.type === 'checklist');
+        const item = block && block.items[Number(el.dataset.index)];
+        if (item) item.done = !item.done;
+        ui.builderDraft = normalizeBuilderTile(draft);
+        app.renderTileBuilder();
+      }
       app.render();
       break;
     }
@@ -2393,6 +2619,7 @@ export function handleSubmit(app, form, submitter = null) {
       draft.meta = val(form, 'meta');
       const headBox = form.querySelector('[name="head"]');
       draft.head = headBox ? headBox.checked : draft.head !== false;
+      recordBuilderUndo(ui, 'Save tile');
       const doc = saveBuilderTile(draft);
       ui.builderEdit = doc.id;
       ui.builderDraft = doc;
@@ -2428,23 +2655,12 @@ export function handleSubmit(app, form, submitter = null) {
     }
     case 'tile-template': {
       const id = val(form, 'id');
-      const title = val(form, 'title').slice(0, 60);
-      if (!title) return;
-      const headBox = form.querySelector('[name="head"]');
-      const def = {
-        title,
-        icon: val(form, 'icon') || 'spark',
-        head: headBox ? headBox.checked : true,
-        tools: val(form, 'tools') || 'head',
-        cardClass: val(form, 'cardClass'),
-        headClass: val(form, 'headClass'),
-        className: val(form, 'className'),
-        meta: val(form, 'meta'),
-        attrs: val(form, 'attrs'),
-        body: val(form, 'body'),
-      };
-      const savedId = saveTileTemplate(id, def);
+      const { draft, errors } = readTemplateForm(form);
+      if (!draft || errors.length) { app.toast(errors[0] || 'Could not read the template.'); break; }
+      if (!draft.title) return;
+      const savedId = saveTileTemplate(id, draft);
       ui.tileTemplateEdit = savedId;
+      ui.tileTemplateDraft = templateDraftWithDefaults(resolveTileTemplate(savedId));
       app.toast(id ? 'Template saved' : 'Template created');
       app.render();
       app.renderTileTemplates();
@@ -3619,8 +3835,11 @@ function updateBuilderPreview(ui) {
 function applyBuilderField(ui, target) {
   if (!target || !target.matches) return false;
   if (target.matches('[data-builder-field]')) {
-    const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
     const field = target.dataset.builderField;
+    const tag = String(target.tagName || '').toUpperCase();
+    const coalesce = target.type === 'checkbox' || tag === 'SELECT' ? '' : `field:${field}`;
+    recordBuilderUndo(ui, `Edit ${field === 'title' ? 'name' : field}`, coalesce);
+    const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
     if (target.type === 'checkbox') draft[field] = target.checked;
     else if (['width', 'minW', 'defaultH'].includes(field)) draft[field] = Number(target.value);
     else draft[field] = target.value;
@@ -3633,6 +3852,7 @@ function applyBuilderField(ui, target) {
     const block = draft.blocks.find((b) => b.id === target.dataset.builderBlock);
     if (!block) return false;
     const field = target.dataset.builderBlockField;
+    recordBuilderUndo(ui, 'Edit block', `block:${block.id}:${field}`);
     const raw = target.value;
     if (field === 'value' || field === 'max') block[field] = Number(raw) || 0;
     else if (field === 'lines') block.lines = String(raw).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
@@ -3644,6 +3864,7 @@ function applyBuilderField(ui, target) {
     return true;
   }
   if (target.matches('[data-builder-variant]')) {
+    recordBuilderUndo(ui, 'Edit size variant');
     const draft = normalizeBuilderTile(ui.builderDraft || defaultBuilderTile());
     const size = target.dataset.builderVariant;
     if (!BUILDER_SIZES.includes(size) || !draft.variants[size]) return false;
@@ -3663,10 +3884,19 @@ function applyBuilderField(ui, target) {
   return false;
 }
 
+function syncTemplateField(app, target) {
+  if (!target || !target.matches || !target.matches('[data-tpl-field]')) return false;
+  const form = target.closest ? target.closest('form[data-form="tile-template"]') : null;
+  if (!form) return false;
+  syncTemplateDraft(app.ui, form);
+  return true;
+}
+
 export function handleInput(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
   if (applyBuilderField(ui, target)) return;
+  if (syncTemplateField(app, target)) return;
 
   if (target.matches('[data-day-field]')) {
     const plan = ensureDayPlan(state, selectedDayKey(ui, todayKey));
@@ -3829,6 +4059,26 @@ export async function handleChange(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
   if (applyBuilderField(ui, target)) return;
+  if (syncTemplateField(app, target)) return;
+  if (id === 'tile-template-sample-file') {
+    const file = target.files && target.files[0];
+    target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      JSON.parse(text);
+      const form = target.closest ? target.closest('form[data-form="tile-template"]') : null;
+      if (!form) return;
+      const area = form.elements ? form.elements['sample'] : null;
+      if (!area) return;
+      area.value = text.trim().slice(0, 20000);
+      syncTemplateDraft(ui, form);
+      app.toast('Sample data loaded');
+    } catch (err) {
+      app.toast('Pick a .json file with valid JSON.');
+    }
+    return;
+  }
 
   if (target.matches('[data-stat-label]')) {
     const tileId = target.dataset.statLabel;
@@ -3993,6 +4243,7 @@ export async function handleChange(app, target) {
       if (!data || typeof data !== 'object' || !Array.isArray(data.tasks) || !Array.isArray(data.subjects) || !Array.isArray(data.decks)) {
         throw new Error('Not a planner backup');
       }
+      const summary = backupSummary(data);
       const next = normalizeState(data);
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, next);
@@ -4002,6 +4253,8 @@ export async function handleChange(app, target) {
       // in the saved layout are recognized on a fresh browser.
       if (data.settings && data.settings.tileBuilder) saveBuilderStore(data.settings.tileBuilder);
       else resetBuilderStore();
+      if (data.settings && data.settings.revisions) saveRevisionStore(data.settings.revisions);
+      else resetRevisions();
       if (data.settings && data.settings.profiles) saveProfiles(data.settings.profiles);
       else saveProfiles(defaultProfiles());
       if (data.settings && data.settings.statLinks) ui.statLinks = normalizeStatLinks(data.settings.statLinks);
@@ -4017,6 +4270,7 @@ export async function handleChange(app, target) {
       }
       ui.itemId = null;
       ui.tlNotice = '';
+      ui.backupSummary = { ...summary, fileName: file.name || 'backup.json', at: new Date().toISOString() };
       addHistory(state, 'capture', 'Restored planner from a backup');
       app.save();
       app.toast('Backup restored');
