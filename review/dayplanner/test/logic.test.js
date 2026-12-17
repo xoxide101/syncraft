@@ -29,7 +29,7 @@ import {
   resizeWidget, widgetSize, widthLabel, heightLabel, WIDTH_STEPS, HEIGHT_MIN, HEIGHT_MAX, DASH_CAL_MODES, setDashCalMode,
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
   setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
-  DASH_COLUMNS, widgetMinW, tidyScreenSizes,
+  DASH_COLUMNS, widgetMinW, tidyScreenSizes, screenEmptyRatio,
 } from '../js/dashboard.js';
 import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
@@ -593,6 +593,7 @@ test('dashboard tidy: stretches tiles into empty space below and to the right', 
     { id: 'library', x: 552, y: 0, w: 645, cardH: 411, h: 2 },
     { id: 'emails', x: 552, y: 420, w: 444, cardH: 288, h: -4 },
   ];
+  assert.ok(Math.abs(screenEmptyRatio(boxes, 1197) - 0.26) < 0.01);
   const res = tidyScreenSizes(layout, 0, boxes, 1197);
   assert.equal(res.changed, true);
   assert.equal(res.layout.sizes.calendarMonth.h, 12);

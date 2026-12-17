@@ -1,37 +1,37 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js';
+import { icon, ICON_NAMES } from './icons.js?v=20261217e';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js';
+} from './logic.js?v=20261217e';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217e';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js';
+} from './library.js?v=20261217e';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, widgetSize, DASH_EMAIL_COUNTS,
-} from './dashboard.js';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js';
+} from './dashboard.js?v=20261217e';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217e';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js';
+} from './views-core.js?v=20261217e';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js';
-import { coverArtHtml, coverById } from './covers.js';
-import { emailcraftInbox } from './emailcraft.js';
+} from './calendar.js?v=20261217e';
+import { coverArtHtml, coverById } from './covers.js?v=20261217e';
+import { emailcraftInbox } from './emailcraft.js?v=20261217e';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js';
+} from './clocktile.js?v=20261217e';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217e';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217e';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217e';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));

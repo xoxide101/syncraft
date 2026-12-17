@@ -1,16 +1,16 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js';
+import { icon } from './icons.js?v=20261217e';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js';
-import { THEMES, themeDef, normalizeTheme } from './theme.js';
-import { coverArtHtml, coverById } from './covers.js';
+} from './logic.js?v=20261217e';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217e';
+import { coverArtHtml, coverById } from './covers.js?v=20261217e';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js';
+} from './calendar.js?v=20261217e';
 
 export const VIEW_META = {
   today: { title: 'Dashboard', icon: 'glance', group: 'Plan' },

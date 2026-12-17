@@ -1,27 +1,28 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js';
-import { loadState, saveState, resetState } from './store.js';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217e';
+import { loadState, saveState, resetState } from './store.js?v=20261217e';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js';
-import { objectInfo } from './objects.js';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js';
+} from './views.js?v=20261217e';
+import { objectInfo } from './objects.js?v=20261217e';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217e';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217e';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
-} from './dashboard.js';
-import { icon } from './icons.js';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js';
+  screenEmptyRatio, DASH_KEY, DASH_VERSION,
+} from './dashboard.js?v=20261217e';
+import { icon } from './icons.js?v=20261217e';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217e';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217e';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217e';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js';
-import { resetTileTemplates } from './tile-templates.js';
+} from './stat-links.js?v=20261217e';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217e';
+import { resetTileTemplates } from './tile-templates.js?v=20261217e';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -33,6 +34,13 @@ let state = loadState();
 const todayKey = dateKey();
 const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
 const initialTheme = applyTheme(loadTheme());
+function dashNeedsAutoTidy() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(DASH_KEY) || 'null');
+    return !!(raw && typeof raw === 'object' && Number(raw.v) < DASH_VERSION);
+  } catch (err) { return false; }
+}
+const bootDashNeedsTidy = dashNeedsAutoTidy();
 const bootDashLayout = loadDashLayout();
 const NAV_PREF_KEY = 'studyplanner.mock.nav.v1';
 const TILE_ZOOM_MAX_W = 6;
@@ -1167,13 +1175,12 @@ function applyDashSizes() {
   });
 }
 
-// Stretch tiles on the active screen into empty space below or to the right.
-function tidyDashScreen() {
-  const pane = document.querySelector('.dash-page .dash-pane.on');
-  if (!pane) return false;
+function measureDashPane(pane) {
+  if (!pane) return null;
   const grid = pane.querySelector('.dash-grid');
-  if (!grid) return false;
+  if (!grid) return null;
   const gr = grid.getBoundingClientRect();
+  if (!(gr.width > 0)) return null;
   const boxes = Array.from(grid.querySelectorAll(':scope > .dash-widget')).map((w) => {
     const r = w.getBoundingClientRect();
     const card = w.querySelector(':scope > .card');
@@ -1181,9 +1188,36 @@ function tidyDashScreen() {
     const saved = ui.dashLayout.sizes[w.dataset.widget] || {};
     return { id: w.dataset.widget, x: r.left - gr.left, y: r.top - gr.top, w: r.width, cardH: cr.height, h: Math.round(Number(saved.h) || 0) };
   });
-  const res = tidyScreenSizes(ui.dashLayout, ui.dashSlide, boxes, gr.width);
+  return { gridWidth: gr.width, boxes, emptyRatio: screenEmptyRatio(boxes, gr.width) };
+}
+
+// Stretch tiles on the active screen into empty space below or to the right.
+function tidyDashScreen() {
+  const pane = document.querySelector('.dash-page .dash-pane.on');
+  const measured = measureDashPane(pane);
+  if (!measured) return false;
+  const res = tidyScreenSizes(ui.dashLayout, ui.dashSlide, measured.boxes, measured.gridWidth);
   if (!res.changed) return false;
   ui.dashLayout = res.layout;
+  return true;
+}
+
+// One-time tidy for older saved layouts: only screens with large empty areas.
+function autoTidyDashScreens() {
+  const panes = Array.from(document.querySelectorAll('.dash-page .dash-pane'));
+  let layout = normalizeDashLayout(ui.dashLayout);
+  let changed = false;
+  panes.forEach((pane, index) => {
+    const measured = measureDashPane(pane);
+    if (!measured || measured.emptyRatio < 0.2) return;
+    const res = tidyScreenSizes(layout, index, measured.boxes, measured.gridWidth);
+    if (res.changed) {
+      layout = res.layout;
+      changed = true;
+    }
+  });
+  if (!changed) return false;
+  ui.dashLayout = layout;
   return true;
 }
 
@@ -2418,6 +2452,10 @@ function boot() {
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();
   render();
+  if (bootDashNeedsTidy && autoTidyDashScreens()) {
+    saveDash();
+    render();
+  }
   startDashAutoScroll();
   setInterval(syncClockDom, 1000);
   refreshWeather(null, { silent: true });

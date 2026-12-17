@@ -2,11 +2,11 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217e';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217e';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
-export const DASH_VERSION = 7;
+export const DASH_VERSION = 8;
 export const DASH_CAL_MODES = ['month', 'week', 'day'];
 export const DASH_EMAIL_COUNTS = [5, 10, 15, 20, 30];
 export const DASH_WEATHER_MODES = WEATHER_MODES;
@@ -424,6 +424,16 @@ export function tidyScreenSizes(layout, pageIndex, boxes, gridWidth, opts = {}) 
     }
   }
   return { layout: norm, changed };
+}
+
+// Share of a screen's packed area that no tile covers.
+export function screenEmptyRatio(boxes, gridWidth) {
+  if (!Array.isArray(boxes) || !boxes.length || !(gridWidth > 0)) return 0;
+  const pageBottom = Math.max(...boxes.map((b) => b.y + b.cardH));
+  const area = gridWidth * pageBottom;
+  if (!(area > 0)) return 0;
+  const tileArea = boxes.reduce((sum, b) => sum + b.w * b.cardH, 0);
+  return Math.max(0, 1 - tileArea / area);
 }
 
 export function shiftWidget(layout, widgetId, dir) {
