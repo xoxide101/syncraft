@@ -55,7 +55,9 @@ there again when this mockup changes.
 
 Dashboard extras:
 
-- **Needed list** tile: reusable categories such as Groceries, Toiletries, Paper goods, Computers and School & gym. Add or remove categories, add items, tick items off, clear done items and expand or collapse each category. **Print** opens a clean printable sheet; **Share** uses the phone share sheet or copies the list as text. Saved in `studyplanner.mock.v1` under `needed`. Global search finds needed items and opens their category on the dashboard.
+- **Tile builder** in Edit layout, or **Builder** in any built-in tile gear panel: one editor and registry for all 19 built-in tile definitions and custom tiles. Built-in specs keep their exact titles, default widths, minimum widths, size behavior and options. Custom tiles support text, list, checklist, stat, progress bar, links/buttons, note box and divider blocks; default width, minimum width, default height, card class, header meta and gear position; and Micro, Compact, Regular and Wide variants with 1 or 2 columns and per-size block visibility. Save a tile to add it to the dashboard. Custom tiles save in `studyplanner.mock.builder.v1` and are included in backup export/import.
+- **Needed shortcut** in the dashboard header jump to the Needed list tile, adding it back if it was removed.
+- **Needed list** tile: reusable categories such as Groceries, Toiletries, Paper goods, Computers and School & gym. Add or remove categories, add items, tick items off, clear done items and expand or collapse each category. **Print** opens a clean printable sheet; **Share** uses the phone share sheet; if sharing is unavailable or fails, it copies the list as text instead. Saved in `studyplanner.mock.v1` under `needed`. Global search finds needed items and opens their category on the dashboard.
 - **Quick command bar** under the stat tiles: `!` or `task:` adds a task for today, `#` or `note:` saves a note, `?` or `search:` opens search with the text, and plain text adds a thought.
 - **Smart tidy** in Edit layout sorts the active screen by priority, fills gaps and saves a per-screen snapshot. **Restore tidy** puts that screen back.
 - **Layout profiles** in Edit layout: load Work, Study or Evening, or save the current layout into a profile. Saved in `studyplanner.mock.profiles.v1`.
@@ -142,6 +144,7 @@ js/views-connect.js   AI helper, Shared rooms
 js/views.js           view index, dialog helpers and renderView(ctx)
 js/needed.js          Needed list categories, items, text and print sheet
 js/profiles.js        Work, Study and Evening layout profiles
+js/tile-builder.js    Built-in tile registry, custom tile store, block renderer and size variants
 js/actions.js         click, submit, input, change handlers and buddy replies
 js/app.js             boot, render loop, dialogs, timer, routing
 test/logic.test.js    pure-logic tests

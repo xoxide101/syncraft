@@ -1,39 +1,43 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217i';
+import { icon, ICON_NAMES } from './icons.js?v=20261217j';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217i';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217i';
+} from './logic.js?v=20261217j';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217j';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217i';
+} from './library.js?v=20261217j';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217i';
-import { normalizeNeeded, neededSummary } from './needed.js?v=20261217i';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217i';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217i';
+} from './dashboard.js?v=20261217j';
+import { normalizeNeeded, neededSummary } from './needed.js?v=20261217j';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217j';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217j';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217i';
+} from './views-core.js?v=20261217j';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217i';
-import { coverArtHtml, coverById } from './covers.js?v=20261217i';
-import { emailcraftInbox } from './emailcraft.js?v=20261217i';
+} from './calendar.js?v=20261217j';
+import { coverArtHtml, coverById } from './covers.js?v=20261217j';
+import { emailcraftInbox } from './emailcraft.js?v=20261217j';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217i';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217i';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217i';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217i';
+} from './clocktile.js?v=20261217j';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217j';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217j';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate } from './tile-templates.js?v=20261217j';
+import {
+  BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
+  builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
+} from './tile-builder.js?v=20261217j';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -136,14 +140,16 @@ export function tileSetupHtml(ctx, widgetId) {
   const def = widgetDef(widgetId);
   if (!def) return '';
   const close = `<button type="button" class="tile-setup-close" data-act="tile-setup" data-widget="${widgetId}" aria-label="Close setup" title="Close">×</button>`;
-  const zoomBtn = `<button type="button" class="tile-setup-btn" data-act="tile-zoom" data-widget="${widgetId}" title="Open this tile in a large popup">Zoom</button>`;
+  const zoomBtn = def.custom ? `<button type="button" class="tile-setup-btn" data-act="builder-open" data-id="${esc(widgetId)}" title="Edit this custom tile">Edit tile</button>` : `<button type="button" class="tile-setup-btn" data-act="tile-zoom" data-widget="${widgetId}" title="Open this tile in a large popup">Zoom</button>`;
+  const builderBtn = def.custom ? '' : `<button type="button" class="tile-setup-btn" data-act="builder-open" data-id="${esc(widgetId)}" title="Open this tile in the Tile builder">Builder</button>`;
   const tplBtn = `<button type="button" class="tile-setup-btn" data-act="tile-templates-open" title="Create and edit tile templates">Templates</button>`;
   const fitBtn = `<button type="button" class="tile-setup-btn" data-act="dash-fit-height" data-widget="${widgetId}" title="Fit this tile height to its content">Fit height</button>`;
   const resetBtn = `<button type="button" class="tile-setup-btn" data-act="dash-reset-size" data-widget="${widgetId}" title="Reset this tile to its default size">Reset size</button>`;
   const removeBtn = `<button type="button" class="tile-setup-btn danger" data-act="dash-remove" data-widget="${widgetId}" title="Remove this tile from the dashboard">Remove</button>`;
-  const foot = `<div class="tile-setup-foot">${zoomBtn}${tplBtn}${fitBtn}${resetBtn}${removeBtn}</div>`;
+  const foot = `<div class="tile-setup-foot">${zoomBtn}${builderBtn}${tplBtn}${fitBtn}${resetBtn}${removeBtn}</div>`;
   const assigned = getAssignedTemplate(widgetId);
-  const tplOpts = listTileTemplates().map((t) => `<option value="${esc(t.id)}"${t.id === (assigned || widgetId) ? ' selected' : ''}>${esc(t.title)}${t.builtin ? '' : ' · custom'}</option>`).join('');
+  const ownOpt = def.custom ? `<option value="${esc(widgetId)}"${!assigned ? ' selected' : ''}>This tile (default)</option>` : '';
+  const tplOpts = ownOpt + listTileTemplates().map((t) => `<option value="${esc(t.id)}"${t.id === (assigned || widgetId) ? ' selected' : ''}>${esc(t.title)}${t.builtin ? '' : ' · custom'}</option>`).join('');
   const tplRow = `<div class="tile-setup-row"><label>Template <select class="input small tile-setup-select" data-tile-template-select data-widget="${widgetId}" aria-label="Tile template">${tplOpts}</select></label></div>`;
   if (widgetId === 'timeDate') {
     const styleOpts = CLOCK_STYLES.map((s) => `<option value="${s}"${layout.clockStyle === s ? ' selected' : ''}>${esc(CLOCK_STYLE_LABELS[s])}</option>`).join('');
@@ -256,6 +262,148 @@ export function tileTemplatesDialogHtml(ctx) {
           <button type="submit" class="btn small primary">Save template</button>
         </div>
       </form>
+    </div>
+  </div>`;
+}
+
+// Tile builder: one editor for built-in definitions, custom tiles, content
+// blocks and per-size variants.
+export function tileBuilderDialogHtml(ctx) {
+  const ui = ctx.ui || {};
+  const editId = String(ui.builderEdit || '');
+  const builtin = builtinTileSpec(editId);
+  const custom = editId ? getBuilderTile(editId) : null;
+  const draft = builtin ? null : (ui.builderDraft || defaultBuilderTile());
+  const size = BUILDER_SIZES.includes(ui.builderSize) ? ui.builderSize : 'regular';
+  const customs = listBuilderTiles();
+  const builtinRows = BUILTIN_TILE_SPECS.map((s) => `<button type="button" class="tpl-row builder-row${editId === s.id ? ' is-on' : ''}" data-act="builder-select" data-id="${esc(s.id)}">
+      <span class="tpl-row-icon" aria-hidden="true">${icon(s.icon, 14)}</span>
+      <span class="tpl-row-main"><b>${esc(s.title)}</b><small>${esc(s.id)} · ${s.span} cols · min ${s.minW}</small></span>
+      <span class="builder-tag">built-in</span>
+    </button>`).join('');
+  const customRows = customs.length ? customs.map((t) => `<div class="tpl-row builder-row${editId === t.id ? ' is-on' : ''}">
+      <button type="button" class="tpl-row-main builder-row-pick" data-act="builder-select" data-id="${esc(t.id)}">
+        <span class="tpl-row-icon" aria-hidden="true">${icon(t.icon, 14)}</span>
+        <span class="tpl-row-main-text"><b>${esc(t.title)}</b><small>${esc(t.id)} · ${t.blocks.length} blocks · ${t.width} cols</small></span>
+      </button>
+      <button type="button" class="tile-setup-btn" data-act="builder-duplicate" data-id="${esc(t.id)}" title="Make a copy">Copy</button>
+      <button type="button" class="tile-setup-btn danger" data-act="builder-delete" data-id="${esc(t.id)}" title="Delete this tile">Delete</button>
+    </div>`).join('') : '<p class="hint builder-empty">No custom tiles yet. Pick a built-in tile to copy its shell, or start a new tile.</p>';
+
+  const iconOpts = ICON_NAMES.map((name) => `<option value="${esc(name)}"${(draft && draft.icon) === name ? ' selected' : ''}>${esc(name)}</option>`).join('');
+  const widthOpts = BUILDER_WIDTHS.map((w) => `<option value="${w}"${draft && draft.width === w ? ' selected' : ''}>${w} / 24 columns</option>`).join('');
+  const minOpts = BUILDER_WIDTHS.filter((w) => !draft || w <= draft.width).map((w) => `<option value="${w}"${draft && draft.minW === w ? ' selected' : ''}>${w} / 24 columns</option>`).join('');
+  const heights = [-8, -4, 0, 2, 4, 6, 8, 12, 16, 24];
+  const heightOpts = heights.map((h) => `<option value="${h}"${draft && draft.defaultH === h ? ' selected' : ''}>${h === 0 ? 'Snug to content' : h > 0 ? `+${h} steps longer` : `${Math.abs(h)} steps shorter`}</option>`).join('');
+  const toolsOpts = [['head', 'Header gear'], ['corner', 'Corner gear'], ['none', 'No gear']].map(([value, label]) => `<option value="${value}"${draft && draft.tools === value ? ' selected' : ''}>${label}</option>`).join('');
+
+  const blockFields = (b) => {
+    const bid = esc(b.id);
+    const label = BUILDER_BLOCK_LABELS[b.type] || b.type;
+    const heading = `<label class="tpl-wide">Heading <input class="input small" data-builder-block="${bid}" data-builder-block-field="heading" value="${esc(b.heading || '')}" placeholder="optional" maxlength="80" /></label>`;
+    if (b.type === 'text' || b.type === 'note') {
+      return `${heading}<label class="tpl-wide">Text <textarea class="input small" data-builder-block="${bid}" data-builder-block-field="text" rows="2" maxlength="2000">${esc(b.text || '')}</textarea></label>`;
+    }
+    if (b.type === 'list') {
+      return `${heading}<label class="tpl-wide">Items (one per line) <textarea class="input small" data-builder-block="${bid}" data-builder-block-field="lines" rows="3">${esc((b.lines || []).join('\n'))}</textarea></label>`;
+    }
+    if (b.type === 'checklist') {
+      return `${heading}<label class="tpl-wide">Items (one per line; start with [x] for done) <textarea class="input small" data-builder-block="${bid}" data-builder-block-field="items" rows="4">${esc(checklistToLines(b.items))}</textarea></label>`;
+    }
+    if (b.type === 'stat') {
+      return `<label>Label <input class="input small" data-builder-block="${bid}" data-builder-block-field="label" value="${esc(b.label || '')}" maxlength="60" /></label>
+        <label>Value <input class="input small" data-builder-block="${bid}" data-builder-block-field="value" value="${esc(b.value || '')}" maxlength="40" /></label>
+        <label class="tpl-wide">Note <input class="input small" data-builder-block="${bid}" data-builder-block-field="note" value="${esc(b.note || '')}" maxlength="120" /></label>`;
+    }
+    if (b.type === 'progress') {
+      return `<label>Label <input class="input small" data-builder-block="${bid}" data-builder-block-field="label" value="${esc(b.label || '')}" maxlength="60" /></label>
+        <label>Value <input class="input small" type="number" data-builder-block="${bid}" data-builder-block-field="value" value="${Number(b.value) || 0}" /></label>
+        <label>Max <input class="input small" type="number" min="1" data-builder-block="${bid}" data-builder-block-field="max" value="${Number(b.max) || 100}" /></label>
+        <label class="tpl-wide">Note <input class="input small" data-builder-block="${bid}" data-builder-block-field="note" value="${esc(b.note || '')}" maxlength="120" /></label>`;
+    }
+    if (b.type === 'links') {
+      return `${heading}<label class="tpl-wide">Links (one per line: Label | https://... or Label | act:dash-edit or Label | nav:today) <textarea class="input small" data-builder-block="${bid}" data-builder-block-field="links" rows="3">${esc(linksToLines(b.links))}</textarea></label>`;
+    }
+    return '<p class="hint">A thin line between blocks.</p>';
+  };
+
+  let bodyHtml = '';
+  if (builtin) {
+    const variants = BUILDER_SIZES.map((s) => `<li><b>${esc(BUILDER_SIZE_LABELS[s])}</b><span>${s === 'micro' ? 'Tightest layout; short labels and icons' : s === 'compact' ? 'Compact rows and fewer sub-labels' : s === 'regular' ? 'Full tile content' : 'Wide layout with room for side-by-side content'}</span></li>`).join('');
+    const options = builtin.options && builtin.options.length ? `<ul class="builder-options">${builtin.options.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : '<p class="hint">No extra options. Size and height work like every tile.</p>';
+    bodyHtml = `<div class="builder-builtin">
+      <div class="tpl-form-head"><b>${esc(builtin.title)}</b><span class="builder-tag">built-in tile</span></div>
+      <div class="builder-spec-grid">
+        <div><small>Tile id</small><b>${esc(builtin.id)}</b></div>
+        <div><small>Default width</small><b>${builtin.span} / 24 columns</b></div>
+        <div><small>Minimum width</small><b>${builtin.minW} / 24 columns</b></div>
+        <div><small>Default height</small><b>Snug to content</b></div>
+      </div>
+      <h4>Size behavior</h4>
+      <ul class="builder-size-list">${variants}</ul>
+      <h4>Tile options</h4>
+      ${options}
+      <div class="builder-builtin-foot">
+        <button type="button" class="btn small" data-act="builder-copy" data-id="${esc(builtin.id)}">Copy shell to custom tile</button>
+        <span class="hint">The built-in tile keeps its exact current content and behavior. Copy its shell to build a new tile with your own blocks.</span>
+      </div>
+    </div>`;
+  } else {
+    const blocks = draft.blocks && draft.blocks.length ? draft.blocks.map((b) => `<div class="builder-block">
+        <div class="builder-block-head"><b>${esc(BUILDER_BLOCK_LABELS[b.type] || b.type)}</b><button type="button" class="tile-setup-btn danger" data-act="builder-remove-block" data-id="${esc(b.id)}">Remove</button></div>
+        <div class="tpl-grid">${blockFields(b)}</div>
+      </div>`).join('') : '<p class="hint">No blocks yet. Add text, a list, a checklist, a stat or links below.</p>';
+    const variant = draft.variants[size] || { columns: 1, hide: [] };
+    const hideChecks = draft.blocks.length ? draft.blocks.map((b) => `<label class="tpl-check builder-hide-check"><input type="checkbox" data-builder-variant="${size}" data-builder-hide="${esc(b.id)}"${(variant.hide || []).includes(b.id) ? '' : ' checked'} /> ${esc(b.heading || b.label || BUILDER_BLOCK_LABELS[b.type] || b.type)}</label>`).join('') : '<p class="hint">Add a block to choose what shows at this size.</p>';
+    const sizeTabs = BUILDER_SIZES.map((s) => `<button type="button" class="btn small${size === s ? ' primary' : ''}" data-act="builder-size" data-size="${s}">${esc(BUILDER_SIZE_LABELS[s].split(' ')[0])}</button>`).join('');
+    const addButtons = BUILDER_BLOCK_TYPES.map((t) => `<button type="button" class="btn small" data-act="builder-add-block" data-type="${t}">${icon('plus', 11)} ${esc(BUILDER_BLOCK_LABELS[t])}</button>`).join('');
+    const preview = draft ? builderDocCard(draft, size) : '';
+    bodyHtml = `<form class="tpl-form builder-form" data-form="builder-tile">
+      <input type="hidden" name="id" value="${esc(draft.id === 'tile-custom' ? '' : draft.id)}" />
+      <div class="tpl-form-head"><b>${custom ? `Edit ${esc(draft.title)}` : 'New custom tile'}</b><button type="button" class="tile-setup-btn" data-act="builder-new">New tile</button></div>
+      <div class="tpl-grid">
+        <label>Name <input class="input small" name="title" data-builder-field="title" value="${esc(draft.title)}" maxlength="60" required /></label>
+        <label>Icon <select class="input small" name="icon" data-builder-field="icon">${iconOpts}</select></label>
+        <label>Gear <select class="input small" name="tools" data-builder-field="tools">${toolsOpts}</select></label>
+        <label>Default width <select class="input small" name="width" data-builder-field="width">${widthOpts}</select></label>
+        <label>Min width <select class="input small" name="minW" data-builder-field="minW">${minOpts}</select></label>
+        <label>Default height <select class="input small" name="defaultH" data-builder-field="defaultH">${heightOpts}</select></label>
+        <label>Card class <input class="input small" name="cardClass" data-builder-field="cardClass" value="${esc(draft.cardClass || '')}" placeholder="optional" maxlength="120" /></label>
+        <label>Header meta <input class="input small" name="meta" data-builder-field="meta" value="${esc(draft.meta || '')}" placeholder="optional" maxlength="160" /></label>
+        <label class="tpl-check"><input type="checkbox" name="head" data-builder-field="head"${draft.head !== false ? ' checked' : ''} /> Show title row</label>
+      </div>
+      <div class="builder-section-head"><h4>Content blocks</h4><div class="builder-add-row">${addButtons}</div></div>
+      <div class="builder-blocks">${blocks}</div>
+      <div class="builder-section-head"><h4>Size variants</h4><div class="builder-size-tabs">${sizeTabs}</div></div>
+      <div class="builder-variant">
+        <label>Columns at ${esc(BUILDER_SIZE_LABELS[size].toLowerCase())}
+          <select class="input small" data-builder-variant="${size}" data-builder-variant-field="columns"><option value="1"${variant.columns !== 2 ? ' selected' : ''}>1 column</option><option value="2"${variant.columns === 2 ? ' selected' : ''}>2 columns</option></select>
+        </label>
+        <div class="builder-hide-list"><span class="tile-setup-label">Show at this size</span>${hideChecks}</div>
+      </div>
+      <div class="builder-preview-wrap"><span class="tile-setup-label">Preview at ${esc(BUILDER_SIZE_LABELS[size].toLowerCase())}</span><div class="builder-preview" id="builder-preview-pane">${preview}</div></div>
+      <div class="tpl-form-foot">
+        ${custom ? `<button type="button" class="tile-setup-btn danger" data-act="builder-delete" data-id="${esc(draft.id)}">Delete tile</button>` : ''}
+        <button type="submit" class="btn small" name="saveOnly" value="1">Save tile</button>
+        <button type="submit" class="btn small primary" name="addToDash" value="1">Save &amp; add to dashboard</button>
+      </div>
+    </form>`;
+  }
+
+  return `<div class="tpl-shell builder-shell">
+    <div class="tpl-head">
+      <div class="tpl-heading"><span class="tpl-kicker">Dashboard</span><b>Tile builder</b></div>
+      <button type="button" class="icon-btn" data-act="builder-close" aria-label="Close tile builder" title="Close">${icon('close', 16)}</button>
+    </div>
+    <p class="hint tpl-intro">Built-in tiles keep their exact content and options. Build custom tiles from blocks, set width and height limits, and choose what shows at micro, compact, regular and wide sizes.</p>
+    <div class="tpl-layout builder-layout">
+      <div class="builder-list" role="list" aria-label="Tile definitions">
+        <div class="builder-list-head"><b>Built-in tiles</b><small>${BUILTIN_TILE_SPECS.length} tiles</small></div>
+        ${builtinRows}
+        <div class="builder-list-head"><b>Custom tiles</b><button type="button" class="tile-setup-btn" data-act="builder-new">${icon('plus', 11)} New tile</button></div>
+        ${customRows}
+      </div>
+      <div class="builder-main">${bodyHtml}</div>
     </div>
   </div>`;
 }
@@ -1251,7 +1399,13 @@ export function viewToday(ctx) {
   const hidden = missingWidgets(layout);
   const paneHtml = (pageIndex) => {
     const ids = layout.pages[pageIndex] || [];
-    const widgets = ids.map((id) => ({ def: widgetDef(id), size: widgetSize(layout, id), html: widgetMap[id] })).filter((w) => w.def && w.html);
+    const widgets = ids.map((id) => {
+      const def = widgetDef(id);
+      if (!def) return null;
+      const size = widgetSize(layout, id);
+      const html = widgetMap[id] || (def.custom ? builderDocCard(id, tileDensity(size.w)) : '');
+      return { def, size, html };
+    }).filter((w) => w && w.def && w.html);
     const gridHtml = widgets.length
       ? widgets.map(({ def, size, html }) => {
         const expanded = ui.expandedTile === def.id;
@@ -1279,6 +1433,7 @@ export function viewToday(ctx) {
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
       <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
     </div>` : ''}
+    <button type="button" class="btn small dash-needed-btn" data-act="needed-jump" title="Show the Needed list tile">${icon('check', 12)} <span>Needed</span></button>
     <button type="button" class="btn small dash-focus-btn${ui.focusMode ? ' primary' : ''}" data-act="dash-focus" aria-pressed="${ui.focusMode ? 'true' : 'false'}" title="One screen with only the highest-priority tiles">${icon('target', 12)} <span>${ui.focusMode ? 'Exit focus' : 'Focus'}</span></button>
     <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
     <button type="button" class="btn small dash-edit-btn${ui.dashEdit ? ' primary' : ''}" data-act="dash-edit" aria-pressed="${ui.dashEdit ? 'true' : 'false'}">${icon('edit', 13)} ${ui.dashEdit ? 'Done' : 'Edit layout'}</button>
@@ -1291,6 +1446,7 @@ export function viewToday(ctx) {
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
       <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <button type="button" class="card-link dash-reset" data-act="tile-builder-open">Tile builder</button>
       <button type="button" class="card-link dash-reset" data-act="tile-templates-open">Tile templates</button>
       <button type="button" class="card-link dash-reset" data-act="dash-tidy" title="Stretch tiles on this screen to fill empty gaps">Tidy screen</button>
       <button type="button" class="card-link dash-reset" data-act="dash-smart-tidy" title="Sort this screen by priority and fill empty gaps">Smart tidy</button>

@@ -1,28 +1,29 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217i';
-import { loadState, saveState, resetState } from './store.js?v=20261217i';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217j';
+import { loadState, saveState, resetState } from './store.js?v=20261217j';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217i';
-import { objectInfo } from './objects.js?v=20261217i';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217i';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217i';
+} from './views.js?v=20261217j';
+import { objectInfo } from './objects.js?v=20261217j';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217j';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit } from './actions.js?v=20261217j';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217i';
-import { icon } from './icons.js?v=20261217i';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217i';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml } from './views-plan.js?v=20261217i';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217i';
+} from './dashboard.js?v=20261217j';
+import { icon } from './icons.js?v=20261217j';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217j';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217j';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile } from './tile-builder.js?v=20261217j';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217j';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217i';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217i';
-import { resetTileTemplates } from './tile-templates.js?v=20261217i';
+} from './stat-links.js?v=20261217j';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217j';
+import { resetTileTemplates } from './tile-templates.js?v=20261217j';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -82,6 +83,9 @@ const ui = {
   tileSetup: null,
   tileZoom: null,
   tileTemplateEdit: null,
+  builderEdit: '',
+  builderDraft: null,
+  builderSize: 'regular',
   calculator: calcInitial(),
   weatherBusy: false,
   weatherError: '',
@@ -455,6 +459,26 @@ function renderTileTemplates() {
   const dlg = document.getElementById('tile-templates-dialog');
   if (!dlg) return;
   dlg.innerHTML = tileTemplatesDialogHtml({ state, ui, todayKey, timer, review: app.review });
+}
+
+function openTileBuilder(id = '') {
+  const target = String(id || '');
+  ui.builderEdit = target;
+  ui.builderSize = 'regular';
+  if (target && getBuilderTile(target)) ui.builderDraft = getBuilderTile(target);
+  else if (target && builtinTileSpec(target)) ui.builderDraft = null;
+  else {
+    ui.builderEdit = '';
+    ui.builderDraft = defaultBuilderTile({ id: 'tile-custom', title: 'Custom tile' });
+  }
+  renderTileBuilder();
+  openDialog('tile-builder-dialog');
+}
+
+function renderTileBuilder() {
+  const dlg = document.getElementById('tile-builder-dialog');
+  if (!dlg) return;
+  dlg.innerHTML = tileBuilderDialogHtml({ state, ui, todayKey, timer, review: app.review });
 }
 
 function openTileTemplates() {
@@ -1555,6 +1579,8 @@ const app = {
   openCalculator,
   openTileTemplates,
   renderTileTemplates,
+  openTileBuilder,
+  renderTileBuilder,
   calcKey,
 };
 
@@ -1595,7 +1621,7 @@ function bindEvents() {
     const form = e.target.closest ? e.target.closest('form[data-form]') : null;
     if (!form) return;
     e.preventDefault();
-    handleSubmit(app, form);
+    handleSubmit(app, form, e.submitter || null);
   });
 
   document.addEventListener('toggle', (e) => {
@@ -2503,7 +2529,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog', 'tile-builder-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
@@ -2512,6 +2538,7 @@ function bindEvents() {
     if (id === 'stat-dialog') dlg.addEventListener('close', () => { if (ui.view === 'today') render(); });
     if (id === 'tile-zoom-dialog') dlg.addEventListener('close', () => { ui.tileZoom = null; });
     if (id === 'tile-templates-dialog') dlg.addEventListener('close', () => { ui.tileTemplateEdit = null; });
+    if (id === 'tile-builder-dialog') dlg.addEventListener('close', () => { ui.builderEdit = ''; ui.builderDraft = null; ui.builderSize = 'regular'; });
     if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
     if (id === 'object-dialog') dlg.addEventListener('close', () => { ui.objectType = null; ui.objectId = null; });
   }

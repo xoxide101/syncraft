@@ -2,8 +2,9 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217i';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217i';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217j';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217j';
+import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217j';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 10;
@@ -21,27 +22,7 @@ export const TILE_MIN_H = 96;
 
 // minW is the narrowest width in 24-column units. Compact tiles can shrink to
 // 3/24 (1/8 of the screen); wider cards keep a readable minimum.
-export const DASH_WIDGETS = [
-  { id: 'ideas', title: 'Thought inbox', span: 6, minW: 5 },
-  { id: 'plan', title: 'Today’s plan', span: 12, minW: 6 },
-  { id: 'due', title: 'Due next', span: 12, minW: 6 },
-  { id: 'calendarMini', title: 'Mini calendar', span: 6, minW: 5 },
-  { id: 'timer', title: 'Focus timer', span: 6, minW: 3 },
-  { id: 'capture', title: 'Add a thought', span: 6, minW: 3 },
-  { id: 'calculator', title: 'Calculator', span: 6, minW: 3 },
-  { id: 'library', title: 'Syncraft library', span: 24, minW: 8 },
-  { id: 'calendarMonth', title: 'Month calendar', span: 16, minW: 8 },
-  { id: 'history', title: 'Today’s history', span: 8, minW: 4 },
-  { id: 'cards', title: 'Flashcards ready', span: 8, minW: 4 },
-  { id: 'pulse', title: 'Subject pulse', span: 8, minW: 3 },
-  { id: 'todos', title: 'To-dos', span: 8, minW: 3 },
-  { id: 'loose', title: 'Loose notes & scraps', span: 8, minW: 3 },
-  { id: 'checklists', title: 'Checklists', span: 8, minW: 3 },
-  { id: 'needed', title: 'Needed list', span: 8, minW: 3 },
-  { id: 'emails', title: 'Emails', span: 24, minW: 8 },
-  { id: 'timeDate', title: 'Time & date', span: 12, minW: 3 },
-  { id: 'weather', title: 'Weather', span: 12, minW: 6 },
-];
+export const DASH_WIDGETS = BUILTIN_TILE_SPECS.map(({ id, title, span, minW }) => ({ id, title, span, minW }));
 
 // Stack widgets combine two related tiles into one tile with tabs.
 export const DASH_STACKS = [
@@ -58,6 +39,15 @@ export const DASH_STACKS = [
 ];
 const ALL_WIDGETS = [...DASH_WIDGETS, ...DASH_STACKS];
 const WIDGET_MAP = new Map(ALL_WIDGETS.map((w) => [w.id, w]));
+function customWidgets() {
+  return getCustomTileWidgets();
+}
+function allWidgets() {
+  return [...ALL_WIDGETS, ...customWidgets()];
+}
+function widgetById(id) {
+  return WIDGET_MAP.get(id) || customWidgets().find((w) => w.id === id) || null;
+}
 const DEFAULT_PAGES = [
   ['ideas', 'calendarMini', 'due', 'plan', 'timer', 'timeDate', 'capture', 'calculator', 'weather', 'todos', 'loose', 'checklists', 'needed'],
   ['library', 'calendarMonth', 'history', 'cards', 'pulse', 'emails'],
@@ -82,7 +72,7 @@ function clonePages(pages) {
 
 function defaultSizes() {
   const sizes = {};
-  for (const widget of ALL_WIDGETS) sizes[widget.id] = { w: widget.span, h: 0 };
+  for (const widget of allWidgets()) sizes[widget.id] = { w: widget.span, h: widget.defaultH || 0 };
   return sizes;
 }
 
@@ -116,7 +106,7 @@ export function widthLabel(span) {
 }
 
 export function widgetMinW(id) {
-  const def = WIDGET_MAP.get(id);
+  const def = widgetById(id);
   const min = def && Number.isFinite(Number(def.minW)) ? Math.round(Number(def.minW)) : WIDGET_MIN_W;
   return Math.min(WIDGET_MAX_W, Math.max(WIDGET_MIN_W, min));
 }
@@ -134,8 +124,9 @@ export function widgetSize(layout, widgetId) {
 
 export function resizeWidget(layout, widgetId, axis, dir) {
   const norm = normalizeDashLayout(layout);
-  if (!WIDGET_MAP.has(widgetId)) return norm;
-  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  const wdef = widgetById(widgetId);
+  if (!wdef) return norm;
+  const cur = norm.sizes[widgetId] || { w: wdef.span, h: wdef.defaultH || 0 };
   const step = Number(dir) < 0 ? -1 : 1;
   if (axis === 'h') {
     const h = Math.min(HEIGHT_MAX, Math.max(HEIGHT_MIN, cur.h + step));
@@ -161,8 +152,9 @@ export function resizeWidget(layout, widgetId, axis, dir) {
 // Set a tile's exact width in columns (2–12) and height in 24px steps.
 export function setWidgetSize(layout, widgetId, patch = {}) {
   const norm = normalizeDashLayout(layout);
-  if (!WIDGET_MAP.has(widgetId)) return norm;
-  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  const wdef = widgetById(widgetId);
+  if (!wdef) return norm;
+  const cur = norm.sizes[widgetId] || { w: wdef.span, h: wdef.defaultH || 0 };
   const wRaw = Math.round(Number(patch.w));
   const hRaw = Math.round(Number(patch.h));
   norm.sizes[widgetId] = {
@@ -177,15 +169,16 @@ export function setWidgetSize(layout, widgetId, patch = {}) {
 // optional so older saves and fresh layouts keep automatic masonry packing.
 export function setWidgetColumn(layout, widgetId, column) {
   const norm = normalizeDashLayout(layout);
-  if (!WIDGET_MAP.has(widgetId)) return norm;
+  const wdef = widgetById(widgetId);
+  if (!wdef) return norm;
   const col = Math.round(Number(column));
-  const cur = norm.sizes[widgetId] || { w: WIDGET_MAP.get(widgetId).span, h: 0 };
+  const cur = norm.sizes[widgetId] || { w: wdef.span, h: wdef.defaultH || 0 };
   if (Number.isFinite(col)) norm.sizes[widgetId] = { ...cur, x: Math.max(0, Math.min(DASH_COLUMNS - 1, col)) };
   return norm;
 }
 
 export function widgetDef(id) {
-  return WIDGET_MAP.get(id) || null;
+  return widgetById(id);
 }
 
 export function normalizeDashLayout(raw) {
@@ -198,7 +191,7 @@ export function normalizeDashLayout(raw) {
     const page = [];
     const list = Array.isArray(raw.pages[i]) ? raw.pages[i] : [];
     for (const id of list) {
-      if (typeof id !== 'string' || !WIDGET_MAP.has(id) || seen.has(id)) continue;
+      if (typeof id !== 'string' || !widgetById(id) || seen.has(id)) continue;
       seen.add(id);
       page.push(id);
     }
@@ -206,7 +199,7 @@ export function normalizeDashLayout(raw) {
   }
   const sizes = defaultSizes();
   const rawSizes = raw && typeof raw.sizes === 'object' && raw.sizes ? raw.sizes : {};
-  for (const widget of ALL_WIDGETS) {
+  for (const widget of allWidgets()) {
     const saved = rawSizes[widget.id];
     if (!saved || typeof saved !== 'object') continue;
     const wRaw = Math.round(Number(saved.w));
@@ -282,7 +275,7 @@ export function placedWidgets(layout) {
 
 export function missingWidgets(layout) {
   const placed = new Set(placedWidgets(layout));
-  return DASH_WIDGETS.filter((w) => !placed.has(w.id));
+  return [...DASH_WIDGETS, ...customWidgets()].filter((w) => !placed.has(w.id));
 }
 
 export const DASH_PRIORITY = [
@@ -575,11 +568,15 @@ export function removeWidget(layout, widgetId) {
 
 export function addWidget(layout, widgetId, pageIndex = 0) {
   const norm = normalizeDashLayout(layout);
-  if (!WIDGET_MAP.has(widgetId) || placedWidgets(norm).includes(widgetId)) return norm;
+  if (!widgetById(widgetId) || placedWidgets(norm).includes(widgetId)) return norm;
   const stack = DASH_STACKS.find((s) => s.children.includes(widgetId) && placedWidgets(norm).includes(s.id));
   if (stack) norm.pages = norm.pages.map((page) => page.filter((id) => id !== stack.id));
   const target = Math.min(norm.slides - 1, Math.max(0, Math.floor(Number(pageIndex) || 0)));
   norm.pages[target].push(widgetId);
+  if (!norm.sizes[widgetId]) {
+    const def = widgetById(widgetId);
+    norm.sizes[widgetId] = { w: def ? def.span : 8, h: def && def.defaultH ? def.defaultH : 0 };
+  }
   return norm;
 }
 

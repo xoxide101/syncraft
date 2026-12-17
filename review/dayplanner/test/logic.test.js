@@ -39,6 +39,11 @@ import {
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, loadProfiles, saveProfile } from '../js/profiles.js';
 import { searchEverything } from '../js/views-core.js';
 import {
+  BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
+  duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
+  checklistToLines, parseLinkLines, linksToLines, resetBuilderStore, getBuilderTile, BUILDER_KEY,
+} from '../js/tile-builder.js';
+import {
   clockTimeParts, formatClockDate, clockAngles, clockWeek, CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS,
 } from '../js/clocktile.js';
 import {
@@ -2108,4 +2113,75 @@ test('dashboard layout: version 9 saves gain the Needed list tile without height
   assert.deepEqual(migrated.sizes.plan, { w: 6, h: 6, x: 6 });
   assert.deepEqual(migrated.sizes.library, { w: 13, h: 4, x: 11 });
   assert.equal(JSON.parse(v9.data[DASH_KEY]).v, DASH_VERSION);
+});
+
+test('tile builder: built-in specs match dashboard widgets exactly', () => {
+  assert.deepEqual(
+    BUILTIN_TILE_SPECS.map(({ id, title, span, minW }) => ({ id, title, span, minW })),
+    DASH_WIDGETS,
+  );
+  for (const spec of BUILTIN_TILE_SPECS) {
+    assert.ok(spec.icon, `${spec.id} has an icon`);
+    assert.ok(builtinTileSpec(spec.id));
+  }
+  assert.equal(builtinTileSpec('needed').title, 'Needed list');
+  assert.equal(builtinTileSpec('needed').minW, 3);
+  assert.equal(builtinTileSpec('timeDate').span, 12);
+  assert.equal(builtinTileSpec('missing'), null);
+});
+
+test('tile builder: custom blocks, size variants, checklist toggle and dashboard add', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  resetBuilderStore(storage);
+  const doc = saveBuilderTile({
+    title: 'Gym plan', icon: 'check', width: 12, minW: 4,
+    blocks: [
+      { id: 'b1', type: 'checklist', heading: 'Today', items: [{ text: 'Stretch', done: false }, { text: 'Run', done: true }] },
+      { id: 'b2', type: 'stat', label: 'Water', value: '4 cups', note: 'Half way' },
+      { id: 'b3', type: 'links', heading: 'Links', links: [{ label: 'Dashboard', act: 'nav-today' }, { label: 'Docs', href: 'https://example.com' }] },
+    ],
+    variants: { micro: { columns: 1, hide: ['b2', 'b3'] }, wide: { columns: 2, hide: [] } },
+  }, storage);
+  assert.match(doc.id, /^tile-/);
+  assert.equal(doc.title, 'Gym plan');
+  assert.equal(doc.width, 12);
+  assert.equal(doc.minW, 4);
+  assert.equal(doc.variants.micro.hide.length, 2);
+  assert.equal(doc.variants.wide.columns, 2);
+  assert.ok(mem.has(BUILDER_KEY));
+  const wide = builderBodyHtml(doc, 'wide');
+  assert.match(wide, /tb-cols-2/);
+  assert.match(wide, /Gym plan|Today|Stretch/);
+  assert.match(wide, /4 cups/);
+  assert.match(wide, /href="https:\/\/example.com"/);
+  const micro = builderBodyHtml(doc, 'micro');
+  assert.match(micro, /Stretch/);
+  assert.ok(!micro.includes('4 cups'));
+  assert.ok(!micro.includes('example.com'));
+  const card = builderDocCard(doc, 'compact');
+  assert.match(card, /Gym plan/);
+  assert.match(card, /builder-card/);
+  toggleBuilderCheck(doc.id, 'b1', 0, storage);
+  assert.equal(getBuilderTile(doc.id).blocks[0].items[0].done, true);
+  assert.equal(checklistToLines(getBuilderTile(doc.id).blocks[0].items).split('\n')[0], '[x] Stretch');
+  assert.deepEqual(parseChecklistLines('[x] Done\n[ ] Open\nPlain'), [{ text: 'Done', done: true }, { text: 'Open', done: false }, { text: 'Plain', done: false }]);
+  assert.equal(linksToLines(parseLinkLines('Docs | https://example.com\nEdit | act:dash-edit\nToday | nav:today')), 'Docs | https://example.com\nEdit | act:dash-edit\nToday | nav:today');
+
+  // Custom tiles join the dashboard widget list and keep their size.
+  assert.ok(getCustomTileWidgets().some((w) => w.id === doc.id && w.custom === true));
+  assert.equal(widgetDef(doc.id).title, 'Gym plan');
+  assert.equal(widgetDef(doc.id).custom, true);
+  assert.equal(widgetMinW(doc.id), 4);
+  const layout = addWidget(defaultDashLayout(), doc.id, 0);
+  assert.ok(layout.pages[0].includes(doc.id));
+  assert.equal(widgetSize(layout, doc.id).w, 12);
+  const roundTrip = normalizeDashLayout(JSON.parse(JSON.stringify(layout)));
+  assert.ok(roundTrip.pages[0].includes(doc.id));
+  const copy = duplicateBuilderTile(doc.id, storage);
+  assert.notEqual(copy.id, doc.id);
+  assert.match(copy.title, /copy/);
+  assert.equal(deleteBuilderTile(copy.id, storage), true);
+  assert.ok(!getCustomTileWidgets().some((w) => w.id === copy.id));
+  resetBuilderStore(storage);
 });
