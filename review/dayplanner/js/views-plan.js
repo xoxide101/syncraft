@@ -1,55 +1,56 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217zb';
+import { icon, ICON_NAMES } from './icons.js?v=20261217zc';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217zb';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217zb';
+} from './logic.js?v=20261217zc';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217zc';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217zb';
+} from './library.js?v=20261217zc';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217zb';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zb';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zb';
+} from './dashboard.js?v=20261217zc';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zc';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zc';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zc';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261217zb';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zb';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zb';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zb';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zb';
+} from './lifestyle.js?v=20261217zc';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zc';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zc';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zc';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zc';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217zb';
+} from './views-core.js?v=20261217zc';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217zb';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zb';
-import { emailcraftInbox } from './emailcraft.js?v=20261217zb';
+} from './calendar.js?v=20261217zc';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zc';
+import { emailcraftInbox } from './emailcraft.js?v=20261217zc';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217zb';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zb';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zb';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zb';
+} from './clocktile.js?v=20261217zc';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zc';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zc';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zc';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261217zb';
-import { listRevisions } from './revisions.js?v=20261217zb';
+} from './tile-language.js?v=20261217zc';
+import { listRevisions } from './revisions.js?v=20261217zc';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217zb';
+} from './tile-builder.js?v=20261217zc';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -1601,21 +1602,27 @@ export function viewToday(ctx) {
   // Launch tiles for the pages added today: live facts plus a one-click open.
   const life = state.lifestyle;
   const yearKey = todayKey.slice(0, 4);
-  const launchOpen = (nav, label, ic) => `<button type="button" class="btn small primary block launch-open" data-nav="${nav}">${icon(ic, 13)} ${esc(label)}</button>`;
+  // Each launch tile body holds facts only. The shell (title, icon, Open
+  // link, Open button and nav target) comes from the shared widget registry.
+  const launchCard = (id, { meta = '', inner = '' } = {}) => {
+    const w = registryWidget(id);
+    const nav = w.nav;
+    return tileCard(id, {
+      meta,
+      links: [{ label: 'Open', icon: 'right', nav, title: `Open ${w.title}` }],
+      body: `<div class="dash-scroll launch-body">\n${inner}\n<button type="button" class="btn small primary block launch-open" data-nav="${esc(nav)}">${icon(w.icon, 13)} Open ${esc(w.title.toLowerCase())}</button>\n</div>`,
+    });
+  };
   const launchBar = (pct) => `<div class="launch-bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
   const launchLinks = (rows) => rows.length ? `<div class="launch-links">${rows.join('')}</div>` : '';
 
   const yg = yearlyGoalsFor(life, yearKey);
   const ygAreas = GOAL_AREAS.filter((a) => yg.areas[a.id].trim()).length;
-  const yearlyGoalsCard = tileCard('yearlyGoals', {
+  const yearlyGoalsCard = launchCard('yearlyGoals', {
     meta: `<span class="hint">${esc(yearKey)}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'yearlygoals', title: 'Open Yearly goals' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${esc(yg.word || '—')}</b><small>Word for ${esc(yearKey)}</small></div>
+    inner: `<div class="launch-stat"><b>${esc(yg.word || '—')}</b><small>Word for ${esc(yearKey)}</small></div>
       <p class="launch-line">${esc(yg.feel || 'Pick how you want to feel this year.')}</p>
-      <div class="launch-pills"><span class="launch-pill">${ygAreas} of ${GOAL_AREAS.length} areas set</span></div>
-      ${launchOpen('yearlygoals', 'Open yearly goals', 'target')}
-    </div>`,
+      <div class="launch-pills"><span class="launch-pill">${ygAreas} of ${GOAL_AREAS.length} areas set</span></div>`,
   });
 
   const yr = yearlyReviewFor(life, yearKey);
@@ -1623,15 +1630,11 @@ export function viewToday(ctx) {
   const yrRef = REVIEW_FIELDS.filter((f) => yr[f].trim()).length;
   const yrGoals = REVIEW_GOALS.filter((g) => yr.goals[g.id].trim()).length;
   const yrTotal = yr.accomplishments.length + REVIEW_FIELDS.length + REVIEW_GOALS.length;
-  const yearlyReviewCard = tileCard('yearlyReview', {
+  const yearlyReviewCard = launchCard('yearlyReview', {
     meta: `<span class="hint">${esc(yearKey)}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'yearlyreview', title: 'Open Yearly review' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${yrWins}</b><small>of ${yr.accomplishments.length} wins</small></div>
+    inner: `<div class="launch-stat"><b>${yrWins}</b><small>of ${yr.accomplishments.length} wins</small></div>
       <p class="launch-line">${yrRef} of ${REVIEW_FIELDS.length} reflection prompts · ${yrGoals} of ${REVIEW_GOALS.length} goals for next year</p>
-      ${launchBar(((yrWins + yrRef + yrGoals) / yrTotal) * 100)}
-      ${launchOpen('yearlyreview', 'Open yearly review', 'star')}
-    </div>`,
+      ${launchBar(((yrWins + yrRef + yrGoals) / yrTotal) * 100)}`,
   });
 
   const letter = letterFor(life);
@@ -1639,157 +1642,109 @@ export function viewToday(ctx) {
   const letterWords = noteWordCount(letter.body);
   const letterWhen = letter.openOn ? formatDayMonth(letter.openOn, true) : '—';
   const letterUnit = letterDays === null ? 'Pick an open date' : letterDays > 0 ? `${letterDays} days to go` : letterDays === 0 ? 'Open today' : 'Ready to read';
-  const letterCard = tileCard('letter', {
+  const letterCard = launchCard('letter', {
     meta: `<span class="hint">${letterWords} ${letterWords === 1 ? 'word' : 'words'}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'letter', title: 'Open Letter to myself' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${esc(letterWhen)}</b><small>${esc(letterUnit)}</small></div>
-      <p class="launch-line">${letterWords ? 'A note from you to your future self.' : 'Write a note to your future self.'}</p>
-      ${launchOpen('letter', 'Open letter', 'mail')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>${esc(letterWhen)}</b><small>${esc(letterUnit)}</small></div>
+      <p class="launch-line">${letterWords ? 'A note from you to your future self.' : 'Write a note to your future self.'}</p>`,
   });
 
   const rs = booksSummary(life);
-  const readingListCard = tileCard('readingList', {
+  const readingListCard = launchCard('readingList', {
     meta: `<span class="hint">${rs.reading} reading</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'readinglist', title: 'Open Reading list' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${rs.total}</b><small>books on the list</small></div>
+    inner: `<div class="launch-stat"><b>${rs.total}</b><small>books on the list</small></div>
       <p class="launch-line">${rs.reading} reading · ${rs.finished} finished · ${rs.toread} to read</p>
-      <div class="launch-pills"><span class="launch-pill">Average rating ${rs.avgRating ? rs.avgRating.toFixed(1) : '—'} of 5</span></div>
-      ${launchOpen('readinglist', 'Open reading list', 'book')}
-    </div>`,
+      <div class="launch-pills"><span class="launch-pill">Average rating ${rs.avgRating ? rs.avgRating.toFixed(1) : '—'} of 5</span></div>`,
   });
 
   const bs = bucketSummary(life);
   const bucketPct = bs.total ? Math.round((bs.done / bs.total) * 100) : 0;
-  const bucketListCard = tileCard('bucketList', {
+  const bucketListCard = launchCard('bucketList', {
     meta: `<span class="hint">${bucketPct}%</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'bucketlist', title: 'Open Bucket list' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${bs.done}</b><small>of ${bs.total} done</small></div>
+    inner: `<div class="launch-stat"><b>${bs.done}</b><small>of ${bs.total} done</small></div>
       <p class="launch-line">${bs.open} ${bs.open === 1 ? 'thing' : 'things'} still to try.</p>
-      ${launchBar(bucketPct)}
-      ${launchOpen('bucketlist', 'Open bucket list', 'flag')}
-    </div>`,
+      ${launchBar(bucketPct)}`,
   });
 
   const up = upcomingDates(life, todayKey);
   const nextDate = up[0];
-  const birthdaysCard = tileCard('birthdays', {
+  const birthdaysCard = launchCard('birthdays', {
     meta: `<span class="hint">${up.length} ${up.length === 1 ? 'date' : 'dates'}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'birthdays', title: 'Open Birthdays & dates' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${nextDate ? nextDate.days : '—'}</b><small>${nextDate ? `days to ${esc(cut(nextDate.name, 22))}` : 'No dates yet'}</small></div>
+    inner: `<div class="launch-stat"><b>${nextDate ? nextDate.days : '—'}</b><small>${nextDate ? `days to ${esc(cut(nextDate.name, 22))}` : 'No dates yet'}</small></div>
       <p class="launch-line">${nextDate ? `${esc(nextDate.name)} · ${esc(formatDayMonth(nextDate.next, true))}` : 'Add birthdays and important dates.'}</p>
-      ${up[1] ? `<p class="launch-line">Next: ${esc(up[1].name)} in ${up[1].days} days</p>` : ''}
-      ${launchOpen('birthdays', 'Open dates', 'calendar')}
-    </div>`,
+      ${up[1] ? `<p class="launch-line">Next: ${esc(up[1].name)} in ${up[1].days} days</p>` : ''}`,
   });
 
   const sc = selfcareSummary(life, todayKey);
   const scPct = sc.items ? Math.round((sc.todayDone / sc.items) * 100) : 0;
-  const selfCareCard = tileCard('selfCare', {
+  const selfCareCard = launchCard('selfCare', {
     meta: `<span class="hint">Today</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'selfcare', title: 'Open Self-care' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${sc.todayDone}</b><small>of ${sc.items} done today</small></div>
+    inner: `<div class="launch-stat"><b>${sc.todayDone}</b><small>of ${sc.items} done today</small></div>
       <p class="launch-line">${sc.weekTicks} ticks this week · ${sc.perfectDays} perfect ${sc.perfectDays === 1 ? 'day' : 'days'}</p>
-      ${launchBar(scPct)}
-      ${launchOpen('selfcare', 'Open self-care', 'heart')}
-    </div>`,
+      ${launchBar(scPct)}`,
   });
 
   const cl = cleaningSummary(life);
   const clPct = cl.total ? Math.round((cl.done / cl.total) * 100) : 0;
-  const cleaningCard = tileCard('cleaning', {
+  const cleaningCard = launchCard('cleaning', {
     meta: `<span class="hint">${cl.areas} areas</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'cleaning', title: 'Open Cleaning planner' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${cl.open}</b><small>tasks left</small></div>
+    inner: `<div class="launch-stat"><b>${cl.open}</b><small>tasks left</small></div>
       <p class="launch-line">${cl.done} of ${cl.total} ticked off.</p>
-      ${launchBar(clPct)}
-      ${launchOpen('cleaning', 'Open cleaning planner', 'spark')}
-    </div>`,
+      ${launchBar(clPct)}`,
   });
 
   const gr = grocerySummary(life);
   const grPct = gr.total ? Math.round((gr.done / gr.total) * 100) : 0;
-  const groceryCard = tileCard('grocery', {
+  const groceryCard = launchCard('grocery', {
     meta: `<span class="hint">${gr.total} items</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'grocery', title: 'Open Grocery list' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${gr.open}</b><small>to buy</small></div>
+    inner: `<div class="launch-stat"><b>${gr.open}</b><small>to buy</small></div>
       <p class="launch-line">${gr.done} bought of ${gr.total}.</p>
-      ${launchBar(grPct)}
-      ${launchOpen('grocery', 'Open grocery list', 'check')}
-    </div>`,
+      ${launchBar(grPct)}`,
   });
 
   const bl = billsSummary(life);
-  const billsCard = tileCard('bills', {
+  const billsCard = launchCard('bills', {
     meta: `<span class="hint">${bl.paidCount} of ${bl.paidCount + bl.unpaidCount} paid</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'bills', title: 'Open Bill tracker' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>£${bl.unpaid.toFixed(2)}</b><small>left to pay</small></div>
-      <p class="launch-line">£${bl.paid.toFixed(2)} paid of £${bl.total.toFixed(2)} this month.</p>
-      ${launchOpen('bills', 'Open bill tracker', 'doc')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>£${bl.unpaid.toFixed(2)}</b><small>left to pay</small></div>
+      <p class="launch-line">£${bl.paid.toFixed(2)} paid of £${bl.total.toFixed(2)} this month.</p>`,
   });
 
   const pp = normalizePlannerPages(state.plannerPages);
   const cpRows = pp.custom.slice(0, 4).map((p) => `<button type="button" class="launch-link" data-act="planner-open-custom" data-id="${esc(p.id)}" title="Open ${esc(p.title)}"><span>${esc(cut(p.title, 24))}</span><small>${esc(customTemplate(p.template).label)}</small></button>`);
-  const customPagesCard = tileCard('customPages', {
+  const customPagesCard = launchCard('customPages', {
     meta: `<span class="hint">${pp.custom.length} ${pp.custom.length === 1 ? 'page' : 'pages'}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'custompages', title: 'Open Custom pages' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${pp.custom.length}</b><small>custom pages</small></div>
-      ${cpRows.length ? launchLinks(cpRows) : '<p class="launch-line">Add your own page with a template, paper, border and accent.</p>'}
-      ${launchOpen('custompages', 'Open custom pages', 'edit')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>${pp.custom.length}</b><small>${pp.custom.length === 1 ? 'custom page' : 'custom pages'}</small></div>
+      ${cpRows.length ? launchLinks(cpRows) : '<p class="launch-line">Add your own page with a template, paper, border and accent.</p>'}`,
   });
 
   const ntRows = ['cornell', 'lecture', 'meeting'].map((id) => {
     const t = NOTE_TEMPLATES.find((x) => x.id === id);
     return `<button type="button" class="launch-link" data-act="note-template-new" data-template="${esc(id)}" title="Start ${esc(t.label)}"><span>${esc(t.label)}</span><small>Start</small></button>`;
   });
-  const noteTemplatesCard = tileCard('noteTemplates', {
+  const noteTemplatesCard = launchCard('noteTemplates', {
     meta: `<span class="hint">${NOTE_TEMPLATES.length} templates</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'notetemplates', title: 'Open Notes templates' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${NOTE_TEMPLATES.length}</b><small>ready-made templates</small></div>
-      ${launchLinks(ntRows)}
-      ${launchOpen('notetemplates', 'Open note templates', 'doc')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>${NOTE_TEMPLATES.length}</b><small>ready-made templates</small></div>
+      ${launchLinks(ntRows)}`,
   });
 
   const allNotes = sortNotes(state.notes || []);
   const noteRows = allNotes.slice(0, 3).map((n) => `<button type="button" class="launch-link" data-act="note-open" data-id="${esc(n.id)}" title="Open ${esc(n.title || 'Untitled note')}"><span>${esc(cut(n.title || 'Untitled note', 26))}</span>${n.pin ? '<small>Pinned</small>' : ''}</button>`);
-  const notesCard = tileCard('notes', {
+  const notesCard = launchCard('notes', {
     meta: `<span class="hint">${allNotes.length} ${allNotes.length === 1 ? 'note' : 'notes'}</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'notes', title: 'Open Notes' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${allNotes.length}</b><small>notes</small></div>
-      ${noteRows.length ? launchLinks(noteRows) : '<p class="launch-line">Write your first note.</p>'}
-      ${launchOpen('notes', 'Open notes', 'notes')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>${allNotes.length}</b><small>notes</small></div>
+      ${noteRows.length ? launchLinks(noteRows) : '<p class="launch-line">Write your first note.</p>'}`,
   });
 
   const sl = sleepSummary(state.healthTrackers, todayKey);
   const wa = waterSummary(state.healthTrackers, todayKey);
   const mo = moodSummary(state.healthTrackers, todayKey);
   const moodWord = mo.avgToday ? (MOOD_LABELS[Math.round(mo.avgToday) - 1] || String(mo.avgToday)) : '—';
-  const healthTrackersCard = tileCard('healthTrackers', {
+  const healthTrackersCard = launchCard('healthTrackers', {
     meta: `<span class="hint">Today</span>`,
-    links: [{ label: 'Open', icon: 'right', nav: 'healthtrackers', title: 'Open Health trackers' }],
-    body: `<div class="dash-scroll launch-body">
-      <div class="launch-stat"><b>${sl.lastNight || '—'}</b><small>hours of sleep</small></div>
-      <p class="launch-line">Water ${wa.today} of ${wa.target} glasses · Mood ${esc(moodWord)}</p>
-      ${launchOpen('healthtrackers', 'Open health trackers', 'heart')}
-    </div>`,
+    inner: `<div class="launch-stat"><b>${sl.lastNight || '—'}</b><small>hours of sleep</small></div>
+      <p class="launch-line">Water ${wa.today} of ${wa.target} glasses · Mood ${esc(moodWord)}</p>`,
   });
 
-  const widgetMap = {
+  const widgetCards = {
     library: libraryCard,
     ideas: ideasCard,
     plan: planCard,
@@ -1824,6 +1779,8 @@ export function viewToday(ctx) {
     notes: notesCard,
     healthTrackers: healthTrackersCard,
   };
+  // Every registry widget renders in registry order.
+  const widgetMap = Object.fromEntries(WIDGET_REGISTRY.map((w) => [w.id, widgetCards[w.id] || '']));
   for (const stack of DASH_STACKS) {
     const active = ui.stackTabs && stack.children.includes(ui.stackTabs[stack.id]) ? ui.stackTabs[stack.id] : stack.children[0];
     const tabs = stack.tabs.map((t) => `<button type="button" role="tab" class="tile-stack-tab${t.id === active ? ' on' : ''}" data-act="stack-tab" data-stack="${stack.id}" data-tab="${t.id}" aria-selected="${t.id === active ? 'true' : 'false'}">${esc(t.label)}</button>`).join('');

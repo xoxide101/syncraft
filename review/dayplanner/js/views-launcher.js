@@ -1,18 +1,25 @@
 // Mini map and planner templates gallery.
 // The mini map is a separate, tiny launcher look at the chosen layout: every
 // dashboard screen sits side by side on one page, even with 2 or 3 screens.
+// A phone-size preview shows one screen at a time with tiny labels.
 
-import { icon } from './icons.js?v=20261217zb';
-import { esc } from './logic.js?v=20261217zb';
-import { normalizeDashLayout } from './dashboard.js?v=20261217zb';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261217zb';
-import { defaultPlannerTemplates } from './planner-templates.js?v=20261217zb';
+import { icon } from './icons.js?v=20261217zc';
+import { esc, clamp } from './logic.js?v=20261217zc';
+import { normalizeDashLayout } from './dashboard.js?v=20261217zc';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261217zc';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261217zc';
+
+function shortTitle(text, n = 18) {
+  const s = String(text || '');
+  return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+}
 
 function miniScreenHtml(screen, opts = {}) {
   const tiles = screen.tiles.map((t) => {
     const cls = `mini-tile${t.launch ? ' is-launch' : ''}`;
     const style = miniTileStyle(t, screen);
-    const inner = `<span class="mini-px">${icon(t.icon, 8)}</span>`;
+    const label = opts.labels && t.w >= 6 ? `<span class="mini-tile-label">${esc(shortTitle(t.title, 18))}</span>` : '';
+    const inner = `<span class="mini-px">${icon(t.icon, opts.labels ? 11 : 8)}</span>${label}`;
     if (opts.static) {
       return `<span class="${cls}" style="${style}" title="${esc(t.title)}">${inner}</span>`;
     }
@@ -27,9 +34,25 @@ export function miniMapHtml(layout, opts = {}) {
   return `<div class="mini-map" style="--mini-screens:${screens.length}">${screens.map((s) => `<div class="mini-screen-wrap">${opts.hideLabels ? '' : `<div class="mini-screen-label"><span>Screen ${s.index + 1}</span><small>${s.tiles.length} ${s.tiles.length === 1 ? 'tile' : 'tiles'}</small></div>`}${miniScreenHtml(s, opts)}</div>`).join('')}</div>`;
 }
 
+// Phone-size mini map: one screen inside a phone frame, with tiny labels.
+export function phoneMapHtml(screen, total) {
+  const dots = total > 1
+    ? `<div class="mini-phone-dots">${Array.from({ length: total }, (_, i) => `<button type="button" class="dash-dot${i === screen.index ? ' on' : ''}" data-act="mini-phone-slide" data-slide="${i}" aria-label="Show screen ${i + 1}" aria-pressed="${i === screen.index}"><span class="dash-dot-mark"></span></button>`).join('')}</div>`
+    : '<span class="hint">One screen</span>';
+  return `<div class="mini-phone" aria-label="Phone-size mini map, screen ${screen.index + 1} of ${total}">
+      <div class="mini-phone-notch" aria-hidden="true"></div>
+      <div class="mini-phone-screen">
+        <div class="mini-phone-bar"><span>Dayplanner</span><small>Screen ${screen.index + 1} of ${total}</small></div>
+        <div class="mini-phone-body">${miniScreenHtml(screen, { labels: true })}</div>
+        <div class="mini-phone-foot">${dots}<span class="hint">Tap a tile to open its page</span></div>
+      </div>
+    </div>`;
+}
+
 export function viewMinimap(ctx) {
   const layout = normalizeDashLayout(ctx.ui.dashLayout);
   const screens = miniMapModel(layout);
+  const phoneIndex = clamp(Number(ctx.ui.miniPhone) || 0, 0, screens.length - 1);
   return `<div class="page-head">
       <div class="page-head-main">
         <div class="eyebrow">Dashboard · Mini map</div>
@@ -52,30 +75,58 @@ export function viewMinimap(ctx) {
         <span class="mini-legend-item"><i class="mini-swatch is-launch"></i> Launch tile (opens a page)</span>
         <span class="mini-legend-item">${icon('glance', 12)} Tiles with no page of their own open the dashboard.</span>
       </div>
+    </section>
+    <section class="card mini-phone-card">
+      <div class="mini-card-head">
+        <b>Phone-size mini map</b>
+        <span class="hint">The same map at phone width: one screen at a time with tiny labels. Use the dots to switch screens.</span>
+      </div>
+      <div class="mini-phone-wrap">${phoneMapHtml(screens[phoneIndex], screens.length)}</div>
     </section>`;
 }
 
 export function viewTemplates(ctx) {
-  const templates = defaultPlannerTemplates();
-  const cards = templates.map((t) => `<article class="card tpl-gal-card">
+  const builtin = defaultPlannerTemplates();
+  const mine = loadUserTemplates();
+  const current = miniMapModel(normalizeDashLayout(ctx.ui.dashLayout));
+  const tileCount = current.reduce((n, s) => n + s.tiles.length, 0);
+  const card = (t) => `<article class="card tpl-gal-card${t.custom ? ' is-user' : ''}">
       <div class="tpl-gal-head">
         <h3>${esc(t.title)}</h3>
         <span class="launch-pill">${t.layout.pages.length} ${t.layout.pages.length === 1 ? 'screen' : 'screens'}</span>
       </div>
+      ${t.custom ? '<span class="tpl-mine-badge">My template</span>' : ''}
       <p class="hint">${esc(t.desc)}</p>
       ${miniMapHtml(t.layout, { static: true, hideLabels: true })}
-      <button type="button" class="btn small primary block" data-act="planner-template-use" data-template="${esc(t.id)}">${icon('check', 13)} Use this template</button>
-    </article>`).join('');
+      <div class="tpl-gal-actions">
+        <button type="button" class="btn small primary" data-act="planner-template-use" data-template="${esc(t.id)}">${icon('check', 13)} Use this template</button>
+        ${t.custom ? `<button type="button" class="btn small" data-act="planner-template-delete" data-template="${esc(t.id)}" title="Remove this template">${icon('close', 12)} Remove</button>` : ''}
+      </div>
+    </article>`;
   return `<div class="page-head">
       <div class="page-head-main">
         <div class="eyebrow">Dashboard · Planner templates</div>
         <h1 class="page-title">Planner templates</h1>
-        <p class="page-sub">Pick a ready-made planner layout. Use one to set your dashboard screens, then change tiles, sizes and order in Edit layout.</p>
+        <p class="page-sub">Pick a ready-made planner layout, or save your own. Use one to set your dashboard screens, then change tiles, sizes and order in Edit layout.</p>
       </div>
       <div class="page-actions">
         <button type="button" class="btn small" data-nav="minimap">${icon('board', 13)} Mini map</button>
         <button type="button" class="btn small" data-nav="today">${icon('left', 13)} Dashboard</button>
       </div>
     </div>
-    <div class="tpl-gal-grid">${cards}</div>`;
+    <section class="card tpl-save-card">
+      <div class="mini-card-head">
+        <b>Save your own template</b>
+        <span class="hint">Saves your current dashboard layout (${current.length} ${current.length === 1 ? 'screen' : 'screens'}, ${tileCount} ${tileCount === 1 ? 'tile' : 'tiles'}) into this gallery.</span>
+      </div>
+      <div class="tpl-save-form">
+        <input class="input small" name="title" maxlength="40" placeholder="Template name (e.g. My exam week)" aria-label="Template name" autocomplete="off" />
+        <input class="input small" name="desc" maxlength="160" placeholder="Short note (optional)" aria-label="Template note" autocomplete="off" />
+        <button type="button" class="btn small primary" data-act="planner-template-save">${icon('plus', 13)} Save current layout</button>
+      </div>
+    </section>
+    <h2 class="tpl-gal-title">Ready-made templates</h2>
+    <div class="tpl-gal-grid">${builtin.map(card).join('')}</div>
+    <h2 class="tpl-gal-title">My templates</h2>
+    ${mine.length ? `<div class="tpl-gal-grid">${mine.map(card).join('')}</div>` : '<p class="hint">No saved templates yet. Set up your dashboard the way you like it, then save it here.</p>'}`;
 }

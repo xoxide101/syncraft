@@ -6013,3 +6013,28 @@ span.mini-tile { cursor: default; }
 .tpl-gal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .tpl-gal-head h3 { margin: 0; font-size: 15px; }
 .tpl-gal-card .hint { flex: 1; }
+
+/* Phone-size mini map preview and saved templates */
+.mini-phone-card { padding: 14px; margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.mini-phone-wrap { display: flex; justify-content: center; padding: 4px 0 8px; }
+.mini-phone { width: 280px; max-width: 100%; background: #23201b; border-radius: 32px; padding: 10px; box-shadow: 0 10px 24px rgba(40, 30, 10, .22); position: relative; }
+.mini-phone-notch { width: 76px; height: 14px; border-radius: 99px; background: #15130f; margin: 0 auto 8px; }
+.mini-phone-screen { background: var(--paper); border-radius: 22px; padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 380px; }
+.mini-phone-bar { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; font-weight: 700; color: var(--ink-soft); }
+.mini-phone-bar small { font-weight: 500; color: var(--ink-dim); }
+.mini-phone-body .mini-screen { border-radius: 12px; }
+.mini-phone-body .mini-tile { flex-direction: column; align-items: flex-start; gap: 2px; padding: 3px; }
+.mini-phone-body .mini-tile .mini-px { width: 11px; height: 11px; }
+.mini-phone-body .mini-tile .mini-px svg { width: 11px; height: 11px; }
+.mini-tile-label { font-size: 8px; line-height: 1.15; font-weight: 600; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mini-phone-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
+.mini-phone-dots { display: flex; gap: 6px; }
+.tpl-save-card { padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tpl-save-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tpl-save-form .input { flex: 1 1 180px; min-width: 0; }
+.tpl-save-form .btn { flex: none; }
+.tpl-gal-title { margin: 14px 0 8px; font-size: 15px; }
+.tpl-gal-card.is-user { border-color: var(--accent-deep); }
+.tpl-mine-badge { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-deep); }
+.tpl-gal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tpl-gal-actions .btn { flex: 1 1 auto; justify-content: center; }

@@ -74,7 +74,7 @@ import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProf
 import { searchEverything, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
-import { PLANNER_TEMPLATE_IDS, defaultPlannerTemplates, plannerTemplate } from '../js/planner-templates.js';
+import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates } from '../js/planner-templates.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -3608,4 +3608,74 @@ test('planner templates gallery: ready-made layouts from defaults and profiles',
   assert.equal(VIEW_META.templates.title, 'Planner templates');
   assert.equal(navGroupOf('minimap'), 'plan');
   assert.equal(navGroupOf('templates'), 'pages');
+});
+
+test('planner templates: save your own template, list it, use it and remove it', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.deepEqual(loadUserTemplates(storage), []);
+  assert.equal(allPlannerTemplates(storage).length, 5);
+  assert.equal(allPlannerTemplates(storage).slice(0, 5).every((t) => !t.custom), true);
+
+  // A name is required.
+  const noName = saveUserTemplate({ title: '   ', layout: defaultDashLayout() }, storage);
+  assert.equal(noName.ok, false);
+  assert.equal(noName.reason, 'name');
+  assert.deepEqual(loadUserTemplates(storage), []);
+
+  // Save the Launch pad profile as a named template.
+  const layout = defaultProfiles().launch;
+  const saved = saveUserTemplate({ title: '  My exam week  ', desc: 'Launch tiles only', layout, id: 'user-exam', }, storage);
+  assert.equal(saved.ok, true);
+  assert.equal(saved.template.id, 'user-exam');
+  assert.equal(saved.template.title, 'My exam week');
+  assert.equal(saved.template.desc, 'Launch tiles only');
+  assert.equal(saved.template.custom, true);
+  assert.deepEqual(saved.template.layout, normalizeDashLayout(layout));
+  assert.ok(mem.has(USER_TEMPLATES_KEY));
+  const mine = loadUserTemplates(storage);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].id, 'user-exam');
+  assert.equal(mine[0].savedAt.length > 10, true);
+
+  // All templates = 5 built-ins then saved ones; plannerTemplate finds it.
+  const all = allPlannerTemplates(storage);
+  assert.equal(all.length, 6);
+  assert.equal(all[5].id, 'user-exam');
+  assert.deepEqual(plannerTemplate('user-exam', storage).layout, normalizeDashLayout(layout));
+  assert.equal(plannerTemplate('starter', storage).title, 'Student starter');
+  assert.equal(plannerTemplate('missing', storage), null);
+
+  // Saving with the same id replaces it instead of adding a copy.
+  const replaced = saveUserTemplate({ title: 'Exam week v2', layout: defaultDashLayout(), id: 'user-exam' }, storage);
+  assert.equal(replaced.ok, true);
+  assert.equal(loadUserTemplates(storage).length, 1);
+  assert.equal(loadUserTemplates(storage)[0].title, 'Exam week v2');
+  assert.ok(loadUserTemplates(storage)[0].desc.includes('3 screen'));
+
+  // Long names are trimmed; the default note counts screens.
+  const longName = saveUserTemplate({ title: 'A'.repeat(80), layout: defaultDashLayout(), id: 'user-long' }, storage);
+  assert.equal(longName.template.title.length, 40);
+
+  // Limit: 12 saved templates. Extra ones are refused.
+  for (let i = 0; i < USER_TEMPLATE_LIMIT + 3; i += 1) {
+    saveUserTemplate({ title: `T${i}`, layout: defaultDashLayout(), id: `user-${i}` }, storage);
+  }
+  assert.equal(loadUserTemplates(storage).length, USER_TEMPLATE_LIMIT);
+  const over = saveUserTemplate({ title: 'Too many', layout: defaultDashLayout(), id: 'user-over' }, storage);
+  assert.equal(over.ok, false);
+  assert.equal(over.reason, 'limit');
+
+  // Remove one.
+  const left = deleteUserTemplate('user-exam', storage);
+  assert.equal(left.some((t) => t.id === 'user-exam'), false);
+  assert.equal(left.length, USER_TEMPLATE_LIMIT - 1);
+
+  // Bad saved data is filtered and never throws.
+  assert.deepEqual(normalizeUserTemplates('nope'), []);
+  assert.deepEqual(normalizeUserTemplates([{ id: 'x' }, null, { id: 'ok', title: 'Ok', layout: defaultDashLayout() }, { id: 'ok', title: 'Dup', layout: defaultDashLayout() }]).map((t) => t.id), ['ok']);
+  mem.set(USER_TEMPLATES_KEY, '{broken');
+  assert.deepEqual(loadUserTemplates(storage), []);
+  assert.deepEqual(saveUserTemplates([{ id: 'a', title: 'A', layout: defaultDashLayout() }], storage).length, 1);
+  assert.equal(loadUserTemplates(storage)[0].title, 'A');
 });
