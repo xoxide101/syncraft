@@ -1,20 +1,20 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zg';
+import { icon } from './icons.js?v=20261217zh';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zg';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zg';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zg';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zg';
+} from './logic.js?v=20261217zh';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zh';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zh';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zh';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zg';
+} from './calendar.js?v=20261217zh';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zg';
-import { stateRecords, RECORD_TYPE_LABELS } from './record-model.js?v=20261217zg';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zh';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zh';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -500,6 +500,83 @@ export function searchDialogHtml() {
   </div>`;
 }
 
+export const RECORD_ICONS = {
+  task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', idea: 'spark', needed: 'check',
+  card: 'cards', video: 'video', module: 'grades', goal: 'target', deadline: 'flag',
+  book: 'book', bucket: 'star', bill: 'doc', grocery: 'tasks', project: 'flag', meeting: 'chat', habit: 'flame', subject: 'book',
+};
+export const RECORD_TONES = {
+  note: 'yellow', event: 'teal', tracker: 'green', idea: 'violet', needed: 'yellow', card: 'violet',
+  video: 'pink', module: 'blue', goal: 'green', deadline: 'red', book: 'yellow', bucket: 'violet',
+  bill: 'red', grocery: 'green', project: 'blue', meeting: 'teal', habit: 'orange', subject: 'blue',
+};
+
+// One line under a record title, shared by global search and the Records page.
+export function recordSubtitle(state, r, todayKey) {
+  const label = RECORD_TYPE_LABELS[r.type] || 'Record';
+  if (r.type === 'task') return `${subjectOf(state, r.subject).name} · ${r.done ? 'Done' : (r.date ? relativeDue(r.date, todayKey) : 'No date')}`;
+  if (r.type === 'event') return `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
+  if (r.type === 'tracker') return `${label} · ${r.date || 'No date'}`;
+  if (r.type === 'note') return `${label} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
+  if (r.type === 'idea') return `${label} · ${r.meta.where || 'Thought inbox'}${r.meta.next ? ` · Next: ${cut(r.meta.next, 40)}` : ''}`;
+  if (r.type === 'needed') return `${label} · ${r.meta.categoryName || 'Needed'} · ${r.meta.kindLabel || ''}${r.done ? ' · Done' : ''}`;
+  if (r.type === 'card') return `${label} · ${r.meta.deckName || 'Deck'}${r.tags.length ? ` · ${r.tags.join(', ')}` : ''}`;
+  if (r.type === 'video') return `${label} · ${r.meta.channel || 'No channel'}${r.meta.playlist ? ` · ${r.meta.playlist}` : ''}${r.meta.watched ? ' · Watched' : ''}`;
+  if (r.type === 'module') return `${label} · ${r.meta.code || 'no code'}`;
+  if (r.type === 'goal') return `${label} · ${r.meta.area || 'Life'}${r.date ? ` · due ${r.date}` : ''}`;
+  if (r.type === 'deadline') return `${label} · ${r.date || 'No date'}${r.done ? ' · Done' : ''}`;
+  if (r.type === 'book') return `${label} · ${r.meta.author || 'Unknown author'} · ${r.meta.statusLabel || 'To read'}${r.meta.rating ? ` · ${r.meta.rating}/5` : ''}`;
+  if (r.type === 'bucket') return `${label} · ${r.meta.category || 'Life'}${r.done ? ' · Done' : ''}`;
+  if (r.type === 'bill') return `${label} · £${Number(r.meta.amount || 0).toFixed(2)} · due day ${r.meta.dueDay || 1}${r.done ? ' · Paid' : ''}`;
+  if (r.type === 'grocery') return `${label} · ${r.meta.qty || 'No qty'} · ${r.done ? 'Bought' : 'To buy'}`;
+  if (r.type === 'project') return `${label} · ${r.meta.status || 'Planning'}${r.date ? ` · due ${r.date}` : ''} · ${r.meta.tasksDone || 0}/${r.meta.tasksTotal || 0} tasks`;
+  if (r.type === 'meeting') return `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''} · ${r.meta.openActions || 0} open actions`;
+  if (r.type === 'habit') return `${label} · ${r.meta.category || 'Health'}${r.meta.target ? ` · ${r.meta.target}` : ''}${r.done ? ' · Done today' : ''}`;
+  if (r.type === 'subject') return `${label} · ${r.meta.code || 'no code'}`;
+  return `${label} · ${r.date || 'No date'}`;
+}
+
+// One shared edit sheet from search and the Records page: change title, date or
+// done state, then jump to the record's home page.
+export function recordEditDialogHtml(ctx, type, id) {
+  const rec = findRecord(stateRecords(ctx.state, ctx.todayKey), type, id);
+  if (!rec) return '';
+  const fields = RECORD_EDIT_FIELDS[rec.type] || {};
+  const label = RECORD_TYPE_LABELS[rec.type] || 'Record';
+  const inputs = [];
+  if (fields.title) {
+    inputs.push(`<label class="field full"><span class="field-label">Title</span><input class="input" id="record-edit-title" name="title" value="${esc(rec.title)}" required maxlength="160" autocomplete="off" /></label>`);
+  }
+  if (fields.date) {
+    inputs.push(`<label class="field"><span class="field-label">${esc(fields.date)}</span><input class="input" type="date" name="date" value="${esc(rec.date)}" required /></label>`);
+  }
+  if (fields.done) {
+    inputs.push(`<label class="check-line full"><input type="checkbox" name="done" value="1"${rec.done ? ' checked' : ''} /> ${esc(fields.done)}</label>`);
+  }
+  const canSave = inputs.length > 0;
+  const homeLabel = rec.home && rec.home.label ? rec.home.label : 'home page';
+  return `<div class="dialog-inner">
+    <div class="dialog-head">
+      <div><h3>Edit ${esc(label.toLowerCase())}</h3><p>Home: ${esc(homeLabel)} · changes save before the page jumps</p></div>
+      <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="record-edit-dialog" aria-label="Close">${icon('close', 16)}</button>
+    </div>
+    <div class="dialog-body">
+      ${rec.body ? `<p class="hint record-edit-preview">${esc(cut(rec.body, 200))}</p>` : ''}
+      <form class="form-grid item-form" data-form="record-edit">
+        <input type="hidden" name="type" value="${esc(rec.type)}" />
+        <input type="hidden" name="id" value="${esc(rec.id)}" />
+        ${inputs.join('')}
+        ${canSave ? '' : `<p class="hint full">This entry has no title, date or done state to change here. Open its home page to edit details.</p>`}
+        <div class="form-foot full">
+          <button type="button" class="btn${canSave ? '' : ' primary'}" data-act="record-home" data-type="${esc(rec.type)}" data-id="${esc(rec.id)}">Open ${esc(homeLabel)}</button>
+          <button type="button" class="btn" data-act="close-dialog" data-dialog="record-edit-dialog">Cancel</button>
+          ${canSave ? `<button type="submit" class="btn primary">Save &amp; open ${esc(homeLabel)}</button>` : ''}
+        </div>
+      </form>
+    </div>
+  </div>`;
+}
+
 export function searchEverything(state, rawQuery, todayKey) {
   const q = String(rawQuery || '').trim().toLowerCase();
   if (!q) return [];
@@ -511,33 +588,25 @@ export function searchEverything(state, rawQuery, todayKey) {
     .filter(([, m]) => hit(m.title, m.group))
     .map(([id, m]) => ({ type: 'view', id, title: m.title, sub: `Section · ${m.group}`, icon: m.icon, tone: 'neutral' })));
 
-  // Records: tasks, notes, events and tracker entries share one shape.
-  const recordIcons = { task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', idea: 'spark', needed: 'check', card: 'cards', video: 'video', module: 'grades', goal: 'target', deadline: 'flag' };
-  const recordTones = { note: 'yellow', event: 'teal', tracker: 'green', idea: 'violet', needed: 'yellow', card: 'violet', video: 'pink', module: 'blue', goal: 'green', deadline: 'red' };
-  push('Records', stateRecords(state)
-    .filter((r) => (r.type === 'task'
-      ? hit(r.title, r.body, subjectOf(state, r.subject).name, TYPE_LABEL[r.meta.kind] || '')
-      : hit(r.title, r.body, r.subject ? subjectOf(state, r.subject).name : '', r.tags.join(' '), r.meta.categoryName || '', r.meta.kindLabel || '', r.meta.deckName || '', r.meta.channel || '', r.meta.playlist || '', r.meta.code || '', r.meta.area || '')))
-    .slice(0, 18)
+  // Records: every kind shares one shape and opens one edit sheet.
+  push('Records', stateRecords(state, todayKey)
+    .filter((r) => {
+      const metaText = Object.values(r.meta && typeof r.meta === 'object' ? r.meta : {})
+        .filter((v) => typeof v === 'string' || typeof v === 'number').join(' ');
+      return hit(
+        r.title, r.body, r.subject ? subjectOf(state, r.subject).name : '', r.tags.join(' '), metaText,
+        r.type === 'task' ? (TYPE_LABEL[r.meta.kind] || '') : '',
+      );
+    })
+    .slice(0, 24)
     .map((r) => {
-      let sub = '';
-      const label = RECORD_TYPE_LABELS[r.type] || 'Record';
-      if (r.type === 'task') sub = `${subjectOf(state, r.subject).name} · ${r.done ? 'Done' : (r.date ? relativeDue(r.date, todayKey) : 'No date')}`;
-      else if (r.type === 'event') sub = `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
-      else if (r.type === 'tracker') sub = `${label} · ${r.date || 'No date'}`;
-      else if (r.type === 'note') sub = `${label} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
-      else if (r.type === 'idea') sub = `${label} · ${r.meta.where || 'Thought inbox'}${r.meta.next ? ` · Next: ${cut(r.meta.next, 40)}` : ''}`;
-      else if (r.type === 'needed') sub = `${label} · ${r.meta.categoryName || 'Needed'} · ${r.meta.kindLabel || ''}${r.done ? ' · Done' : ''}`;
-      else if (r.type === 'card') sub = `${label} · ${r.meta.deckName || 'Deck'}${r.tags.length ? ` · ${r.tags.join(', ')}` : ''}`;
-      else if (r.type === 'video') sub = `${label} · ${r.meta.channel || 'No channel'}${r.meta.playlist ? ` · ${r.meta.playlist}` : ''}${r.meta.watched ? ' · Watched' : ''}`;
-      else if (r.type === 'module') sub = `${label} · ${r.meta.code || 'no code'}`;
-      else if (r.type === 'goal') sub = `${label} · ${r.meta.area || 'Life'}${r.date ? ` · due ${r.date}` : ''}`;
-      else if (r.type === 'deadline') sub = `${label} · ${r.date || 'No date'}${r.done ? ' · Done' : ''}`;
-      else sub = `${label} · ${r.date || 'No date'}`;
       const tone = r.type === 'task'
         ? (r.meta.priority === 'high' ? 'red' : r.meta.priority === 'low' ? 'green' : 'yellow')
-        : (recordTones[r.type] || 'yellow');
-      return { type: r.type, id: r.id, day: r.date, title: r.title, sub, icon: recordIcons[r.type] || 'tasks', tone };
+        : (RECORD_TONES[r.type] || 'yellow');
+      return {
+        type: r.type, id: r.id, day: r.date, title: r.title, sub: recordSubtitle(state, r, todayKey),
+        icon: RECORD_ICONS[r.type] || 'doc', tone,
+      };
     }));
 
   return groups;
@@ -546,11 +615,11 @@ export function searchEverything(state, rawQuery, todayKey) {
 export function searchResultsHtml(ctx, query) {
   const q = String(query || '').trim();
   if (!q) {
-    return `<div class="empty">Type to search records (tasks, notes, events, tracker entries), flashcards, videos, rooms, needed items and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
+    return `<div class="empty">Type to search records (tasks, notes, events, tracker entries, books, bills, projects, habits, subjects) and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
   }
   const groups = searchEverything(ctx.state, q, ctx.todayKey);
   if (!groups.length) return `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
-  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}"${it.day ? ` data-day="${esc(it.day)}"` : ''}>
+  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}"${it.day ? ` data-day="${esc(it.day)}"` : ''} title="${it.type === 'view' ? 'Open section' : 'Edit, then open its home page'}">
       <span class="ico-wrap tone-${esc(it.tone)}">${icon(it.icon, 16)}</span>
       <span><div class="sr-title">${esc(it.title)}</div><div class="sr-sub">${esc(it.sub)}</div></span>
     </button>`).join('')}`).join('');

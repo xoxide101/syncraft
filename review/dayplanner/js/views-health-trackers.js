@@ -2,15 +2,15 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zg';
+import { icon } from './icons.js?v=20261217zh';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zg';
-import { pl } from './views-core.js?v=20261217zg';
+} from './logic.js?v=20261217zh';
+import { pl } from './views-core.js?v=20261217zh';
 import {
   normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
   mealsFor, mealsSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
-} from './health-trackers.js?v=20261217zg';
+} from './health-trackers.js?v=20261217zh';
 
 const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };

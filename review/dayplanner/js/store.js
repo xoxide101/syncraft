@@ -1,16 +1,17 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zg';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zg';
-import { normalizeLibrary } from './library.js?v=20261217zg';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zg';
-import { normalizeWeather } from './weather.js?v=20261217zg';
-import { normalizeNeeded } from './needed.js?v=20261217zg';
-import { normalizeWorkday } from './workday.js?v=20261217zg';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zg';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zg';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zg';
+import { makeSeed } from './seed.js?v=20261217zh';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zh';
+import { normalizeLibrary } from './library.js?v=20261217zh';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zh';
+import { normalizeWeather } from './weather.js?v=20261217zh';
+import { normalizeNeeded } from './needed.js?v=20261217zh';
+import { normalizeWorkday } from './workday.js?v=20261217zh';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zh';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zh';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zh';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zh';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -29,9 +30,10 @@ function normalize(data) {
   merged.plannerPages = normalizePlannerPages(merged.plannerPages, base.plannerPages);
   merged.healthTrackers = normalizeHealthTrackers(merged.healthTrackers, base.healthTrackers);
   merged.lifestyle = normalizeLifestyle(merged.lifestyle, base.lifestyle);
-  merged.profile = { ...base.profile, ...(merged.profile && typeof merged.profile === 'object' ? merged.profile : {}) };
+  merged.profile = normalizeProfile(merged.profile, base.profile);
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;
+  merged.pageOwners = normalizePageOwners(merged.pageOwners);
 
   const plannerRaw = merged.planner && typeof merged.planner === 'object' ? merged.planner : {};
   merged.planner = {

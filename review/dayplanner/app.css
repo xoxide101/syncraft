@@ -6061,3 +6061,55 @@ span.mini-tile { cursor: default; }
 .tpl-shared-banner.bad { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; color: #9b3a2a; }
 .mini-tile-dragging { opacity: .35; }
 .mini-tile-over { outline: 2px solid var(--accent-deep); outline-offset: 1px; z-index: 3; }
+
+/* Records page */
+.records-filter-card { padding: 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+.records-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.records-chip { border: 1px solid var(--card-line-soft); background: var(--paper); color: var(--ink-soft); border-radius: 999px; padding: 4px 9px; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.records-chip b { font-size: 10.5px; color: var(--ink-dim); }
+.records-chip.on { background: var(--accent-deep); border-color: var(--accent-deep); color: var(--paper); }
+.records-chip.on b { color: var(--paper); opacity: .85; }
+.records-filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.records-search { flex: 1 1 240px; min-width: 0; }
+.records-card { padding: 12px; }
+.records-list { display: flex; flex-direction: column; }
+.record-row { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--card-line-soft); }
+.record-row:last-child { border-bottom: none; }
+.record-check-gap { width: 18px; flex: none; }
+.record-row .task-check { flex: none; width: 19px; height: 19px; }
+.record-main { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.record-title { font-size: 12.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.record-row.done .record-title { color: var(--ink-dim); text-decoration: line-through; }
+.record-sub { font-size: 11px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.record-kind-chip { flex: none; font-size: 10px; white-space: nowrap; }
+.record-edit-preview { margin: 0 0 10px; }
+
+/* Ownership & config page */
+.ownership-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ownership-layout .card { padding: 14px; }
+.ownership-form .field { min-width: 0; }
+.owner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.owner-groups { display: flex; flex-direction: column; gap: 12px; }
+.owner-group-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.owner-group-head small { color: var(--ink-dim); font-size: 11px; }
+.owner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.owner-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.owner-page { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.owner-page b { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.owner-page small { font-size: 10.5px; color: var(--ink-dim); }
+.owner-input { flex: 0 1 110px; width: 110px; min-width: 70px; }
+@media (max-width: 720px) {
+  .records-chip { min-height: 36px; padding: 6px 11px; font-size: 12px; }
+  .records-filter-row .seg button { min-height: 36px; }
+  .records-search { min-height: 38px; }
+  .record-row { flex-wrap: wrap; padding: 8px 0; }
+  .record-main { flex-basis: calc(100% - 80px); min-height: 38px; }
+  .record-sub { font-size: 12px; }
+  .record-kind-chip { order: 4; margin-left: 26px; }
+  .records-filter-row .seg { width: 100%; }
+  .records-filter-row .seg button { flex: 1; }
+  .owner-grid { grid-template-columns: 1fr; }
+  .owner-row { flex-wrap: nowrap; }
+  .owner-input { width: 98px; min-height: 38px; }
+  .owner-row .icon-btn.tiny { width: 38px; height: 38px; }
+}

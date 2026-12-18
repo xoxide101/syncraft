@@ -1,7 +1,7 @@
 // Thought inbox helpers for the day planner mockup. They own the idea shape,
 // the note-body block and the link between a thought and its note.
 
-import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zg';
+import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zh';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,60}$/;
 

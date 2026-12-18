@@ -72,13 +72,15 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { searchEverything, recordEditDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
 import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, recordsOn, findRecord } from '../js/record-model.js';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord } from '../js/record-model.js';
+import { normalizeProfile, preferredName, normalizePageOwners, pageOwner, setPageOwner, setAllPageOwners, ownerCount } from '../js/ownership.js';
+import { viewRecords, viewOwnership, recordListHtml } from '../js/views-records.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -3784,8 +3786,8 @@ test('saved templates: rename, overwrite, share link and file, import', () => {
 });
 
 test('page registry: titles, icons and sidebar groups come from one list', () => {
-  assert.equal(PAGE_REGISTRY.length, 50);
-  assert.equal(new Set(PAGE_REGISTRY.map((p) => p.id)).size, 50);
+  assert.equal(PAGE_REGISTRY.length, 52);
+  assert.equal(new Set(PAGE_REGISTRY.map((p) => p.id)).size, 52);
   assert.deepEqual(Object.keys(VIEW_META), PAGE_REGISTRY.map((p) => p.id));
   for (const p of PAGE_REGISTRY) {
     assert.ok(p.title && p.icon && p.group, `${p.id} has a title, icon and group`);
@@ -3800,7 +3802,11 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
   assert.equal(pageGroupLabel('missing'), 'Plan');
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), PAGE_GROUP_ITEMS.map((g) => g.id));
   // Sidebar items come straight from PAGE_REGISTRY: same group and sidebar not false.
-  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'plan').items, ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'track']);
+  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'plan').items, ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'records', 'track']);
+  assert.equal(pageEntry('records').group, 'plan');
+  assert.equal(pageEntry('ownership').group, 'life');
+  assert.equal(VIEW_META.records.title, 'Records');
+  assert.equal(VIEW_META.ownership.title, 'Ownership & config');
   assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'pages').items.slice(-2), ['healthtrackers', 'templates']);
   assert.equal(NAV_GROUPS.map((g) => g.label).join(','), 'Plan,Pages,Lifestyle,Workday,Learn,Know,Connect,Life,More');
   assert.equal(NAV_GROUPS.flatMap((g) => g.items).includes('library'), false);
@@ -3817,20 +3823,29 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
 
 test('record model: one shape for every item kind', () => {
   const seed = makeSeed(T);
-  assert.deepEqual(RECORD_TYPES, ['task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline']);
+  assert.deepEqual(RECORD_TYPES, [
+    'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
+    'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject',
+  ]);
   assert.equal(RECORD_TYPE_LABELS.tracker, 'Tracker');
   assert.equal(RECORD_TYPE_LABELS.goal, 'Life goal');
+  assert.equal(RECORD_TYPE_LABELS.book, 'Book');
+  assert.equal(RECORD_TYPE_LABELS.project, 'Project');
+  assert.equal(RECORD_TYPE_LABELS.habit, 'Habit');
   const trackers = trackerRecords(seed.healthTrackers);
   assert.ok(trackers.length > 0);
-  const records = stateRecords(seed);
+  const records = stateRecords(seed, T);
   const events = seed.planner.events;
   const neededCount = normalizeNeeded(seed.needed).categories.reduce((n, c) => n + c.items.length, 0);
   const cardCount = seed.decks.reduce((n, d) => n + (d.cards || []).length, 0);
   const expected = seed.tasks.length + seed.notes.length + events.length + trackers.length
     + seed.ideas.length + neededCount + cardCount + seed.videos.length + seed.modules.length
-    + seed.life.goals.length + seed.workday.deadlines.length;
+    + seed.life.goals.length + seed.workday.deadlines.length
+    + seed.lifestyle.books.length + seed.lifestyle.bucket.length + seed.lifestyle.bills.length + seed.lifestyle.grocery.length
+    + seed.workday.projects.length + seed.workday.meetings.length + seed.health.habits.length + seed.subjects.length;
   assert.equal(records.length, expected);
   assert.deepEqual([...new Set(records.map((r) => r.type))].sort(), [...RECORD_TYPES].sort());
+  assert.deepEqual(Object.keys(RECORD_EDIT_FIELDS).sort(), [...RECORD_TYPES].sort());
   for (const r of records) {
     assert.equal(r.key, `${r.type}:${r.id}`);
     assert.ok(r.title.length > 0);
@@ -3856,6 +3871,14 @@ test('record model: one shape for every item kind', () => {
   assert.equal(sum.byType.module, seed.modules.length);
   assert.equal(sum.byType.goal, seed.life.goals.length);
   assert.equal(sum.byType.deadline, seed.workday.deadlines.length);
+  assert.equal(sum.byType.book, seed.lifestyle.books.length);
+  assert.equal(sum.byType.bucket, seed.lifestyle.bucket.length);
+  assert.equal(sum.byType.bill, seed.lifestyle.bills.length);
+  assert.equal(sum.byType.grocery, seed.lifestyle.grocery.length);
+  assert.equal(sum.byType.project, seed.workday.projects.length);
+  assert.equal(sum.byType.meeting, seed.workday.meetings.length);
+  assert.equal(sum.byType.habit, seed.health.habits.length);
+  assert.equal(sum.byType.subject, seed.subjects.length);
   // Every new kind keeps its own home page and facts.
   const ideaRec = records.find((r) => r.type === 'idea' && r.id === 'id1');
   assert.ok(ideaRec && ideaRec.title.startsWith('Ask Priya'));
@@ -3882,7 +3905,64 @@ test('record model: one shape for every item kind', () => {
   assert.equal(goalRec.meta.area, 'health');
   const deadlineRec = findRecord(records, 'deadline', 'dl1');
   assert.ok(deadlineRec);
-  assert.equal(deadlineRec.home.view, 'workday');
+  assert.deepEqual(deadlineRec.home, { view: 'deadlines', label: 'Deadline tracker' });
+  // Lifestyle items, workday projects and meetings, habits and subjects.
+  const bookRec = findRecord(records, 'book', 'bk1');
+  assert.ok(bookRec);
+  assert.equal(bookRec.title, 'Atomic Habits');
+  assert.equal(bookRec.done, true);
+  assert.equal(bookRec.meta.author, 'James Clear');
+  assert.equal(bookRec.meta.statusLabel, 'Finished');
+  assert.deepEqual(bookRec.home, { view: 'readinglist', label: 'Reading list' });
+  const bucketRec = findRecord(records, 'bucket', 'bl1');
+  assert.ok(bucketRec);
+  assert.equal(bucketRec.meta.category, 'Travel');
+  assert.equal(bucketRec.done, false);
+  assert.equal(bucketRec.home.view, 'bucketlist');
+  const billRec = findRecord(records, 'bill', 'bl1');
+  assert.ok(billRec);
+  assert.equal(billRec.title, 'Rent');
+  assert.equal(billRec.done, true);
+  assert.equal(billRec.meta.amount, 650);
+  assert.equal(billRec.home.view, 'bills');
+  const groceryRec = findRecord(records, 'grocery', 'gr1');
+  assert.ok(groceryRec);
+  assert.equal(groceryRec.title, 'Oats');
+  assert.equal(groceryRec.meta.qty, '1 bag');
+  assert.equal(groceryRec.home.view, 'grocery');
+  const projectRec = findRecord(records, 'project', 'pr1');
+  assert.ok(projectRec);
+  assert.equal(projectRec.title, 'History essay');
+  assert.equal(projectRec.meta.status, 'In progress');
+  assert.equal(projectRec.meta.tasksTotal, 3);
+  assert.equal(projectRec.meta.tasksDone, 1);
+  assert.equal(projectRec.done, false);
+  assert.equal(projectRec.home.view, 'projects');
+  const meetingRec = findRecord(records, 'meeting', 'mt1');
+  assert.ok(meetingRec);
+  assert.equal(meetingRec.title, 'Study group check-in');
+  assert.equal(meetingRec.time, '16:00');
+  assert.equal(meetingRec.meta.openActions, 2);
+  assert.equal(meetingRec.home.view, 'meetings');
+  const habitRec = findRecord(records, 'habit', 'water');
+  assert.ok(habitRec);
+  assert.equal(habitRec.done, true);
+  assert.equal(habitRec.meta.category, 'Health');
+  assert.equal(habitRec.home.view, 'habits');
+  assert.equal(findRecord(records, 'habit', 'sleep').done, false);
+  const subjectRec = findRecord(records, 'subject', 'bio');
+  assert.ok(subjectRec);
+  assert.equal(subjectRec.title, 'Biology');
+  assert.equal(subjectRec.meta.code, 'BIOL 201');
+  assert.equal(subjectRec.home.view, 'tasks');
+  assert.equal(bookRecord(null), null);
+  assert.equal(bucketRecord(null), null);
+  assert.equal(billRecord(null), null);
+  assert.equal(groceryRecord(null), null);
+  assert.equal(projectRecord(null), null);
+  assert.equal(meetingRecord(null), null);
+  assert.deepEqual(habitRecords(null), []);
+  assert.equal(subjectRecord(null), null);
   // Multi-day tasks show on every day of their span.
   const t7 = findRecord(records, 'task', 't7');
   assert.ok(t7);
@@ -3916,6 +3996,15 @@ test('record model: one shape for every item kind', () => {
   assert.deepEqual(task.home, { view: 'tasks', label: 'Tasks' });
   // Seed tasks keep their time in the record.
   assert.ok(stateRecords(seed).some((r) => r.type === 'task' && r.id === 't1' && r.time === '17:00'));
+  // Records page filter: kind, open/done state and text.
+  assert.equal(filterRecords(records, { type: 'book' }).length, seed.lifestyle.books.length);
+  assert.ok(filterRecords(records, { type: 'grocery', status: 'open' }).every((r) => r.type === 'grocery' && !r.done));
+  assert.ok(filterRecords(records, { status: 'done' }).every((r) => r.done));
+  assert.ok(filterRecords(records, { query: 'Atomic' }).some((r) => r.key === 'book:bk1'));
+  assert.ok(filterRecords(records, { query: 'industrial revolution' }).some((r) => r.key === 'project:pr1'));
+  assert.ok(filterRecords(records, { query: 'Reading list' }).some((r) => r.key === 'book:bk1'));
+  assert.equal(filterRecords(records, { type: 'bogus' }).length, records.length);
+  assert.deepEqual(filterRecords(null, {}), []);
   const note = noteRecord({ id: 'n1', title: 'Cell cycle', body: '<h2>Hello</h2><p>World</p>', tags: ['exam'], pin: true });
   assert.equal(note.key, 'note:n1');
   assert.equal(note.body, 'Hello World');
@@ -3950,6 +4039,138 @@ test('record model: one shape for every item kind', () => {
   assert.deepEqual(stateRecords({ needed: { categories: [] } }), []);
 });
 
+test('record edit: one update helper changes title, date and done in real state', () => {
+  const seed = makeSeed(T);
+  assert.equal(updateRecord(seed, 'task', 't1', { title: 'Lab report v2', date: addDays(T, 2), done: true }), true);
+  const task = seed.tasks.find((t) => t.id === 't1');
+  assert.equal(task.title, 'Lab report v2');
+  assert.equal(task.due, addDays(T, 2));
+  assert.equal(task.done, true);
+  assert.ok(task.doneAt);
+  // A task span stays valid if the due date moves before the start date.
+  assert.equal(updateRecord(seed, 'task', 't7', { date: '2026-12-10' }), true);
+  assert.equal(seed.tasks.find((t) => t.id === 't7').start, '');
+  assert.equal(updateRecord(seed, 'task', 't1', { done: false }), true);
+  assert.equal(task.done, false);
+  assert.equal(task.doneAt, null);
+  assert.equal(updateRecord(seed, 'needed', 'toiletries:t1', { title: 'Toothpaste (mint)', done: true }), true);
+  assert.equal(seed.needed.categories.find((c) => c.id === 'toiletries').items.find((i) => i.id === 't1').text, 'Toothpaste (mint)');
+  assert.equal(seed.needed.categories.find((c) => c.id === 'toiletries').items.find((i) => i.id === 't1').done, true);
+  assert.equal(updateRecord(seed, 'book', 'bk2', { title: 'Deep Work v2', done: true }), true);
+  assert.equal(seed.lifestyle.books.find((b) => b.id === 'bk2').title, 'Deep Work v2');
+  assert.equal(seed.lifestyle.books.find((b) => b.id === 'bk2').status, 'finished');
+  assert.equal(updateRecord(seed, 'book', 'bk2', { done: false }), true);
+  assert.equal(seed.lifestyle.books.find((b) => b.id === 'bk2').status, 'toread');
+  assert.equal(updateRecord(seed, 'project', 'pr1', { title: 'History essay draft', date: addDays(T, 9), done: true }), true);
+  assert.equal(seed.workday.projects.find((p) => p.id === 'pr1').name, 'History essay draft');
+  assert.equal(seed.workday.projects.find((p) => p.id === 'pr1').due, addDays(T, 9));
+  assert.equal(seed.workday.projects.find((p) => p.id === 'pr1').status, 'Done');
+  assert.equal(updateRecord(seed, 'project', 'pr1', { done: false }), true);
+  assert.equal(seed.workday.projects.find((p) => p.id === 'pr1').status, 'In progress');
+  const evId = seed.planner.events[0].id;
+  assert.equal(updateRecord(seed, 'event', evId, { title: 'Moved event', date: addDays(T, 3) }), true);
+  assert.equal(seed.planner.events.find((e) => e.id === evId).title, 'Moved event');
+  assert.equal(seed.planner.events.find((e) => e.id === evId).date, addDays(T, 3));
+  assert.equal(updateRecord(seed, 'goal', 'lg1', { title: 'Run a full marathon', done: true }), true);
+  const goal = seed.life.goals.find((g) => g.id === 'lg1');
+  assert.equal(goal.title, 'Run a full marathon');
+  assert.ok(goal.milestones.every((m) => m.done));
+  assert.equal(updateRecord(seed, 'bucket', 'bl1', { done: true }), true);
+  assert.equal(seed.lifestyle.bucket.find((b) => b.id === 'bl1').done, true);
+  assert.equal(updateRecord(seed, 'bill', 'bl2', { done: true }), true);
+  assert.equal(seed.lifestyle.bills.find((b) => b.id === 'bl2').paid, true);
+  assert.equal(updateRecord(seed, 'grocery', 'gr1', { title: 'Porridge oats', done: true }), true);
+  assert.equal(seed.lifestyle.grocery.find((g) => g.id === 'gr1').text, 'Porridge oats');
+  assert.equal(updateRecord(seed, 'meeting', 'mt1', { title: 'Weekly sync', date: addDays(T, 1) }), true);
+  assert.equal(seed.workday.meetings.find((m) => m.id === 'mt1').topic, 'Weekly sync');
+  assert.equal(updateRecord(seed, 'habit', 'water', { title: 'Water 8 cups' }), true);
+  assert.equal(seed.health.habits.find((h) => h.id === 'water').name, 'Water 8 cups');
+  assert.equal(updateRecord(seed, 'subject', 'bio', { title: 'Cell Biology' }), true);
+  assert.equal(seed.subjects.find((s) => s.id === 'bio').name, 'Cell Biology');
+  // Bad edits are refused without touching state.
+  assert.equal(updateRecord(seed, 'task', 'missing', { title: 'X' }), false);
+  assert.equal(updateRecord(seed, 'task', 't1', { title: '   ' }), false);
+  assert.equal(updateRecord(seed, 'task', 't1', { date: 'not-a-date' }), false);
+  assert.equal(updateRecord(seed, 'tracker', `sleep-${T}`, { title: 'X' }), false);
+  assert.equal(updateRecord(seed, 'bogus', 'x', { title: 'X' }), false);
+  assert.equal(updateRecord(null, 'task', 't1', { title: 'X' }), false);
+});
+
+test('record edit sheet shows only supported fields and links home', () => {
+  const seed = makeSeed(T);
+  const taskDlg = recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'task', 't1');
+  assert.ok(taskDlg.includes('data-form="record-edit"'));
+  assert.ok(taskDlg.includes('name="title"'));
+  assert.ok(taskDlg.includes('name="date"'));
+  assert.ok(taskDlg.includes('name="done"'));
+  assert.ok(taskDlg.includes('Save &amp; open Tasks'));
+  const trackerDlg = recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'tracker', `sleep-${T}`);
+  assert.ok(trackerDlg.includes('Open Health trackers'));
+  assert.equal(trackerDlg.includes('name="title"'), false);
+  assert.equal(trackerDlg.includes('type="submit"'), false);
+  const bookDlg = recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'book', 'bk1');
+  assert.ok(bookDlg.includes('name="title"'));
+  assert.ok(bookDlg.includes('Finished'));
+  assert.ok(bookDlg.includes('Save &amp; open Reading list'));
+  assert.equal(bookDlg.includes('name="date"'), false);
+  assert.equal(recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'task', 'missing'), '');
+});
+
+test('records page: counts and filters cover every kind', () => {
+  const seed = makeSeed(T);
+  const html = viewRecords({ state: seed, ui: {}, todayKey: T });
+  assert.ok(html.includes('records-search'));
+  for (const type of RECORD_TYPES) {
+    assert.ok(html.includes(`data-act="records-type" data-type="${type}"`), `${type} filter chip`);
+  }
+  const total = stateRecords(seed, T).length;
+  assert.ok(html.includes(`${total} ${total === 1 ? 'record' : 'records'}`));
+  const books = viewRecords({ state: seed, ui: { recordType: 'book', recordStatus: 'open', recordQuery: 'Deep' }, todayKey: T });
+  assert.ok(books.includes('Deep Work'));
+  assert.equal(books.includes('Atomic Habits'), false);
+  const list = recordListHtml({ state: seed, ui: { recordType: 'grocery', recordQuery: 'Oats' }, todayKey: T });
+  assert.ok(list.includes('Oats'));
+  assert.ok(list.includes('data-act="record-done"'));
+  assert.ok(list.includes('data-act="record-edit"'));
+  assert.ok(list.includes('data-act="record-home"'));
+  const none = recordListHtml({ state: seed, ui: { recordQuery: 'zzzz-no-match' }, todayKey: T });
+  assert.ok(none.includes('No records match'));
+});
+
+test('ownership: preferred name and page owners save and normalize', () => {
+  const seed = makeSeed(T);
+  assert.equal(preferredName({ name: 'Maya Chen', callMe: '' }), 'Maya');
+  assert.equal(preferredName({ name: 'Maya Chen', callMe: 'M' }), 'M');
+  assert.equal(preferredName({}), 'there');
+  assert.equal(preferredName(null), 'there');
+  const profile = normalizeProfile({ name: '  Maya Chen ', callMe: '  M ', pronouns: 'they/them', role: 'Tutor', cover: 'floral' });
+  assert.deepEqual(profile, { name: 'Maya Chen', callMe: 'M', pronouns: 'they/them', role: 'Tutor', cover: 'floral' });
+  assert.deepEqual(normalizePageOwners({ today: 'Me', nope: 'X', tasks: '   ', notes: ' Shared ' }), { today: 'Me', notes: 'Shared' });
+  assert.deepEqual(normalizePageOwners(null), {});
+  assert.equal(pageOwner({ today: 'Me' }, 'today'), 'Me');
+  assert.equal(pageOwner({ today: 'Me' }, 'tasks'), '');
+  assert.deepEqual(setPageOwner({ today: 'Me' }, 'tasks', ' Study '), { today: 'Me', tasks: 'Study' });
+  assert.deepEqual(setPageOwner({ today: 'Me' }, 'today', ''), {});
+  assert.deepEqual(setPageOwner({ today: 'Me' }, 'nope', 'X'), { today: 'Me' });
+  const all = setAllPageOwners({ name: 'Maya Chen', callMe: 'M' });
+  assert.equal(Object.keys(all).length, PAGE_REGISTRY.length);
+  assert.equal(all.today, 'M');
+  assert.equal(ownerCount(all), PAGE_REGISTRY.length);
+  assert.equal(ownerCount(seed.pageOwners), 0);
+  const normState = normalizeState({ ...seed, profile: { name: 'Maya Chen', callMe: 'M', pronouns: 'they/them', role: 'Tutor' }, pageOwners: { today: 'Me', bad: 'X' } });
+  assert.equal(normState.profile.name, 'Maya Chen');
+  assert.equal(normState.profile.callMe, 'M');
+  assert.equal(normState.profile.pronouns, 'they/them');
+  assert.equal(normState.profile.role, 'Tutor');
+  assert.equal(normState.profile.cover, 'floral');
+  assert.deepEqual(normState.pageOwners, { today: 'Me' });
+  const html = viewOwnership({ state: seed, ui: {}, todayKey: T });
+  assert.ok(html.includes('data-form="ownership-profile"'));
+  assert.ok(html.includes('name="callMe"'));
+  assert.ok(html.includes('name="pronouns"'));
+  for (const p of PAGE_REGISTRY) assert.ok(html.includes(`data-page-owner="${p.id}"`), `${p.id} owner field`);
+});
+
 test('needed tile ui state: open groups and kind filter save and load', () => {
   const mem = new Map();
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
@@ -3973,22 +4194,36 @@ test('needed tile ui state: open groups and kind filter save and load', () => {
 
 test('search: records cover every item kind and open their home page', () => {
   const seed = makeSeed(T);
+  const homeViews = {
+    task: 'tasks', note: 'notes', event: 'calendar', tracker: 'healthtrackers', idea: 'today', needed: 'today',
+    card: 'flashcards', video: 'videos', module: 'grades', goal: 'life', deadline: 'deadlines',
+    book: 'readinglist', bucket: 'bucketlist', bill: 'bills', grocery: 'grocery', project: 'projects', meeting: 'meetings',
+    habit: 'habits', subject: 'tasks',
+  };
   const check = (query, type, titlePart) => {
     const groups = searchEverything(seed, query, T);
     const recs = groups.find((g) => g.label === 'Records');
     assert.ok(recs, `Records group for ${query}`);
     const hit = recs.items.find((r) => r.type === type && r.title.includes(titlePart));
     assert.ok(hit, `${type} match for ${query}`);
-    assert.ok(VIEW_META[({ task: 'tasks', note: 'notes', event: 'calendar', tracker: 'healthtrackers', idea: 'today', needed: 'today', card: 'flashcards', video: 'videos', module: 'grades', goal: 'life', deadline: 'workday' })[type]]);
+    assert.ok(VIEW_META[homeViews[type]]);
     return hit;
   };
   check('Priya', 'idea', 'checkpoint diagram');
   check('Toothpaste', 'needed', 'Toothpaste');
   check('mitosis', 'card', '');
   check('Amoeba', 'video', 'Cell Cycle');
-  check('BIOL 201', 'module', 'Biology');
+  check('BIOL 201', 'subject', 'Biology');
+  check('HIST 105', 'module', 'History');
   check('half marathon', 'goal', 'Run a half marathon');
   check('cell cycle', 'deadline', 'Quiz: cell cycle');
+  check('Atomic Habits', 'book', 'Atomic Habits');
+  check('northern lights', 'bucket', 'northern lights');
+  check('Rent', 'bill', 'Rent');
+  check('Bananas', 'grocery', 'Bananas');
+  check('Industrial Revolution', 'project', 'History essay');
+  check('Study group check-in', 'meeting', 'Study group');
+  check('Stretch', 'habit', 'Stretch');
   // Old item groups were folded into Records, so each item appears once.
   const labels = searchEverything(seed, 'cell', T).map((g) => g.label);
   assert.equal(labels.includes('Needed list'), false);

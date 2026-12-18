@@ -24,6 +24,7 @@ export const PAGE_REGISTRY = [
   { id: 'weekly', title: 'Weekly page', icon: 'calendar', group: 'plan' },
   { id: 'calendar', title: 'Calendar', icon: 'calendar', group: 'plan' },
   { id: 'tasks', title: 'Tasks', icon: 'tasks', group: 'plan' },
+  { id: 'records', title: 'Records', icon: 'doc', group: 'plan' },
   { id: 'track', title: 'Task tracker', icon: 'board', group: 'plan' },
   { id: 'library', title: 'Syncraft library', icon: 'book', group: 'plan', sidebar: false },
   { id: 'timer', title: 'Focus timer', icon: 'timer', group: 'learn' },
@@ -66,6 +67,7 @@ export const PAGE_REGISTRY = [
   { id: 'covers', title: 'Covers', icon: 'book', group: 'more' },
   { id: 'life', title: 'Life planner', icon: 'star', group: 'life' },
   { id: 'habits', title: 'Habit tracker', icon: 'flame', group: 'life' },
+  { id: 'ownership', title: 'Ownership & config', icon: 'settings', group: 'life' },
   { id: 'backup', title: 'Settings & backup', icon: 'download', group: 'life' },
 ];
 

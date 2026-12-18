@@ -1,12 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zg';
+import { icon } from './icons.js?v=20261217zh';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261217zg';
-import { pl } from './views-core.js?v=20261217zg';
-import { backupSummaryRows } from './backup.js?v=20261217zg';
+} from './logic.js?v=20261217zh';
+import { pl } from './views-core.js?v=20261217zh';
+import { backupSummaryRows } from './backup.js?v=20261217zh';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },
@@ -568,7 +568,7 @@ export function viewBackup(ctx) {
           <label class="field"><span class="field-label">Display name</span><input class="input" name="name" value="${esc((state.profile && state.profile.name) || '')}" required maxlength="60" autocomplete="off" aria-label="Display name" /></label>
           <button type="submit" class="btn small primary">Save name</button>
         </form>
-        <p class="hint" style="margin-top:8px">This name appears on the day planner and in the topbar avatar.</p>
+        <p class="hint" style="margin-top:8px">This name appears on the day planner and in the topbar avatar. Set what to call you and page owners on <button type="button" class="card-link" data-nav="ownership">Ownership &amp; config</button>.</p>
       </section>
 
       <section class="card">

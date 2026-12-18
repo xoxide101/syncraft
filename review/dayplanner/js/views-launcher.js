@@ -6,12 +6,12 @@
 // The templates gallery holds ready-made layouts, saved own templates (with
 // rename, overwrite, share, export and remove) and ways to import a shared one.
 
-import { icon } from './icons.js?v=20261217zg';
-import { esc, clamp } from './logic.js?v=20261217zg';
-import { normalizeDashLayout } from './dashboard.js?v=20261217zg';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261217zg';
-import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261217zg';
-import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261217zg';
+import { icon } from './icons.js?v=20261217zh';
+import { esc, clamp } from './logic.js?v=20261217zh';
+import { normalizeDashLayout } from './dashboard.js?v=20261217zh';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261217zh';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261217zh';
+import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261217zh';
 
 function shortTitle(text, n = 18) {
   const s = String(text || '');

@@ -1,18 +1,47 @@
 // One record model: one shape for every item the planner keeps.
 //
 // Existing state keeps its own shape (tasks, notes, events, ideas, needed,
-// decks, videos, modules, healthTrackers, life goals, workday deadlines).
+// decks, videos, modules, healthTrackers, workday, lifestyle, habits, subjects).
 // These adapters read it into the shared record shape:
 //   { key, type, id, title, body, date, time, done, status, tags, subject, source, home, meta }
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zg';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zh';
 
-export const RECORD_TYPES = ['task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline'];
+export const RECORD_TYPES = [
+  'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
+  'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject',
+];
 export const RECORD_TYPE_LABELS = {
   task: 'Task', note: 'Note', event: 'Event', tracker: 'Tracker', idea: 'Thought', needed: 'Needed item',
   card: 'Flashcard', video: 'Video', module: 'Grade module', goal: 'Life goal', deadline: 'Deadline',
+  book: 'Book', bucket: 'Bucket item', bill: 'Bill', grocery: 'Grocery item',
+  project: 'Project', meeting: 'Meeting', habit: 'Habit', subject: 'Subject',
+};
+
+// Which fields the shared edit sheet can change for each record type.
+// date is the field label; done is the checkbox label.
+export const RECORD_EDIT_FIELDS = {
+  task: { title: true, date: 'Due date', done: 'Done' },
+  note: { title: true },
+  event: { title: true, date: 'Date' },
+  tracker: {},
+  idea: { title: true, date: 'Day' },
+  needed: { title: true, done: 'Done' },
+  card: { title: true },
+  video: { title: true },
+  module: { title: true },
+  goal: { title: true, date: 'Target date', done: 'Complete' },
+  deadline: { title: true, date: 'Date', done: 'Done' },
+  book: { title: true, done: 'Finished' },
+  bucket: { title: true, done: 'Done' },
+  bill: { title: true, done: 'Paid' },
+  grocery: { title: true, done: 'Bought' },
+  project: { title: true, date: 'Due date', done: 'Done' },
+  meeting: { title: true, date: 'Date' },
+  habit: { title: true },
+  subject: { title: true },
 };
 
 const HOME = {
@@ -26,7 +55,15 @@ const HOME = {
   video: { view: 'videos', label: 'Video learning' },
   module: { view: 'grades', label: 'Grade calculator' },
   goal: { view: 'life', label: 'Life planner' },
-  deadline: { view: 'workday', label: 'Workday planner' },
+  deadline: { view: 'deadlines', label: 'Deadline tracker' },
+  book: { view: 'readinglist', label: 'Reading list' },
+  bucket: { view: 'bucketlist', label: 'Bucket list' },
+  bill: { view: 'bills', label: 'Bill tracker' },
+  grocery: { view: 'grocery', label: 'Grocery list' },
+  project: { view: 'projects', label: 'Project planner' },
+  meeting: { view: 'meetings', label: 'Meeting notes' },
+  habit: { view: 'habits', label: 'Habit tracker' },
+  subject: { view: 'tasks', label: 'Tasks' },
 };
 
 function plainText(value, max = 600) {
@@ -38,11 +75,15 @@ function dateOnly(value) {
   return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
 }
 
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
 export function makeRecord({ type, id, title = '', body = '', date = '', time = '', done = false, tags = [], subject = '', source = '', home = {}, meta = {} } = {}) {
   if (!RECORD_TYPES.includes(type)) return null;
   const rid = String(id || '').trim().slice(0, 80);
   if (!rid) return null;
-  const tagList = (Array.isArray(tags) ? tags : []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 12);
+  const tagList = list(tags).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 12);
   const isDone = !!done;
   const h = home && typeof home === 'object' ? home : {};
   return {
@@ -186,7 +227,7 @@ export function ideaRecord(idea) {
     home: HOME.idea,
     meta: {
       where: String(idea.where || ''), how: String(idea.how || ''), why: String(idea.why || ''), next: String(idea.next || ''),
-      checklist: Array.isArray(idea.checklist) ? idea.checklist.length : 0,
+      checklist: list(idea.checklist).length,
     },
   });
 }
@@ -209,9 +250,9 @@ export function neededRecords(needed) {
 
 export function cardRecords(decks) {
   const out = [];
-  for (const deck of Array.isArray(decks) ? decks : []) {
+  for (const deck of list(decks)) {
     if (!deck || typeof deck !== 'object' || !deck.id) continue;
-    for (const card of Array.isArray(deck.cards) ? deck.cards : []) {
+    for (const card of list(deck.cards)) {
       if (!card || typeof card !== 'object' || !card.id) continue;
       out.push(makeRecord({
         type: 'card', id: `${deck.id}:${card.id}`, title: card.front || 'Untitled card', body: card.back || '',
@@ -243,7 +284,7 @@ export function moduleRecord(module) {
 
 export function goalRecord(goal) {
   if (!goal || typeof goal !== 'object' || !goal.id) return null;
-  const ms = Array.isArray(goal.milestones) ? goal.milestones : [];
+  const ms = list(goal.milestones);
   return makeRecord({
     type: 'goal', id: goal.id, title: goal.title || 'Untitled goal', body: goal.motivation || '',
     date: goal.due || '', done: ms.length > 0 && ms.every((m) => m && m.done),
@@ -262,61 +303,375 @@ export function deadlineRecord(deadline) {
   });
 }
 
+/* ------------------------------------------------------- lifestyle items */
+
+const BOOK_STATUS_LABELS = { toread: 'To read', reading: 'Reading', finished: 'Finished' };
+
+export function bookRecord(book) {
+  if (!book || typeof book !== 'object' || !book.id) return null;
+  const status = ['toread', 'reading', 'finished'].includes(book.status) ? book.status : 'toread';
+  return makeRecord({
+    type: 'book', id: book.id, title: book.title || 'Untitled book', body: book.notes || '',
+    done: status === 'finished', tags: [status, book.rating ? `${book.rating} stars` : ''], source: 'lifestyle',
+    home: HOME.book,
+    meta: { author: book.author || '', status, statusLabel: BOOK_STATUS_LABELS[status], rating: Number(book.rating) || 0 },
+  });
+}
+
+export function bucketRecord(item) {
+  if (!item || typeof item !== 'object' || !item.id) return null;
+  return makeRecord({
+    type: 'bucket', id: item.id, title: item.text || 'Untitled bucket item', done: item.done,
+    tags: [item.category || 'Life'], source: 'lifestyle', home: HOME.bucket, meta: { category: item.category || 'Life' },
+  });
+}
+
+export function billRecord(bill) {
+  if (!bill || typeof bill !== 'object' || !bill.id) return null;
+  const amount = Number(bill.amount) || 0;
+  const dueDay = Number(bill.dueDay) || 1;
+  return makeRecord({
+    type: 'bill', id: bill.id, title: bill.name || 'Untitled bill', body: `£${amount.toFixed(2)} · due day ${dueDay}`,
+    done: bill.paid, tags: [bill.paid ? 'paid' : 'unpaid'], source: 'lifestyle', home: HOME.bill,
+    meta: { amount, dueDay },
+  });
+}
+
+export function groceryRecord(item) {
+  if (!item || typeof item !== 'object' || !item.id) return null;
+  return makeRecord({
+    type: 'grocery', id: item.id, title: item.text || 'Untitled item', body: item.qty || '', done: item.done,
+    tags: ['grocery'], source: 'lifestyle', home: HOME.grocery, meta: { qty: item.qty || '' },
+  });
+}
+
+/* -------------------------------------------------- workday, habits, subjects */
+
+export function projectRecord(project) {
+  if (!project || typeof project !== 'object' || !project.id) return null;
+  const status = project.status || 'Planning';
+  const tasks = list(project.tasks);
+  const milestones = list(project.milestones);
+  return makeRecord({
+    type: 'project', id: project.id, title: project.name || 'Untitled project', body: project.objective || '',
+    date: project.due || '', done: status === 'Done', tags: [status], source: 'workday', home: HOME.project,
+    meta: {
+      status, tasksTotal: tasks.length, tasksDone: tasks.filter((t) => t && t.done).length,
+      milestonesTotal: milestones.length, milestonesDone: milestones.filter((m) => m && m.done).length,
+      people: project.people || '', budget: project.budget || '',
+    },
+  });
+}
+
+export function meetingRecord(meeting) {
+  if (!meeting || typeof meeting !== 'object' || !meeting.id) return null;
+  const actions = list(meeting.actions);
+  return makeRecord({
+    type: 'meeting', id: meeting.id, title: meeting.topic || 'Untitled meeting',
+    body: [meeting.discussion, meeting.takeaways, meeting.followUp].filter(Boolean).join(' · '),
+    date: meeting.date || '', time: meeting.time || '', tags: [], source: 'workday', home: HOME.meeting,
+    meta: { actionsTotal: actions.length, openActions: actions.filter((a) => a && !a.done).length },
+  });
+}
+
+export function habitRecords(health, todayKey = '') {
+  const h = health && typeof health === 'object' ? health : {};
+  const log = h.habitLog && typeof h.habitLog === 'object' ? h.habitLog : {};
+  const day = dateOnly(todayKey);
+  const doneToday = day && log[day] && typeof log[day] === 'object' ? log[day] : {};
+  const out = [];
+  for (const habit of list(h.habits)) {
+    if (!habit || typeof habit !== 'object' || !habit.id) continue;
+    out.push(makeRecord({
+      type: 'habit', id: habit.id, title: habit.name || 'Untitled habit', body: habit.target || '',
+      done: Boolean(doneToday[habit.id]), tags: [habit.category || 'Health', habit.target || ''], source: 'habits',
+      home: HOME.habit, meta: { category: habit.category || 'Health', target: habit.target || '' },
+    }));
+  }
+  return out;
+}
+
+export function subjectRecord(subject) {
+  if (!subject || typeof subject !== 'object' || !subject.id) return null;
+  return makeRecord({
+    type: 'subject', id: subject.id, title: subject.name || 'Untitled subject', body: subject.code || '',
+    tags: [subject.color || ''], source: 'subjects', home: HOME.subject,
+    meta: { code: subject.code || '', color: subject.color || '' },
+  });
+}
+
 // All records in a state: tasks, notes, events, trackers, then the rest.
-export function stateRecords(state) {
+export function stateRecords(state, todayKey = '') {
   const s = state && typeof state === 'object' ? state : {};
   const out = [];
-  for (const task of Array.isArray(s.tasks) ? s.tasks : []) {
+  for (const task of list(s.tasks)) {
     const rec = taskRecord(task);
     if (rec) out.push(rec);
   }
-  for (const note of Array.isArray(s.notes) ? s.notes : []) {
+  for (const note of list(s.notes)) {
     const rec = noteRecord(note);
     if (rec) out.push(rec);
   }
-  const events = s.planner && Array.isArray(s.planner.events) ? s.planner.events : (Array.isArray(s.events) ? s.events : []);
+  const events = s.planner && Array.isArray(s.planner.events) ? s.planner.events : list(s.events);
   for (const event of events) {
     const rec = eventRecord(event);
     if (rec) out.push(rec);
   }
   out.push(...trackerRecords(s.healthTrackers));
-  for (const idea of Array.isArray(s.ideas) ? s.ideas : []) {
+  for (const idea of list(s.ideas)) {
     const rec = ideaRecord(idea);
     if (rec) out.push(rec);
   }
   out.push(...neededRecords(s.needed));
   out.push(...cardRecords(s.decks));
-  for (const video of Array.isArray(s.videos) ? s.videos : []) {
+  for (const video of list(s.videos)) {
     const rec = videoRecord(video);
     if (rec) out.push(rec);
   }
-  for (const module of Array.isArray(s.modules) ? s.modules : []) {
+  for (const module of list(s.modules)) {
     const rec = moduleRecord(module);
     if (rec) out.push(rec);
   }
-  const goals = s.life && Array.isArray(s.life.goals) ? s.life.goals : [];
+  const goals = s.life && typeof s.life === 'object' ? list(s.life.goals) : [];
   for (const goal of goals) {
     const rec = goalRecord(goal);
     if (rec) out.push(rec);
   }
-  const deadlines = s.workday && Array.isArray(s.workday.deadlines) ? s.workday.deadlines : [];
-  for (const deadline of deadlines) {
+  const workday = s.workday && typeof s.workday === 'object' ? s.workday : {};
+  for (const deadline of list(workday.deadlines)) {
     const rec = deadlineRecord(deadline);
+    if (rec) out.push(rec);
+  }
+  const lifestyle = s.lifestyle && typeof s.lifestyle === 'object' ? s.lifestyle : {};
+  for (const book of list(lifestyle.books)) {
+    const rec = bookRecord(book);
+    if (rec) out.push(rec);
+  }
+  for (const item of list(lifestyle.bucket)) {
+    const rec = bucketRecord(item);
+    if (rec) out.push(rec);
+  }
+  for (const bill of list(lifestyle.bills)) {
+    const rec = billRecord(bill);
+    if (rec) out.push(rec);
+  }
+  for (const item of list(lifestyle.grocery)) {
+    const rec = groceryRecord(item);
+    if (rec) out.push(rec);
+  }
+  for (const project of list(workday.projects)) {
+    const rec = projectRecord(project);
+    if (rec) out.push(rec);
+  }
+  for (const meeting of list(workday.meetings)) {
+    const rec = meetingRecord(meeting);
+    if (rec) out.push(rec);
+  }
+  out.push(...habitRecords(s.health, todayKey));
+  for (const subject of list(s.subjects)) {
+    const rec = subjectRecord(subject);
     if (rec) out.push(rec);
   }
   return out;
 }
 
 export function summarizeRecords(records) {
-  const list = Array.isArray(records) ? records.filter(Boolean) : [];
+  const listOf = Array.isArray(records) ? records.filter(Boolean) : [];
   const byType = {};
   for (const type of RECORD_TYPES) byType[type] = 0;
   let done = 0;
-  for (const r of list) {
+  for (const r of listOf) {
     if (Object.prototype.hasOwnProperty.call(byType, r.type)) byType[r.type] += 1;
     if (r.done) done += 1;
   }
-  return { total: list.length, done, open: list.length - done, byType };
+  return { total: listOf.length, done, open: listOf.length - done, byType };
+}
+
+// Records page filter: kind, open/done state and a text query.
+export function filterRecords(records, opts = {}) {
+  const type = RECORD_TYPES.includes(opts.type) ? opts.type : 'all';
+  const state = ['open', 'done'].includes(opts.status) ? opts.status : 'all';
+  const q = String(opts.query || '').trim().toLowerCase();
+  return (Array.isArray(records) ? records : []).filter((r) => {
+    if (!r) return false;
+    if (type !== 'all' && r.type !== type) return false;
+    if (state === 'done' && !r.done) return false;
+    if (state === 'open' && r.done) return false;
+    if (!q) return true;
+    const metaText = Object.values(r.meta && typeof r.meta === 'object' ? r.meta : {})
+      .filter((v) => typeof v === 'string' || typeof v === 'number').join(' ');
+    const hay = [r.title, r.body, RECORD_TYPE_LABELS[r.type] || '', r.date, r.subject, list(r.tags).join(' '), r.home ? r.home.label : '', metaText].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+// Apply the shared edit sheet fields to the real saved item.
+export function updateRecord(state, type, id, patch = {}) {
+  if (!state || typeof state !== 'object' || !RECORD_TYPES.includes(type)) return false;
+  const rid = String(id || '');
+  if (!rid) return false;
+  const has = (key) => Object.prototype.hasOwnProperty.call(patch, key);
+  const title = typeof patch.title === 'string' ? patch.title.trim().slice(0, 160) : '';
+  if (has('title') && !title) return false;
+  const when = dateOnly(patch.date);
+  if (has('date') && patch.date && !when) return false;
+  const done = has('done') ? patch.done === true : null;
+
+  if (type === 'task') {
+    const task = list(state.tasks).find((t) => t && t.id === rid);
+    if (!task) return false;
+    if (title) task.title = title;
+    if (when) {
+      task.due = when;
+      if (task.start && task.start > when) task.start = '';
+    }
+    if (done !== null) {
+      const was = Boolean(task.done);
+      task.done = done;
+      task.doneAt = done ? (was && task.doneAt ? task.doneAt : new Date().toISOString()) : null;
+      for (const room of list(state.rooms)) {
+        for (const b of list(room && room.board)) if (b && b.kind === 'todo' && b.taskId === task.id) b.done = done;
+      }
+    }
+    return true;
+  }
+  if (type === 'note') {
+    const note = list(state.notes).find((n) => n && n.id === rid);
+    if (!note) return false;
+    if (title) note.title = title;
+    if (when) note.updatedAt = new Date(`${when}T12:00:00`).toISOString();
+    return true;
+  }
+  if (type === 'event') {
+    const events = state.planner && Array.isArray(state.planner.events) ? state.planner.events : list(state.events);
+    const ev = events.find((e) => e && e.id === rid);
+    if (!ev) return false;
+    if (title) ev.title = title;
+    if (when) {
+      ev.date = when;
+      if (ev.endDate && ev.endDate < when) ev.endDate = when;
+    }
+    return true;
+  }
+  if (type === 'tracker') return false;
+  if (type === 'idea') {
+    const idea = list(state.ideas).find((i) => i && i.id === rid);
+    if (!idea) return false;
+    if (title) idea.text = title;
+    if (when) {
+      idea.date = when;
+      idea.day = when;
+    }
+    return true;
+  }
+  if (type === 'needed') {
+    const [catId, ...rest] = rid.split(':');
+    const itemId = rest.join(':');
+    const cat = state.needed && list(state.needed.categories).find((c) => c && c.id === catId);
+    const item = cat && list(cat.items).find((i) => i && i.id === itemId);
+    if (!item) return false;
+    if (title) item.text = title;
+    if (done !== null) item.done = done;
+    return true;
+  }
+  if (type === 'card') {
+    const [deckId, ...rest] = rid.split(':');
+    const cardId = rest.join(':');
+    const deck = list(state.decks).find((d) => d && d.id === deckId);
+    const card = deck && list(deck.cards).find((c) => c && c.id === cardId);
+    if (!card) return false;
+    if (title) card.front = title;
+    return true;
+  }
+  if (type === 'video') {
+    const video = list(state.videos).find((v) => v && v.id === rid);
+    if (!video) return false;
+    if (title) video.title = title;
+    return true;
+  }
+  if (type === 'module') {
+    const mod = list(state.modules).find((m) => m && m.id === rid);
+    if (!mod) return false;
+    if (title) mod.name = title;
+    return true;
+  }
+  if (type === 'goal') {
+    const goal = state.life && list(state.life.goals).find((g) => g && g.id === rid);
+    if (!goal) return false;
+    if (title) goal.title = title;
+    if (when) goal.due = when;
+    if (done !== null) {
+      for (const m of list(goal.milestones)) if (m && typeof m === 'object') m.done = done;
+    }
+    return true;
+  }
+  if (type === 'deadline') {
+    const deadline = state.workday && list(state.workday.deadlines).find((d) => d && d.id === rid);
+    if (!deadline) return false;
+    if (title) deadline.title = title;
+    if (when) deadline.date = when;
+    if (done !== null) deadline.done = done;
+    return true;
+  }
+  if (type === 'book') {
+    const book = state.lifestyle && list(state.lifestyle.books).find((b) => b && b.id === rid);
+    if (!book) return false;
+    if (title) book.title = title;
+    if (done !== null) book.status = done ? 'finished' : 'toread';
+    return true;
+  }
+  if (type === 'bucket') {
+    const item = state.lifestyle && list(state.lifestyle.bucket).find((b) => b && b.id === rid);
+    if (!item) return false;
+    if (title) item.text = title;
+    if (done !== null) item.done = done;
+    return true;
+  }
+  if (type === 'bill') {
+    const bill = state.lifestyle && list(state.lifestyle.bills).find((b) => b && b.id === rid);
+    if (!bill) return false;
+    if (title) bill.name = title;
+    if (done !== null) bill.paid = done;
+    return true;
+  }
+  if (type === 'grocery') {
+    const item = state.lifestyle && list(state.lifestyle.grocery).find((g) => g && g.id === rid);
+    if (!item) return false;
+    if (title) item.text = title;
+    if (done !== null) item.done = done;
+    return true;
+  }
+  if (type === 'project') {
+    const project = state.workday && list(state.workday.projects).find((p) => p && p.id === rid);
+    if (!project) return false;
+    if (title) project.name = title;
+    if (when) project.due = when;
+    if (done !== null) {
+      if (done) project.status = 'Done';
+      else if (project.status === 'Done') project.status = 'In progress';
+    }
+    return true;
+  }
+  if (type === 'meeting') {
+    const meeting = state.workday && list(state.workday.meetings).find((m) => m && m.id === rid);
+    if (!meeting) return false;
+    if (title) meeting.topic = title;
+    if (when) meeting.date = when;
+    return true;
+  }
+  if (type === 'habit') {
+    const habit = state.health && list(state.health.habits).find((h) => h && h.id === rid);
+    if (!habit) return false;
+    if (title) habit.name = title;
+    return true;
+  }
+  if (type === 'subject') {
+    const subject = list(state.subjects).find((s) => s && s.id === rid);
+    if (!subject) return false;
+    if (title) subject.name = title;
+    return true;
+  }
+  return false;
 }
 
 // A record touches a day when its date is that day, or when the day is inside

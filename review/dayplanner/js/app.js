@@ -1,34 +1,34 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zg';
-import { loadState, saveState, resetState } from './store.js?v=20261217zg';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zh';
+import { loadState, saveState, resetState } from './store.js?v=20261217zh';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
-  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217zg';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zg';
-import { objectInfo } from './objects.js?v=20261217zg';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zg';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zg';
+  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
+} from './views.js?v=20261217zh';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zh';
+import { objectInfo } from './objects.js?v=20261217zh';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zh';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zh';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217zg';
-import { icon } from './icons.js?v=20261217zg';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zg';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zg';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zg';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zg';
+} from './dashboard.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zh';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zh';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zh';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zh';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zh';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zg';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zg';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zg';
-import { startViewFor } from './start-pref.js?v=20261217zg';
-import { decodeTemplateShare } from './planner-templates.js?v=20261217zg';
-import { loadNeededUi } from './needed.js?v=20261217zg';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zg';
+} from './stat-links.js?v=20261217zh';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zh';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zh';
+import { startViewFor } from './start-pref.js?v=20261217zh';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zh';
+import { loadNeededUi } from './needed.js?v=20261217zh';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zh';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -127,6 +127,10 @@ const ui = {
   reminders: true,
   taskFilter: 'open',
   taskSubject: 'all',
+  recordType: 'all',
+  recordStatus: 'all',
+  recordQuery: '',
+  recordEdit: null,
   noteId: (state.notes[0] && state.notes[0].id) || null,
   noteQuery: '',
   noteTag: '__all',
@@ -617,6 +621,23 @@ function openNewItem(day, hour) {
   openDialog('item-dialog');
   setTimeout(() => {
     const first = dlg.querySelector('input[name="title"]');
+    if (first) first.focus();
+  }, 30);
+}
+
+function openRecordEdit(type, id) {
+  const dlg = document.getElementById('record-edit-dialog');
+  if (!dlg || !type || !id) return;
+  const html = recordEditDialogHtml({ state, ui, todayKey, timer, review: app.review }, type, id);
+  if (!html) {
+    toast('Item not found.');
+    return;
+  }
+  closeDialog('search-dialog');
+  dlg.innerHTML = html;
+  openDialog('record-edit-dialog');
+  setTimeout(() => {
+    const first = dlg.querySelector('input[name="title"], input[type="date"]');
     if (first) first.focus();
   }, 30);
 }
@@ -1619,6 +1640,7 @@ const app = {
   setTheme,
   openItem,
   openNewItem,
+  openRecordEdit,
   openObject,
   focusObject,
   openStatEditor,
@@ -2608,7 +2630,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog', 'tile-builder-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'record-edit-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog', 'tile-builder-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {
@@ -2619,6 +2641,7 @@ function bindEvents() {
     if (id === 'tile-templates-dialog') dlg.addEventListener('close', () => { ui.tileTemplateEdit = null; ui.tileTemplateDraft = null; });
     if (id === 'tile-builder-dialog') dlg.addEventListener('close', () => { ui.builderEdit = ''; ui.builderDraft = null; ui.builderSize = 'regular'; ui.builderUndo = []; });
     if (id === 'item-dialog') dlg.addEventListener('close', () => { ui.itemId = null; });
+    if (id === 'record-edit-dialog') dlg.addEventListener('close', () => { ui.recordEdit = null; });
     if (id === 'object-dialog') dlg.addEventListener('close', () => { ui.objectType = null; ui.objectId = null; });
   }
 
