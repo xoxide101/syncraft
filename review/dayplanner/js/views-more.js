@@ -1,12 +1,12 @@
 // More views for the Student planner mockup: Productivity, Health & fitness,
 // and Covers. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zq';
+import { icon } from './icons.js?v=20261217zr';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekDates, weekdayShort, goalValue, GOAL_METRICS, dayDiff,
-} from './logic.js?v=20261217zq';
-import { pl } from './views-core.js?v=20261217zq';
-import { COVERS, coverById } from './covers.js?v=20261217zq';
+} from './logic.js?v=20261217zr';
+import { pl } from './views-core.js?v=20261217zr';
+import { COVERS, coverById } from './covers.js?v=20261217zr';
 
 const ROUTINE_PERIODS = [
   ['morning', 'Morning routine', 'tone-violet'],
@@ -303,6 +303,8 @@ export function viewHealth(ctx) {
       </div>
       <div class="page-actions">
         <button type="button" class="btn small" data-nav="healthtrackers">${icon('heart', 14)} Health trackers</button>
+        <button type="button" class="btn small" data-nav="gym">${icon('heart', 14)} Gym log</button>
+        <button type="button" class="btn small" data-nav="journal">${icon('notes', 14)} Daily diary</button>
       </div>
     </div>
 

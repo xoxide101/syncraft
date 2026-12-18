@@ -2,15 +2,16 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zq';
+import { icon } from './icons.js?v=20261217zr';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zq';
-import { pl } from './views-core.js?v=20261217zq';
+} from './logic.js?v=20261217zr';
+import { pl } from './views-core.js?v=20261217zr';
 import {
-  normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
-  mealsFor, mealsSummary, healthTrends, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
-} from './health-trackers.js?v=20261217zq';
+  normalizeHealthTrackers, validDay, sleepFor, sleepSummary, sleepInsights, sleepStreak, waterFor, waterSummary,
+  waterGlass, waterLitresFor, waterGoalLitres, moodFor, moodSummary, mealsFor, mealsSummary, healthTrends,
+  TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX, WATER_GLASS_MIN, WATER_GLASS_MAX,
+} from './health-trackers.js?v=20261217zr';
 
 const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
@@ -51,6 +52,8 @@ function sleepTab(ctx, trackers, day) {
   const { todayKey } = ctx;
   const data = sleepFor(trackers, day);
   const sum = sleepSummary(trackers, todayKey);
+  const ins = sleepInsights(trackers, todayKey);
+  const streak = sleepStreak(trackers, todayKey);
   const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey, i - 13));
   const cells = days.map((k) => {
     const s = sleepFor(trackers, k);
@@ -83,7 +86,10 @@ function sleepTab(ctx, trackers, day) {
           <span class="field-label">How was the sleep?</span>
           <div class="ht-quality-row" role="group" aria-label="Sleep quality">${qualityBtns}</div>
         </div>
-        <p class="hint" style="margin-top:8px">Hours fill in from bedtime and wake time. Change them if you like.</p>
+        <label class="field" style="margin-top:10px"><span class="field-label">Sleep note (optional)</span>
+          <input class="input" data-ht-sleep-note value="${esc(data.note)}" placeholder="What helped or broke your sleep?" maxlength="300" autocomplete="off" aria-label="Sleep note" />
+        </label>
+        <p class="hint" style="margin-top:8px">Hours fill in from bedtime and wake time. Change them if you like. A sleep score uses hours up to 8 h (60 points) and quality (40 points).</p>
       </section>
 
       <section class="card">
@@ -98,7 +104,23 @@ function sleepTab(ctx, trackers, day) {
           <span><i class="ht-swatch poor"></i> Poor sleep</span>
         </div>
       </section>
-    </div>`;
+    </div>
+
+    <section class="card" style="margin-top:14px" aria-label="Sleep insights">
+      <div class="card-head">
+        <span class="card-title">${icon('progress', 15)} Sleep insights · last 7 nights</span>
+        <span class="hint" style="margin-left:auto">${pl(ins.logged, 'night')} logged</span>
+      </div>
+      <div class="ht-streak-grid">
+        <div class="ht-streak-big"><b>${ins.avgScore ? esc(String(ins.avgScore)) : '—'}</b><small>average sleep score (of 100)</small></div>
+        <div class="ht-streak-big"><b>${ins.nights7h}</b><small>nights with 7+ hours</small></div>
+        <div class="ht-streak-big"><b>${ins.avgBedtime || '—'}</b><small>average bedtime</small></div>
+        <div class="ht-streak-big"><b>${ins.avgWake || '—'}</b><small>average wake time</small></div>
+        <div class="ht-streak-big"><b>${streak.current}</b><small>night streak with 7+ hours</small></div>
+        <div class="ht-streak-big"><b>${ins.notes}</b><small>sleep notes saved</small></div>
+      </div>
+      <p class="hint">${ins.logged ? `${pl(ins.logged, 'night')} logged in the last ${ins.days}, average ${ins.avgHours} hours. ${ins.avgScore}/100 average sleep score based on hours and quality.` : 'Log sleep to see your sleep score, bedtime and wake time averages.'}</p>
+    </section>`;
 }
 
 /* ------------------------------------------------------------------- water */
@@ -108,6 +130,9 @@ function waterTab(ctx, trackers, day) {
   const count = waterFor(trackers, day);
   const sum = waterSummary(trackers, todayKey);
   const target = sum.target;
+  const glass = waterGlass(trackers);
+  const litres = waterLitresFor(trackers, day);
+  const goalLitres = waterGoalLitres(trackers);
   const dots = Array.from({ length: Math.min(target, 16) }, (_, i) => `<i class="${i < count ? 'on' : ''}"></i>`).join('');
   const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey, i - 13));
   const cells = days.map((k) => {
@@ -118,8 +143,8 @@ function waterTab(ctx, trackers, day) {
   }).join('');
 
   return `<div class="grid stats-4">
-      ${statCard('Water today', 'heart', String(sum.today), 'glasses', `Target: ${target} glasses a day.`)}
-      ${statCard('Daily target', 'target', String(target), 'glasses', 'Change it in the water monitor.')}
+      ${statCard('Water today', 'heart', String(sum.today), 'glasses', `${sum.todayLitres} of ${sum.goalLitres} L. Target: ${target} glasses a day.`)}
+      ${statCard('Daily target', 'target', String(target), 'glasses', `${goalLitres} L a day at ${glass} ml a glass.`)}
       ${statCard('Days met this week', 'check', String(sum.met7), 'of 7', 'A day counts when it reaches the target.')}
       ${statCard('7-day average', 'progress', sum.avg7 ? esc(String(sum.avg7)) : '—', sum.avg7 ? 'glasses' : '', `${pl(sum.days7, 'day')} logged this week`)}
     </div>
@@ -137,11 +162,16 @@ function waterTab(ctx, trackers, day) {
           <span class="hint">of ${target} glasses</span>
         </div>
         <div class="ht-water-dots" aria-hidden="true">${dots}</div>
-        <label class="field" style="margin-top:12px;max-width:180px">
-          <span class="field-label">Daily target (glasses)</span>
-          <input class="input small" type="number" data-ht-water-target="1" min="1" max="${WATER_TARGET_MAX}" step="1" value="${target}" aria-label="Daily water target in glasses" />
-        </label>
-        <p class="hint" style="margin-top:8px">Tap + after each glass. Days that reach the target count as achieved.</p>
+        <p class="hint" style="margin-top:6px"><span class="ht-water-litres">${litres} of ${goalLitres} L</span> · ${count} glasses of ${glass} ml on ${esc(formatDayLong(day))}</p>
+        <div class="ht-sleep-grid" style="margin-top:12px">
+          <label class="field"><span class="field-label">Daily target (glasses)</span>
+            <input class="input small" type="number" data-ht-water-target="1" min="1" max="${WATER_TARGET_MAX}" step="1" value="${target}" aria-label="Daily water target in glasses" />
+          </label>
+          <label class="field"><span class="field-label">Glass size (ml)</span>
+            <input class="input small" type="number" data-ht-water-glass="1" min="${WATER_GLASS_MIN}" max="${WATER_GLASS_MAX}" step="50" value="${glass}" aria-label="Water glass size in millilitres" />
+          </label>
+        </div>
+        <p class="hint" style="margin-top:8px">Tap + after each glass. Days that reach the target count as achieved. Litres use your glass size.</p>
       </section>
 
       <section class="card">
@@ -390,6 +420,8 @@ export function viewHealthTrackers(ctx) {
         <button type="button" class="btn small" data-act="ht-day-prev" aria-label="Previous day">${icon('left', 13)} Prev</button>
         <button type="button" class="btn small" data-act="ht-day-today">Today</button>
         <button type="button" class="btn small" data-act="ht-day-next" aria-label="Next day">Next ${icon('right', 13)}</button>
+        <button type="button" class="btn small" data-nav="gym">${icon('heart', 14)} Gym log</button>
+        <button type="button" class="btn small" data-nav="journal">${icon('notes', 14)} Daily diary</button>
       </div>
     </div>
 

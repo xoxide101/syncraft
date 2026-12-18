@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zq';
+import { icon } from './icons.js?v=20261217zr';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zq';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zq';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zq';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zq';
-import { libraryStructure } from './library.js?v=20261217zq';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zq';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zq';
+} from './logic.js?v=20261217zr';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zr';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zr';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zr';
+import { libraryStructure } from './library.js?v=20261217zr';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zr';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zr';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zq';
+} from './permissions.js?v=20261217zr';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zq';
+} from './calendar.js?v=20261217zr';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zq';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zq';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zr';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zr';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));

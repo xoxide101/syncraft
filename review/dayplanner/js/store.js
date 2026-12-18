@@ -1,19 +1,20 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zq';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zq';
-import { normalizeLibrary } from './library.js?v=20261217zq';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zq';
-import { normalizeWeather } from './weather.js?v=20261217zq';
-import { normalizeNeeded } from './needed.js?v=20261217zq';
-import { normalizeWorkday } from './workday.js?v=20261217zq';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zq';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zq';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zq';
-import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zq';
-import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zq';
-import { normalizeAccount, normalizeSync } from './account.js?v=20261217zq';
+import { makeSeed } from './seed.js?v=20261217zr';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zr';
+import { normalizeLibrary } from './library.js?v=20261217zr';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zr';
+import { normalizeWeather } from './weather.js?v=20261217zr';
+import { normalizeNeeded } from './needed.js?v=20261217zr';
+import { normalizeWorkday } from './workday.js?v=20261217zr';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zr';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zr';
+import { normalizeGym } from './gym.js?v=20261217zr';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zr';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zr';
+import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zr';
+import { normalizeAccount, normalizeSync } from './account.js?v=20261217zr';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -31,6 +32,7 @@ function normalize(data) {
   merged.workday = normalizeWorkday(merged.workday, base.workday);
   merged.plannerPages = normalizePlannerPages(merged.plannerPages, base.plannerPages);
   merged.healthTrackers = normalizeHealthTrackers(merged.healthTrackers, base.healthTrackers);
+  merged.gym = normalizeGym(merged.gym, base.gym);
   merged.lifestyle = normalizeLifestyle(merged.lifestyle, base.lifestyle);
   merged.profile = normalizeProfile(merged.profile, base.profile);
   if (!merged.profile.name) merged.profile.name = base.profile.name;

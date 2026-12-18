@@ -1,12 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zq';
+import { icon } from './icons.js?v=20261217zr';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261217zq';
-import { pl } from './views-core.js?v=20261217zq';
-import { backupSummaryRows } from './backup.js?v=20261217zq';
+} from './logic.js?v=20261217zr';
+import { pl } from './views-core.js?v=20261217zr';
+import { backupSummaryRows } from './backup.js?v=20261217zr';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },
@@ -337,6 +337,7 @@ function journalTab(life, todayKey) {
   return `<div class="card journal-quote">
       <span class="eyebrow">Thought for today</span>
       <p>“${esc(quote)}”</p>
+      <button type="button" class="btn small" data-nav="journal" style="align-self:flex-start;margin-top:4px">${icon('notes', 13)} Open daily diary</button>
     </div>
     <div class="journal-layout">
       <div class="journal-list">${rows || '<div class="card"><div class="empty">No journal entries yet. Write one thing from today.</div></div>'}</div>

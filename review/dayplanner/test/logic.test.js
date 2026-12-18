@@ -61,11 +61,15 @@ import {
 import { BORDER_STYLES, ACCENTS, accentColor, edgeSvg, cornerSvg, borderHtml } from '../js/ornaments.js';
 import { NOTE_TEMPLATES, NOTE_TEMPLATE_IDS, noteTemplate, noteFromTemplate, notePlainText, noteWordCount, noteCharCount, sortNotes } from '../js/note-templates.js';
 import {
-  defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
-  waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
+  defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary, sleepScore, sleepInsights, sleepStreak,
+  waterFor, waterTarget, waterGlass, setWaterGlass, waterLitresFor, waterGoalLitres, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
   mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, sleepDebt, moodByWeekday, hydrationTrend, mealTrend, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
 } from '../js/health-trackers.js';
 import { viewHealthTrackers } from '../js/views-health-trackers.js';
+import { defaultGym, normalizeGym, gymSummary, gymWeekRows, gymSessionsFor, addGymSession, updateGymSession, deleteGymSession, setGymGoal, GYM_TYPE_IDS, GYM_INTENSITY_IDS } from '../js/gym.js';
+import { viewGym } from '../js/views-gym.js';
+import { JOURNAL_MOODS, JOURNAL_MOOD_IDS, journalMoodLabel, validJournalDay, journalEntriesFor, journalDaysWithEntries, journalStreak, upsertJournalEntry, removeJournalEntry, journalDayData } from '../js/journal.js';
+import { viewJournal } from '../js/views-journal.js';
 import {
   defaultLifestyle, normalizeLifestyle, validYearKey, yearlyGoalsFor, setYearlyGoalField, yearlyReviewFor,
   setYearlyReviewField, setYearlyReviewGoal, letterFor, setLetterField, daysUntil, addBook, updateBook, removeBook,
@@ -2656,6 +2660,29 @@ test('health trackers: sleep monitor, water intake, mood for 5 parts of the day 
   assert.equal(ss.avg7, 6.9);
   assert.equal(sleepFor(p, 'bad').hours, 0);
 
+  // Sleep note, score, insights and 7+ hour streak.
+  p = setSleep(p, T, { note: '  Late coffee  ' });
+  assert.equal(sleepFor(p, T).note, 'Late coffee');
+  assert.equal(sleepFor(t0, T).note, 'Felt rested and up on time.');
+  assert.equal(sleepScore(sleepFor(t0, T)), 100);
+  assert.equal(sleepScore({ hours: 5.75, quality: 'poor' }), 53);
+  assert.equal(sleepScore({}), 0);
+  const si = sleepInsights(t0, T);
+  assert.equal(si.logged, 4);
+  assert.equal(si.avgHours, 7);
+  assert.equal(si.nights7h, 2);
+  assert.equal(si.avgBedtime, '00:00');
+  assert.equal(si.avgWake, '07:00');
+  assert.equal(si.avgScore, 81);
+  assert.equal(si.notes, 3);
+  const st0 = sleepStreak(t0, T);
+  assert.equal(st0.current, 1);
+  assert.equal(st0.best, 1);
+  let stp = setSleep(t0, addDays(T, -1), { hours: 7.5 });
+  stp = sleepStreak(stp, T);
+  assert.equal(stp.current, 2);
+  assert.equal(stp.best, 2);
+
   // Water monitor: steps, target, achieved days and average.
   assert.equal(waterFor(t0, T), 5);
   assert.equal(waterTarget(t0), 8);
@@ -2678,6 +2705,20 @@ test('health trackers: sleep monitor, water intake, mood for 5 parts of the day 
   const ws2 = waterSummary(t0, T);
   assert.equal(ws2.met7, 2);
   assert.equal(ws2.avg7, 7);
+
+  // Water glass size, litres and goal litres.
+  assert.equal(waterGlass(t0), 250);
+  const wg = setWaterGlass(t0, 400);
+  assert.equal(waterGlass(wg), 400);
+  assert.equal(waterGlass(setWaterGlass(t0, 50)), 100);
+  assert.equal(waterGlass(setWaterGlass(t0, 5000)), 1000);
+  assert.equal(waterLitresFor(wg, T), 2);
+  assert.equal(waterGoalLitres(wg), 3.2);
+  const wsum = waterSummary(wg, T);
+  assert.equal(wsum.glassMl, 400);
+  assert.equal(wsum.todayLitres, 2);
+  assert.equal(wsum.goalLitres, 3.2);
+  assert.equal(waterLitresFor(t0, 'bad'), 0);
 
   // Mood for 5 parts of the day: set, toggle off and summaries.
   const mf = moodFor(t0, T);
@@ -2723,6 +2764,9 @@ test('health trackers: sleep monitor, water intake, mood for 5 parts of the day 
   assert.equal(sum.moodAvg, 4);
   assert.equal(sum.moodParts, 4);
   assert.equal(sum.meals, 2);
+  assert.equal(sum.sleepScore, 100);
+  assert.equal(sum.waterLitres, 1.25);
+  assert.equal(sum.waterGoalLitres, 2);
   const fallback = normalizeHealthTrackers(undefined, t0);
   assert.equal(fallback.water.target, 8);
   const dirty = normalizeHealthTrackers({ sleep: { bad: {}, [T]: { bedtime: '25:00', wake: '07:00', quality: 'great' } }, water: { target: 0, log: { bad: 4, [T]: 3 } }, mood: { [T]: { morning: 9, midday: 4 } }, meals: { [T]: { breakfast: '  Oats  ', lunch: '' } } });
@@ -2731,11 +2775,167 @@ test('health trackers: sleep monitor, water intake, mood for 5 parts of the day 
   assert.equal(dirty.sleep[T].hours, 0);
   assert.equal(dirty.sleep[T].quality, '');
   assert.equal(dirty.water.target, 8);
+  assert.equal(dirty.water.glassMl, 250);
   assert.equal(dirty.water.log[T], 3);
+  assert.equal(dirty.sleep[T].note, '');
   assert.equal(dirty.mood[T].morning, undefined);
   assert.equal(dirty.mood[T].midday, 4);
   assert.equal(dirty.meals[T].breakfast, 'Oats');
   assert.equal(dirty.meals[T].lunch, undefined);
+  const sleepHtml = viewHealthTrackers({ state: makeSeed(T), ui: { trackerTab: 'sleep', trackerDay: T }, todayKey: T });
+  assert.ok(sleepHtml.includes('data-ht-sleep-note'));
+  assert.ok(sleepHtml.includes('Sleep insights'));
+  assert.ok(sleepHtml.includes('average bedtime'));
+  assert.ok(sleepHtml.includes('sleep score'));
+  const waterHtml = viewHealthTrackers({ state: makeSeed(T), ui: { trackerTab: 'water', trackerDay: T }, todayKey: T });
+  assert.ok(waterHtml.includes('data-ht-water-glass'));
+  assert.ok(waterHtml.includes('ht-water-litres'));
+  assert.ok(waterHtml.includes('Glass size (ml)'));
+});
+
+test('gym log: sessions, details, weekly goal and page views', () => {
+  const g0 = defaultGym(T);
+  assert.equal(g0.sessions.length, 4);
+  assert.equal(GYM_TYPE_IDS.includes('strength'), true);
+  assert.equal(GYM_INTENSITY_IDS.includes('hard'), true);
+  assert.equal(gymSessionsFor(g0, T).length, 1);
+  const g = normalizeGym(g0);
+  const sum = gymSummary(g, T);
+  assert.equal(sum.weekSessions, 1);
+  assert.equal(sum.weekMinutes, 45);
+  assert.equal(sum.goalSessions, 4);
+  assert.equal(sum.goalMinutes, 150);
+  assert.equal(sum.totalSessions, 4);
+  assert.equal(sum.totalMinutes, 153);
+  assert.equal(sum.avgMinutes, 38);
+  assert.equal(sum.topTypeLabel, 'Strength');
+  assert.equal(sum.last.title, 'Upper body strength');
+  assert.equal(sum.sessionsPct, 25);
+  let g2 = addGymSession(g, { date: T, title: 'Core and stretch', type: 'mobility', minutes: 20, intensity: 'easy', details: 'Planks\nStretch' });
+  assert.equal(g2.sessions.length, 5);
+  const added = g2.sessions.find((s) => s.title === 'Core and stretch');
+  assert.ok(added);
+  assert.equal(added.id.startsWith('gym-'), true);
+  assert.equal(added.details, 'Planks\nStretch');
+  assert.equal(gymSummary(g2, T).weekMinutes, 65);
+  const upd = updateGymSession(g2, added.id, { minutes: 25, notes: 'Good session' });
+  assert.equal(upd.sessions.find((s) => s.id === added.id).minutes, 25);
+  assert.equal(upd.sessions.find((s) => s.id === added.id).notes, 'Good session');
+  assert.ok(upd.sessions.find((s) => s.id === added.id).updatedAt);
+  assert.equal(updateGymSession(g2, 'missing', { minutes: 10 }), null);
+  const del = deleteGymSession(g2, added.id);
+  assert.equal(del.sessions.length, 4);
+  assert.equal(deleteGymSession(g2, 'missing'), null);
+  const goal = setGymGoal(g, { sessionsPerWeek: 5, minutesPerWeek: 200 });
+  assert.deepEqual(goal.goal, { sessionsPerWeek: 5, minutesPerWeek: 200 });
+  assert.equal(setGymGoal(g, { sessionsPerWeek: 99 }).goal.sessionsPerWeek, 14);
+  assert.equal(setGymGoal(g, { minutesPerWeek: 1 }).goal.minutesPerWeek, 150);
+  const norm = normalizeGym({ sessions: [{ id: 'x', date: T, title: '  Run ', type: 'bad', minutes: 999, intensity: 'bad' }], goal: { sessionsPerWeek: 0 } });
+  assert.equal(norm.sessions.length, 1);
+  assert.equal(norm.sessions[0].title, 'Run');
+  assert.equal(norm.sessions[0].type, 'other');
+  assert.equal(norm.sessions[0].minutes, 600);
+  assert.equal(norm.sessions[0].intensity, 'moderate');
+  assert.equal(norm.goal.sessionsPerWeek, 4);
+  assert.deepEqual(normalizeGym(null).sessions, []);
+  const week = gymWeekRows(g, T);
+  assert.equal(week.length, 7);
+  assert.equal(week.find((d) => d.day === T).count, 1);
+  assert.equal(week.find((d) => d.day === T).minutes, 45);
+  const seed = makeSeed(T);
+  assert.equal(seed.gym.sessions.length, 4);
+  const html = viewGym({ state: seed, ui: { gymEdit: '' }, todayKey: T });
+  assert.ok(html.includes('Upper body strength'));
+  assert.ok(html.includes('data-form="gym-save"'));
+  assert.ok(html.includes('data-form="gym-goal"'));
+  assert.ok(html.includes('Sessions this week'));
+  const editHtml = viewGym({ state: seed, ui: { gymEdit: 'gym1' }, todayKey: T });
+  assert.ok(editHtml.includes('Save changes'));
+  assert.ok(editHtml.includes('Bench press'));
+});
+
+test('journal: daily diary gathers day data and saves, edits and deletes notes', () => {
+  const seed = makeSeed(T);
+  assert.equal(JOURNAL_MOOD_IDS.length, 5);
+  assert.equal(journalMoodLabel('calm'), 'Calm');
+  assert.equal(validJournalDay(T), T);
+  assert.equal(validJournalDay('bad'), '');
+  const data = journalDayData(seed, T);
+  assert.equal(data.sleep.hours, 8);
+  assert.equal(data.sleep.quality, 'good');
+  assert.equal(data.sleep.note, 'Felt rested and up on time.');
+  assert.equal(data.sleep.score, 100);
+  assert.equal(data.water.glasses, 5);
+  assert.equal(data.water.target, 8);
+  assert.equal(data.water.litres, 1.25);
+  assert.equal(data.water.glassMl, 250);
+  assert.equal(data.mood.avg, 4);
+  assert.equal(data.mood.parts.length, 4);
+  assert.equal(data.mood.parts[0].label, 'Morning');
+  assert.equal(data.mood.parts[0].word, 'Good');
+  assert.equal(data.meals.length, 2);
+  assert.equal(data.meals[0].text, 'Toast and tea');
+  assert.equal(data.habits.length, 4);
+  assert.equal(data.habits.find((h) => h.id === 'water').done, true);
+  assert.equal(data.habits.find((h) => h.id === 'sleep').done, false);
+  assert.equal(data.checkin.mood, 4);
+  assert.equal(data.gym.sessions.length, 1);
+  assert.equal(data.gym.minutes, 45);
+  assert.ok(data.tasks.due.length > 0);
+  assert.equal(data.tasks.total, data.tasks.due.length);
+  assert.equal(data.events.length, 1);
+  assert.equal(data.events[0].title, 'Cell cycle study group');
+  assert.ok(data.priorities.length >= 3);
+  assert.equal(data.entries.length, 0);
+  const prev = journalDayData(seed, addDays(T, -1));
+  assert.equal(prev.entries.length, 1);
+  assert.equal(prev.entries[0].title, 'A small win');
+  assert.equal(prev.gym.sessions.length, 0);
+  let life = JSON.parse(JSON.stringify(seed.life));
+  life = upsertJournalEntry(life, { date: T, title: 'Morning note', mood: 'calm', body: 'Slept well and went to the gym.' });
+  assert.equal(journalEntriesFor(life, T).length, 1);
+  const entry = journalEntriesFor(life, T)[0];
+  assert.ok(entry.id);
+  assert.equal(entry.mood, 'calm');
+  assert.ok(entry.updatedAt);
+  const streak = journalStreak(life, T);
+  assert.equal(streak.current, 2);
+  assert.equal(streak.best, 2);
+  assert.equal(journalDaysWithEntries(life)[T], 1);
+  life = upsertJournalEntry(life, { id: entry.id, date: T, title: 'Morning note (edited)', mood: 'good', body: 'Added more details about the workout.' });
+  assert.equal(journalEntriesFor(life, T).length, 1);
+  assert.equal(journalEntriesFor(life, T)[0].title, 'Morning note (edited)');
+  assert.equal(journalEntriesFor(life, T)[0].body, 'Added more details about the workout.');
+  life = upsertJournalEntry(life, { id: 'missing', date: T, title: '', mood: 'bad', body: 'Second note' });
+  assert.equal(journalEntriesFor(life, T).length, 2);
+  const second = journalEntriesFor(life, T).find((e) => e.body === 'Second note');
+  assert.equal(second.title, 'Journal entry');
+  assert.equal(second.mood, 'good');
+  assert.notEqual(second.id, 'missing');
+  const skipped = upsertJournalEntry(life, { date: T, body: '   ' });
+  assert.equal(journalEntriesFor(skipped, T).length, 2);
+  life = removeJournalEntry(life, entry.id);
+  assert.equal(journalEntriesFor(life, T).length, 1);
+  assert.equal(journalEntriesFor(removeJournalEntry(life, 'nope'), T).length, 1);
+  const html = viewJournal({ state: seed, ui: { journalDay: T }, todayKey: T });
+  assert.ok(html.includes('Journal'));
+  assert.ok(html.includes('Day at a glance'));
+  assert.ok(html.includes('data-act="journal-day-pick"'));
+  assert.ok(html.includes('data-form="journal-save"'));
+  assert.ok(html.includes('Upper body strength'));
+  assert.ok(html.includes('Toast and tea'));
+  assert.ok(html.includes('No notes for this day yet'));
+  assert.ok(html.includes('Cell cycle study group'));
+  const prevHtml = viewJournal({ state: seed, ui: { journalDay: addDays(T, -1) }, todayKey: T });
+  assert.ok(prevHtml.includes('A small win'));
+  assert.ok(prevHtml.includes('data-act="journal-edit"'));
+  assert.ok(prevHtml.includes('data-act="journal-del"'));
+  const entryId = prevHtml.match(/data-act="journal-edit" data-id="([^"]+)"/)[1];
+  const editHtml = viewJournal({ state: seed, ui: { journalDay: addDays(T, -1), journalEdit: entryId }, todayKey: T });
+  assert.ok(editHtml.includes('Save changes'));
+  assert.ok(editHtml.includes('data-act="journal-cancel-edit"'));
+  assert.ok(editHtml.includes('I finished the first full draft'));
+  assert.equal(seed.life.journal.length, 2);
 });
 
 test('lifestyle pages: yearly goals, review, letter, reading, bucket, dates, self-care, cleaning, grocery and bills', () => {
@@ -3819,8 +4019,8 @@ test('saved templates: rename, overwrite, share link and file, import', () => {
 });
 
 test('page registry: titles, icons and sidebar groups come from one list', () => {
-  assert.equal(PAGE_REGISTRY.length, 52);
-  assert.equal(new Set(PAGE_REGISTRY.map((p) => p.id)).size, 52);
+  assert.equal(PAGE_REGISTRY.length, 54);
+  assert.equal(new Set(PAGE_REGISTRY.map((p) => p.id)).size, 54);
   assert.deepEqual(Object.keys(VIEW_META), PAGE_REGISTRY.map((p) => p.id));
   for (const p of PAGE_REGISTRY) {
     assert.ok(p.title && p.icon && p.group, `${p.id} has a title, icon and group`);
@@ -3835,12 +4035,12 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
   assert.equal(pageGroupLabel('missing'), 'Plan');
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), PAGE_GROUP_ITEMS.map((g) => g.id));
   // Sidebar items come straight from PAGE_REGISTRY: same group and sidebar not false.
-  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'plan').items, ['today', 'minimap', 'index', 'daily', 'weekly', 'calendar', 'tasks', 'records', 'track']);
+  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'plan').items, ['today', 'minimap', 'index', 'daily', 'journal', 'weekly', 'calendar', 'tasks', 'records', 'track']);
   assert.equal(pageEntry('records').group, 'plan');
   assert.equal(pageEntry('ownership').group, 'life');
   assert.equal(VIEW_META.records.title, 'Records');
   assert.equal(VIEW_META.ownership.title, 'Ownership & config');
-  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'pages').items.slice(-2), ['healthtrackers', 'templates']);
+  assert.deepEqual(PAGE_GROUP_ITEMS.find((g) => g.id === 'pages').items.slice(-3), ['healthtrackers', 'gym', 'templates']);
   assert.equal(NAV_GROUPS.map((g) => g.label).join(','), 'Plan,Pages,Lifestyle,Workday,Learn,Know,Connect,Life,More');
   assert.equal(NAV_GROUPS.flatMap((g) => g.items).includes('library'), false);
   assert.equal(VIEW_META.library.title, 'Syncraft library');

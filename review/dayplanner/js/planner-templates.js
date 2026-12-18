@@ -3,8 +3,8 @@
 // Built-ins reuse the default layout and the saved layout profiles. Saved
 // templates live in localStorage under USER_TEMPLATES_KEY.
 
-import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zq';
-import { defaultProfiles } from './profiles.js?v=20261217zq';
+import { defaultDashLayout, normalizeDashLayout } from './dashboard.js?v=20261217zr';
+import { defaultProfiles } from './profiles.js?v=20261217zr';
 
 export const PLANNER_TEMPLATE_IDS = ['starter', 'launch', 'study', 'work', 'evening', 'exam', 'holiday'];
 export const USER_TEMPLATES_KEY = 'studyplanner.mock.plannertemplates.v1';

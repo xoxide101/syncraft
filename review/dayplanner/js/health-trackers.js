@@ -29,6 +29,11 @@ export const MEAL_SLOT_IDS = MEAL_SLOTS.map((s) => s.id);
 export const WATER_TARGET_DEFAULT = 8;
 export const WATER_MAX = 30;
 export const WATER_TARGET_MAX = 20;
+export const WATER_GLASS_DEFAULT = 250;
+export const WATER_GLASS_MIN = 100;
+export const WATER_GLASS_MAX = 1000;
+export const SLEEP_GOAL_HOURS = 8;
+export const SLEEP_MIN_ENOUGH = 7;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -75,8 +80,9 @@ function normSleep(raw) {
     hours = Number.isFinite(hours) && hours >= 0 ? Math.min(24, Math.round(hours * 4) / 4) : 0;
     if (!hours && bedtime && wake) hours = sleepHoursFrom(bedtime, wake);
     const quality = validQuality(value.quality);
-    if (!bedtime && !wake && !hours && !quality) continue;
-    out[key] = { bedtime, wake, hours, quality };
+    const note = clean(value.note, 300);
+    if (!bedtime && !wake && !hours && !quality && !note) continue;
+    out[key] = { bedtime, wake, hours, quality, note };
   }
   return out;
 }
@@ -85,6 +91,10 @@ function normWater(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const t = Number(src.target);
   const target = Number.isFinite(t) && t >= 1 ? Math.min(WATER_TARGET_MAX, Math.round(t)) : WATER_TARGET_DEFAULT;
+  const g = Number(src.glassMl);
+  const glassMl = Number.isFinite(g) && g >= WATER_GLASS_MIN
+    ? Math.min(WATER_GLASS_MAX, Math.round(g / 10) * 10)
+    : WATER_GLASS_DEFAULT;
   const log = {};
   const rawLog = src.log && typeof src.log === 'object' ? src.log : {};
   for (const [key, value] of Object.entries(rawLog)) {
@@ -93,7 +103,7 @@ function normWater(raw) {
     if (!Number.isFinite(n) || n <= 0) continue;
     log[key] = Math.min(WATER_MAX, n);
   }
-  return { target, log };
+  return { target, glassMl, log };
 }
 
 function normMood(raw) {
@@ -153,12 +163,13 @@ export function defaultHealthTrackers(todayKey = dateKey()) {
   return {
     sleep: normSleep({
       [d(-3)]: { bedtime: '23:15', wake: '07:00', hours: 7.75, quality: 'good' },
-      [d(-2)]: { bedtime: '00:30', wake: '07:00', hours: 6.5, quality: 'average' },
-      [d(-1)]: { bedtime: '01:15', wake: '07:00', hours: 5.75, quality: 'poor' },
-      [t]: { bedtime: '23:00', wake: '07:00', hours: 8, quality: 'good' },
+      [d(-2)]: { bedtime: '00:30', wake: '07:00', hours: 6.5, quality: 'average', note: 'Woke up once around 04:00.' },
+      [d(-1)]: { bedtime: '01:15', wake: '07:00', hours: 5.75, quality: 'poor', note: 'Late night scrolling. Keep the phone out of the bedroom.' },
+      [t]: { bedtime: '23:00', wake: '07:00', hours: 8, quality: 'good', note: 'Felt rested and up on time.' },
     }),
     water: normWater({
       target: 8,
+      glassMl: 250,
       log: { [d(-3)]: 8, [d(-2)]: 6, [d(-1)]: 9, [t]: 5 },
     }),
     mood: normMood({
@@ -178,7 +189,7 @@ export function sleepFor(trackers, key) {
   const norm = normalizeHealthTrackers(trackers);
   const k = validDay(key);
   const src = k && norm.sleep[k] ? norm.sleep[k] : {};
-  return { bedtime: src.bedtime || '', wake: src.wake || '', hours: Number(src.hours) || 0, quality: src.quality || '' };
+  return { bedtime: src.bedtime || '', wake: src.wake || '', hours: Number(src.hours) || 0, quality: src.quality || '', note: src.note || '' };
 }
 
 export function setSleep(trackers, key, patch = {}) {
@@ -190,14 +201,15 @@ export function setSleep(trackers, key, patch = {}) {
   if (patch.bedtime !== undefined) next.bedtime = validTime(patch.bedtime);
   if (patch.wake !== undefined) next.wake = validTime(patch.wake);
   if (patch.quality !== undefined) next.quality = validQuality(patch.quality);
+  if (patch.note !== undefined) next.note = clean(patch.note, 300);
   if (patch.hours !== undefined) {
     const n = Number(patch.hours);
     next.hours = Number.isFinite(n) && n >= 0 ? Math.min(24, Math.round(n * 4) / 4) : 0;
   } else if ((patch.bedtime !== undefined || patch.wake !== undefined) && next.bedtime && next.wake) {
     next.hours = sleepHoursFrom(next.bedtime, next.wake);
   }
-  if (!next.bedtime && !next.wake && !next.hours && !next.quality) delete norm.sleep[k];
-  else norm.sleep[k] = next;
+  if (!next.bedtime && !next.wake && !next.hours && !next.quality && !next.note) delete norm.sleep[k];
+  else norm.sleep[k] = { bedtime: next.bedtime, wake: next.wake, hours: next.hours, quality: next.quality, note: next.note || '' };
   return norm;
 }
 
@@ -213,12 +225,103 @@ export function sleepSummary(trackers, todayKey = dateKey()) {
   return {
     lastNight: Number(last.hours) || 0,
     quality: last.quality || '',
+    note: last.note || '',
+    score: sleepScore(last),
     avg7: avg,
     nights7: logged.length,
     good: count('good'),
     average: count('average'),
     poor: count('poor'),
   };
+}
+
+// Sleep score out of 100: hours up to the 8 hour goal (60 points) plus quality (40 points).
+export function sleepScore(entry) {
+  const s = entry && typeof entry === 'object' ? entry : {};
+  const hours = Number(s.hours) || 0;
+  const quality = validQuality(s.quality);
+  if (!hours && !quality) return 0;
+  const hourScore = (Math.min(hours, SLEEP_GOAL_HOURS) / SLEEP_GOAL_HOURS) * 60;
+  const qualityScore = quality === 'good' ? 40 : quality === 'average' ? 25 : quality === 'poor' ? 10 : 0;
+  return Math.round(Math.min(100, hourScore + qualityScore));
+}
+
+function clockMins(time) {
+  const [h, m] = String(time || '').split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : 0;
+}
+
+function formatClockMins(mins) {
+  const wrapped = (((Math.round(mins / 5) * 5) % (24 * 60)) + 24 * 60) % (24 * 60);
+  return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+}
+
+// Sleep insights over the last 7 nights: average score and hours, enough nights,
+// average bedtime and wake time, and nights with a note.
+export function sleepInsights(trackers, todayKey = dateKey(), days = 7) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(60, Math.max(1, Math.round(Number(days) || 7)));
+  let logged = 0;
+  let hoursSum = 0;
+  let scoreSum = 0;
+  let nights7h = 0;
+  let notes = 0;
+  const bed = [];
+  const wake = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const s = norm.sleep[k];
+    if (!s) continue;
+    logged += 1;
+    const hours = Number(s.hours) || 0;
+    if (hours > 0) {
+      hoursSum += hours;
+      if (hours >= SLEEP_MIN_ENOUGH) nights7h += 1;
+    }
+    scoreSum += sleepScore(s);
+    if (s.note) notes += 1;
+    if (s.bedtime) {
+      const m = clockMins(s.bedtime);
+      bed.push(m < 12 * 60 ? m + 24 * 60 : m);
+    }
+    if (s.wake) wake.push(clockMins(s.wake));
+  }
+  return {
+    days: count,
+    logged,
+    avgHours: logged ? oneDecimal(hoursSum / logged) : 0,
+    avgScore: logged ? Math.round(scoreSum / logged) : 0,
+    nights7h,
+    avgBedtime: bed.length ? formatClockMins(average(bed)) : '',
+    avgWake: wake.length ? formatClockMins(average(wake)) : '',
+    notes,
+  };
+}
+
+// Consecutive nights with at least 7 hours of sleep (today or up to yesterday).
+export function sleepStreak(trackers, todayKey = dateKey(), minHours = SLEEP_MIN_ENOUGH) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const hours = Number(minHours);
+  const need = Number.isFinite(hours) && hours > 0 ? hours : SLEEP_MIN_ENOUGH;
+  const ok = (k) => (Number(norm.sleep[k] && norm.sleep[k].hours) || 0) >= need;
+  let current = 0;
+  let cursor = ok(t) ? t : addDays(t, -1);
+  while (ok(cursor)) {
+    current += 1;
+    cursor = addDays(cursor, -1);
+  }
+  const keys = Object.keys(norm.sleep).filter((k) => DATE_RE.test(k) && ok(k)).sort();
+  let best = 0;
+  let run = 0;
+  let prev = '';
+  for (const day of keys) {
+    run = prev && addDays(prev, 1) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  return { current, best, need };
 }
 
 /* ------------------------------------------------------------ water monitor */
@@ -231,6 +334,31 @@ export function waterFor(trackers, key) {
 
 export function waterTarget(trackers) {
   return normalizeHealthTrackers(trackers).water.target;
+}
+
+export function waterGlass(trackers) {
+  return normalizeHealthTrackers(trackers).water.glassMl;
+}
+
+export function setWaterGlass(trackers, value) {
+  const norm = normalizeHealthTrackers(trackers);
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0) {
+    norm.water.glassMl = Math.max(WATER_GLASS_MIN, Math.min(WATER_GLASS_MAX, Math.round(n / 10) * 10));
+  }
+  return norm;
+}
+
+export function waterLitresFor(trackers, key) {
+  const norm = normalizeHealthTrackers(trackers);
+  const k = validDay(key);
+  const glasses = k ? Number(norm.water.log[k]) || 0 : 0;
+  return Math.round((glasses * norm.water.glassMl) / 10) / 100;
+}
+
+export function waterGoalLitres(trackers) {
+  const norm = normalizeHealthTrackers(trackers);
+  return Math.round((norm.water.target * norm.water.glassMl) / 10) / 100;
 }
 
 export function setWater(trackers, key, value) {
@@ -263,7 +391,12 @@ export function waterSummary(trackers, todayKey = dateKey()) {
   const logged = vals.filter((n) => n > 0);
   const met = vals.filter((n) => n >= target).length;
   const avg = logged.length ? Math.round((logged.reduce((a, b) => a + b, 0) / logged.length) * 10) / 10 : 0;
-  return { today: Number(norm.water.log[t]) || 0, target, met7: met, avg7: avg, days7: logged.length };
+  return {
+    today: Number(norm.water.log[t]) || 0, target, met7: met, avg7: avg, days7: logged.length,
+    glassMl: norm.water.glassMl,
+    todayLitres: waterLitresFor(norm, t),
+    goalLitres: waterGoalLitres(norm),
+  };
 }
 
 /* --------------------------------------------------------------- mood parts */
@@ -352,7 +485,7 @@ export function mealsSummary(trackers, todayKey = dateKey()) {
 
 // Sleep vs mood: pair each day that has sleep hours and at least one mood score.
 const SLEEP_TREND_DAYS = 14;
-const GOOD_SLEEP_HOURS = 7;
+const GOOD_SLEEP_HOURS = SLEEP_MIN_ENOUGH;
 
 function moodDayAverage(norm, key) {
   const day = norm.mood[key] || {};
@@ -448,7 +581,7 @@ export function waterStreaks(trackers, todayKey = dateKey()) {
 }
 
 // Weekly sleep debt: missed hours against an 8 hour need across the last 7 nights.
-const SLEEP_NEED_HOURS = 8;
+const SLEEP_NEED_HOURS = SLEEP_GOAL_HOURS;
 
 export function sleepDebt(trackers, todayKey = dateKey(), days = 7) {
   const norm = normalizeHealthTrackers(trackers);
@@ -601,8 +734,11 @@ export function healthTrackersSummary(trackers, todayKey = dateKey()) {
   return {
     sleepHours: s.lastNight,
     sleepQuality: s.quality,
+    sleepScore: s.score,
     water: w.today,
     waterTarget: w.target,
+    waterLitres: w.todayLitres,
+    waterGoalLitres: w.goalLitres,
     moodAvg: m.avgToday,
     moodParts: m.partsToday,
     meals: me.today,
