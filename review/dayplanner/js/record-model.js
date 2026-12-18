@@ -1,23 +1,25 @@
 // One record model: one shape for every item the planner keeps.
 //
 // Existing state keeps its own shape (tasks, notes, events, ideas, needed,
-// decks, videos, modules, healthTrackers, workday, lifestyle, habits, subjects).
+// decks, videos, modules, healthTrackers, workday, lifestyle, habits, subjects,
+// and the Syncraft library cards).
 // These adapters read it into the shared record shape:
 //   { key, type, id, title, body, date, time, done, status, tags, subject, source, home, meta }
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zp';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zq';
+import { libraryCards, updateLibraryCard, removeLibraryCard } from './library.js?v=20261217zq';
 
 export const RECORD_TYPES = [
   'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
-  'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject',
+  'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard',
 ];
 export const RECORD_TYPE_LABELS = {
   task: 'Task', note: 'Note', event: 'Event', tracker: 'Tracker', idea: 'Thought', needed: 'Needed item',
   card: 'Flashcard', video: 'Video', module: 'Grade module', goal: 'Life goal', deadline: 'Deadline',
   book: 'Book', bucket: 'Bucket item', bill: 'Bill', grocery: 'Grocery item',
-  project: 'Project', meeting: 'Meeting', habit: 'Habit', subject: 'Subject',
+  project: 'Project', meeting: 'Meeting', habit: 'Habit', subject: 'Subject', libcard: 'Syncraft card',
 };
 
 // Which fields the shared edit sheet can change for each record type.
@@ -42,6 +44,7 @@ export const RECORD_EDIT_FIELDS = {
   meeting: { title: true, date: 'Date' },
   habit: { title: true },
   subject: { title: true },
+  libcard: { title: true, date: 'Day on the calendar' },
 };
 
 const HOME = {
@@ -64,6 +67,7 @@ const HOME = {
   meeting: { view: 'meetings', label: 'Meeting notes' },
   habit: { view: 'habits', label: 'Habit tracker' },
   subject: { view: 'tasks', label: 'Tasks' },
+  libcard: { view: 'library', label: 'Syncraft library' },
 };
 
 function plainText(value, max = 600) {
@@ -400,6 +404,20 @@ export function subjectRecord(subject) {
   });
 }
 
+export function libraryCardRecord(card) {
+  if (!card || typeof card !== 'object' || !card.id) return null;
+  return makeRecord({
+    type: 'libcard', id: card.id, title: card.title || 'Untitled card',
+    body: card.info || card.text || card.snippet || '', date: card.createdAt || '',
+    tags: card.tags || [], source: 'syncraft', home: HOME.libcard,
+    meta: {
+      path: card.path || 'Inbox', kind: card.kind || 'note', typeLabel: card.typeLabel || 'Card',
+      formLabel: card.formLabel || '', parentId: card.parentId || '', inbox: Boolean(card.isInbox),
+      resting: Boolean(card.restedAt), updatedAt: card.updatedAt || '',
+    },
+  });
+}
+
 // All records in a state: tasks, notes, events, trackers, then the rest.
 export function stateRecords(state, todayKey = '') {
   const s = state && typeof state === 'object' ? state : {};
@@ -470,6 +488,10 @@ export function stateRecords(state, todayKey = '') {
   out.push(...habitRecords(s.health, todayKey));
   for (const subject of list(s.subjects)) {
     const rec = subjectRecord(subject);
+    if (rec) out.push(rec);
+  }
+  for (const card of libraryCards(s.syncraft, 'all', 0)) {
+    const rec = libraryCardRecord(card);
     if (rec) out.push(rec);
   }
   return out;
@@ -671,6 +693,15 @@ export function updateRecord(state, type, id, patch = {}) {
     if (title) subject.name = title;
     return true;
   }
+  if (type === 'libcard') {
+    const patchLib = {};
+    if (title) patchLib.title = title;
+    if (when) patchLib.createdAt = new Date(`${when}T12:00:00`).toISOString();
+    const next = updateLibraryCard(state.syncraft, rid, patchLib);
+    if (!next) return false;
+    state.syncraft = next;
+    return true;
+  }
   return false;
 }
 
@@ -821,6 +852,12 @@ export function deleteRecord(state, type, id) {
   if (type === 'meeting') return removeById(state.workday && list(state.workday.meetings));
   if (type === 'habit') return removeById(state.health && list(state.health.habits));
   if (type === 'subject') return removeById(list(state.subjects));
+  if (type === 'libcard') {
+    const next = removeLibraryCard(state.syncraft, rid);
+    if (!next) return false;
+    state.syncraft = next;
+    return true;
+  }
   return false;
 }
 

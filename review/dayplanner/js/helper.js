@@ -11,6 +11,7 @@ const KIND_WORDS = {
   tracker: ['tracker', 'sleep log', 'health log'],
   idea: ['thought', 'idea'],
   needed: ['needed'],
+  libcard: ['library card', 'syncraft card'],
   card: ['flashcard', 'card'],
   video: ['video'],
   module: ['grade module', 'module'],

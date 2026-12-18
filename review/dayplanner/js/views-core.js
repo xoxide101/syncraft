@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zp';
+import { icon } from './icons.js?v=20261217zq';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zp';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zp';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zp';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zp';
-import { libraryCards, libraryStructure } from './library.js?v=20261217zp';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zp';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zp';
+} from './logic.js?v=20261217zq';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zq';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zq';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zq';
+import { libraryStructure } from './library.js?v=20261217zq';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zq';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zq';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zp';
+} from './permissions.js?v=20261217zq';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zp';
+} from './calendar.js?v=20261217zq';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zp';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zp';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zq';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zq';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -581,12 +581,12 @@ export function searchDialogHtml() {
 export const RECORD_ICONS = {
   task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', idea: 'spark', needed: 'check',
   card: 'cards', video: 'video', module: 'grades', goal: 'target', deadline: 'flag',
-  book: 'book', bucket: 'star', bill: 'doc', grocery: 'tasks', project: 'flag', meeting: 'chat', habit: 'flame', subject: 'book',
+  book: 'book', bucket: 'star', bill: 'doc', grocery: 'tasks', project: 'flag', meeting: 'chat', habit: 'flame', subject: 'book', libcard: 'book',
 };
 export const RECORD_TONES = {
   note: 'yellow', event: 'teal', tracker: 'green', idea: 'violet', needed: 'yellow', card: 'violet',
   video: 'pink', module: 'blue', goal: 'green', deadline: 'red', book: 'yellow', bucket: 'violet',
-  bill: 'red', grocery: 'green', project: 'blue', meeting: 'teal', habit: 'orange', subject: 'blue',
+  bill: 'red', grocery: 'green', project: 'blue', meeting: 'teal', habit: 'orange', subject: 'blue', libcard: 'yellow',
 };
 
 // One line under a record title, shared by global search and the Records page.
@@ -611,6 +611,7 @@ export function recordSubtitle(state, r, todayKey) {
   if (r.type === 'meeting') return `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''} · ${r.meta.openActions || 0} open actions`;
   if (r.type === 'habit') return `${label} · ${r.meta.category || 'Health'}${r.meta.target ? ` · ${r.meta.target}` : ''}${r.done ? ' · Done today' : ''}`;
   if (r.type === 'subject') return `${label} · ${r.meta.code || 'no code'}`;
+  if (r.type === 'libcard') return `${label} · ${r.meta.path || 'Inbox'}${r.meta.resting ? ' · Resting' : ''}`;
   return `${label} · ${r.date || 'No date'}`;
 }
 
@@ -718,12 +719,6 @@ export function searchEverything(state, rawQuery, todayKey) {
       for (const binder of shelf.binders) pushBinder(binder, shelf.name);
     }
     for (const binder of structure.looseBinders) pushBinder(binder, '');
-    const cards = libraryCards(lib, 'all', 0).filter((card) => hit(
-      card.title, card.snippet, card.path, card.subcategory, card.typeLabel, card.formLabel, card.tags.join(' '),
-    ));
-    for (const card of cards) {
-      libItems.push(node('card', card.id, card.title, `Library card · ${card.path || 'Inbox'}`, 'notes', 'yellow'));
-    }
     push('Syncraft library', libItems.slice(0, 24));
   }
 

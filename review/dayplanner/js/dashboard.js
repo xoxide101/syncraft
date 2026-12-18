@@ -2,10 +2,10 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217zp';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217zp';
-import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217zp';
-import { REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS } from './widget-registry.js?v=20261217zp';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217zq';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217zq';
+import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217zq';
+import { REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS } from './widget-registry.js?v=20261217zq';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 11;

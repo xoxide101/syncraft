@@ -3858,7 +3858,7 @@ test('record model: one shape for every item kind', () => {
   const seed = makeSeed(T);
   assert.deepEqual(RECORD_TYPES, [
     'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
-    'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject',
+    'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard',
   ]);
   assert.equal(RECORD_TYPE_LABELS.tracker, 'Tracker');
   assert.equal(RECORD_TYPE_LABELS.goal, 'Life goal');
@@ -3875,7 +3875,8 @@ test('record model: one shape for every item kind', () => {
     + seed.ideas.length + neededCount + cardCount + seed.videos.length + seed.modules.length
     + seed.life.goals.length + seed.workday.deadlines.length
     + seed.lifestyle.books.length + seed.lifestyle.bucket.length + seed.lifestyle.bills.length + seed.lifestyle.grocery.length
-    + seed.workday.projects.length + seed.workday.meetings.length + seed.health.habits.length + seed.subjects.length;
+    + seed.workday.projects.length + seed.workday.meetings.length + seed.health.habits.length + seed.subjects.length
+    + libraryCards(seed.syncraft, 'all', 0).length;
   assert.equal(records.length, expected);
   assert.deepEqual([...new Set(records.map((r) => r.type))].sort(), [...RECORD_TYPES].sort());
   assert.deepEqual(Object.keys(RECORD_EDIT_FIELDS).sort(), [...RECORD_TYPES].sort());
@@ -3912,6 +3913,7 @@ test('record model: one shape for every item kind', () => {
   assert.equal(sum.byType.meeting, seed.workday.meetings.length);
   assert.equal(sum.byType.habit, seed.health.habits.length);
   assert.equal(sum.byType.subject, seed.subjects.length);
+  assert.equal(sum.byType.libcard, libraryCards(seed.syncraft, 'all', 0).length);
   // Every new kind keeps its own home page and facts.
   const ideaRec = records.find((r) => r.type === 'idea' && r.id === 'id1');
   assert.ok(ideaRec && ideaRec.title.startsWith('Ask Priya'));
@@ -4232,7 +4234,7 @@ test('search: records cover every item kind and open their home page', () => {
     task: 'tasks', note: 'notes', event: 'calendar', tracker: 'healthtrackers', idea: 'today', needed: 'today',
     card: 'flashcards', video: 'videos', module: 'grades', goal: 'life', deadline: 'deadlines',
     book: 'readinglist', bucket: 'bucketlist', bill: 'bills', grocery: 'grocery', project: 'projects', meeting: 'meetings',
-    habit: 'habits', subject: 'tasks',
+    habit: 'habits', subject: 'tasks', libcard: 'library',
   };
   const check = (query, type, titlePart) => {
     const groups = searchEverything(seed, query, T);
@@ -4258,6 +4260,7 @@ test('search: records cover every item kind and open their home page', () => {
   check('Industrial Revolution', 'project', 'History essay');
   check('Study group check-in', 'meeting', 'Study group');
   check('Stretch', 'habit', 'Stretch');
+  check('Welcome to Syncraft', 'libcard', 'Welcome to Syncraft');
   // Old item groups were folded into Records, so each item appears once.
   const labels = searchEverything(seed, 'cell', T).map((g) => g.label);
   assert.equal(labels.includes('Needed list'), false);
@@ -4272,9 +4275,14 @@ test('search: Syncraft library items are found and open in the library', () => {
   const libGroup = (query) => searchEverything(seed, query, T).find((g) => g.label === 'Syncraft library');
   const cork = libGroup('cork');
   assert.ok(cork, 'Syncraft library group for cork');
-  assert.ok(cork.items.some((it) => it.type === 'library' && it.object === 'card' && it.title.includes('Cork')));
+  assert.equal(cork.items.some((it) => it.object === 'card'), false);
+  assert.ok(cork.items.some((it) => it.type === 'library' && it.title.includes('Cork')));
+  const corkRecs = searchEverything(seed, 'cork', T).find((g) => g.label === 'Records');
+  assert.ok(corkRecs && corkRecs.items.some((it) => it.type === 'libcard' && it.title.includes('Cork')));
   const welcome = libGroup('Welcome to Syncraft');
-  assert.ok(welcome && welcome.items.some((it) => it.object === 'card' && it.title === 'Welcome to Syncraft'));
+  assert.equal(Boolean(welcome && welcome.items.some((it) => it.object === 'card')), false);
+  const welcomeRecs = searchEverything(seed, 'Welcome to Syncraft', T).find((g) => g.label === 'Records');
+  assert.ok(welcomeRecs && welcomeRecs.items.some((it) => it.type === 'libcard' && it.title === 'Welcome to Syncraft'));
   const board = libGroup('Launch board');
   assert.ok(board && board.items.some((it) => it.object === 'board' && it.title === 'Launch board'));
   const shelf = libGroup('Studio');
@@ -4282,13 +4290,52 @@ test('search: Syncraft library items are found and open in the library', () => {
   assert.ok(libGroup('Projects, launches and making').items.some((it) => it.object === 'shelf'));
   const html = searchResultsHtml({ state: seed, ui: {}, todayKey: T }, 'cork');
   assert.ok(html.includes('data-type="library"'));
-  assert.ok(html.includes('data-object="card"'));
+  assert.ok(html.includes('data-type="libcard"'));
+  assert.equal(html.includes('data-object="card"'), false);
   assert.ok(html.includes('Open in the Syncraft library'));
   const ctx = { state: seed, ui: { view: 'library', libLadder: 'workbench' }, todayKey: T, timer: seed.timer };
   assert.ok(viewLibrary(ctx).includes('data-nav="calendar"'));
   const cal = viewCalendar({ ...ctx, ui: { view: 'calendar' } });
   assert.ok(cal.includes('data-nav="library"'));
   assert.ok(cal.includes('data-id="loose:'));
+});
+
+test('records: Syncraft cards join the record model and the calendar card filter hides them', () => {
+  const seed = makeSeed(T);
+  const cards = libraryCards(seed.syncraft, 'all', 0);
+  const records = stateRecords(seed, T).filter((r) => r.type === 'libcard');
+  assert.equal(records.length, cards.length);
+  const rec = records.find((r) => r.title === 'Welcome to Syncraft');
+  assert.ok(rec);
+  assert.deepEqual(rec.home, { view: 'library', label: 'Syncraft library' });
+  assert.equal(rec.meta.typeLabel, 'Note');
+  assert.ok(rec.meta.path.includes('Welcome'));
+  assert.equal(RECORD_EDIT_FIELDS.libcard.title, true);
+  assert.equal(RECORD_EDIT_FIELDS.libcard.date, 'Day on the calendar');
+  assert.equal(RECORD_EDIT_FIELDS.libcard.done, undefined);
+  assert.equal(RECORD_TYPE_LABELS.libcard, 'Syncraft card');
+  assert.equal(bulkDoneEligible(rec), false);
+  const state = JSON.parse(JSON.stringify(seed));
+  assert.equal(updateRecord(state, 'libcard', rec.id, { title: 'Renamed card', date: '2026-12-18' }), true);
+  const after = stateRecords(state, T).find((r) => r.type === 'libcard' && r.id === rec.id);
+  assert.equal(after.title, 'Renamed card');
+  assert.equal(after.date, '2026-12-18');
+  assert.equal(stateRecords(state, '2026-12-18').some((r) => r.type === 'libcard' && r.id === rec.id), true);
+  const listHtml = recordListHtml({ state, ui: { recordType: 'libcard', recordQuery: 'Renamed' }, todayKey: T });
+  assert.ok(listHtml.includes('Renamed card'));
+  assert.ok(listHtml.includes('Syncraft card'));
+  assert.ok(listHtml.includes('data-act="record-edit"'));
+  assert.equal(deleteRecord(state, 'libcard', rec.id), true);
+  assert.equal(Boolean(findRecord(stateRecords(state, T), 'libcard', rec.id)), false);
+  assert.equal(deleteRecord(state, 'libcard', rec.id), false);
+  const ctx = { state: seed, ui: { view: 'calendar' }, todayKey: T, timer: seed.timer };
+  const on = viewCalendar(ctx);
+  assert.ok(on.includes('data-act="cal-cards"'));
+  assert.ok(on.includes('data-id="loose:'));
+  const off = viewCalendar({ ...ctx, ui: { view: 'calendar', calCards: false } });
+  assert.ok(off.includes('data-act="cal-cards"'));
+  assert.equal(off.includes('data-id="loose:'), false);
+  assert.ok(off.includes('Cards are hidden'));
 });
 
 test('tile auto-scroll: scrolls near the top and bottom edges only', () => {
@@ -4509,7 +4556,7 @@ test('records bulk actions: selection, bulk done and delete across record homes'
 
   const delState = makeSeed(T);
   const before = stateRecords(delState, T);
-  for (const type of ['task', 'note', 'event', 'needed', 'card', 'video', 'module', 'goal', 'deadline', 'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject']) {
+  for (const type of ['task', 'note', 'event', 'needed', 'card', 'video', 'module', 'goal', 'deadline', 'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard']) {
     const rec = before.find((r) => r.type === type);
     assert.ok(rec, `seed has ${type}`);
     assert.equal(deleteRecord(delState, rec.type, rec.id), true, `delete ${type}`);

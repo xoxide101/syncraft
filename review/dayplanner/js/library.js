@@ -1008,3 +1008,40 @@ export function libraryLadder(rawLib) {
     lists: { boards, loose, groups, folders, binders, shelves, resting },
   };
 }
+
+// Remove a card from its board or the Inbox. Returns a normalized library copy,
+// or null when the card does not exist.
+export function removeLibraryCard(rawLib, cardId) {
+  if (!cardId) return null;
+  const data = normalizeLibrary(rawLib);
+  const stamp = new Date().toISOString();
+  const removeLog = (card) => {
+    data.activity.push({ id: `activity-${stamp}-${data.activity.length}`, at: stamp, kind: 'card', label: `Deleted “${card.title}”` });
+  };
+  let found = false;
+  for (const book of data.notebooks) {
+    for (const section of book.sections) {
+      for (const page of section.pages) {
+        const at = page.notes.findIndex((card) => card && card.id === cardId);
+        if (at < 0) continue;
+        const [card] = page.notes.splice(at, 1);
+        page.updatedAt = stamp;
+        removeLog(card);
+        found = true;
+        break;
+      }
+      if (found) break;
+    }
+    if (found) break;
+  }
+  if (!found) {
+    const at = data.inbox.notes.findIndex((card) => card && card.id === cardId);
+    if (at >= 0) {
+      const [card] = data.inbox.notes.splice(at, 1);
+      data.inbox.updatedAt = stamp;
+      removeLog(card);
+      found = true;
+    }
+  }
+  return found ? normalizeLibrary(data) : null;
+}
