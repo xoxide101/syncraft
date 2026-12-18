@@ -1,21 +1,21 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zt';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zt';
-import { normalizeLibrary } from './library.js?v=20261217zt';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zt';
-import { normalizeWeather } from './weather.js?v=20261217zt';
-import { normalizeNeeded } from './needed.js?v=20261217zt';
-import { normalizeWorkday } from './workday.js?v=20261217zt';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zt';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zt';
-import { normalizeGym } from './gym.js?v=20261217zt';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zt';
-import { normalizeReminders } from './reminders.js?v=20261217zt';
-import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zt';
-import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zt';
-import { normalizeAccount, normalizeSync } from './account.js?v=20261217zt';
+import { makeSeed } from './seed.js?v=20261217zu';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zu';
+import { normalizeLibrary } from './library.js?v=20261217zu';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zu';
+import { normalizeWeather } from './weather.js?v=20261217zu';
+import { normalizeNeeded } from './needed.js?v=20261217zu';
+import { normalizeWorkday } from './workday.js?v=20261217zu';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zu';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zu';
+import { normalizeGym } from './gym.js?v=20261217zu';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zu';
+import { normalizeReminders } from './reminders.js?v=20261217zu';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zu';
+import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zu';
+import { normalizeAccount, normalizeSync } from './account.js?v=20261217zu';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
