@@ -692,6 +692,63 @@ input[type="checkbox"] { accent-color: #b65834; width: 15px; height: 15px; curso
 .index-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; text-align: left; color: var(--ink); }
 .index-link:hover { border-color: var(--accent); color: var(--accent); }
 
+/* ------------------------- phone mini map (Nokia Lumia / Windows Phone tiles) */
+
+.start-page.start-tiles { align-items: center; gap: 12px; }
+.tile-phone {
+  width: min(330px, 100%); padding: 12px 12px 16px; background: #0b0c0f; border-radius: 34px;
+  box-shadow: 0 22px 44px rgba(10, 12, 16, .3), inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.tile-phone::before { content: ""; display: block; width: 46px; height: 4px; margin: 0 auto 9px; border-radius: 99px; background: #2a2e36; }
+.tile-screen {
+  display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(7, 1fr); gap: 4px; padding: 9px;
+  aspect-ratio: 306 / 525; background: #000; color: #fff; overflow: hidden;
+  container-type: inline-size;
+  font-family: "Segoe UI", "Segoe WP", Tahoma, Geneva, Verdana, sans-serif;
+}
+.wp-tile {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 4px;
+  min-width: 0; min-height: 0; margin: 0; padding: 8px 9px; padding: 2.6cqw 2.9cqw;
+  border: 0; border-radius: 0; background: var(--tile, #0b84c2); color: #fff;
+  font-family: "Segoe UI", "Segoe WP", Tahoma, Geneva, Verdana, sans-serif; font-weight: 400; line-height: 1; text-align: left;
+  overflow: hidden; cursor: pointer; transition: filter .12s ease, transform .08s ease;
+}
+.wp-tile:hover { filter: brightness(1.09); }
+.wp-tile:active { transform: scale(.965); }
+.wp-tile:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.wp-today { grid-column: 1 / span 2; grid-row: 1 / span 2; --tile: #0b84c2; }
+.wp-tasks { grid-column: 3 / span 2; grid-row: 1 / span 2; --tile: #c96b00; }
+.wp-habits { grid-column: 1 / span 2; grid-row: 3 / span 2; --tile: #4f9a15; }
+.wp-notes { grid-column: 3 / span 2; grid-row: 3 / span 2; --tile: #d80073; }
+.wp-week-tile { grid-column: 1 / span 2; grid-row: 5 / span 2; --tile: #0050ef; }
+.wp-ideas { grid-column: 1 / span 1; grid-row: 7 / span 1; --tile: #aa00ff; }
+.wp-map { grid-column: 2 / span 1; grid-row: 7 / span 1; --tile: #647687; }
+.wp-calendar { grid-column: 3 / span 2; grid-row: 5 / span 3; --tile: #008a00; }
+.wp-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.wp-glyph { display: inline-flex; align-items: center; color: #fff; opacity: .95; }
+.wp-glyph .ico { display: block; width: 17px; height: 17px; width: 5.6cqw; height: 5.6cqw; }
+.wp-label { font-size: 11px; font-size: 3.6cqw; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; }
+.wp-body { display: flex; flex-direction: column; gap: 2px; gap: .6cqw; min-width: 0; }
+.wp-big { font-size: 34px; font-size: 11.1cqw; font-weight: 300; line-height: .92; letter-spacing: -.02em; }
+.wp-sub { font-size: 10px; font-size: 3.3cqw; font-weight: 400; line-height: 1.1; opacity: .94; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wp-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 11.5px; font-size: 3.85cqw; font-weight: 400; line-height: 1.24; opacity: .96; overflow-wrap: anywhere; }
+.wp-small { padding: 7px 8px; padding: 2.3cqw 2.6cqw; gap: 0; }
+.wp-small .wp-glyph .ico { width: 15px; height: 15px; width: 4.9cqw; height: 4.9cqw; }
+.wp-small .wp-label { font-size: 10.5px; font-size: 3.4cqw; font-weight: 400; }
+.wp-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; align-items: stretch; }
+.wp-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px 0; padding: .7cqw 0; border-radius: 2px; opacity: .88; }
+.wp-day i { font-style: normal; font-size: 7.5px; font-size: 2.5cqw; font-weight: 600; line-height: 1; text-transform: uppercase; }
+.wp-day b { font-size: 11px; font-size: 3.6cqw; font-weight: 400; line-height: 1; }
+.wp-day.on { background: #fff; color: var(--tile); opacity: 1; }
+.wp-cal-title { font-size: 14px; font-size: 4.6cqw; font-weight: 300; line-height: 1.05; letter-spacing: .01em; }
+.wp-cal { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.wp-cal-week, .wp-cal-row { display: grid; grid-template-columns: repeat(7, 1fr); }
+.wp-cal-week i { font-style: normal; font-size: 8px; font-size: 2.6cqw; font-weight: 600; line-height: 1; text-align: center; text-transform: lowercase; opacity: .82; }
+.wp-cal-row { flex: 1; align-items: center; }
+.wp-cal-row b { display: grid; place-items: center; height: 15px; height: 4.9cqw; font-size: 9.5px; font-size: 3.1cqw; font-weight: 400; line-height: 1; opacity: .94; }
+.wp-cal-row b.on { width: 15px; width: 4.9cqw; height: 15px; height: 4.9cqw; margin: 0 auto; background: #fff; color: var(--tile); opacity: 1; font-weight: 700; }
+.start-tiles .start-foot { width: 100%; max-width: 360px; justify-content: center; gap: 6px 14px; }
+
 /* ----------------------------------------------------------- page map */
 
 .map-page { display: flex; flex-direction: column; gap: 18px; }
@@ -839,6 +896,16 @@ input[type="checkbox"] { accent-color: #b65834; width: 15px; height: 15px; curso
 .sp-index { display: flex; flex-direction: column; gap: 5px; }
 .sp-index i { height: 6px; width: 84%; }
 .sp-index i:nth-child(even) { width: 58%; }
+.sp-tiles { background: #000; border-color: #000; gap: 2px; padding: 5px; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(7, 1fr); }
+.sp-tiles i, .sp-tiles b { border-radius: 0; background: #0b84c2; }
+.sp-tiles i:nth-child(1) { grid-column: 1 / span 2; grid-row: 1 / span 2; background: #0b84c2; }
+.sp-tiles i:nth-child(2) { grid-column: 3 / span 2; grid-row: 1 / span 2; background: #c96b00; }
+.sp-tiles i:nth-child(3) { grid-column: 1 / span 2; grid-row: 3 / span 2; background: #4f9a15; }
+.sp-tiles i:nth-child(4) { grid-column: 3 / span 2; grid-row: 3 / span 2; background: #d80073; }
+.sp-tiles i:nth-child(5) { grid-column: 1 / span 2; grid-row: 5 / span 2; background: #0050ef; }
+.sp-tiles i:nth-child(6) { grid-column: 1 / span 1; grid-row: 7 / span 1; background: #aa00ff; }
+.sp-tiles i:nth-child(7) { grid-column: 2 / span 1; grid-row: 7 / span 1; background: #647687; }
+.sp-tiles b { grid-column: 3 / span 2; grid-row: 5 / span 3; background: #008a00; }
 
 /* ---------------------------------------------------------- responsive */
 
@@ -1209,6 +1276,7 @@ const START_TEMPLATES = [
   { id: 'today', name: 'Today first', desc: 'Greeting, date, top 3 priorities, tasks and quick links.' },
   { id: 'week', name: 'Week ahead', desc: 'A seven-day strip, weekly priorities and page shortcuts.' },
   { id: 'grid', name: 'Grid dashboard', desc: 'Cards for today, tasks, habits, notes and pages.' },
+  { id: 'tiles', name: 'Phone mini map', desc: 'Nokia-style live tiles on one phone screen. Everything fits, with a 2 × 3 calendar tile at the bottom.' },
   { id: 'index', name: 'Minimal index', desc: 'A clean list of every page grouped by section.' },
 ];
 
@@ -1842,6 +1910,7 @@ function layoutPreview(id) {
 function startPreview(id) {
   if (id === 'week') return '<div class="sp-preview sp-week"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>';
   if (id === 'grid') return '<div class="sp-preview sp-grid"><i></i><i></i><i></i><i></i><b></b><b></b></div>';
+  if (id === 'tiles') return '<div class="sp-preview sp-tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>';
   if (id === 'index') return '<div class="sp-preview sp-index"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
   return '<div class="sp-preview sp-today"><span></span><div><i></i><i></i><i></i></div></div>';
 }
@@ -1923,7 +1992,7 @@ function renderLanding(state) {
           <article class="feature-card">${icon('plus', 20)}<h3>Custom tabs</h3><p>Add tabs with their own name, colour and layout. They sit in the sidebar beside the core pages.</p></article>
           <article class="feature-card">${icon('pen', 20)}<h3>Drawing tools</h3><p>Use pen, highlighter and eraser on any page. Undo or clear strokes. Drawings save per page.</p></article>
           <article class="feature-card">${icon('settings', 20)}<h3>Setup options</h3><p>Set the planner name, year, week start, theme, start page, page list and spacing in a short wizard.</p></article>
-          <article class="feature-card">${icon('home', 20)}<h3>Start page templates</h3><p>Pick Today first, Week ahead, Grid dashboard or Minimal index for your home page.</p></article>
+          <article class="feature-card">${icon('home', 20)}<h3>Start page templates</h3><p>Pick Today first, Week ahead, Grid dashboard, Phone mini map or Minimal index for your home page.</p></article>
         </div>
       </section>
     </main>
@@ -2473,9 +2542,94 @@ function quickLinksHtml(planner) {
   }).join('')}</div>`;
 }
 
+const WP_TILE_DAYS_MON = ['m', 't', 'w', 't', 'f', 's', 's'];
+const WP_TILE_DAYS_SUN = ['s', 'm', 't', 'w', 't', 'f', 's'];
+
+function tileMonthRows(now, weekStart) {
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const total = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const lead = (first.getDay() - weekStart + 7) % 7;
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return rows;
+}
+
+function tileLink(planner, ...ids) {
+  for (const id of ids) {
+    const page = getPage(planner, id);
+    if (page) return `page:${page.id}`;
+  }
+  return 'map';
+}
+
+// Phone mini map: Nokia Lumia / Windows Phone tile start screen.
+// One 4 x 7 grid holds 8 flat tiles. The calendar tile is 2 x 3 at the bottom.
+function renderTileStart(state) {
+  const planner = state.planner;
+  const now = new Date();
+  const tasks = taskStats(planner);
+  const habits = habitStats(planner);
+  const notes = notesExcerpt(planner, 120);
+  const weekStart = planner.weekStart === 'sun' ? 0 : 1;
+  const letters = weekStart === 0 ? WP_TILE_DAYS_SUN : WP_TILE_DAYS_MON;
+  const dates = weekDates(now, planner.weekStart);
+  const monthRows = tileMonthRows(now, weekStart);
+  const monthName = now.toLocaleString('en-GB', { month: 'long' }).toLowerCase();
+  const dayName = now.toLocaleDateString('en-GB', { weekday: 'long' }).toLowerCase();
+  const todayKey = now.toDateString();
+
+  const head = (ic, label) => `<span class="wp-head"><span class="wp-glyph">${icon(ic, 17)}</span><span class="wp-label">${esc(label)}</span></span>`;
+
+  const tiles = `
+    <button type="button" class="wp-tile wp-today" data-nav="${esc(tileLink(planner, 'daily'))}" aria-label="Open today">
+      ${head('home', 'today')}
+      <span class="wp-body"><b class="wp-big">${now.getDate()}</b><span class="wp-sub">${esc(dayName)}</span></span>
+    </button>
+    <button type="button" class="wp-tile wp-tasks" data-nav="${esc(tileLink(planner, 'tasks'))}" aria-label="Open tasks">
+      ${head('check', 'tasks')}
+      <span class="wp-body"><b class="wp-big">${tasks.done}/${tasks.total}</b><span class="wp-sub">${tasks.total ? 'done' : 'no tasks yet'}</span></span>
+    </button>
+    <button type="button" class="wp-tile wp-habits" data-nav="${esc(tileLink(planner, 'habits'))}" aria-label="Open habits">
+      ${head('star', 'habits')}
+      <span class="wp-body"><b class="wp-big">${habits.ticks}</b><span class="wp-sub">ticks this week</span></span>
+    </button>
+    <button type="button" class="wp-tile wp-notes" data-nav="${esc(tileLink(planner, 'notes'))}" aria-label="Open notes">
+      ${head('pen', 'notes')}
+      <span class="wp-body"><span class="wp-text">${notes ? esc(notes) : 'No note text yet.'}</span></span>
+    </button>
+    <button type="button" class="wp-tile wp-week-tile" data-nav="${esc(tileLink(planner, 'weekly', 'daily'))}" aria-label="Open this week">
+      ${head('grid', 'this week')}
+      <span class="wp-week">${dates.map((d) => `<span class="wp-day${d.toDateString() === todayKey ? ' on' : ''}"><i>${d.toLocaleDateString('en-GB', { weekday: 'narrow' }).toLowerCase()}</i><b>${d.getDate()}</b></span>`).join('')}</span>
+    </button>
+    <button type="button" class="wp-tile wp-small wp-ideas" data-nav="${esc(tileLink(planner, 'ideas'))}" aria-label="Open ideas">
+      <span class="wp-glyph">${icon('spark', 15)}</span><span class="wp-label">ideas</span>
+    </button>
+    <button type="button" class="wp-tile wp-small wp-map" data-nav="map" aria-label="Open page map">
+      <span class="wp-glyph">${icon('map', 15)}</span><span class="wp-label">map</span>
+    </button>
+    <button type="button" class="wp-tile wp-calendar" data-nav="${esc(tileLink(planner, 'calendar', 'monthly'))}" aria-label="Open calendar">
+      ${head('calendar', 'calendar')}
+      <span class="wp-cal-title">${esc(monthName)} ${now.getFullYear()}</span>
+      <span class="wp-cal" aria-hidden="true">
+        <span class="wp-cal-week">${letters.map((l) => `<i>${l}</i>`).join('')}</span>
+        ${monthRows.map((row) => `<span class="wp-cal-row">${row.map((day) => (day ? `<b${day === now.getDate() ? ' class="on"' : ''}>${day}</b>` : '<b></b>')).join('')}</span>`).join('')}
+      </span>
+    </button>`;
+
+  return `<div class="start-page start-tiles">
+    <div class="tile-phone">
+      <div class="tile-screen" role="group" aria-label="Phone mini map: live tiles on one screen">${tiles}</div>
+    </div>
+    <footer class="start-foot"><span>Start page template: <b>Phone mini map</b> · 8 tiles on one screen</span><button type="button" class="text-link" data-act="open-start-template">Change template ${icon('right', 13)}</button></footer>
+  </div>`;
+}
+
 function renderStartPage(state) {
   const planner = state.planner;
   const template = START_TEMPLATES.find((t) => t.id === planner.startTemplate) || START_TEMPLATES[0];
+  if (planner.startTemplate === 'tiles') return renderTileStart(state);
   const date = dateParts();
   const greeting = date.hour < 12 ? 'Good morning' : date.hour < 18 ? 'Good afternoon' : 'Good evening';
   const nameBit = planner.owner ? `, ${planner.owner}` : '';
@@ -3283,7 +3437,7 @@ function sectionHead(kicker, title, desc) {
 function renderStartTemplateSection() {
   const s = state.setup;
   const cards = START_TEMPLATES.map((t) => {
-    const ic = t.id === 'week' ? 'calendar' : t.id === 'grid' ? 'grid' : t.id === 'index' ? 'book' : 'home';
+    const ic = t.id === 'week' ? 'calendar' : t.id === 'grid' ? 'grid' : t.id === 'tiles' ? 'layout' : t.id === 'index' ? 'book' : 'home';
     return `<button type="button" class="start-choice pg-choice${s.startTemplate === t.id ? ' on' : ''}" data-pg="start-template" data-id="${esc(t.id)}" aria-pressed="${s.startTemplate === t.id}">
       <span class="pg-choice-icon">${icon(ic, 18)}</span>
       <b>${esc(t.name)}</b><small>${esc(t.desc)}</small>
