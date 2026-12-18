@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zn';
+import { icon } from './icons.js?v=20261217zo';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zn';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zn';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zn';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zn';
-import { libraryCards, libraryStructure } from './library.js?v=20261217zn';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zn';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zn';
+} from './logic.js?v=20261217zo';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zo';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zo';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zo';
+import { libraryCards, libraryStructure } from './library.js?v=20261217zo';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zo';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zo';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zn';
+} from './permissions.js?v=20261217zo';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zn';
+} from './calendar.js?v=20261217zo';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zn';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zn';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zo';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zo';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -229,6 +229,7 @@ export function sidebarHtml(ctx) {
     ${groups}
     <div class="side-foot">
       <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Add a thought with where, how and why.</div></div>
+      <a class="reset-btn syncraft-link" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener" title="Open the Syncraft app in a new tab">${icon('external', 14)}<span>Open Syncraft app</span>${icon('right', 13)}</a>
       <button type="button" class="reset-btn" data-act="reset-demo">${icon('reset', 14)}<span>Reset demo data</span>${icon('right', 13)}</button>
     </div>`;
 }

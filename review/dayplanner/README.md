@@ -195,6 +195,7 @@ npm run check
 
 ## Latest additions
 
+- **Syncraft app link:** the sidebar footer has an **Open Syncraft app** link that opens the main Syncraft app in a new tab.
 - **Health trends:** weekly sleep debt against the 8 hour goal, mood by weekday over 28 days, and 30-day hydration and meal trends (cards, bars and day dots).
 - **Shared rooms and permissions:** room members have roles (owner, editor, viewer). Owners manage members and roles; editors edit content; viewers and guests read only. Public rooms open in a guest view. Owner labels set page edit rights, and pages marked Owner only are hidden from guests.
 - **Records:** save up to 8 filter presets, Shift-click rows for a range selection, and undo a bulk delete from the list bar.

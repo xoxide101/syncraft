@@ -4451,6 +4451,8 @@ test('ownership labels: owner views filter sidebar pages and show in topbar', ()
 
   const state = { ...seed, pageOwners: { tasks: 'Maya', calendar: 'Maya', notes: 'Shared' } };
   const sidebar = sidebarHtml({ state, ui: { view: 'tasks', navGroup: 'all', ownerView: 'Maya' }, todayKey: T });
+  assert.ok(sidebar.includes('href="https://xoxide101.github.io/syncraft/"'));
+  assert.ok(sidebar.includes('Open Syncraft app'));
   assert.ok(sidebar.includes('data-owner-view'));
   assert.ok(sidebar.includes('Maya (2)'));
   assert.ok(sidebar.includes('data-nav="tasks"'));
