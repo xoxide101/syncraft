@@ -71,4 +71,29 @@ export function ownerCount(owners) {
   return Object.keys(normalizePageOwners(owners)).length;
 }
 
+// The owner shown for a page: the saved label, or "Me" when it is blank.
+export function ownerLabelFor(owners, view) {
+  return pageOwner(owners, view) || 'Me';
+}
+
+// Every owner label in use, with how many pages use it. "Me" covers blank pages.
+export function ownerLabelList(owners) {
+  const norm = normalizePageOwners(owners);
+  const counts = new Map();
+  for (const page of PAGE_REGISTRY) {
+    const label = norm[page.id] || 'Me';
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => (a.label === 'Me' ? -1 : b.label === 'Me' ? 1 : a.label.localeCompare(b.label)));
+}
+
+// True when a page belongs to the chosen owner view ("all" or blank shows all).
+export function pageOwnerMatches(owners, view, filter) {
+  const wanted = clean(filter, 40);
+  if (!wanted || wanted === 'all') return true;
+  return ownerLabelFor(owners, view) === wanted;
+}
+
 export { PAGE_IDS };

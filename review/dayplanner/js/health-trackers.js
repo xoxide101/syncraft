@@ -350,6 +350,110 @@ export function mealsSummary(trackers, todayKey = dateKey()) {
   };
 }
 
+// Sleep vs mood: pair each day that has sleep hours and at least one mood score.
+const SLEEP_TREND_DAYS = 14;
+const GOOD_SLEEP_HOURS = 7;
+
+function moodDayAverage(norm, key) {
+  const day = norm.mood[key] || {};
+  const vals = MOOD_PART_IDS.map((p) => Number(day[p])).filter((n) => n >= 1 && n <= 5);
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+}
+
+function average(list) {
+  return list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
+}
+
+function oneDecimal(value) {
+  return Math.round(value * 10) / 10;
+}
+
+export function sleepMoodTrend(trackers, todayKey = dateKey(), days = SLEEP_TREND_DAYS) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(60, Math.max(2, Math.round(Number(days) || SLEEP_TREND_DAYS)));
+  const pairs = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const sleep = norm.sleep[k];
+    const hours = Number(sleep && sleep.hours) || 0;
+    const mood = moodDayAverage(norm, k);
+    if (hours > 0 && mood > 0) pairs.push({ day: k, hours, mood });
+  }
+  const high = pairs.filter((p) => p.hours >= GOOD_SLEEP_HOURS);
+  const low = pairs.filter((p) => p.hours < GOOD_SLEEP_HOURS);
+  const highAvg = oneDecimal(average(high.map((p) => p.mood)));
+  const lowAvg = oneDecimal(average(low.map((p) => p.mood)));
+  let corr = 0;
+  if (pairs.length >= 3) {
+    const mx = average(pairs.map((p) => p.hours));
+    const my = average(pairs.map((p) => p.mood));
+    let cov = 0;
+    let vx = 0;
+    let vy = 0;
+    for (const p of pairs) {
+      const dx = p.hours - mx;
+      const dy = p.mood - my;
+      cov += dx * dy;
+      vx += dx * dx;
+      vy += dy * dy;
+    }
+    if (vx > 0 && vy > 0) corr = Math.round((cov / Math.sqrt(vx * vy)) * 100) / 100;
+  }
+  return {
+    pairs: pairs.length,
+    highN: high.length,
+    lowN: low.length,
+    highAvg,
+    lowAvg,
+    diff: high.length && low.length ? oneDecimal(highAvg - lowAvg) : 0,
+    corr,
+  };
+}
+
+// Water streaks: current run (today or up to yesterday if today is not met yet),
+// best run in all saved days, days met in 7/30 days, and the last 14 days.
+export function waterStreaks(trackers, todayKey = dateKey()) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const target = norm.water.target;
+  const log = norm.water.log;
+  const met = (k) => (Number(log[k]) || 0) >= target;
+  let current = 0;
+  let cursor = met(t) ? t : addDays(t, -1);
+  while (met(cursor)) {
+    current += 1;
+    cursor = addDays(cursor, -1);
+  }
+  const metDays = Object.keys(log).filter((k) => DATE_RE.test(k) && met(k)).sort();
+  let best = 0;
+  let run = 0;
+  let prev = '';
+  for (const day of metDays) {
+    run = prev && addDays(prev, 1) === day ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = day;
+  }
+  const countRange = (n) => {
+    let total = 0;
+    for (let i = 0; i < n; i += 1) if (met(addDays(t, -i))) total += 1;
+    return total;
+  };
+  const recent = Array.from({ length: 14 }, (_, i) => {
+    const day = addDays(t, i - 13);
+    const glasses = Number(log[day]) || 0;
+    return { day, glasses, met: glasses >= target };
+  });
+  return { current, best, days7: countRange(7), days30: countRange(30), target, recent };
+}
+
+export function healthTrends(trackers, todayKey = dateKey()) {
+  return {
+    sleepMood: sleepMoodTrend(trackers, todayKey),
+    water: waterStreaks(trackers, todayKey),
+  };
+}
+
 export function healthTrackersSummary(trackers, todayKey = dateKey()) {
   const s = sleepSummary(trackers, todayKey);
   const w = waterSummary(trackers, todayKey);

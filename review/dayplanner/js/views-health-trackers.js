@@ -2,15 +2,15 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zj';
+import { icon } from './icons.js?v=20261217zk';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zj';
-import { pl } from './views-core.js?v=20261217zj';
+} from './logic.js?v=20261217zk';
+import { pl } from './views-core.js?v=20261217zk';
 import {
   normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
-  mealsFor, mealsSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
-} from './health-trackers.js?v=20261217zj';
+  mealsFor, mealsSummary, healthTrends, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
+} from './health-trackers.js?v=20261217zk';
 
 const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
@@ -270,6 +270,51 @@ function mealsTab(ctx, trackers, day) {
     </div>`;
 }
 
+/* ----------------------------------------------------------------- trends */
+
+function healthTrendsHtml(ctx, trackers) {
+  const trend = healthTrends(trackers, ctx.todayKey);
+  const sm = trend.sleepMood;
+  const water = trend.water;
+  const bar = (label, value, cls) => {
+    const pct = Math.max(0, Math.min(100, Math.round((Number(value) / 5) * 100)));
+    return `<div class="ht-trend-row">
+        <span>${esc(label)}</span>
+        <div class="ht-trend-bar"><i class="${cls}" style="width:${pct}%"></i></div>
+        <b>${value ? esc(String(value)) : '—'}</b>
+      </div>`;
+  };
+  const sleepBody = sm.pairs
+    ? `${bar('Mood after 7+ h sleep', sm.highAvg, 'high')}
+      ${bar('Mood under 7 h sleep', sm.lowAvg, 'low')}
+      <p class="hint">${sm.highN ? `${pl(sm.highN, 'night')} of 7+ h` : 'No 7+ h nights yet'} · ${sm.lowN ? `${pl(sm.lowN, 'night')} under 7 h` : 'No short nights yet'}${sm.highN && sm.lowN ? ` · ${sm.diff > 0 ? '+' : ''}${sm.diff} mood points with more sleep` : ''}${sm.pairs >= 3 ? ` · correlation ${sm.corr}` : ''}</p>`
+    : '<p class="hint">Log sleep hours and a mood score on the same day to see how they relate.</p>';
+  const dots = water.recent.map((d) => `<i class="${d.met ? 'met' : d.glasses > 0 ? 'missed' : ''}" title="${esc(formatDayLong(d.day))} · ${d.glasses} of ${water.target} glasses"></i>`).join('');
+  const waterBody = `<div class="ht-streak-grid">
+      <div class="ht-streak-big"><b>${water.current}</b><small>${water.current === 1 ? 'day' : 'days'} current streak</small></div>
+      <div class="ht-streak-big"><b>${water.best}</b><small>best streak</small></div>
+      <div class="ht-streak-big"><b>${water.days7}</b><small>of 7 days met</small></div>
+    </div>
+    <div class="ht-trend-dots" aria-label="Last 14 days of water target">${dots}</div>
+    <p class="hint">${water.current ? `Keep going: ${water.target} glasses today keeps the streak.` : `Reach ${water.target} glasses to start a new streak.`} ${water.days30} of the last 30 days met the target.</p>`;
+  return `<section class="card ht-trends" aria-label="Health trends">
+      <div class="card-head">
+        <span class="card-title">${icon('progress', 15)} Health trends</span>
+        <span class="hint" style="margin-left:auto">From your saved sleep, mood and water logs</span>
+      </div>
+      <div class="ht-trend-cards">
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('clock', 14)} Sleep vs mood</b><span class="hint">${pl(sm.pairs, 'paired day')}</span></div>
+          ${sleepBody}
+        </article>
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('heart', 14)} Water streaks</b><span class="hint">${esc(String(water.target))} glasses target</span></div>
+          ${waterBody}
+        </article>
+      </div>
+    </section>`;
+}
+
 /* -------------------------------------------------------------------- page */
 
 export function viewHealthTrackers(ctx) {
@@ -302,5 +347,6 @@ export function viewHealthTrackers(ctx) {
       <span class="hint">${day === todayKey ? 'Today' : 'Pick Today to jump back.'}</span>
     </div>
 
+    ${healthTrendsHtml(ctx, trackers)}
     ${body}`;
 }

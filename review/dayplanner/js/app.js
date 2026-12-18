@@ -1,34 +1,34 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zj';
-import { loadState, saveState, resetState } from './store.js?v=20261217zj';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zk';
+import { loadState, saveState, resetState } from './store.js?v=20261217zk';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261217zj';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zj';
-import { objectInfo } from './objects.js?v=20261217zj';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zj';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zj';
+} from './views.js?v=20261217zk';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zk';
+import { objectInfo } from './objects.js?v=20261217zk';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zk';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zk';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261217zj';
-import { icon } from './icons.js?v=20261217zj';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zj';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zj';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zj';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zj';
+} from './dashboard.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zk';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zk';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zk';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zk';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zk';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zj';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zj';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zj';
-import { startViewFor } from './start-pref.js?v=20261217zj';
-import { decodeTemplateShare } from './planner-templates.js?v=20261217zj';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261217zj';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zj';
+} from './stat-links.js?v=20261217zk';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zk';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zk';
+import { startViewFor } from './start-pref.js?v=20261217zk';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zk';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261217zk';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zk';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -137,6 +137,8 @@ const ui = {
   recordType: 'all',
   recordStatus: 'all',
   recordQuery: '',
+  recordSelected: [],
+  ownerView: 'all',
   recordEdit: null,
   noteId: (state.notes[0] && state.notes[0].id) || null,
   noteQuery: '',

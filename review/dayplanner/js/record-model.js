@@ -7,7 +7,7 @@
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zj';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zk';
 
 export const RECORD_TYPES = [
   'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
@@ -696,4 +696,138 @@ export function findRecord(records, type, id) {
   if (!Array.isArray(records)) return null;
   const key = `${type}:${id}`;
   return records.find((r) => r && r.key === key) || null;
+}
+
+// Which records support the shared done checkbox.
+export function bulkDoneEligible(record) {
+  return Boolean(record && (RECORD_EDIT_FIELDS[record.type] || {}).done);
+}
+
+// Keep only keys that still exist as records, with no duplicates.
+export function normalizeRecordSelection(keys, records) {
+  const existing = new Set((Array.isArray(records) ? records : []).filter(Boolean).map((r) => r.key));
+  const out = [];
+  for (const raw of Array.isArray(keys) ? keys : []) {
+    const key = String(raw || '');
+    if (existing.has(key) && !out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
+// Mark several records done or open in one pass. Returns how many changed.
+export function bulkSetRecordsDone(state, records, done) {
+  let changed = 0;
+  const want = Boolean(done);
+  const live = new Map(stateRecords(state).map((r) => [r.key, r]));
+  for (const rec of Array.isArray(records) ? records : []) {
+    if (!rec) continue;
+    const cur = live.get(rec.key) || rec;
+    if (!bulkDoneEligible(cur) || Boolean(cur.done) === want) continue;
+    if (updateRecord(state, cur.type, cur.id, { done: want })) {
+      changed += 1;
+      cur.done = want;
+    }
+  }
+  return changed;
+}
+
+// Delete one record from its real home in state. Returns true when removed.
+export function deleteRecord(state, type, id) {
+  if (!state || typeof state !== 'object' || !RECORD_TYPES.includes(type)) return false;
+  const rid = String(id || '');
+  if (!rid) return false;
+  const removeById = (arr) => {
+    if (!Array.isArray(arr)) return false;
+    const at = arr.findIndex((item) => item && item.id === rid);
+    if (at < 0) return false;
+    arr.splice(at, 1);
+    return true;
+  };
+  if (type === 'task') {
+    if (!removeById(list(state.tasks))) return false;
+    for (const room of list(state.rooms)) {
+      if (room && Array.isArray(room.board)) {
+        room.board = room.board.filter((b) => !(b && b.kind === 'todo' && b.taskId === rid));
+      }
+    }
+    for (const idea of list(state.ideas)) if (idea && idea.taskId === rid) idea.taskId = null;
+    return true;
+  }
+  if (type === 'note') {
+    if (!removeById(list(state.notes))) return false;
+    for (const idea of list(state.ideas)) if (idea && idea.noteId === rid) idea.noteId = null;
+    return true;
+  }
+  if (type === 'event') {
+    const events = state.planner && Array.isArray(state.planner.events) ? state.planner.events : list(state.events);
+    return removeById(events);
+  }
+  if (type === 'tracker') {
+    const match = /^(sleep|water|mood|meals)-(\d{4}-\d{2}-\d{2})$/.exec(rid);
+    if (!match) return false;
+    const ht = state.healthTrackers;
+    if (!ht || typeof ht !== 'object') return false;
+    const kind = match[1];
+    const date = match[2];
+    if (kind === 'water') {
+      if (ht.water && ht.water.log && Object.prototype.hasOwnProperty.call(ht.water.log, date)) {
+        delete ht.water.log[date];
+        return true;
+      }
+      return false;
+    }
+    if (ht[kind] && typeof ht[kind] === 'object' && Object.prototype.hasOwnProperty.call(ht[kind], date)) {
+      delete ht[kind][date];
+      return true;
+    }
+    return false;
+  }
+  if (type === 'idea') {
+    if (!removeById(list(state.ideas))) return false;
+    for (const room of list(state.rooms)) {
+      if (room && Array.isArray(room.board)) room.board = room.board.filter((b) => !(b && b.ideaId === rid));
+    }
+    return true;
+  }
+  if (type === 'needed') {
+    const [catId, ...rest] = rid.split(':');
+    const itemId = rest.join(':');
+    const cat = state.needed && list(state.needed.categories).find((c) => c && c.id === catId);
+    const items = cat && list(cat.items);
+    const at = items ? items.findIndex((item) => item && item.id === itemId) : -1;
+    if (at < 0) return false;
+    items.splice(at, 1);
+    return true;
+  }
+  if (type === 'card') {
+    const [deckId, ...rest] = rid.split(':');
+    const cardId = rest.join(':');
+    const deck = list(state.decks).find((d) => d && d.id === deckId);
+    const cards = deck && list(deck.cards);
+    const at = cards ? cards.findIndex((card) => card && card.id === cardId) : -1;
+    if (at < 0) return false;
+    cards.splice(at, 1);
+    return true;
+  }
+  if (type === 'video') return removeById(list(state.videos));
+  if (type === 'module') return removeById(list(state.modules));
+  if (type === 'goal') return removeById(state.life && list(state.life.goals));
+  if (type === 'deadline') return removeById(state.workday && list(state.workday.deadlines));
+  if (type === 'book') return removeById(state.lifestyle && list(state.lifestyle.books));
+  if (type === 'bucket') return removeById(state.lifestyle && list(state.lifestyle.bucket));
+  if (type === 'bill') return removeById(state.lifestyle && list(state.lifestyle.bills));
+  if (type === 'grocery') return removeById(state.lifestyle && list(state.lifestyle.grocery));
+  if (type === 'project') return removeById(state.workday && list(state.workday.projects));
+  if (type === 'meeting') return removeById(state.workday && list(state.workday.meetings));
+  if (type === 'habit') return removeById(state.health && list(state.health.habits));
+  if (type === 'subject') return removeById(list(state.subjects));
+  return false;
+}
+
+export function bulkDeleteRecords(state, records) {
+  let changed = 0;
+  for (const rec of Array.isArray(records) ? records : []) {
+    if (rec && deleteRecord(state, rec.type, rec.id)) changed += 1;
+  }
+  return changed;
 }

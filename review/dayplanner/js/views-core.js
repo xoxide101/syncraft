@@ -1,21 +1,22 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zj';
+import { icon } from './icons.js?v=20261217zk';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zj';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zj';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zj';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zj';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zj';
+} from './logic.js?v=20261217zk';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zk';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zk';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zk';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zk';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zk';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zj';
+} from './calendar.js?v=20261217zk';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zj';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zj';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zk';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zk';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -170,18 +171,31 @@ export function sidebarHtml(ctx) {
     flashcards: dueCardCount ? { n: dueCardCount, cls: 'warm' } : null,
   };
   const navGroup = normalizeNavGroup(ui.navGroup);
+  const owners = normalizePageOwners(state.pageOwners);
+  const ownerChoices = ownerLabelList(owners);
+  const ownerView = ownerChoices.some((o) => o.label === ui.ownerView) ? ui.ownerView : 'all';
+  const visibleGroups = NAV_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((id) => ownerView === 'all' || ownerLabelFor(owners, id) === ownerView) }))
+    .filter((g) => g.items.length);
   const switcher = `<div class="nav-switch" role="group" aria-label="Sidebar sections">
       <button type="button" class="nav-switch-btn${navGroup === NAV_ALL ? ' on' : ''}" data-act="nav-group" data-group="${NAV_ALL}" aria-pressed="${navGroup === NAV_ALL}" title="Keep every section open">${icon('menu', 13)}<span>All</span></button>
       <span class="nav-switch-hint">${navGroup === NAV_ALL ? 'All sections stay open' : 'One section open'}</span>
-    </div>`;
-  const groups = NAV_GROUPS.map((g) => {
+    </div>
+    <label class="owner-view-box"><span class="field-label">${icon('teacher', 11)} Show pages for</span>
+      <select class="input small owner-view-select" data-owner-view aria-label="Show pages for owner">
+        <option value="all"${ownerView === 'all' ? ' selected' : ''}>All owners</option>
+        ${ownerChoices.map((o) => `<option value="${esc(o.label)}"${ownerView === o.label ? ' selected' : ''}>${esc(o.label)} (${o.count})</option>`).join('')}
+      </select>
+    </label>`;
+  const groups = visibleGroups.map((g) => {
     const open = navGroup === NAV_ALL || navGroup === g.id;
     const activeHere = ui.view && g.items.includes(ui.view);
     const items = g.items.map((id) => {
       const meta = VIEW_META[id];
       const b = badges[id];
       const active = ui.view === id;
-      return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''}>
+      const owner = ownerLabelFor(owners, id);
+      return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''} title="${esc(meta.title)} · Owner: ${esc(owner)}">
           ${icon(meta.icon, 17)}<span>${esc(meta.title)}</span>${b ? `<span class="nav-badge ${b.cls}">${b.n}</span>` : ''}
         </button>`;
     }).join('');
@@ -192,6 +206,7 @@ export function sidebarHtml(ctx) {
       <div class="nav-items" id="nav-items-${g.id}"${open ? '' : ' hidden'}>${items}</div>
     </div>`;
   }).join('');
+  const emptyOwnerView = visibleGroups.length ? '' : `<p class="hint owner-view-empty">No pages use the owner “${esc(ownerView)}”. Pick All owners to see every page.</p>`;
   return `<div class="brand">
       <div class="brand-text">
         <div class="brand-name">Dayplanner</div>
@@ -200,6 +215,7 @@ export function sidebarHtml(ctx) {
       <span class="mock-pill" title="This is a mockup. Data stays in this browser.">Mock</span>
     </div>
     ${switcher}
+    ${emptyOwnerView}
     ${groups}
     <div class="side-foot">
       <div class="side-tip">${icon('spark', 15)}<div><b>Your day planner.</b> Keep notes, to-dos and thoughts in one place. Add a thought with where, how and why.</div></div>
@@ -210,6 +226,7 @@ export function sidebarHtml(ctx) {
 export function topbarHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const meta = VIEW_META[ui.view] || VIEW_META.today;
+  const owner = ownerLabelFor(state.pageOwners, ui.view);
   const streak = studyStreak(state.sessions, todayKey);
   const onDash = ui.view === 'today';
   const cardsDueTotal = (state.decks || []).reduce((n, deck) => n + dueCardsOf(deck.cards, todayKey).length, 0);
@@ -222,6 +239,7 @@ export function topbarHtml(ctx) {
   return `${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
     <div class="tb-title-wrap">
       <span class="tb-title">${esc(meta.title)}</span>
+      <span class="tb-owner" title="Page owner label">${icon('teacher', 11)} ${esc(owner)}</span>
       <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>
     </div>
     <div class="tb-right">

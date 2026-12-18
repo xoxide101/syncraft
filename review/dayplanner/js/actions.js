@@ -8,46 +8,47 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217zj';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261217zj';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zj';
-import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217zj';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zj';
-import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zj';
-import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zj';
+} from './logic.js?v=20261217zk';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261217zk';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zk';
+import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, NEEDED_KINDS, neededKindLabel, neededForView, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217zk';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zk';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zk';
+import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zk';
 import {
   setYearlyGoalField, setYearlyReviewField, setYearlyReviewGoal, setLetterField, addBook, updateBook, removeBook,
   addBucketItem, toggleBucketItem, removeBucketItem, addDate, removeDate, addSelfcareItem, removeSelfcareItem, toggleSelfcare,
   addCleaningTask, toggleCleaningTask, removeCleaningTask, resetCleaning, addGroceryItem, toggleGroceryItem, removeGroceryItem,
   clearDoneGrocery, addBill, updateBill, toggleBill, removeBill, billsSummary, yearlyGoalsFor, yearlyReviewFor,
   GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
-} from './lifestyle.js?v=20261217zj';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zj';
-import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zj';
-import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zj';
-import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zj';
+} from './lifestyle.js?v=20261217zk';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zk';
+import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zk';
+import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zk';
+import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zk';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217zj';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zj';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zj';
-import { subjectOf } from './views-core.js?v=20261217zj';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zj';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord } from './record-model.js?v=20261217zj';
-import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName } from './ownership.js?v=20261217zj';
-import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zj';
-import { coverById } from './covers.js?v=20261217zj';
-import { normalizeState } from './store.js?v=20261217zj';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217zj';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zj';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zj';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217zj';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zj';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zj';
-import { backupSummary } from './backup.js?v=20261217zj';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zj';
+} from './tile-builder.js?v=20261217zk';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zk';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zk';
+import { subjectOf } from './views-core.js?v=20261217zk';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zk';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord, filterRecords, normalizeRecordSelection, bulkSetRecordsDone, bulkDeleteRecords } from './record-model.js?v=20261217zk';
+import { recordsFilter } from './views-records.js?v=20261217zk';
+import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName, ownerLabelList } from './ownership.js?v=20261217zk';
+import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zk';
+import { coverById } from './covers.js?v=20261217zk';
+import { normalizeState } from './store.js?v=20261217zk';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217zk';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zk';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zk';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217zk';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zk';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zk';
+import { backupSummary } from './backup.js?v=20261217zk';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zk';
 
 let aiTimer = null;
 
@@ -83,6 +84,25 @@ const UNDO_LABELS = {
 function saveNeededState(ui) {
   saveNeededUi({ open: ui.neededOpen || {}, kind: ui.neededKind || 'all' });
   saveNeededViews({ views: ui.neededViews || [], activeId: ui.neededView || '' });
+}
+
+function selectedRecordEntries(state, ui, todayKey) {
+  const existing = stateRecords(state, todayKey);
+  const shown = new Set(filterRecords(existing, recordsFilter(ui)).map((r) => r.key));
+  const keys = normalizeRecordSelection(ui.recordSelected, existing).filter((key) => shown.has(key));
+  return existing.filter((r) => keys.includes(r.key));
+}
+
+function activeNeededPrint(needed, ui) {
+  const views = normalizeNeededViews({ views: ui.neededViews || [] }).views;
+  const view = views.find((item) => item.id === ui.neededView) || null;
+  const kind = NEEDED_KINDS.includes(ui.neededKind) ? ui.neededKind : 'all';
+  const cats = Array.isArray(ui.neededCats) ? ui.neededCats.filter(Boolean) : [];
+  const scoped = neededForView(needed, { kind, cats });
+  const kindText = kind === 'all' ? '' : `${neededKindLabel(kind)} items`;
+  const groupText = `${scoped.categories.length} ${scoped.categories.length === 1 ? 'group' : 'groups'}`;
+  const subtitle = [view ? `${view.name} view` : '', kindText, groupText].filter(Boolean).join(' · ');
+  return { scoped, title: view ? `Needed list · ${view.name}` : 'Needed list', subtitle };
 }
 
 // Jump to a record's home page after an edit or from the Records page.
@@ -981,17 +1001,55 @@ export function handleClick(app, el) {
     case 'records-type': {
       const type = el.dataset.type || 'all';
       ui.recordType = type === 'all' || RECORD_TYPES.includes(type) ? type : 'all';
+      ui.recordSelected = [];
       app.render();
       break;
     }
     case 'records-status': {
       const status = el.dataset.status || 'all';
       ui.recordStatus = ['open', 'done'].includes(status) ? status : 'all';
+      ui.recordSelected = [];
+      app.render();
+      break;
+    }
+    case 'records-bulk-done':
+    case 'records-bulk-open': {
+      const entries = selectedRecordEntries(state, ui, todayKey);
+      if (!entries.length) { app.toast('Select records first.'); break; }
+      const done = act === 'records-bulk-done';
+      const changed = bulkSetRecordsDone(state, entries, done);
+      if (!changed) {
+        app.toast(done ? 'Selected records are already done.' : 'Selected records are already open.');
+        break;
+      }
+      addHistory(state, 'task', `Marked ${changed} ${changed === 1 ? 'record' : 'records'} ${done ? 'done' : 'open'}`);
+      app.toast(`${done ? 'Done' : 'Open'} · ${changed} ${changed === 1 ? 'record' : 'records'}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'records-bulk-delete': {
+      const entries = selectedRecordEntries(state, ui, todayKey);
+      if (!entries.length) { app.toast('Select records first.'); break; }
+      const n = entries.length;
+      if (!window.confirm(`Delete ${n} selected ${n === 1 ? 'record' : 'records'}? This removes them from their pages too.`)) break;
+      const changed = bulkDeleteRecords(state, entries);
+      if (!changed) { app.toast('Could not delete the selected records.'); break; }
+      ui.recordSelected = [];
+      addHistory(state, 'capture', `Deleted ${changed} ${changed === 1 ? 'record' : 'records'} from Records`);
+      app.toast(`${changed} ${changed === 1 ? 'record' : 'records'} deleted`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'records-clear-selection': {
+      ui.recordSelected = [];
       app.render();
       break;
     }
     case 'owners-set-all': {
       state.pageOwners = setAllPageOwners(state.profile);
+      ui.ownerView = 'all';
       addHistory(state, 'capture', 'Set every page owner');
       app.toast('Every page owner set');
       app.save();
@@ -1000,6 +1058,7 @@ export function handleClick(app, el) {
     }
     case 'owners-clear': {
       state.pageOwners = {};
+      ui.ownerView = 'all';
       addHistory(state, 'capture', 'Cleared page owners');
       app.toast('Page owners cleared');
       app.save();
@@ -2591,14 +2650,16 @@ export function handleClick(app, el) {
         app.toast('Allow pop-ups to print the needed list');
         return;
       }
-      win.document.write(neededPrintHtml(state.needed));
+      const view = activeNeededPrint(state.needed, ui);
+      win.document.write(neededPrintHtml(view.scoped, { title: view.title, subtitle: view.subtitle }));
       win.document.close();
       win.focus();
       setTimeout(() => { try { win.print(); } catch (err) { /* ignore */ } }, 250);
       break;
     }
     case 'needed-share': {
-      const text = neededText(state.needed);
+      const view = activeNeededPrint(state.needed, ui);
+      const text = neededText(view.scoped, { title: view.title, subtitle: view.subtitle });
       const copyFallback = () => {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => app.toast('Needed list copied — paste it into a message')).catch(() => app.toast('Could not copy the list'));
@@ -5339,6 +5400,7 @@ export function handleInput(app, target) {
   }
   if (id === 'records-search') {
     ui.recordQuery = target.value;
+    ui.recordSelected = [];
     const box = document.getElementById('records-list');
     if (box) box.innerHTML = recordListHtml(ctx(app));
     return;
@@ -5447,9 +5509,40 @@ export async function handleChange(app, target) {
   }
   if (syncTemplateField(app, target)) return;
   if (await handleTemplateShareChange(app, target)) return;
+  if (target.matches('[data-owner-view]')) {
+    const owner = String(target.value || 'all');
+    const labels = ownerLabelList(state.pageOwners).map((o) => o.label);
+    ui.ownerView = owner === 'all' || labels.includes(owner) ? owner : 'all';
+    app.render();
+    return;
+  }
+  if (target.matches('[data-record-select]')) {
+    const existing = stateRecords(state, todayKey);
+    const shown = new Set(filterRecords(existing, recordsFilter(ui)).map((r) => r.key));
+    const keys = new Set(normalizeRecordSelection(ui.recordSelected, existing).filter((key) => shown.has(key)));
+    const key = target.dataset.key || '';
+    if (target.checked && shown.has(key)) keys.add(key);
+    else keys.delete(key);
+    ui.recordSelected = Array.from(keys);
+    app.render();
+    return;
+  }
+  if (target.matches('[data-records-select-all]')) {
+    const existing = stateRecords(state, todayKey);
+    const shown = filterRecords(existing, recordsFilter(ui));
+    const keys = new Set(normalizeRecordSelection(ui.recordSelected, existing).filter((key) => shown.some((r) => r.key === key)));
+    for (const r of shown) {
+      if (target.checked) keys.add(r.key);
+      else keys.delete(r.key);
+    }
+    ui.recordSelected = Array.from(keys);
+    app.render();
+    return;
+  }
   if (target.matches('[data-page-owner]')) {
     state.pageOwners = setPageOwner(state.pageOwners, target.dataset.pageOwner || '', target.value);
     app.save();
+    app.render();
     return;
   }
   if (target.matches('[data-pp-custom-select]')) {

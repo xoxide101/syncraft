@@ -2,20 +2,20 @@
 // monthly review, quarterly and year overviews, note templates and custom
 // pages. These pages read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zj';
+import { icon } from './icons.js?v=20261217zk';
 import {
   esc, addDays, addMonths, dateKey, monthGrid, startOfWeek, tasksDueOn, formatDayLong, formatDayMonth,
   MONTHS_LONG, MONTHS_SHORT,
-} from './logic.js?v=20261217zj';
-import { pl } from './views-core.js?v=20261217zj';
+} from './logic.js?v=20261217zk';
+import { pl } from './views-core.js?v=20261217zk';
 import {
   normalizePlannerPages, validMonth, monthKeyOf, monthStart, shiftMonth, validYear, budgetTotals, reviewFor,
   quarterFor, yearFor, PAGE_SECTIONS, NOTE_PAPERS, plannerPagesSummary,
   CUSTOM_TEMPLATES, CUSTOM_PAPERS, customTemplate, LEVEL10_AREAS, WEEK_DAYS, TABLE_ROWS, TABLE_COLS,
   CHECKLIST_COUNT, CHALLENGE_DAYS, PHOTO_COUNT,
-} from './planner-pages.js?v=20261217zj';
-import { BORDER_STYLES, ACCENTS, accentColor, borderHtml } from './ornaments.js?v=20261217zj';
-import { NOTE_TEMPLATES } from './note-templates.js?v=20261217zj';
+} from './planner-pages.js?v=20261217zk';
+import { BORDER_STYLES, ACCENTS, accentColor, borderHtml } from './ornaments.js?v=20261217zk';
+import { NOTE_TEMPLATES } from './note-templates.js?v=20261217zk';
 
 const PAGE_TABS = [
   ['index', 'Index'],

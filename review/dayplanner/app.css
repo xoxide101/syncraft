@@ -6200,3 +6200,71 @@ span.mini-tile { cursor: default; }
   .linked-panel .icon-btn.tiny { width: 38px; height: 38px; }
   .record-link-row { min-height: 38px; font-size: 12px; }
 }
+
+/* Health trends */
+.ht-trends { margin: 0 0 16px; }
+.ht-trend-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.ht-trend-card { border: 1px solid var(--card-line); border-radius: 10px; background: var(--surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ht-trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ht-trend-head b { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
+.ht-trend-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(70px, 1fr) 30px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--ink-soft); }
+.ht-trend-row b { text-align: right; color: var(--ink); }
+.ht-trend-bar { height: 8px; border-radius: 999px; background: var(--card-line-soft); overflow: hidden; }
+.ht-trend-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.ht-trend-bar i.high { background: var(--low); }
+.ht-trend-bar i.low { background: var(--high); opacity: 0.8; }
+.ht-streak-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ht-streak-big { border: 1px solid var(--card-line-soft); border-radius: 8px; background: var(--card); padding: 6px 7px; display: flex; flex-direction: column; gap: 1px; }
+.ht-streak-big b { font-size: 21px; line-height: 1.1; }
+.ht-streak-big small { font-size: 10px; color: var(--ink-dim); }
+.ht-trend-dots { display: flex; flex-wrap: wrap; gap: 3px; }
+.ht-trend-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--card-line-soft); }
+.ht-trend-dots i.met { background: var(--low); }
+.ht-trend-dots i.missed { background: var(--accent); }
+@media (max-width: 720px) {
+  .ht-trend-cards { grid-template-columns: 1fr; }
+}
+
+/* Ownership labels in the sidebar and topbar */
+.owner-view-box { display: flex; flex-direction: column; gap: 3px; margin: 8px 4px 4px; }
+.owner-view-box .field-label { display: inline-flex; align-items: center; gap: 4px; color: #b8b2a8; }
+.owner-view-select { width: 100%; min-height: 30px; font-size: 11px; }
+.owner-view-empty { margin: 6px 4px; }
+.owner-view-field { margin-left: auto; min-width: 170px; }
+.tb-owner {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--card-line);
+  border-radius: 999px; background: var(--surface-2); color: var(--ink-soft); font-size: 10px; white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .tb-owner { display: none; }
+  .owner-view-select { min-height: 36px; font-size: 12px; }
+  .owner-view-field { margin-left: 0; min-width: 0; flex: 1 1 100%; }
+}
+
+/* Records bulk actions */
+.records-bulk {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--card-line-soft); background: var(--surface-2); border-radius: 8px; margin-bottom: 4px;
+}
+.records-bulk .records-select-all { margin: 0; font-size: 11.5px; white-space: nowrap; }
+.records-bulk-acts { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-left: auto; }
+.records-bulk-acts .btn.small { padding: 3px 8px; min-height: 28px; font-size: 11px; }
+.records-bulk-acts .btn:disabled { opacity: 0.45; cursor: default; }
+.records-bulk-del { color: var(--high); border-color: var(--high); }
+.record-select { width: 16px; height: 16px; flex: none; accent-color: var(--accent-deep); cursor: pointer; }
+.record-row.selected { background: var(--accent-soft); border-radius: 8px; }
+@media (max-width: 720px) {
+  .record-row {
+    display: grid; grid-template-columns: 20px 26px 30px minmax(0, 1fr) auto;
+    align-items: center; gap: 4px 6px; padding: 8px 0;
+  }
+  .record-row .record-select { grid-column: 1; grid-row: 1 / span 2; width: 20px; height: 20px; }
+  .record-row .task-check, .record-row .record-check-gap { grid-column: 2; grid-row: 1 / span 2; }
+  .record-row > .ico-wrap { grid-column: 3; grid-row: 1 / span 2; }
+  .record-main { grid-column: 4; grid-row: 1; flex-basis: auto; min-height: 32px; }
+  .record-kind-chip { grid-column: 4; grid-row: 2; justify-self: start; margin-left: 0; }
+  .record-row > .icon-btn.tiny { grid-column: 5; grid-row: 1 / span 2; width: 38px; height: 38px; }
+  .records-bulk .records-select-all { min-height: 38px; }
+  .records-bulk-acts { width: 100%; margin-left: 0; }
+  .records-bulk-acts .btn.small { min-height: 38px; }
+}

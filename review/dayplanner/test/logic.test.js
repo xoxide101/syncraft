@@ -34,7 +34,7 @@ import {
 } from '../js/dashboard.js';
 import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
-  toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
+  toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, neededForView, NEEDED_KINDS, neededKindLabel,
   updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind, neededFlatItems,
   NEEDED_UI_KEY, normalizeNeededUi, loadNeededUi, saveNeededUi,
   NEEDED_VIEWS_KEY, normalizeNeededViews, loadNeededViews, saveNeededViews, filterNeededByCategories,
@@ -62,8 +62,9 @@ import { NOTE_TEMPLATES, NOTE_TEMPLATE_IDS, noteTemplate, noteFromTemplate, note
 import {
   defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
   waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
-  mealsFor, setMeal, mealsSummary, healthTrackersSummary, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
+  mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
 } from '../js/health-trackers.js';
+import { viewHealthTrackers } from '../js/views-health-trackers.js';
 import {
   defaultLifestyle, normalizeLifestyle, validYearKey, yearlyGoalsFor, setYearlyGoalField, yearlyReviewFor,
   setYearlyReviewField, setYearlyReviewGoal, letterFor, setLetterField, daysUntil, addBook, updateBook, removeBook,
@@ -74,7 +75,7 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { searchEverything, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml } from '../js/views-core.js';
 import { viewToday } from '../js/views-plan.js';
 import { objectDialogHtml } from '../js/views-object.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
@@ -82,9 +83,9 @@ import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../j
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
 import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord } from '../js/record-model.js';
-import { normalizeProfile, preferredName, normalizePageOwners, pageOwner, setPageOwner, setAllPageOwners, ownerCount } from '../js/ownership.js';
-import { viewRecords, viewOwnership, recordListHtml } from '../js/views-records.js';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords } from '../js/record-model.js';
+import { normalizeProfile, preferredName, normalizePageOwners, pageOwner, setPageOwner, setAllPageOwners, ownerCount, ownerLabelFor, ownerLabelList, pageOwnerMatches } from '../js/ownership.js';
+import { viewRecords, viewOwnership, recordListHtml, recordsFilter } from '../js/views-records.js';
 import {
   BUILTIN_TILE_SPECS, builtinTileSpec, normalizeBuilderTile, defaultBuilderTile, saveBuilderTile, deleteBuilderTile,
   duplicateBuilderTile, getCustomTileWidgets, toggleBuilderCheck, builderDocCard, builderBodyHtml, parseChecklistLines,
@@ -4340,4 +4341,174 @@ test('named needed views: normalize, save, filter and render Shopping vs Errands
   assert.ok(viewHtml.includes('data-needed-cat="groceries"'));
   assert.ok(viewHtml.includes('data-needed-cat="papergoods"'));
   assert.ok(viewHtml.includes('data-needed-cat="computers"') === false);
+});
+
+test('health trends: sleep vs mood, water streaks and page render', () => {
+  const t0 = defaultHealthTrackers(T);
+  const sm = sleepMoodTrend(t0, T);
+  assert.equal(sm.pairs, 2);
+  assert.equal(sm.highN, 1);
+  assert.equal(sm.lowN, 1);
+  assert.equal(sm.highAvg, 4);
+  assert.equal(sm.lowAvg, 3.6);
+  assert.equal(sm.diff, 0.4);
+  assert.equal(sm.corr, 0);
+
+  let rich = normalizeHealthTrackers({ sleep: {}, water: { target: 2, log: {} }, mood: {}, meals: {} });
+  for (let i = 0; i < 4; i += 1) {
+    const d = addDays(T, -i);
+    rich = setSleep(rich, d, { hours: i < 2 ? 8 : 5, quality: i < 2 ? 'good' : 'poor' });
+    for (const part of ['morning', 'midday', 'afternoon', 'evening', 'night']) {
+      rich = setMood(rich, d, part, i < 2 ? 4 : 2);
+    }
+  }
+  const sm2 = sleepMoodTrend(rich, T);
+  assert.equal(sm2.pairs, 4);
+  assert.equal(sm2.highN, 2);
+  assert.equal(sm2.lowN, 2);
+  assert.equal(sm2.highAvg, 4);
+  assert.equal(sm2.lowAvg, 2);
+  assert.equal(sm2.diff, 2);
+  assert.ok(sm2.corr > 0.9);
+
+  let w = normalizeHealthTrackers({
+    sleep: {}, mood: {}, meals: {},
+    water: { target: 2, log: { [addDays(T, -3)]: 2, [addDays(T, -2)]: 3, [addDays(T, -1)]: 2, [T]: 1 } },
+  });
+  let ws = waterStreaks(w, T);
+  assert.equal(ws.current, 3);
+  assert.equal(ws.best, 3);
+  assert.equal(ws.days7, 3);
+  assert.equal(ws.recent.length, 14);
+  assert.equal(ws.recent.at(-1).met, false);
+  w = setWater(w, T, 2);
+  ws = waterStreaks(w, T);
+  assert.equal(ws.current, 4);
+  assert.equal(ws.best, 4);
+  assert.equal(waterStreaks({ water: { target: 2, log: {} } }, T).current, 0);
+
+  const all = healthTrends(t0, T);
+  assert.equal(all.sleepMood.pairs, 2);
+  assert.equal(all.water.target, 8);
+  const html = viewHealthTrackers({ state: makeSeed(T), ui: { trackerTab: 'sleep', trackerDay: T }, todayKey: T });
+  assert.ok(html.includes('Health trends'));
+  assert.ok(html.includes('Sleep vs mood'));
+  assert.ok(html.includes('Water streaks'));
+  assert.ok(html.includes('current streak'));
+});
+
+test('ownership labels: owner views filter sidebar pages and show in topbar', () => {
+  const seed = makeSeed(T);
+  assert.equal(ownerLabelFor({}, 'today'), 'Me');
+  const owners = { today: 'Maya', notes: 'Maya', tasks: 'Shared' };
+  assert.equal(ownerLabelFor(owners, 'today'), 'Maya');
+  assert.equal(ownerLabelFor(owners, 'calendar'), 'Me');
+  const labels = ownerLabelList(owners);
+  assert.equal(labels[0].label, 'Me');
+  assert.equal(labels.find((o) => o.label === 'Maya').count, 2);
+  assert.equal(labels.find((o) => o.label === 'Shared').count, 1);
+  assert.equal(labels.reduce((n, o) => n + o.count, 0), PAGE_REGISTRY.length);
+  assert.equal(pageOwnerMatches(owners, 'today', 'Maya'), true);
+  assert.equal(pageOwnerMatches(owners, 'tasks', 'Maya'), false);
+  assert.equal(pageOwnerMatches(owners, 'tasks', 'Shared'), true);
+  assert.equal(pageOwnerMatches(owners, 'tasks', 'all'), true);
+  assert.equal(pageOwnerMatches(owners, 'tasks', ''), true);
+
+  const state = { ...seed, pageOwners: { tasks: 'Maya', calendar: 'Maya', notes: 'Shared' } };
+  const sidebar = sidebarHtml({ state, ui: { view: 'tasks', navGroup: 'all', ownerView: 'Maya' }, todayKey: T });
+  assert.ok(sidebar.includes('data-owner-view'));
+  assert.ok(sidebar.includes('Maya (2)'));
+  assert.ok(sidebar.includes('data-nav="tasks"'));
+  assert.ok(sidebar.includes('data-nav="calendar"'));
+  assert.ok(!sidebar.includes('data-nav="notes"'));
+  assert.ok(!sidebar.includes('data-nav="bills"'));
+  const allSidebar = sidebarHtml({ state, ui: { view: 'tasks', navGroup: 'all', ownerView: 'all' }, todayKey: T });
+  assert.ok(allSidebar.includes('data-nav="bills"'));
+  const top = topbarHtml({ state, ui: { view: 'tasks', theme: 'paper' }, todayKey: T });
+  assert.ok(top.includes('tb-owner'));
+  assert.ok(top.includes('Maya'));
+  const ownHtml = viewOwnership({ state, ui: { ownerView: 'Maya' }, todayKey: T });
+  assert.ok(ownHtml.includes('data-owner-view'));
+  assert.ok(ownHtml.includes('value="Maya" selected'));
+  assert.ok(ownHtml.includes('Owner views in the sidebar'));
+});
+
+test('records bulk actions: selection, bulk done and delete across record homes', () => {
+  const seed = makeSeed(T);
+  const all = stateRecords(seed, T);
+  assert.equal(bulkDoneEligible(all.find((r) => r.type === 'task')), true);
+  assert.equal(bulkDoneEligible(all.find((r) => r.type === 'note')), false);
+  assert.equal(bulkDoneEligible(all.find((r) => r.type === 'tracker')), false);
+  assert.deepEqual(normalizeRecordSelection(['task:t1', 'task:t1', 'bad', 'note:n1'], all), ['task:t1', 'note:n1']);
+
+  const state = makeSeed(T);
+  const task = findRecord(stateRecords(state, T), 'task', 't1');
+  const note = findRecord(stateRecords(state, T), 'note', 'n3');
+  assert.equal(bulkSetRecordsDone(state, [task, note], true), 1);
+  assert.equal(findRecord(stateRecords(state, T), 'task', 't1').done, true);
+  assert.equal(findRecord(stateRecords(state, T), 'note', 'n3').done, false);
+  assert.equal(bulkSetRecordsDone(state, [task], true), 0);
+  assert.equal(bulkSetRecordsDone(state, [task], false), 1);
+
+  const delState = makeSeed(T);
+  const before = stateRecords(delState, T);
+  for (const type of ['task', 'note', 'event', 'needed', 'card', 'video', 'module', 'goal', 'deadline', 'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject']) {
+    const rec = before.find((r) => r.type === type);
+    assert.ok(rec, `seed has ${type}`);
+    assert.equal(deleteRecord(delState, rec.type, rec.id), true, `delete ${type}`);
+    assert.equal(Boolean(findRecord(stateRecords(delState, T), rec.type, rec.id)), false, `${type} removed`);
+  }
+  const tracker = before.find((r) => r.type === 'tracker');
+  assert.ok(tracker);
+  assert.equal(deleteRecord(delState, 'tracker', tracker.id), true);
+  assert.equal(Boolean(findRecord(stateRecords(delState, T), 'tracker', tracker.id)), false);
+  const linkedState = makeSeed(T);
+  assert.equal(deleteRecord(linkedState, 'task', 't1'), true);
+  assert.equal(linkedState.ideas.find((i) => i.id === 'id1').taskId, null);
+  const batch = makeSeed(T);
+  const targets = stateRecords(batch, T).filter((r) => r.type === 'grocery').slice(0, 2);
+  assert.equal(bulkDeleteRecords(batch, targets), targets.length);
+  assert.equal(deleteRecord(batch, 'task', 'missing'), false);
+
+  const ui = { recordType: 'all', recordStatus: 'all', recordQuery: '', recordSelected: ['task:t1', 'note:n3'] };
+  const html = viewRecords({ state: seed, ui, todayKey: T });
+  assert.ok(html.includes('records-bulk'));
+  assert.ok(html.includes('2 selected'));
+  assert.ok(html.includes('data-record-select'));
+  assert.ok(html.includes('data-records-select-all'));
+  assert.ok(html.includes('data-act="records-bulk-done"'));
+  assert.ok(html.includes('data-act="records-bulk-open"'));
+  assert.ok(html.includes('data-act="records-bulk-delete"'));
+  assert.ok(html.includes('data-act="records-clear-selection"'));
+  const listHtml = recordListHtml({ state: seed, ui: { ...ui, recordSelected: ['task:t1'] }, todayKey: T });
+  assert.ok(listHtml.includes('1 selected'));
+  assert.ok(listHtml.includes('record-row selected'));
+  assert.deepEqual(recordsFilter({ recordType: 'task', recordStatus: 'open', recordQuery: ' lab ' }), { type: 'task', status: 'open', query: ' lab ' });
+});
+
+test('named Needed views: active view scopes print and share output', () => {
+  const seed = makeSeed(T);
+  const view = neededForView(seed.needed, { kind: 'buy', cats: ['groceries', 'papergoods'] });
+  assert.deepEqual(view.categories.map((c) => c.id), ['groceries', 'papergoods']);
+  assert.ok(view.categories.every((c) => c.items.every((i) => i.kind === 'buy')));
+  const getOnly = neededForView(seed.needed, { kind: 'get', cats: ['groceries', 'toiletries', 'papergoods'] });
+  assert.deepEqual(getOnly.categories.map((c) => c.id), ['toiletries']);
+  assert.deepEqual(getOnly.categories[0].items.map((i) => i.text), ['Shampoo']);
+  const print = neededPrintHtml(view, { title: 'Needed list · Shopping', subtitle: 'Shopping view · Buy items · 2 groups' });
+  assert.ok(print.includes('<title>Needed list · Shopping</title>'));
+  assert.ok(print.includes('Shopping view · Buy items · 2 groups'));
+  assert.ok(print.includes('Groceries'));
+  assert.ok(print.includes('Paper goods'));
+  assert.ok(print.includes('Toilet paper'));
+  assert.ok(!print.includes('Toiletries'));
+  assert.ok(!print.includes('Computers'));
+  assert.ok(!print.includes('Gym towel'));
+  const text = neededText(view, { title: 'Needed list · Shopping', subtitle: 'Shopping view · Buy items · 2 groups' });
+  assert.ok(text.startsWith('NEEDED LIST · SHOPPING'));
+  assert.ok(text.includes('Shopping view · Buy items · 2 groups'));
+  assert.ok(text.includes('Printer paper'));
+  assert.ok(!text.includes('Shampoo'));
+  const empty = neededForView(seed.needed, { kind: 'ask', cats: ['computers'] });
+  assert.equal(empty.categories.length, 0);
+  assert.ok(neededPrintHtml(empty, { title: 'Needed list · Errands' }).includes('No items in this view.'));
 });

@@ -224,9 +224,22 @@ export function clearDoneNeeded(needed, categoryId = '') {
   return norm;
 }
 
-export function neededText(needed) {
+export function neededForView(needed, opts = {}) {
   const norm = normalizeNeeded(needed);
-  const lines = ['NEEDED LIST'];
+  const cats = Array.isArray(opts.cats) ? opts.cats.filter(Boolean) : [];
+  const scoped = cats.length ? filterNeededByCategories(norm, cats) : norm;
+  const kind = NEEDED_KINDS.includes(opts.kind) ? opts.kind : 'all';
+  if (kind === 'all') return scoped;
+  const out = filterNeededByKind(scoped, kind);
+  out.categories = out.categories.filter((cat) => cat.items.length);
+  return out;
+}
+
+export function neededText(needed, opts = {}) {
+  const norm = normalizeNeeded(needed);
+  const title = String(opts.title || 'Needed list').trim().toUpperCase();
+  const lines = [title || 'NEEDED LIST'];
+  if (opts.subtitle) lines.push(String(opts.subtitle));
   for (const cat of norm.categories) {
     lines.push('', cat.name.toUpperCase());
     if (!cat.items.length) lines.push('  (empty)');
@@ -238,15 +251,17 @@ export function neededText(needed) {
   return lines.join('\n');
 }
 
-export function neededPrintHtml(needed) {
+export function neededPrintHtml(needed, opts = {}) {
   const norm = normalizeNeeded(needed);
-  const sections = norm.categories.map((cat) => {
+  const title = String(opts.title || 'Needed list').trim() || 'Needed list';
+  const subtitle = String(opts.subtitle || '').trim();
+  const sections = norm.categories.length ? norm.categories.map((cat) => {
     const items = cat.items.length
       ? cat.items.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="box">${item.done ? '✓' : ''}</span><span class="item-main"><b>${escapeHtml(item.text)}</b><em>${escapeHtml(neededKindLabel(item.kind))}</em>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</span></li>`).join('')
       : '<li class="empty">No items yet</li>';
     return `<section><h2>${escapeHtml(cat.name)}</h2><ul>${items}</ul></section>`;
-  }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Needed list</title>
+  }).join('') : '<p class="empty">No items in this view.</p>';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
 body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:28px;color:#1d1b16;background:#fff}
 h1{font-size:22px;margin:0 0 4px}p.meta{margin:0 0 18px;color:#6b6458;font-size:12px}
@@ -254,7 +269,7 @@ section{break-inside:avoid;margin:0 0 16px}h2{font-size:13px;letter-spacing:.08e
 ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px;border-bottom:1px dotted #e6e0d2}
 li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:14px;height:14px;border:1.5px solid #6b6458;border-radius:3px;align-items:center;justify-content:center;font-size:10px;line-height:1}
 li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-main em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border:1px solid #b9b09f;border-radius:999px;padding:1px 5px;color:#6b6458}.item-main small{width:100%;color:#6b6458;font-size:11px}@media print{body{margin:12mm}}
-</style></head><body><h1>Needed list</h1><p class="meta">${new Date().toLocaleString()}</p>${sections}</body></html>`;
+</style></head><body><h1>${escapeHtml(title)}</h1><p class="meta">${subtitle ? `${escapeHtml(subtitle)} · ` : ''}${new Date().toLocaleString()}</p>${sections}</body></html>`;
 }
 
 function escapeHtml(value) {
