@@ -5339,7 +5339,14 @@ html[data-theme="ruby-red-dark"] {
 .dash-stack-card .tile-stack-pane > .card > .tile-corner-tools { display: none; }
 
 /* Needed list tile */
-.dash-needed-card .needed-scroll { display: flex; flex-direction: column; gap: 8px; }
+.dash-needed-card .needed-scroll { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+.needed-scroll > * { flex: 0 0 auto; }
+.dash-widget:not(.has-custom-h) .dash-scroll.needed-scroll { max-height: 440px; }
+.needed-grand > summary { cursor: pointer; list-style: none; }
+.needed-grand > summary::-webkit-details-marker { display: none; }
+.needed-grand > summary::after { content: '▸'; color: var(--ink-dim); font-size: 11px; margin-left: 4px; }
+.needed-grand[open] > summary::after { content: '▾'; }
+.needed-grand > summary b { margin-right: auto; }
 .needed-cat { border: 1px solid var(--card-line); border-radius: 10px; padding: 6px 8px; background: var(--card); }
 .needed-cat summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 13px; }
 .needed-cat summary::-webkit-details-marker { display: none; }

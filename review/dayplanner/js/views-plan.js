@@ -1,56 +1,57 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217ze';
+import { icon, ICON_NAMES } from './icons.js?v=20261217zf';
+import { stateRecords, recordsOn } from './record-model.js?v=20261217zf';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217ze';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217ze';
+} from './logic.js?v=20261217zf';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217zf';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217ze';
+} from './library.js?v=20261217zf';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217ze';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217ze';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217ze';
-import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217ze';
+} from './dashboard.js?v=20261217zf';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zf';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zf';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zf';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261217ze';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217ze';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217ze';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217ze';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217ze';
+} from './lifestyle.js?v=20261217zf';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zf';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zf';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zf';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zf';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217ze';
+} from './views-core.js?v=20261217zf';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217ze';
-import { coverArtHtml, coverById } from './covers.js?v=20261217ze';
-import { emailcraftInbox } from './emailcraft.js?v=20261217ze';
+} from './calendar.js?v=20261217zf';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zf';
+import { emailcraftInbox } from './emailcraft.js?v=20261217zf';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217ze';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217ze';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217ze';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217ze';
+} from './clocktile.js?v=20261217zf';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zf';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zf';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zf';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261217ze';
-import { listRevisions } from './revisions.js?v=20261217ze';
+} from './tile-language.js?v=20261217zf';
+import { listRevisions } from './revisions.js?v=20261217zf';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217ze';
+} from './tile-builder.js?v=20261217zf';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -1549,10 +1550,10 @@ export function viewToday(ctx) {
         </div>`;
       }).join('')
       : `<div class="hint needed-empty">${kindFilter === 'all' ? 'No items yet.' : `No ${esc(neededKindLabel(kindFilter).toLowerCase())} items.`}</div>`;
-    const isOpen = kindFilter !== 'all' ? true : (ui.neededOpen && typeof ui.neededOpen[cat.id] === 'boolean' ? ui.neededOpen[cat.id] : index === 0);
+    const isOpen = ui.neededOpen && typeof ui.neededOpen[cat.id] === 'boolean' ? ui.neededOpen[cat.id] : (kindFilter !== 'all' ? true : index === 0);
     const catEditing = ui.neededCatEdit === cat.id;
     return `<details class="needed-cat" data-needed-cat="${esc(cat.id)}"${isOpen ? ' open' : ''}>
-      <summary><b>${esc(cat.name)}</b><span class="needed-count">${openCount} open</span></summary>
+      <summary data-act="needed-cat-toggle" data-cat="${esc(cat.id)}" aria-expanded="${isOpen}"><b>${esc(cat.name)}</b><span class="needed-count">${openCount} open</span></summary>
       ${catEditing ? `<form class="needed-rename" data-form="needed-rename-cat" data-cat="${esc(cat.id)}">
         <input class="input small" name="name" value="${esc(cat.name)}" maxlength="60" required aria-label="Category name" />
         <button type="submit" class="btn small primary">Save</button>
@@ -1576,11 +1577,12 @@ export function viewToday(ctx) {
     </details>`;
   };
   const neededFlat = neededFlatItems(neededAll, kindFilter);
+  const grandOpen = !(ui.neededOpen && ui.neededOpen.__all === false);
   const neededGrandHtml = neededFlat.length
-    ? `<div class="needed-grand" aria-label="All needed items">
-        <div class="needed-grand-head"><b>All items</b><span class="needed-count">${neededFlat.filter((i) => !i.done).length} open · ${neededFlat.length} total</span></div>
+    ? `<details class="needed-grand" aria-label="All needed items"${grandOpen ? ' open' : ''}>
+        <summary class="needed-grand-head" data-act="needed-grand-toggle" aria-expanded="${grandOpen}"><b>All items</b><span class="needed-count">${neededFlat.filter((i) => !i.done).length} open · ${neededFlat.length} total</span></summary>
         <div class="needed-grand-list">${neededFlat.map((item) => `<div class="needed-item${item.done ? ' done' : ''}">${neededRowHtml(item.categoryId, item, item.categoryName)}</div>`).join('')}</div>
-      </div>`
+      </details>`
     : '';
   const neededCard = tileCard('needed', {
     meta: `<span class="needed-meta">${neededSum.open} open · ${neededSum.categories} lists</span>`,
@@ -2197,10 +2199,21 @@ export function viewCalendar(ctx) {
   const monthEnd = dateKey(new Date(md.getFullYear(), md.getMonth() + 1, 0, 12));
   const allItems = calendarItems(state);
   const monthItems = allItems.filter((it) => it.start <= monthEnd && it.end >= monthKey);
-  const monthTasks = openTasks(state.tasks).filter((t) => t.due && t.due.startsWith(monthPrefix)).length;
+  // Calendar counts and task lists come from the shared record model.
+  const recordList = stateRecords(state);
+  const taskRecs = recordList.filter((r) => r.type === 'task');
+  const taskById = new Map((state.tasks || []).map((t) => [t.id, t]));
+  const monthTasks = taskRecs.filter((r) => !r.done && r.date && r.date.startsWith(monthPrefix)).length;
   const dayItems = itemsOnDay(allItems, selected);
-  const dayTasks = dayItems.filter((it) => it.refType === 'task').map((it) => it.item);
+  const dayRecords = recordsOn(recordList.filter((r) => r.type === 'task' || r.type === 'event'), selected);
+  const dayTasks = dayRecords.filter((r) => r.type === 'task').map((r) => taskById.get(r.id)).filter(Boolean);
   const dayEvents = dayItems.filter((it) => it.refType === 'event').map((it) => it.item);
+  const deadlineTasks = taskRecs
+    .filter((r) => !r.done && r.date)
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '23:59').localeCompare(String(b.time || '23:59')))
+    .slice(0, 6)
+    .map((r) => taskById.get(r.id))
+    .filter(Boolean);
   const dayLoose = dayItems.filter((it) => it.refType === 'loose');
   const looseRows = [...(libraryLadder(state.syncraft).lists.loose || [])].filter((c) => !c.restedAt).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   const reminders = ui.reminders !== false;
@@ -2361,7 +2374,7 @@ export function viewCalendar(ctx) {
           <span class="card-title">${icon('flag', 15)} Deadlines</span>
           <button type="button" class="card-link" data-nav="tasks">All tasks ${icon('right', 13)}</button>
         </div>
-        ${nextOpenTasks(state.tasks, 6).map((t) => {
+        ${deadlineTasks.map((t) => {
           const subj = subjectOf(state, t.subject);
           const late = t.due && t.due < todayKey;
           const cls = t.due === todayKey ? 'today' : late ? 'overdue' : '';
@@ -2419,15 +2432,23 @@ const TASK_FILTERS = [
 function filterTaskList(state, ui, todayKey) {
   const filter = ui.taskFilter || 'open';
   const subject = ui.taskSubject || 'all';
-  let list = state.tasks || [];
-  if (filter === 'open') list = list.filter((t) => !t.done);
-  else if (filter === 'today') list = list.filter((t) => t.due === todayKey);
-  else if (filter === 'overdue') list = list.filter((t) => !t.done && t.due && t.due < todayKey);
-  else if (filter === 'upcoming') list = list.filter((t) => !t.done && t.due && t.due > todayKey);
-  else if (filter === 'done') list = list.filter((t) => t.done);
-  if (subject !== 'all') list = list.filter((t) => t.subject === subject);
-  if (filter === 'done') return [...list].sort((a, b) => String(b.doneAt || '').localeCompare(String(a.doneAt || '')));
-  return sortTasks(list);
+  // Filter through the shared record model, then map back to the saved tasks.
+  let records = stateRecords(state).filter((r) => r.type === 'task');
+  if (filter === 'open') records = records.filter((r) => !r.done);
+  else if (filter === 'today') records = records.filter((r) => r.date === todayKey);
+  else if (filter === 'overdue') records = records.filter((r) => !r.done && r.date && r.date < todayKey);
+  else if (filter === 'upcoming') records = records.filter((r) => !r.done && r.date && r.date > todayKey);
+  else if (filter === 'done') records = records.filter((r) => r.done);
+  if (subject !== 'all') records = records.filter((r) => r.subject === subject);
+  const byId = new Map((state.tasks || []).map((t) => [t.id, t]));
+  if (filter === 'done') {
+    return records
+      .sort((a, b) => String(b.meta.doneAt || '').localeCompare(String(a.meta.doneAt || '')))
+      .map((r) => byId.get(r.id))
+      .filter(Boolean);
+  }
+  const ids = new Set(records.map((r) => r.id));
+  return sortTasks((state.tasks || []).filter((t) => ids.has(t.id)));
 }
 
 export function viewTasks(ctx) {

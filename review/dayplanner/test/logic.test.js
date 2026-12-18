@@ -3831,6 +3831,8 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
     assert.equal(r.status, r.done ? 'done' : 'open');
     assert.ok(Array.isArray(r.tags));
     assert.ok(r.meta && typeof r.meta === 'object');
+    assert.ok(r.home && r.home.view && r.home.label, `${r.key} has a home page`);
+    assert.ok(VIEW_META[r.home.view], `${r.key} home ${r.home.view} is a real page`);
   }
   const sum = summarizeRecords(records);
   assert.equal(sum.total, records.length);
@@ -3848,7 +3850,8 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
   assert.equal(recordsOn(span, '2026-12-16').length, 1);
   assert.equal(recordsOn(span, '2026-12-17').length, 0);
   // Adapters keep the facts of one item each.
-  const task = taskRecord({ id: 't1', title: 'Essay <b>draft</b>', due: T, time: '17:00', done: true, priority: 'high', subject: 'hist', notes: 'Intro first', tags: ['essay'] });
+  const task = taskRecord({ id: 't1', title: 'Essay <b>draft</b>', due: T, time: '17:00', done: true, doneAt: '2026-12-15T18:00:00Z', priority: 'high', subject: 'hist', notes: 'Intro first', tags: ['essay'] });
+  assert.equal(task.meta.doneAt, '2026-12-15T18:00:00Z');
   assert.equal(task.key, 'task:t1');
   assert.equal(task.title, 'Essay draft');
   assert.equal(task.date, T);
@@ -3856,16 +3859,20 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
   assert.equal(task.status, 'done');
   assert.equal(task.meta.priority, 'high');
   assert.deepEqual(task.tags, ['essay']);
+  assert.deepEqual(task.home, { view: 'tasks', label: 'Tasks' });
   // Seed tasks keep their time in the record.
   assert.ok(stateRecords(seed).some((r) => r.type === 'task' && r.id === 't1' && r.time === '17:00'));
   const note = noteRecord({ id: 'n1', title: 'Cell cycle', body: '<h2>Hello</h2><p>World</p>', tags: ['exam'], pin: true });
   assert.equal(note.key, 'note:n1');
   assert.equal(note.body, 'Hello World');
   assert.equal(note.meta.pin, true);
+  assert.deepEqual(note.home, { view: 'notes', label: 'Notes' });
   const ev = eventRecord({ id: 'ev1', title: 'Study group', date: T, start: '16:00', end: '17:30', location: 'Library', cat: 'lecture' });
   assert.equal(ev.key, 'event:ev1');
   assert.equal(ev.time, '16:00');
   assert.equal(ev.meta.end, '17:30');
+  assert.deepEqual(ev.home, { view: 'calendar', label: 'Calendar' });
+  assert.ok(trackers.every((r) => r.home.view === 'healthtrackers'));
   assert.deepEqual(ev.tags, ['lecture']);
   assert.ok(trackers.some((r) => r.key === `tracker:sleep-${T}` && r.meta.tracker === 'sleep'));
   assert.ok(trackers.some((r) => r.key === `tracker:water-${T}` && r.meta.tracker === 'water'));
