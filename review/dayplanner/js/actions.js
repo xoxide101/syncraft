@@ -8,47 +8,54 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217zk';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261217zk';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zk';
-import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, NEEDED_KINDS, neededKindLabel, neededForView, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217zk';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zk';
-import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zk';
-import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zk';
+} from './logic.js?v=20261217zl';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261217zl';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zl';
+import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, NEEDED_KINDS, neededKindLabel, neededForView, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml, bulkAddNeededItems, normalizeNeededPrintLayout } from './needed.js?v=20261217zl';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zl';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zl';
+import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zl';
 import {
   setYearlyGoalField, setYearlyReviewField, setYearlyReviewGoal, setLetterField, addBook, updateBook, removeBook,
   addBucketItem, toggleBucketItem, removeBucketItem, addDate, removeDate, addSelfcareItem, removeSelfcareItem, toggleSelfcare,
   addCleaningTask, toggleCleaningTask, removeCleaningTask, resetCleaning, addGroceryItem, toggleGroceryItem, removeGroceryItem,
   clearDoneGrocery, addBill, updateBill, toggleBill, removeBill, billsSummary, yearlyGoalsFor, yearlyReviewFor,
   GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
-} from './lifestyle.js?v=20261217zk';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zk';
-import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zk';
-import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zk';
-import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zk';
+} from './lifestyle.js?v=20261217zl';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zl';
+import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zl';
+import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zl';
+import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zl';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217zk';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zk';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zk';
-import { subjectOf } from './views-core.js?v=20261217zk';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zk';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord, filterRecords, normalizeRecordSelection, bulkSetRecordsDone, bulkDeleteRecords } from './record-model.js?v=20261217zk';
-import { recordsFilter } from './views-records.js?v=20261217zk';
-import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName, ownerLabelList } from './ownership.js?v=20261217zk';
-import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zk';
-import { coverById } from './covers.js?v=20261217zk';
-import { normalizeState } from './store.js?v=20261217zk';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217zk';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zk';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zk';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217zk';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zk';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zk';
-import { backupSummary } from './backup.js?v=20261217zk';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zk';
+} from './tile-builder.js?v=20261217zl';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zl';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zl';
+import { subjectOf } from './views-core.js?v=20261217zl';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zl';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord, filterRecords, normalizeRecordSelection, bulkSetRecordsDone, bulkDeleteRecords, normalizeRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys, RECORD_FILTER_LIMIT } from './record-model.js?v=20261217zl';
+import { recordsFilter } from './views-records.js?v=20261217zl';
+import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName, ownerLabelList } from './ownership.js?v=20261217zl';
+import {
+  GUEST, SELF, ROOM_ROLE_LABELS, actorChoices, addRoomMember, canEditPage, canEditRoom, canManageRoom, currentActor, isGuest,
+  isReadOnlyAllowedAct, isReadOnlyUiTarget, readOnlyMessage, removeRoomMember, roomRole, roomRoleLabel,
+  setPageAccess, setRoomMemberRole,
+} from './permissions.js?v=20261217zl';
+import { normalizeAccount, signIn, signOut, syncNow, syncSummary } from './account.js?v=20261217zl';
+import { helperReply } from './helper.js?v=20261217zl';
+import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zl';
+import { coverById } from './covers.js?v=20261217zl';
+import { normalizeState } from './store.js?v=20261217zl';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217zl';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zl';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zl';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217zl';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zl';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zl';
+import { backupSummary } from './backup.js?v=20261217zl';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zl';
 
 let aiTimer = null;
 
@@ -82,8 +89,35 @@ const UNDO_LABELS = {
 };
 
 function saveNeededState(ui) {
-  saveNeededUi({ open: ui.neededOpen || {}, kind: ui.neededKind || 'all' });
+  saveNeededUi({ open: ui.neededOpen || {}, kind: ui.neededKind || 'all', layout: ui.neededLayout || 'full' });
   saveNeededViews({ views: ui.neededViews || [], activeId: ui.neededView || '' });
+}
+
+function readOnlyActive(app) {
+  const { state, ui } = app;
+  return isGuest(ui) || !canEditPage(state, ui, ui.view);
+}
+
+function blockReadOnly(app) {
+  app.toast(readOnlyMessage(app.state, app.ui));
+}
+
+// Room role check for shared-room clicks, forms and inputs.
+function roomGuard(app, needManage = false) {
+  const { state, ui } = app;
+  const room = activeRoom(state, ui);
+  if (!room) { app.toast('Open a room first.'); return true; }
+  const role = roomRole(room, state, ui);
+  if (!role) { app.toast('This room is private. Ask a room owner for an invite.'); return true; }
+  if (needManage ? !canManageRoom(room, state, ui) : !canEditRoom(room, state, ui)) {
+    app.toast(needManage ? 'Only a room owner can change members.' : `Read-only room: your role is ${roomRoleLabel(role)}.`);
+    return true;
+  }
+  return false;
+}
+
+function replaceRoom(state, nextRoom) {
+  state.rooms = (state.rooms || []).map((room) => (room && room.id === nextRoom.id ? nextRoom : room));
 }
 
 function selectedRecordEntries(state, ui, todayKey) {
@@ -102,7 +136,7 @@ function activeNeededPrint(needed, ui) {
   const kindText = kind === 'all' ? '' : `${neededKindLabel(kind)} items`;
   const groupText = `${scoped.categories.length} ${scoped.categories.length === 1 ? 'group' : 'groups'}`;
   const subtitle = [view ? `${view.name} view` : '', kindText, groupText].filter(Boolean).join(' · ');
-  return { scoped, title: view ? `Needed list · ${view.name}` : 'Needed list', subtitle };
+  return { scoped, title: view ? `Needed list · ${view.name}` : 'Needed list', subtitle, layout: normalizeNeededPrintLayout(ui.neededLayout) };
 }
 
 // Jump to a record's home page after an edit or from the Records page.
@@ -785,6 +819,8 @@ export function buddyReply(state, todayKey, rawQuestion) {
     const notes = state.notes || [];
     return notes.length ? `You have ${notes.length} notes in Notes. The most recent is “${notes[0].title}” (${subjectOf(state, notes[0].subject).name}). You can search them by word or tag.` : 'You have no notes yet. Use Add a thought or open Notes to write your first one.';
   }
+  const sharedReply = helperReply(state, todayKey, q);
+  if (sharedReply) return sharedReply;
   return `Here is your snapshot, ${name}: ${open.length} open task${open.length === 1 ? '' : 's'}, ${dueTotal} card${dueTotal === 1 ? '' : 's'} due and ${focusToday} focus min today.\nAsk me to plan your evening, list deadlines, quiz you from a deck or check a grade.`;
 }
 
@@ -824,6 +860,11 @@ function sendAi(app, text) {
 // warning in the timeline and as a toast when the new slot clashes.
 export function applyTimelineEdit(app, itemId, opts = {}) {
   const { state, ui } = app;
+  if (!canEditPage(state, ui, ui.view)) {
+    app.toast(readOnlyMessage(state, ui, ui.view));
+    app.render();
+    return null;
+  }
   const item = calendarItems(state).find((it) => it.id === itemId);
   if (!item || !['task', 'event'].includes(item.refType)) return null;
   const patch = timelinePatch(item, opts);
@@ -834,6 +875,7 @@ export function applyTimelineEdit(app, itemId, opts = {}) {
   const overlaps = timelineOverlaps(calendarItems(state), itemId);
   const verb = opts.resize ? 'Resized' : 'Moved';
   addHistory(state, 'calendar', `${verb} ${item.refType} · ${title} (${formatDayMonth(dayKey)})`);
+  if (ui.recordUndo) ui.recordUndo = null;
   ui.calSelected = dayKey;
   ui.calMonth = `${dayKey.slice(0, 7)}-01`;
   ui.tlNotice = overlaps.length
@@ -854,6 +896,10 @@ export function applyTimelineEdit(app, itemId, opts = {}) {
 export function handleClick(app, el) {
   const { state, ui, todayKey } = app;
   const act = el.dataset.act;
+  if (readOnlyActive(app) && !isReadOnlyAllowedAct(act)) {
+    blockReadOnly(app);
+    return;
+  }
   const undoLabel = UNDO_LABELS[act] || '';
   const beforeJson = undoLabel ? JSON.stringify(state) : '';
   const beforeState = undoLabel ? JSON.parse(beforeJson) : null;
@@ -1002,6 +1048,8 @@ export function handleClick(app, el) {
       const type = el.dataset.type || 'all';
       ui.recordType = type === 'all' || RECORD_TYPES.includes(type) ? type : 'all';
       ui.recordSelected = [];
+      ui.recordLastKey = '';
+      ui.recordFilter = '';
       app.render();
       break;
     }
@@ -1009,6 +1057,8 @@ export function handleClick(app, el) {
       const status = el.dataset.status || 'all';
       ui.recordStatus = ['open', 'done'].includes(status) ? status : 'all';
       ui.recordSelected = [];
+      ui.recordLastKey = '';
+      ui.recordFilter = '';
       app.render();
       break;
     }
@@ -1033,17 +1083,129 @@ export function handleClick(app, el) {
       if (!entries.length) { app.toast('Select records first.'); break; }
       const n = entries.length;
       if (!window.confirm(`Delete ${n} selected ${n === 1 ? 'record' : 'records'}? This removes them from their pages too.`)) break;
+      const snapshot = cloneJson(state);
       const changed = bulkDeleteRecords(state, entries);
       if (!changed) { app.toast('Could not delete the selected records.'); break; }
+      ui.recordUndo = { snapshot, count: changed, keys: entries.map((r) => r.key) };
       ui.recordSelected = [];
+      ui.recordLastKey = '';
       addHistory(state, 'capture', `Deleted ${changed} ${changed === 1 ? 'record' : 'records'} from Records`);
-      app.toast(`${changed} ${changed === 1 ? 'record' : 'records'} deleted`);
+      app.toast(`${changed} ${changed === 1 ? 'record' : 'records'} deleted · Undo is in the list`);
       app.save();
+      app.render();
+      break;
+    }
+    case 'records-undo-delete': {
+      const undo = ui.recordUndo;
+      if (!undo || !undo.snapshot) { app.toast('Nothing to undo.'); break; }
+      const restored = Object.assign({}, undo.snapshot);
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, restored);
+      const count = Number(undo.count) || 0;
+      ui.recordUndo = null;
+      ui.recordSelected = [];
+      ui.recordLastKey = '';
+      addHistory(state, 'capture', `Restored ${count} ${count === 1 ? 'record' : 'records'} from undo`);
+      app.toast(`${count} ${count === 1 ? 'record' : 'records'} restored`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'records-undo-dismiss': {
+      ui.recordUndo = null;
       app.render();
       break;
     }
     case 'records-clear-selection': {
       ui.recordSelected = [];
+      ui.recordLastKey = '';
+      app.render();
+      break;
+    }
+    case 'records-filter-open': {
+      const saved = normalizeRecordFilters({ views: ui.recordFilters || [], activeId: ui.recordFilter || '' });
+      const view = saved.views.find((item) => item.id === el.dataset.id);
+      if (!view) break;
+      ui.recordType = view.type;
+      ui.recordStatus = view.status;
+      ui.recordQuery = view.query;
+      ui.recordFilter = view.id;
+      ui.recordSelected = [];
+      ui.recordLastKey = '';
+      app.render();
+      break;
+    }
+    case 'records-filter-del': {
+      const id = el.dataset.id || '';
+      ui.recordFilters = removeRecordFilter(ui.recordFilters || [], id);
+      if (ui.recordFilter === id) ui.recordFilter = '';
+      app.saveRecordFilters();
+      app.render();
+      app.toast('Saved filter removed');
+      break;
+    }
+    case 'records-filter-new-toggle': {
+      ui.recordFilterSave = !ui.recordFilterSave;
+      app.render();
+      break;
+    }
+    case 'records-filter-cancel': {
+      ui.recordFilterSave = false;
+      app.render();
+      break;
+    }
+    case 'guest-open': {
+      ui.guestView = true;
+      ui.actor = GUEST;
+      addHistory(state, 'capture', 'Opened read-only guest view');
+      app.save();
+      app.render();
+      app.toast('Guest view on · read-only');
+      break;
+    }
+    case 'guest-exit': {
+      ui.guestView = false;
+      ui.actor = SELF;
+      app.render();
+      app.toast('Back to owner view');
+      break;
+    }
+    case 'actor-set': {
+      const wanted = el.dataset.actor || SELF;
+      const choices = actorChoices(state);
+      const next = choices.includes(wanted) ? wanted : SELF;
+      ui.actor = next;
+      ui.guestView = next === GUEST;
+      app.render();
+      app.toast(next === GUEST ? 'Guest view on · read-only' : `Viewing as ${next === SELF ? 'Me' : next}`);
+      break;
+    }
+    case 'guest-link-copy': {
+      const link = `${location.origin}${location.pathname}?guest=1#today`;
+      const copy = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(() => app.toast('Guest link copied')).catch(() => app.toast('Could not copy the guest link'));
+        } else {
+          app.toast('Sharing is not available in this browser');
+        }
+      };
+      copy();
+      break;
+    }
+    case 'account-sync': {
+      const res = syncNow(state, { todayKey });
+      if (!res.ok) { app.toast(res.error || 'Sign in first.'); break; }
+      addHistory(state, 'capture', `Synced ${res.records} ${res.records === 1 ? 'record' : 'records'} · version ${res.version}`);
+      app.toast(res.changed ? `Synced · version ${res.version}` : 'Already up to date');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'account-signout': {
+      state.account = signOut(state);
+      addHistory(state, 'capture', 'Signed out of local account');
+      app.toast('Signed out');
+      app.save();
       app.render();
       break;
     }
@@ -1122,6 +1284,7 @@ export function handleClick(app, el) {
       break;
     }
     case 'wb-todo-toggle': {
+      if (roomGuard(app)) break;
       const room = activeRoom(state, ui);
       const sticky = room && (room.board || []).find((b) => b.id === el.dataset.id);
       if (!room || !sticky || sticky.kind !== 'todo') return;
@@ -2651,7 +2814,7 @@ export function handleClick(app, el) {
         return;
       }
       const view = activeNeededPrint(state.needed, ui);
-      win.document.write(neededPrintHtml(view.scoped, { title: view.title, subtitle: view.subtitle }));
+      win.document.write(neededPrintHtml(view.scoped, { title: view.title, subtitle: view.subtitle, layout: view.layout }));
       win.document.close();
       win.focus();
       setTimeout(() => { try { win.print(); } catch (err) { /* ignore */ } }, 250);
@@ -2910,6 +3073,26 @@ export function handleClick(app, el) {
       const task = (state.tasks || []).find((t) => t.id === el.dataset.task);
       if (!task) { app.toast('Task not found.'); break; }
       app.openItem(`task:${task.id}`);
+      break;
+    }
+    case 'idea-task-done': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      const task = idea && (state.tasks || []).find((t) => t.id === idea.taskId);
+      if (!idea || !task) { app.toast('No linked task.'); break; }
+      task.done = !task.done;
+      task.doneAt = task.done ? new Date().toISOString() : null;
+      for (const room of state.rooms || []) {
+        for (const b of room.board || []) if (b.kind === 'todo' && b.taskId === task.id) b.done = task.done;
+      }
+      touchIdea(idea);
+      syncIdeaNote(state, idea);
+      addHistory(state, 'task', `${task.done ? 'Completed' : 'Reopened'} task from thought · ${task.title}`);
+      app.toast(task.done ? `Task done · ${task.title}` : `Task reopened · ${task.title}`);
+      app.save();
+      app.render();
+      const dlg = document.getElementById('object-dialog');
+      if (dlg && dlg.open && ui.objectType === 'idea' && ui.objectId === idea.id) app.openObject('idea', idea.id);
       break;
     }
     case 'idea-unlink-task': {
@@ -3383,11 +3566,53 @@ export function handleClick(app, el) {
     case 'room-tab': ui.roomTab = el.dataset.tab || 'chat'; app.render(); break;
     case 'room-doc': ui.docId = el.dataset.id || null; app.render(); break;
     case 'room-event-del': {
+      if (roomGuard(app)) break;
       const room = activeRoom(state, ui);
       if (!room) return;
       room.events = (room.events || []).filter((e) => e.id !== el.dataset.id);
       app.save();
       app.render();
+      break;
+    }
+    case 'room-member-del': {
+      if (roomGuard(app, true)) break;
+      const room = activeRoom(state, ui);
+      if (!room) break;
+      const next = removeRoomMember(room, el.dataset.member || '');
+      if (!next.members.length) {
+        app.toast('A room needs at least one member.');
+        break;
+      }
+      replaceRoom(state, next);
+      addHistory(state, 'capture', `Removed ${el.dataset.member || 'member'} from ${room.name}`);
+      app.save();
+      app.render();
+      app.toast('Member removed');
+      break;
+    }
+    case 'room-guest-open': {
+      const room = (state.rooms || []).find((r) => r.id === el.dataset.id) || activeRoom(state, ui);
+      if (!room) break;
+      if (!room.isPublic) { app.toast('Private rooms have no guest view.'); break; }
+      ui.guestView = true;
+      ui.actor = GUEST;
+      ui.roomId = room.id;
+      ui.roomTab = 'chat';
+      app.go('rooms');
+      app.toast('Guest view on · this room is read-only');
+      break;
+    }
+    case 'room-guest-link': {
+      const room = activeRoom(state, ui);
+      const link = `${location.origin}${location.pathname}?guest=1#rooms`;
+      const copy = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(() => app.toast(`Guest link copied${room ? ` for ${room.name}` : ''}`)).catch(() => app.toast('Could not copy the guest link'));
+        } else {
+          app.toast('Sharing is not available in this browser');
+        }
+      };
+      copy();
       break;
     }
 
@@ -3437,6 +3662,10 @@ export function handleSubmit(app, form, submitter = null) {
   const { state, ui, todayKey } = app;
   const kind = form.dataset.form;
   if (!kind) return;
+  if (readOnlyActive(app)) {
+    blockReadOnly(app);
+    return;
+  }
 
   switch (kind) {
     case 'builder-tile': {
@@ -3509,6 +3738,76 @@ export function handleSubmit(app, form, submitter = null) {
       app.toast(id ? 'Template saved' : 'Template created');
       app.render();
       app.renderTileTemplates();
+      break;
+    }
+    case 'records-filter-save': {
+      const name = val(form, 'name').trim().slice(0, 40);
+      if (!name) return;
+      const before = normalizeRecordFilters({ views: ui.recordFilters || [] }).views;
+      const existing = before.find((item) => item.name.toLowerCase() === name.toLowerCase());
+      if (!existing && before.length >= RECORD_FILTER_LIMIT) {
+        app.toast(`You can keep up to ${RECORD_FILTER_LIMIT} saved filters. Delete one first.`);
+        break;
+      }
+      const filter = recordsFilter(ui);
+      const savedList = upsertRecordFilter(before, { id: existing ? existing.id : '', name, type: filter.type, status: filter.status, query: filter.query });
+      const saved = savedList.find((item) => item.name.toLowerCase() === name.toLowerCase());
+      if (!saved) { app.toast('Could not save the filter.'); break; }
+      ui.recordFilters = savedList;
+      ui.recordFilter = saved.id;
+      ui.recordFilterSave = false;
+      app.saveRecordFilters();
+      app.toast(`Filter saved · ${saved.name}`);
+      app.render();
+      break;
+    }
+    case 'records-helper': {
+      const question = val(form, 'question').trim();
+      if (!question) return;
+      const reply = helperReply(state, todayKey, question);
+      ui.recordsHelperReply = reply || 'Ask me about how many notes or tasks you have, open or done records, or your sync status.';
+      app.render();
+      break;
+    }
+    case 'account-signin': {
+      const res = signIn(state, { name: val(form, 'name'), email: val(form, 'email') });
+      if (!res.ok) { app.toast(res.error || 'Could not sign in.'); break; }
+      addHistory(state, 'capture', `Account signed in · ${res.account.name}`);
+      app.toast('Account saved · local sign-in');
+      app.save();
+      app.render();
+      break;
+    }
+    case 'room-member-add': {
+      if (roomGuard(app, true)) return;
+      const room = activeRoom(state, ui);
+      const name = val(form, 'name').trim().slice(0, 80);
+      const role = val(form, 'role') || 'editor';
+      if (!room || !name) return;
+      const next = addRoomMember(room, name, role);
+      replaceRoom(state, next);
+      addHistory(state, 'capture', `Added ${name} to ${room.name} as ${role}`);
+      app.toast(`${name} added as ${ROOM_ROLE_LABELS[role] || 'Editor'}`);
+      app.save();
+      app.render();
+      break;
+    }
+    case 'needed-bulk-add': {
+      const catId = val(form, 'cat');
+      const text = val(form, 'text');
+      const kind = val(form, 'kind') || 'buy';
+      const res = bulkAddNeededItems(state.needed, catId, text, kind);
+      if (!res.added) {
+        app.toast('Add at least one item line first.');
+        break;
+      }
+      state.needed = res.needed;
+      if (catId && ui.neededOpen) ui.neededOpen = { ...ui.neededOpen, [catId]: true };
+      saveNeededState(ui);
+      addHistory(state, 'capture', `Bulk added ${res.added} ${res.added === 1 ? 'item' : 'items'} to Needed list`);
+      app.toast(`Added ${res.added} ${res.added === 1 ? 'item' : 'items'}`);
+      app.save();
+      app.render();
       break;
     }
     case 'needed-view-save': {
@@ -4615,7 +4914,7 @@ export function handleSubmit(app, form, submitter = null) {
       const room = {
         id: uid('room'), name, subject: val(form, 'subject') || defaultSubject(state),
         isPublic: val(form, 'visibility') !== 'private', desc: val(form, 'desc'),
-        members: [me], online: 1, createdAt: new Date().toISOString(),
+        members: [me], roles: { [me]: 'owner' }, online: 1, createdAt: new Date().toISOString(),
         chat: [], board: [], docs: [], events: [],
       };
       state.rooms = state.rooms || [];
@@ -4629,6 +4928,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'room-chat': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const text = val(form, 'text');
       if (!room || !text) return;
@@ -4640,6 +4940,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'room-sticky': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const text = val(form, 'text');
       if (!room || !text) return;
@@ -4650,6 +4951,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'wb-todo-add': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const text = val(form, 'text').slice(0, 120);
       if (!room || !text) return;
@@ -4664,6 +4966,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'wb-pin': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const raw = val(form, 'ref');
       const cutAt = raw.indexOf(':');
@@ -4752,6 +5055,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'room-doc-add': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const title = val(form, 'title');
       if (!room || !title) return;
@@ -4766,6 +5070,7 @@ export function handleSubmit(app, form, submitter = null) {
       break;
     }
     case 'room-event-add': {
+      if (roomGuard(app)) return;
       const room = activeRoom(state, ui);
       const title = val(form, 'title');
       const date = val(form, 'date');
@@ -5102,6 +5407,7 @@ function syncTemplateField(app, target) {
 export function handleInput(app, target) {
   const { state, ui, todayKey } = app;
   const id = target.id;
+  if (readOnlyActive(app) && !isReadOnlyUiTarget(target)) return;
   if (applyBuilderField(ui, target)) return;
   if (applyBuilderInline(ui, target)) return;
   if (syncTemplateField(app, target)) return;
@@ -5401,6 +5707,8 @@ export function handleInput(app, target) {
   if (id === 'records-search') {
     ui.recordQuery = target.value;
     ui.recordSelected = [];
+    ui.recordLastKey = '';
+    ui.recordFilter = '';
     const box = document.getElementById('records-list');
     if (box) box.innerHTML = recordListHtml(ctx(app));
     return;
@@ -5441,6 +5749,7 @@ export function handleInput(app, target) {
     return;
   }
   if (target.matches('[data-room-doc-body]')) {
+    if (roomGuard(app)) return;
     const room = activeRoom(state, ui);
     const doc = room && (room.docs || []).find((d) => d.id === target.dataset.roomDocBody);
     if (!doc) return;
@@ -5500,9 +5809,13 @@ export function handleCmd(app, btn) {
 
 /* ----------------------------------------------------------------- changes */
 
-export async function handleChange(app, target) {
+export async function handleChange(app, target, evt = null) {
   const { state, ui, todayKey } = app;
   const id = target.id;
+  if (readOnlyActive(app) && !isReadOnlyUiTarget(target)) {
+    blockReadOnly(app);
+    return;
+  }
   if (applyBuilderField(ui, target)) {
     if (target.matches && target.matches('[data-builder-field="templateId"],[data-builder-field="contentMode"]')) app.renderTileBuilder();
     return;
@@ -5516,13 +5829,57 @@ export async function handleChange(app, target) {
     app.render();
     return;
   }
+  if (target.matches('[data-actor-select]')) {
+    const wanted = String(target.value || SELF);
+    const next = actorChoices(state).includes(wanted) ? wanted : SELF;
+    ui.actor = next;
+    ui.guestView = next === GUEST;
+    app.render();
+    app.toast(next === GUEST ? 'Guest view on · read-only' : `Viewing as ${next === SELF ? 'Me' : next}`);
+    return;
+  }
+  if (target.matches('[data-page-access]')) {
+    state.pageAccess = setPageAccess(state.pageAccess, target.dataset.pageAccess || '', target.value);
+    app.save();
+    app.render();
+    app.toast('Guest access saved');
+    return;
+  }
+  if (target.matches('[data-room-role]')) {
+    if (roomGuard(app, true)) { app.render(); return; }
+    const room = activeRoom(state, ui);
+    if (!room) return;
+    const next = setRoomMemberRole(room, target.dataset.member || '', target.value);
+    replaceRoom(state, next);
+    app.save();
+    app.render();
+    app.toast('Room role updated');
+    return;
+  }
+  if (target.matches('[data-needed-layout]')) {
+    ui.neededLayout = normalizeNeededPrintLayout(target.value);
+    saveNeededState(ui);
+    app.render();
+    return;
+  }
   if (target.matches('[data-record-select]')) {
     const existing = stateRecords(state, todayKey);
-    const shown = new Set(filterRecords(existing, recordsFilter(ui)).map((r) => r.key));
+    const shownList = filterRecords(existing, recordsFilter(ui));
+    const shown = new Set(shownList.map((r) => r.key));
     const keys = new Set(normalizeRecordSelection(ui.recordSelected, existing).filter((key) => shown.has(key)));
     const key = target.dataset.key || '';
-    if (target.checked && shown.has(key)) keys.add(key);
-    else keys.delete(key);
+    const shift = Boolean(evt && evt.shiftKey);
+    if (shift && ui.recordLastKey && shown.has(key) && shown.has(ui.recordLastKey)) {
+      for (const rangeKey of recordRangeKeys(shownList, ui.recordLastKey, key)) {
+        if (target.checked) keys.add(rangeKey);
+        else keys.delete(rangeKey);
+      }
+    } else if (target.checked && shown.has(key)) {
+      keys.add(key);
+    } else {
+      keys.delete(key);
+    }
+    ui.recordLastKey = key;
     ui.recordSelected = Array.from(keys);
     app.render();
     return;
@@ -5536,6 +5893,7 @@ export async function handleChange(app, target) {
       else keys.delete(r.key);
     }
     ui.recordSelected = Array.from(keys);
+    ui.recordLastKey = '';
     app.render();
     return;
   }

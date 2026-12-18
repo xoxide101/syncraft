@@ -1,17 +1,19 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zk';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zk';
-import { normalizeLibrary } from './library.js?v=20261217zk';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zk';
-import { normalizeWeather } from './weather.js?v=20261217zk';
-import { normalizeNeeded } from './needed.js?v=20261217zk';
-import { normalizeWorkday } from './workday.js?v=20261217zk';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zk';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zk';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zk';
-import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zk';
+import { makeSeed } from './seed.js?v=20261217zl';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zl';
+import { normalizeLibrary } from './library.js?v=20261217zl';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zl';
+import { normalizeWeather } from './weather.js?v=20261217zl';
+import { normalizeNeeded } from './needed.js?v=20261217zl';
+import { normalizeWorkday } from './workday.js?v=20261217zl';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zl';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zl';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zl';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zl';
+import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zl';
+import { normalizeAccount, normalizeSync } from './account.js?v=20261217zl';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -34,6 +36,10 @@ function normalize(data) {
   if (!merged.profile.name) merged.profile.name = base.profile.name;
   if (!merged.profile.cover) merged.profile.cover = base.profile.cover;
   merged.pageOwners = normalizePageOwners(merged.pageOwners);
+  merged.pageAccess = normalizePageAccess(merged.pageAccess);
+  merged.rooms = normalizeRooms(merged.rooms);
+  merged.account = normalizeAccount(merged.account, base.account);
+  merged.sync = normalizeSync(merged.sync);
 
   const plannerRaw = merged.planner && typeof merged.planner === 'object' ? merged.planner : {};
   merged.planner = {

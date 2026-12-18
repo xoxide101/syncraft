@@ -2,15 +2,15 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zl';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zk';
-import { pl } from './views-core.js?v=20261217zk';
+} from './logic.js?v=20261217zl';
+import { pl } from './views-core.js?v=20261217zl';
 import {
   normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
   mealsFor, mealsSummary, healthTrends, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
-} from './health-trackers.js?v=20261217zk';
+} from './health-trackers.js?v=20261217zl';
 
 const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
@@ -276,6 +276,10 @@ function healthTrendsHtml(ctx, trackers) {
   const trend = healthTrends(trackers, ctx.todayKey);
   const sm = trend.sleepMood;
   const water = trend.water;
+  const debt = trend.sleepDebt;
+  const weekdays = trend.moodWeekday;
+  const hyd = trend.hydration30;
+  const meals = trend.meal30;
   const bar = (label, value, cls) => {
     const pct = Math.max(0, Math.min(100, Math.round((Number(value) / 5) * 100)));
     return `<div class="ht-trend-row">
@@ -297,10 +301,42 @@ function healthTrendsHtml(ctx, trackers) {
     </div>
     <div class="ht-trend-dots" aria-label="Last 14 days of water target">${dots}</div>
     <p class="hint">${water.current ? `Keep going: ${water.target} glasses today keeps the streak.` : `Reach ${water.target} glasses to start a new streak.`} ${water.days30} of the last 30 days met the target.</p>`;
+
+  const debtNights = debt.nights.map((n) => `<i class="${n.hours <= 0 ? '' : n.missing > 0 ? 'missed' : 'met'}" title="${esc(formatDayLong(n.day))} · ${n.hours ? `${n.hours} h${n.missing ? ` · ${n.missing} h short` : ' · goal met'}` : 'Not logged'}"></i>`).join('');
+  const debtBody = `<div class="ht-streak-grid">
+      <div class="ht-streak-big"><b>${debt.debt ? esc(String(debt.debt)) : '0'}</b><small>hours of sleep debt</small></div>
+      <div class="ht-streak-big"><b>${debt.avg ? esc(String(debt.avg)) : '—'}</b><small>average hours a night</small></div>
+      <div class="ht-streak-big"><b>${debt.shortNights}</b><small>${debt.shortNights === 1 ? 'short night' : 'short nights'}</small></div>
+    </div>
+    <div class="ht-trend-dots" aria-label="Last 7 nights against the 8 hour goal">${debtNights}</div>
+    <p class="hint">${debt.logged ? `${pl(debt.logged, 'night')} logged in the last ${debt.days}. Goal: ${debt.need} hours a night.` : `Log sleep to see your weekly sleep debt against ${debt.need} hours a night.`}${debt.debt >= 5 ? ' A short night or two this week will help you catch up.' : ''}</p>`;
+
+  const weekdayRows = weekdays.weekdays.map((w) => bar(w.label, w.avg ? w.avg.toFixed(1) : 0, 'mood')).join('');
+  const weekdayBody = `<div class="ht-trend-rows">${weekdayRows}</div>
+    <p class="hint">${weekdays.best ? `Best day: ${esc(weekdays.best.label)} (${weekdays.best.avg} of 5) · Lowest: ${esc(weekdays.low.label)} (${weekdays.low.avg} of 5) · ${pl(weekdays.days, 'day')} of mood logs averaged.` : `Log mood on a few days to compare weekdays across the last ${weekdays.days} days.`}</p>`;
+
+  const hydDots = hyd.rows.map((d) => `<i class="${d.met ? 'met' : d.glasses > 0 ? 'missed' : ''}" title="${esc(formatDayLong(d.day))} · ${d.glasses} of ${hyd.target} glasses"></i>`).join('');
+  const hydBody = `<div class="ht-streak-grid">
+      <div class="ht-streak-big"><b>${hyd.met}</b><small>of ${hyd.days} days met</small></div>
+      <div class="ht-streak-big"><b>${hyd.avg ? esc(String(hyd.avg)) : '—'}</b><small>average glasses</small></div>
+      <div class="ht-streak-big"><b>${hyd.metPct}%</b><small>goal days</small></div>
+    </div>
+    <div class="ht-trend-dots" aria-label="Last 30 days of water target">${hydDots}</div>
+    <p class="hint">${hyd.logged ? `${pl(hyd.logged, 'day')} logged in the last ${hyd.days}, ${hyd.total} glasses in total.` : `Log water to see your ${hyd.days}-day hydration trend for a ${hyd.target} glass goal.`}</p>`;
+
+  const mealDots = meals.rows.map((d) => `<i class="${d.full ? 'met' : d.count > 0 ? 'missed' : ''}" title="${esc(formatDayLong(d.day))} · ${d.count} of ${meals.slots} meals logged"></i>`).join('');
+  const mealBody = `<div class="ht-streak-grid">
+      <div class="ht-streak-big"><b>${meals.full}</b><small>full days</small></div>
+      <div class="ht-streak-big"><b>${meals.logged}</b><small>days tracked</small></div>
+      <div class="ht-streak-big"><b>${meals.avg ? esc(String(meals.avg)) : '—'}</b><small>meals on tracked days</small></div>
+    </div>
+    <div class="ht-trend-dots" aria-label="Last 30 days of meal logging">${mealDots}</div>
+    <p class="hint">${meals.logged ? `${meals.total} meals logged in the last ${meals.days} days. ${meals.full} ${meals.full === 1 ? 'day had' : 'days had'} all ${meals.slots} meals.` : `Log meals to see your ${meals.days}-day meal trend.`}</p>`;
+
   return `<section class="card ht-trends" aria-label="Health trends">
       <div class="card-head">
         <span class="card-title">${icon('progress', 15)} Health trends</span>
-        <span class="hint" style="margin-left:auto">From your saved sleep, mood and water logs</span>
+        <span class="hint" style="margin-left:auto">From your saved sleep, mood, water and meal logs</span>
       </div>
       <div class="ht-trend-cards">
         <article class="ht-trend-card">
@@ -310,6 +346,22 @@ function healthTrendsHtml(ctx, trackers) {
         <article class="ht-trend-card">
           <div class="ht-trend-head"><b>${icon('heart', 14)} Water streaks</b><span class="hint">${esc(String(water.target))} glasses target</span></div>
           ${waterBody}
+        </article>
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('clock', 14)} Weekly sleep debt</b><span class="hint">${esc(String(debt.need))} h goal</span></div>
+          ${debtBody}
+        </article>
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('sun', 14)} Mood by weekday</b><span class="hint">${pl(weekdays.days, 'day')}</span></div>
+          ${weekdayBody}
+        </article>
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('heart', 14)} 30-day hydration</b><span class="hint">${esc(String(hyd.target))} glasses goal</span></div>
+          ${hydBody}
+        </article>
+        <article class="ht-trend-card">
+          <div class="ht-trend-head"><b>${icon('tasks', 14)} 30-day meals</b><span class="hint">${meals.slots} meals a day</span></div>
+          ${mealBody}
         </article>
       </div>
     </section>`;

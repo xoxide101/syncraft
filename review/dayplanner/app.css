@@ -6268,3 +6268,111 @@ span.mini-tile { cursor: default; }
   .records-bulk-acts { width: 100%; margin-left: 0; }
   .records-bulk-acts .btn.small { min-height: 38px; }
 }
+
+/* Access, guest view and permissions */
+.access-banner {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; margin-bottom: 12px;
+  border: 1px solid var(--card-line); border-left: 3px solid var(--accent-deep); border-radius: 10px; background: var(--surface-2); font-size: 12.5px;
+}
+.access-banner.guest { border-left-color: var(--high); }
+.access-banner span { flex: 1 1 220px; }
+.access-banner .btn.small { margin-left: auto; }
+.private-page { padding: 20px; }
+.private-page .page-head-main { margin-bottom: 12px; }
+.tb-actor-chip {
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--card-line);
+  border-radius: 999px; background: var(--surface-2); color: var(--ink-soft); font-size: 10px; white-space: nowrap;
+}
+.tb-actor-chip.ro { color: var(--high); border-color: var(--high); }
+.account-sync-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.account-stat { border: 1px solid var(--card-line-soft); border-radius: 8px; background: var(--surface-2); padding: 8px 10px; min-width: 0; }
+.account-stat b { display: block; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.account-stat small { color: var(--ink-dim); font-size: 10.5px; }
+.account-card .btn:disabled { opacity: 0.45; cursor: default; }
+.access-pages > summary { cursor: pointer; font-weight: 650; font-size: 12.5px; margin: 8px 0 4px; }
+.access-group { margin-top: 8px; }
+.access-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px; margin-top: 4px; }
+.access-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; border: 1px solid var(--card-line-soft); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
+.access-row span { min-width: 0; overflow-wrap: anywhere; }
+.access-row select { min-width: 128px; flex: none; }
+
+/* Records saved filters, undo and helper */
+.records-saved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.records-filter-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.records-filter-form .input { flex: 1 1 180px; min-width: 0; }
+.records-undo {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; margin-bottom: 6px;
+  border: 1px solid var(--card-line); border-radius: 8px; background: var(--accent-soft); font-size: 12px;
+}
+.records-undo .btn.small { margin-left: auto; min-height: 26px; padding: 2px 8px; }
+.records-helper-card { padding: 12px; margin-bottom: 12px; }
+.records-helper-reply { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--card-line-soft); font-size: 12px; white-space: pre-line; }
+
+/* Needed bulk add and print layout */
+.needed-tools-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.needed-print-layout { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--ink-dim); margin-left: auto; }
+.needed-print-layout select { min-height: 26px; font-size: 11px; }
+.needed-bulk { border: 1px dashed var(--card-line); border-radius: 8px; padding: 5px 7px; background: var(--surface-2); margin-bottom: 6px; }
+.needed-bulk > summary { cursor: pointer; font-size: 11.5px; font-weight: 650; display: flex; align-items: center; gap: 4px; }
+.needed-bulk-form { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.needed-bulk-form textarea { width: 100%; min-height: 64px; resize: vertical; }
+.needed-bulk-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.needed-bulk-row .input { flex: 1 1 100px; min-width: 0; }
+
+/* Thought card task checkbox and linked note preview */
+.idea-task-check { width: 20px; height: 20px; flex: none; }
+.idea-task-line { align-items: center; }
+.idea-note-joined { flex-direction: column; align-items: stretch; gap: 4px; }
+.idea-note-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.idea-note-head .card-link { margin-left: auto; }
+.idea-note-preview {
+  margin: 0; font-size: 11px; color: var(--ink-soft); font-weight: 500; line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.idea-joined .idea-note-preview { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.linked-main.static { cursor: default; }
+.linked-panel .idea-note-preview { -webkit-line-clamp: 3; }
+
+/* Health trend mood bars */
+.ht-trend-bar i.mood { background: var(--accent-deep); }
+.ht-trend-rows { display: flex; flex-direction: column; gap: 6px; }
+
+/* Shared room roles and members */
+.room-readonly-banner {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 7px 10px;
+  border-radius: 8px; background: var(--surface-2); border: 1px solid var(--card-line); font-size: 12px;
+}
+.role-chip.role-owner { color: var(--low); border-color: var(--low); }
+.role-chip.role-guest, .role-chip.role-viewer { color: var(--high); border-color: var(--high); }
+.room-member-list { display: flex; flex-direction: column; gap: 6px; }
+.room-member-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px;
+  border: 1px solid var(--card-line-soft); border-radius: 8px; background: var(--surface-2);
+}
+.room-member-row .room-member-name { flex: 1 1 140px; font-size: 12.5px; font-weight: 600; }
+.room-member-row select { min-width: 110px; }
+.room-member-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.room-member-form .input { flex: 1 1 150px; min-width: 0; }
+.room-guest-box {
+  margin-top: 10px; padding: 8px 10px; border: 1px solid var(--card-line); border-radius: 8px;
+  background: var(--surface-2); font-size: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.room-guest-box span { flex: 1 1 200px; }
+
+@media (max-width: 720px) {
+  .tb-actor-chip { display: none; }
+  .access-banner .btn.small { min-height: 38px; }
+  .access-row select { min-height: 36px; }
+  .records-filter-form .input, .records-filter-form .btn.small { min-height: 38px; }
+  .records-undo .btn.small { min-height: 38px; }
+  .records-helper-card .btn.small, .records-helper-card .input { min-height: 38px; }
+  .needed-print-layout select { min-height: 36px; }
+  .needed-bulk-row .input, .needed-bulk-form .btn.small { min-height: 38px; }
+  .needed-bulk > summary { min-height: 34px; }
+  .room-member-row select, .room-member-form .input, .room-member-form .btn.small { min-height: 38px; }
+  .room-member-row .icon-btn.tiny { width: 38px; height: 38px; }
+  .room-guest-box .btn.small { min-height: 38px; }
+  .idea-task-check { width: 28px; height: 28px; }
+  .account-card .btn.small { min-height: 38px; }
+  .account-card .input { min-height: 38px; }
+}

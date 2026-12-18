@@ -1,12 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zl';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261217zk';
-import { pl } from './views-core.js?v=20261217zk';
-import { backupSummaryRows } from './backup.js?v=20261217zk';
+} from './logic.js?v=20261217zl';
+import { pl } from './views-core.js?v=20261217zl';
+import { backupSummaryRows } from './backup.js?v=20261217zl';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },
@@ -596,7 +596,7 @@ export function viewBackup(ctx) {
         <div class="card-head"><span class="card-title">${icon('lock', 15)} Sync &amp; storage</span></div>
         <div class="sync-row">
           <span class="status-chip mock">${icon('info', 12)} Local only</span>
-          <span class="hint">This mockup has no cloud server. Use export to copy your data to another device.</span>
+          <span class="hint">This mockup has no cloud server. Account sign-in and sync run in this browser over the shared record model; manage them on <button type="button" class="card-link" data-nav="ownership">Ownership &amp; config</button>. Use export to copy your data to another device.</span>
         </div>
         <div class="divider"></div>
         <button type="button" class="btn small danger" data-act="reset-demo">${icon('reset', 14)} Reset demo data</button>

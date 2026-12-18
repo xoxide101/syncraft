@@ -17,12 +17,12 @@
 // `title -> data.title`). `sample` is the JSON the script prints. The browser
 // mock stores the script command in `source`; it does not run shell or Python.
 
-import { icon } from './icons.js?v=20261217zk';
-import { esc } from './logic.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zl';
+import { esc } from './logic.js?v=20261217zl';
 import {
   TILE_LANGUAGE_FIELDS, TILE_SIZES, normalizeTileVariant, resolveTileVariant, tileSizeForWidth, parseShortcutLines,
-} from './tile-language.js?v=20261217zk';
-import { WIDGET_REGISTRY } from './widget-registry.js?v=20261217zk';
+} from './tile-language.js?v=20261217zl';
+import { WIDGET_REGISTRY } from './widget-registry.js?v=20261217zl';
 
 export const TILE_TEMPLATE_KEY = 'studyplanner.mock.tiles.v1';
 export const TILE_TEMPLATE_VERSION = 1;

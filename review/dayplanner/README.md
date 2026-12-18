@@ -51,7 +51,7 @@ there again when this mockup changes.
 | Life planner | Six tabs: Goals (life areas, start and target dates, priority, motivation, milestones with due dates, action steps with To do / Doing / Done status, habit support, obstacles and notes, plus goal templates), Vision board (filter by life area, add image uploads, affirmations, notes, target year and priority), Journal (entries, moods and a daily quote), Travel (trip cards with dates and status), Learning (skill checklists) and Finances (monthly income, expenses and category bars). |
 | Habit tracker | Monthly grid for every habit with month navigation, streaks, weekly and monthly consistency, perfect-day count and peak streak. Add or delete habits. Habits and ticks are shared with Health & fitness. |
 | Calendar events | Calendar shows events, tasks and loose cards together. Add an event or task with date, optional end date for multi-day spans, calendar class, start and end time, subject, priority, location, reminder and notes. Set an event end date later than its date for a span; a task uses date as its start and end date as its due day. Optionally add the title to the weekly plan notes. |
-| Page ownership & config | A Life page that saves your name, what to call you, optional pronouns and an optional role or note. The greeting uses what to call you first, then your first name. Each of the 52 pages gets an owner label with Set all to me and Clear owners shortcuts. Blank labels default to **Me**. Labels save in `studyplanner.mock.v1` under `profile` and `pageOwners`. Use the **View sidebar pages for** picker on this page or in the sidebar to show only one owner's pages in the sidebar; the current page owner shows as a pill in the topbar and in sidebar tooltips. Labels do not change access. |
+| Page ownership & config | A Life page that saves your name, what to call you, optional pronouns and an optional role or note. The greeting uses what to call you first, then your first name. Each of the 52 pages gets an owner label with Set all to me and Clear owners shortcuts. Blank labels default to **Me**. Labels save in `studyplanner.mock.v1` under `profile` and `pageOwners`. Use the **View sidebar pages for** picker on this page or in the sidebar to show only one owner's pages in the sidebar; the current page owner shows as a pill in the topbar and in sidebar tooltips. Owner labels set access: you can edit pages owned by Me, your name or the owner picked in View as; other owner pages open read-only. Guests are read-only and private pages stay hidden. |
 | Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup (including layout profiles, top tile connections, tile templates, custom tiles and saved revisions), import a backup file with a summary of what was restored, and reset demo data. |
 | Covers | Ten patterned planner covers drawn with pure CSS. Pick a cover and see it on your day planner. |
 
@@ -192,3 +192,14 @@ npm run check
 
 `npm test` runs the Node test runner on the pure logic. `npm run check` runs
 `node --check` on every script.
+
+## Latest additions
+
+- **Health trends:** weekly sleep debt against the 8 hour goal, mood by weekday over 28 days, and 30-day hydration and meal trends (cards, bars and day dots).
+- **Shared rooms and permissions:** room members have roles (owner, editor, viewer). Owners manage members and roles; editors edit content; viewers and guests read only. Public rooms open in a guest view. Owner labels set page edit rights, and pages marked Owner only are hidden from guests.
+- **Records:** save up to 8 filter presets, Shift-click rows for a range selection, and undo a bulk delete from the list bar.
+- **Needed list:** bulk add lines to a category (with optional `buy:` / `get:` style type prefixes) and print as Full, Compact (two columns) or Checklist.
+- **Thoughts:** complete or reopen a linked task from the thought card or its dialog, and preview the linked note with a short snippet and Open note button.
+- **Account, sync and helper:** local sign-in, sync version, record count and fingerprint over the shared record model, plus a Records helper card and AI helper replies about records, account and sync.
+
+New modules: `js/permissions.js`, `js/account.js`, `js/helper.js`.

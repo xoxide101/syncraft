@@ -1,34 +1,36 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zk';
-import { loadState, saveState, resetState } from './store.js?v=20261217zk';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zl';
+import { loadState, saveState, resetState } from './store.js?v=20261217zl';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261217zk';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zk';
-import { objectInfo } from './objects.js?v=20261217zk';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zk';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zk';
+} from './views.js?v=20261217zl';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zl';
+import { objectInfo } from './objects.js?v=20261217zl';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zl';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zl';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261217zk';
-import { icon } from './icons.js?v=20261217zk';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zk';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zk';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zk';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zk';
+} from './dashboard.js?v=20261217zl';
+import { icon } from './icons.js?v=20261217zl';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zl';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zl';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zl';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zl';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zk';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zk';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zk';
-import { startViewFor } from './start-pref.js?v=20261217zk';
-import { decodeTemplateShare } from './planner-templates.js?v=20261217zk';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261217zk';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zk';
+} from './stat-links.js?v=20261217zl';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zl';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zl';
+import { startViewFor } from './start-pref.js?v=20261217zl';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zl';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261217zl';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261217zl';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261217zl';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zl';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -63,6 +65,10 @@ const bootNav = loadNavPrefs();
 const bootNeeded = loadNeededUi();
 const bootNeededViews = loadNeededViews();
 const bootNeededView = bootNeededViews.views.find((v) => v.id === bootNeededViews.activeId) || null;
+const bootRecordFilters = loadRecordFilters();
+const bootGuest = (() => {
+  try { return new URLSearchParams(location.search).get('guest') === '1'; } catch (err) { return false; }
+})();
 
 const ui = {
   theme: initialTheme,
@@ -113,6 +119,15 @@ const ui = {
   neededView: bootNeededView ? bootNeededView.id : '',
   neededCats: bootNeededView ? bootNeededView.cats.slice() : [],
   neededViewEdit: false,
+  neededLayout: bootNeeded.layout || 'full',
+  recordFilters: bootRecordFilters.views,
+  recordFilter: bootRecordFilters.activeId,
+  recordFilterSave: false,
+  recordLastKey: '',
+  recordUndo: null,
+  recordsHelperReply: '',
+  guestView: bootGuest,
+  actor: bootGuest ? GUEST : SELF,
   neededItemEdit: null,
   neededCatEdit: null,
   workdaySlotDay: '',
@@ -1578,6 +1593,15 @@ function resetDemo() {
     ideaEditId: null,
     ideaMoveId: null,
     ideaFocusId: null,
+    neededLayout: 'full',
+    recordFilters: [],
+    recordFilter: '',
+    recordFilterSave: false,
+    recordLastKey: '',
+    recordUndo: null,
+    recordsHelperReply: '',
+    guestView: false,
+    actor: SELF,
     dashLayout: defaultDashLayout(),
     statLinks: defaultStatLinks(),
     statGroup: 'dash',
@@ -1625,6 +1649,7 @@ function resetDemo() {
   undoStack.length = 0;
   timer.subject = (state.subjects[0] && state.subjects[0].id) || '';
   setTimerMode('focus');
+  try { saveRecordFilters({ views: [], activeId: '' }); } catch (err) { /* storage blocked */ }
   toast('Demo data reset');
   go('today');
   refreshWeather(null, { force: true, silent: true });
@@ -1637,6 +1662,11 @@ const app = {
   timer,
   review: null,
   save() { saveState(state); },
+  saveRecordFilters() {
+    const saved = saveRecordFilters({ views: ui.recordFilters || [], activeId: ui.recordFilter || '' });
+    ui.recordFilters = saved.views;
+    if (!saved.views.some((v) => v.id === ui.recordFilter)) ui.recordFilter = '';
+  },
   render,
   go,
   setView,
@@ -1738,7 +1768,7 @@ function bindEvents() {
 
   document.addEventListener('change', (e) => {
     const t = e.target;
-    if (t && t.matches && t.matches('input, select, textarea')) handleChange(app, t);
+    if (t && t.matches && t.matches('input, select, textarea')) handleChange(app, t, e);
   });
 
   document.addEventListener('mousedown', (e) => {
@@ -2592,6 +2622,8 @@ function bindEvents() {
     if (t.closest('button')) return;
     const boardEl = document.getElementById('wb-board');
     if (!boardEl) return;
+    const dragRoom = (app.state.rooms || []).find((r) => r.id === app.ui.roomId);
+    if (dragRoom && !canEditRoom(dragRoom, app.state, app.ui)) return;
     const rect = boardEl.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
     const sRect = sticky.getBoundingClientRect();
@@ -2672,9 +2704,10 @@ function bindEvents() {
     const t = e.target;
     const sticky = t && t.closest ? t.closest('#wb-board .sticky') : null;
     if (!sticky) return;
-    if (!window.confirm('Remove this sticky note?')) return;
     const room = (app.state.rooms || []).find((r) => r.id === app.ui.roomId);
     if (!room) return;
+    if (!canEditRoom(room, app.state, app.ui)) { toast('Read-only room: your role cannot remove notes.'); return; }
+    if (!window.confirm('Remove this sticky note?')) return;
     const removed = (room.board || []).find((b) => b.id === sticky.dataset.sticky);
     if (!removed) return;
     room.board = room.board.filter((b) => b.id !== removed.id);

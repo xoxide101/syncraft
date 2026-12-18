@@ -251,25 +251,106 @@ export function neededText(needed, opts = {}) {
   return lines.join('\n');
 }
 
+export const NEEDED_PRINT_LAYOUTS = ['full', 'compact', 'checklist'];
+export const NEEDED_PRINT_LAYOUT_LABELS = { full: 'Full', compact: 'Compact', checklist: 'Checklist' };
+
+export function normalizeNeededPrintLayout(layout) {
+  return NEEDED_PRINT_LAYOUTS.includes(layout) ? layout : 'full';
+}
+
 export function neededPrintHtml(needed, opts = {}) {
   const norm = normalizeNeeded(needed);
   const title = String(opts.title || 'Needed list').trim() || 'Needed list';
   const subtitle = String(opts.subtitle || '').trim();
+  const layout = normalizeNeededPrintLayout(opts.layout);
   const sections = norm.categories.length ? norm.categories.map((cat) => {
     const items = cat.items.length
-      ? cat.items.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="box">${item.done ? '✓' : ''}</span><span class="item-main"><b>${escapeHtml(item.text)}</b><em>${escapeHtml(neededKindLabel(item.kind))}</em>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</span></li>`).join('')
+      ? cat.items.map((item) => {
+        const box = `<span class="box">${item.done ? '✓' : ''}</span>`;
+        const text = `<b>${escapeHtml(item.text)}</b>`;
+        if (layout === 'checklist') {
+          return `<li class="${item.done ? 'done' : ''}">${box}<span class="item-main">${text}</span></li>`;
+        }
+        const kind = layout === 'compact' ? `<em>${escapeHtml(neededKindLabel(item.kind))}</em>` : `<em>${escapeHtml(neededKindLabel(item.kind))}</em>`;
+        const note = item.note ? `<small>${escapeHtml(item.note)}</small>` : '';
+        return `<li class="${item.done ? 'done' : ''}">${box}<span class="item-main">${text}${kind}${note}</span></li>`;
+      }).join('')
       : '<li class="empty">No items yet</li>';
     return `<section><h2>${escapeHtml(cat.name)}</h2><ul>${items}</ul></section>`;
   }).join('') : '<p class="empty">No items in this view.</p>';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<style>
-body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:28px;color:#1d1b16;background:#fff}
+  const base = `body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:28px;color:#1d1b16;background:#fff}
 h1{font-size:22px;margin:0 0 4px}p.meta{margin:0 0 18px;color:#6b6458;font-size:12px}
 section{break-inside:avoid;margin:0 0 16px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #d8d2c4;padding-bottom:4px;margin:0 0 6px}
 ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px;border-bottom:1px dotted #e6e0d2}
-li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:14px;height:14px;border:1.5px solid #6b6458;border-radius:3px;align-items:center;justify-content:center;font-size:10px;line-height:1}
-li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-main em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border:1px solid #b9b09f;border-radius:999px;padding:1px 5px;color:#6b6458}.item-main small{width:100%;color:#6b6458;font-size:11px}@media print{body{margin:12mm}}
-</style></head><body><h1>${escapeHtml(title)}</h1><p class="meta">${subtitle ? `${escapeHtml(subtitle)} · ` : ''}${new Date().toLocaleString()}</p>${sections}</body></html>`;
+li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:14px;height:14px;border:1.5px solid #6b6458;border-radius:3px;align-items:center;justify-content:center;font-size:10px;line-height:1;flex:none}
+li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.item-main em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.04em;border:1px solid #b9b09f;border-radius:999px;padding:1px 5px;color:#6b6458}.item-main small{width:100%;color:#6b6458;font-size:11px}@media print{body{margin:12mm}}`;
+  const compact = `body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:18px;color:#1d1b16;background:#fff}
+h1{font-size:18px;margin:0 0 2px}p.meta{margin:0 0 10px;color:#6b6458;font-size:11px}
+.sections{column-count:2;column-gap:16px}
+section{break-inside:avoid;display:inline-block;width:100%;margin:0 0 9px}h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #d8d2c4;padding-bottom:2px;margin:0 0 3px}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:5px;align-items:flex-start;padding:2px 0;font-size:11.5px;line-height:1.3;border-bottom:1px dotted #e6e0d2}
+li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:11px;height:11px;border:1.2px solid #6b6458;border-radius:2px;align-items:center;justify-content:center;font-size:8px;line-height:1;flex:none;margin-top:2px}
+li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;align-items:center;gap:3px}.item-main em{font-style:normal;font-size:8.5px;text-transform:uppercase;letter-spacing:.03em;border:1px solid #b9b09f;border-radius:999px;padding:0 3px;color:#6b6458}.item-main small{width:100%;color:#6b6458;font-size:9.5px}@media print{body{margin:10mm}.sections{column-count:2}}`;
+  const checklist = `body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:18px;color:#1d1b16;background:#fff}
+h1{font-size:17px;margin:0 0 2px}p.meta{margin:0 0 10px;color:#6b6458;font-size:11px}
+section{break-inside:avoid;margin:0 0 10px}h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid #d8d2c4;padding-bottom:2px;margin:0 0 3px}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:6px;align-items:center;padding:1.5px 0;font-size:12px;line-height:1.25}
+li.done{color:#8a8377;text-decoration:line-through}.box{display:inline-flex;width:12px;height:12px;border:1.2px solid #6b6458;border-radius:2px;align-items:center;justify-content:center;font-size:9px;line-height:1;flex:none}
+li.empty{color:#8a8377;font-style:italic}.item-main{display:inline}.item-main em{display:none}.item-main small{display:none}@media print{body{margin:10mm}}`;
+  const css = layout === 'compact' ? compact : layout === 'checklist' ? checklist : base;
+  const cssClass = layout === 'compact' ? ' class="layout-compact"' : layout === 'checklist' ? ' class="layout-checklist"' : '';
+  const body = layout === 'full' ? sections : `<div class="sections">${sections}</div>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<style>
+${css}
+</style></head><body${cssClass}><h1>${escapeHtml(title)}</h1><p class="meta">${subtitle ? `${escapeHtml(subtitle)} · ` : ''}${new Date().toLocaleString()}</p>${body}</body></html>`;
+}
+
+// Parse bulk lines for the Needed list. Accepts "Milk", "- Milk", or "buy: Milk" / "get Milk".
+export function parseNeededBulk(text, defaultKind = 'buy') {
+  const fallback = normalizeNeededKind(defaultKind);
+  const labels = new Map();
+  for (const kind of NEEDED_KINDS) {
+    labels.set(kind, kind);
+    labels.set(NEEDED_KIND_LABELS[kind].toLowerCase().replace(/\s+/g, ''), kind);
+  }
+  const out = [];
+  for (const raw of String(text == null ? '' : text).split(/\r?\n/)) {
+    let line = raw.trim().replace(/^[-*•]\s*/, '');
+    if (!line || line.startsWith('#')) continue;
+    let kind = fallback;
+    let label = line;
+    const m = /^([A-Za-z]{2,10}(?:\s+[A-Za-z]{2,8})?)\s*(?::|\s-)\s*(.+)$/.exec(line);
+    if (m) {
+      const key = m[1].toLowerCase().replace(/\s+/g, '');
+      if (labels.has(key) && m[2].trim()) {
+        kind = labels.get(key);
+        label = m[2].trim();
+      }
+    }
+    label = cleanText(label, 120);
+    if (!label) continue;
+    out.push({ text: label, kind });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+// Add several parsed items to one category in a single pass.
+export function bulkAddNeededItems(needed, categoryId, text, defaultKind = 'buy') {
+  let next = normalizeNeeded(needed);
+  const cat = next.categories.find((c) => c.id === categoryId);
+  const parsed = parseNeededBulk(text, defaultKind);
+  if (!cat || !parsed.length) return { needed: next, added: 0 };
+  let added = 0;
+  for (const item of parsed) {
+    const before = next.categories.find((c) => c.id === categoryId);
+    const count = before ? before.items.length : 0;
+    next = addNeededItem(next, categoryId, item.text, item.kind);
+    const after = next.categories.find((c) => c.id === categoryId);
+    if (after && after.items.length > count) added += 1;
+  }
+  return { needed: next, added };
 }
 
 function escapeHtml(value) {
@@ -287,7 +368,11 @@ export function normalizeNeededUi(raw) {
       if (typeof value === 'boolean' && key && key.length <= 80) open[key] = value;
     }
   }
-  return { open, kind: NEEDED_KINDS.includes(src.kind) ? src.kind : 'all' };
+  return {
+    open,
+    kind: NEEDED_KINDS.includes(src.kind) ? src.kind : 'all',
+    layout: normalizeNeededPrintLayout(src.layout),
+  };
 }
 
 export function loadNeededUi(storage) {

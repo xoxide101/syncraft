@@ -1,12 +1,12 @@
 // Shared object viewer/editor dialog for every content type in planner state.
 
-import { icon } from './icons.js?v=20261217zk';
-import { esc } from './logic.js?v=20261217zk';
-import { optionsSubjects, cut } from './views-core.js?v=20261217zk';
-import { taskForIdea } from './ideas.js?v=20261217zk';
-import { noteToolbarHtml } from './views-know.js?v=20261217zk';
-import { objectInfo, fieldOptions } from './objects.js?v=20261217zk';
-import { libraryFolderBoards } from './library.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zl';
+import { esc } from './logic.js?v=20261217zl';
+import { optionsSubjects, cut } from './views-core.js?v=20261217zl';
+import { taskForIdea, notePreview } from './ideas.js?v=20261217zl';
+import { noteToolbarHtml } from './views-know.js?v=20261217zl';
+import { objectInfo, fieldOptions } from './objects.js?v=20261217zl';
+import { libraryFolderBoards } from './library.js?v=20261217zl';
 
 function fieldValue(field, obj) {
   if (field.get) return field.get(obj);
@@ -90,8 +90,11 @@ function ideaLinkPanelHtml(state, idea) {
   if (!idea) return '';
   const task = taskForIdea(idea, state && state.tasks);
   const tasks = Array.isArray(state && state.tasks) ? state.tasks : [];
+  const note = idea.noteId ? (Array.isArray(state && state.notes) ? state.notes : []).find((n) => n && n.id === idea.noteId) : null;
+  const preview = note ? notePreview(note, 180) : null;
   const row = task
     ? `<div class="linked-row">
+        <button type="button" class="task-check idea-task-check${task.done ? ' on' : ''}" data-act="idea-task-done" data-id="${esc(idea.id)}" aria-pressed="${task.done ? 'true' : 'false'}" aria-label="${task.done ? 'Reopen linked task' : 'Complete linked task'}: ${esc(task.title)}" title="${task.done ? 'Reopen linked task' : 'Complete linked task'}">${icon('check', 11)}</button>
         <button type="button" class="linked-main" data-act="idea-open-task" data-task="${esc(task.id)}">
           <b>${esc(cut(task.title, 100))}</b>
           <small>${task.done ? 'Done' : 'Open task'}${task.due ? ` · due ${esc(task.due)}` : ''}</small>
@@ -109,11 +112,26 @@ function ideaLinkPanelHtml(state, idea) {
         <button type="submit" class="btn small primary">${icon('link', 11)} Save link</button>
       </form>`
     : '<p class="hint">Add a task first to link this thought.</p>';
+  const noteHtml = note
+    ? `<div class="linked-row">
+        <div class="linked-main static">
+          <b>${esc(preview.title)}</b>
+          <small class="idea-note-preview">${esc(preview.snippet || 'This note is empty so far.')}</small>
+        </div>
+        <button type="button" class="btn small" data-act="idea-open-note" data-note="${esc(note.id)}">Open note ${icon('right', 11)}</button>
+      </div>`
+    : '<p class="hint">No linked note was found.</p>';
+  const notePanel = idea.noteId
+    ? `<section class="linked-panel" aria-label="Linked note preview">
+        <div class="linked-head"><b>${icon('notes', 13)} Linked note preview</b><span class="hint">${note ? '1 note' : 'Missing'}</span></div>
+        ${noteHtml}
+      </section>`
+    : '';
   return `<section class="linked-panel" aria-label="Linked task">
     <div class="linked-head"><b>${icon('tasks', 13)} Linked task</b><span class="hint">${task ? '1 task' : 'None yet'}</span></div>
     ${row}
     ${form}
-  </section>`;
+  </section>${notePanel}`;
 }
 
 export function objectDialogHtml(ctx, type, id) {

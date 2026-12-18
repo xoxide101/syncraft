@@ -1,14 +1,14 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217zk';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217zk';
-import { makeWeatherSeed } from './weather.js?v=20261217zk';
-import { NEEDED_DEFAULT } from './needed.js?v=20261217zk';
-import { defaultWorkday } from './workday.js?v=20261217zk';
-import { defaultPlannerPages } from './planner-pages.js?v=20261217zk';
-import { defaultHealthTrackers } from './health-trackers.js?v=20261217zk';
-import { defaultLifestyle } from './lifestyle.js?v=20261217zk';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217zl';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217zl';
+import { makeWeatherSeed } from './weather.js?v=20261217zl';
+import { NEEDED_DEFAULT } from './needed.js?v=20261217zl';
+import { defaultWorkday } from './workday.js?v=20261217zl';
+import { defaultPlannerPages } from './planner-pages.js?v=20261217zl';
+import { defaultHealthTrackers } from './health-trackers.js?v=20261217zl';
+import { defaultLifestyle } from './lifestyle.js?v=20261217zl';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -1116,6 +1116,7 @@ export function makeSeed(today = dateKey()) {
     seededAt: new Date().toISOString(),
     knownToday: t,
     profile: { name: 'Maya Chen', callMe: 'Maya', pronouns: 'she/her', role: 'Student', cover: 'floral' },
+    account: { signedIn: true, id: 'acct-maya-chen', name: 'Maya Chen', email: 'maya@local.dayplanner', signedInAt: at(t, 8, 0) },
     pageOwners: {},
     subjects,
     tasks,

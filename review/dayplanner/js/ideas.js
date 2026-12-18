@@ -1,7 +1,7 @@
 // Thought inbox helpers for the day planner mockup. They own the idea shape,
 // the note-body block and the link between a thought and its note.
 
-import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zk';
+import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zl';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,60}$/;
 
@@ -127,6 +127,21 @@ export function ideaChecklistReadHtml(idea) {
   const list = idea && Array.isArray(idea.checklist) ? idea.checklist : [];
   if (!list.length) return '';
   return `<ul class="idea-checklist-read">${list.map((item) => `<li class="${item.done ? 'done' : ''}"><span class="idea-check-mark" aria-hidden="true">${item.done ? '✓' : '○'}</span> ${esc(item.text)}</li>`).join('')}</ul>`;
+}
+
+// Short plain-text preview of a note linked to a thought.
+export function notePreview(note, max = 140) {
+  if (!note || typeof note !== 'object') return { title: '', snippet: '' };
+  const title = cleanText(note.title, 100) || 'Untitled note';
+  const text = String(note.body || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const limit = Math.max(20, Math.round(Number(max) || 140));
+  const snippet = text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+  return { title, snippet };
 }
 
 export function ideaCarryState(idea, todayKey) {

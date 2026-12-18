@@ -1,22 +1,25 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zk';
+import { icon } from './icons.js?v=20261217zl';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zk';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zk';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zk';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zk';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zk';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zk';
+} from './logic.js?v=20261217zl';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zl';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zl';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zl';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zl';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zl';
+import {
+  GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
+} from './permissions.js?v=20261217zl';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zk';
+} from './calendar.js?v=20261217zl';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zk';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zk';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zl';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zl';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -174,8 +177,9 @@ export function sidebarHtml(ctx) {
   const owners = normalizePageOwners(state.pageOwners);
   const ownerChoices = ownerLabelList(owners);
   const ownerView = ownerChoices.some((o) => o.label === ui.ownerView) ? ui.ownerView : 'all';
+  const actor = currentActor(ui);
   const visibleGroups = NAV_GROUPS
-    .map((g) => ({ ...g, items: g.items.filter((id) => ownerView === 'all' || ownerLabelFor(owners, id) === ownerView) }))
+    .map((g) => ({ ...g, items: g.items.filter((id) => (ownerView === 'all' || ownerLabelFor(owners, id) === ownerView) && canViewPage(state, ui, id)) }))
     .filter((g) => g.items.length);
   const switcher = `<div class="nav-switch" role="group" aria-label="Sidebar sections">
       <button type="button" class="nav-switch-btn${navGroup === NAV_ALL ? ' on' : ''}" data-act="nav-group" data-group="${NAV_ALL}" aria-pressed="${navGroup === NAV_ALL}" title="Keep every section open">${icon('menu', 13)}<span>All</span></button>
@@ -185,6 +189,11 @@ export function sidebarHtml(ctx) {
       <select class="input small owner-view-select" data-owner-view aria-label="Show pages for owner">
         <option value="all"${ownerView === 'all' ? ' selected' : ''}>All owners</option>
         ${ownerChoices.map((o) => `<option value="${esc(o.label)}"${ownerView === o.label ? ' selected' : ''}>${esc(o.label)} (${o.count})</option>`).join('')}
+      </select>
+    </label>
+    <label class="owner-view-box"><span class="field-label">${icon(isGuest(ui) ? 'eye' : 'lock', 11)} View as</span>
+      <select class="input small owner-view-select" data-actor-select aria-label="View planner as owner or guest">
+        ${actorChoices(state).map((value) => `<option value="${esc(value)}"${value === actor ? ' selected' : ''}>${esc(actorLabel(value))}</option>`).join('')}
       </select>
     </label>`;
   const groups = visibleGroups.map((g) => {
@@ -227,6 +236,12 @@ export function topbarHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const meta = VIEW_META[ui.view] || VIEW_META.today;
   const owner = ownerLabelFor(state.pageOwners, ui.view);
+  const access = pageAccessInfo(state, ui, ui.view);
+  const accessChip = isGuest(ui)
+    ? `<span class="tb-actor-chip ro" title="Guest view is read-only">${icon('eye', 11)} Guest · read-only</span>`
+    : access.canEdit
+      ? (access.actor !== 'Me' ? `<span class="tb-actor-chip" title="Viewing as another owner">${icon('teacher', 11)} ${esc(access.actor)}</span>` : '')
+      : `<span class="tb-actor-chip ro" title="${esc(access.label)}">${icon('lock', 11)} Read-only</span>`;
   const streak = studyStreak(state.sessions, todayKey);
   const onDash = ui.view === 'today';
   const cardsDueTotal = (state.decks || []).reduce((n, deck) => n + dueCardsOf(deck.cards, todayKey).length, 0);
@@ -240,6 +255,7 @@ export function topbarHtml(ctx) {
     <div class="tb-title-wrap">
       <span class="tb-title">${esc(meta.title)}</span>
       <span class="tb-owner" title="Page owner label">${icon('teacher', 11)} ${esc(owner)}</span>
+      ${accessChip}
       <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>
     </div>
     <div class="tb-right">
@@ -684,6 +700,30 @@ export function searchResultsHtml(ctx, query) {
       <span class="ico-wrap tone-${esc(it.tone)}">${icon(it.icon, 16)}</span>
       <span><div class="sr-title">${esc(it.title)}</div><div class="sr-sub">${esc(it.sub)}</div></span>
     </button>`).join('')}`).join('');
+}
+
+// Read-only banner shown above a page when the current actor cannot edit it.
+export function accessBannerHtml(ctx) {
+  const { state, ui } = ctx;
+  const info = pageAccessInfo(state, ui, ui.view);
+  if (info.canEdit) return '';
+  if (isGuest(ui)) {
+    return `<div class="access-banner guest" role="status">${icon('eye', 15)}<span><b>Read-only guest view.</b> You can look around, search and print. Changes are off.</span><button type="button" class="btn small" data-act="guest-exit">Exit guest view</button></div>`;
+  }
+  const switchBtn = info.owner && info.owner !== 'Me'
+    ? `<button type="button" class="btn small" data-act="actor-set" data-actor="${esc(info.owner)}">View as ${esc(info.owner)}</button>`
+    : '';
+  return `<div class="access-banner" role="status">${icon('lock', 15)}<span><b>Read-only view.</b> This page is owned by <b>${esc(info.owner)}</b>. You are viewing as ${esc(info.actor === 'Me' ? 'Me' : info.actor)}.</span>${switchBtn}</div>`;
+}
+
+export function privatePageHtml(ctx) {
+  const { state, ui } = ctx;
+  const owner = ownerLabelFor(state.pageOwners, ui.view);
+  return `<section class="card private-page">
+      <div class="page-head-main"><div class="eyebrow">Private page</div><h1 class="page-title">${icon('lock', 20)} This page is private</h1>
+      <p class="page-sub">It is owned by ${esc(owner)} and hidden from guests. Exit guest view or ask the owner to share it.</p></div>
+      <div class="owner-actions"><button type="button" class="btn primary" data-act="guest-exit">${icon('check', 14)} Exit guest view</button><button type="button" class="btn" data-nav="today">Dashboard</button></div>
+    </section>`;
 }
 
 // Small date helpers the views use for calendar headers.

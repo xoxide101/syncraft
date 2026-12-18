@@ -17,7 +17,7 @@ import {
   noteTitleFromIdea, ideaWhen,
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
-import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay, taskForIdea, ideasForTask, setIdeaTask } from '../js/ideas.js';
+import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay, taskForIdea, ideasForTask, setIdeaTask, notePreview } from '../js/ideas.js';
 import {
   normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   cardCheckItems, libraryTodoItems, libraryLooseNotes, libraryChecklists, toggleLibraryCheck, addLibraryInboxCard,
@@ -39,6 +39,7 @@ import {
   NEEDED_UI_KEY, normalizeNeededUi, loadNeededUi, saveNeededUi,
   NEEDED_VIEWS_KEY, normalizeNeededViews, loadNeededViews, saveNeededViews, filterNeededByCategories,
   upsertNeededView, removeNeededView,
+  NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout, parseNeededBulk, bulkAddNeededItems,
 } from '../js/needed.js';
 import {
   defaultWorkday, normalizeWorkday, addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField,
@@ -62,7 +63,7 @@ import { NOTE_TEMPLATES, NOTE_TEMPLATE_IDS, noteTemplate, noteFromTemplate, note
 import {
   defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary,
   waterFor, waterTarget, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
-  mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
+  mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, sleepDebt, moodByWeekday, hydrationTrend, mealTrend, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
 } from '../js/health-trackers.js';
 import { viewHealthTrackers } from '../js/views-health-trackers.js';
 import {
@@ -83,7 +84,16 @@ import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../j
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
 import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords } from '../js/record-model.js';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords, RECORD_FILTERS_KEY, RECORD_FILTER_LIMIT, normalizeRecordFilters, loadRecordFilters, saveRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys } from '../js/record-model.js';
+import {
+  SELF, GUEST, GUEST_ACCESS, GUEST_ACCESS_LABELS, ROOM_ROLES, ROOM_ROLE_LABELS, youLabels, currentActor, isGuest, actorChoices, actorLabel,
+  normalizePageAccess, setPageAccess, pageGuestAccess, canViewPage, canEditPage, pageAccessInfo, readOnlyMessage, isReadOnlyAllowedAct, isReadOnlyUiTarget,
+  normalizeRooms, actorRoomName, roomRole, canEditRoom, canManageRoom, roomRoleLabel, addRoomMember, setRoomMemberRole, removeRoomMember,
+} from '../js/permissions.js';
+import { ACCOUNT_DEFAULT, validEmail, normalizeAccount, signIn, signOut, normalizeSync, recordFingerprint, syncSummary, syncNow } from '../js/account.js';
+import { helperRecordSummary, helperReply } from '../js/helper.js';
+import { viewRooms } from '../js/views-connect.js';
+import { renderView } from '../js/views.js';
 import { normalizeProfile, preferredName, normalizePageOwners, pageOwner, setPageOwner, setAllPageOwners, ownerCount, ownerLabelFor, ownerLabelList, pageOwnerMatches } from '../js/ownership.js';
 import { viewRecords, viewOwnership, recordListHtml, recordsFilter } from '../js/views-records.js';
 import {
@@ -4179,22 +4189,23 @@ test('ownership: preferred name and page owners save and normalize', () => {
 test('needed tile ui state: open groups and kind filter save and load', () => {
   const mem = new Map();
   const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
-  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all' });
-  const saved = saveNeededUi({ open: { groceries: false, toiletries: true, __all: false }, kind: 'buy' }, storage);
-  assert.deepEqual(saved, { open: { groceries: false, toiletries: true, __all: false }, kind: 'buy' });
+  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all', layout: 'full' });
+  const saved = saveNeededUi({ open: { groceries: false, toiletries: true, __all: false }, kind: 'buy', layout: 'compact' }, storage);
+  assert.deepEqual(saved, { open: { groceries: false, toiletries: true, __all: false }, kind: 'buy', layout: 'compact' });
   assert.ok(mem.get(NEEDED_UI_KEY).includes('toiletries'));
   assert.deepEqual(loadNeededUi(storage), saved);
   // Bad values are dropped or reset.
-  mem.set(NEEDED_UI_KEY, JSON.stringify({ open: { ok: true, bad: 'yes', long: true, '': false }, kind: 'nonsense' }));
+  mem.set(NEEDED_UI_KEY, JSON.stringify({ open: { ok: true, bad: 'yes', long: true, '': false }, kind: 'nonsense', layout: 'fancy' }));
   const safe = loadNeededUi(storage);
   assert.deepEqual(Object.keys(safe.open).sort(), ['long', 'ok']);
   assert.equal(safe.kind, 'all');
+  assert.equal(safe.layout, 'full');
   mem.set(NEEDED_UI_KEY, '{broken');
-  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all' });
-  assert.deepEqual(normalizeNeededUi(null), { open: {}, kind: 'all' });
-  assert.deepEqual(normalizeNeededUi({ open: [], kind: 'check' }), { open: {}, kind: 'check' });
-  assert.deepEqual(loadNeededUi({ getItem() { throw new Error('blocked'); } }), { open: {}, kind: 'all' });
-  assert.deepEqual(saveNeededUi({ open: { a: true }, kind: 'do' }, { setItem() { throw new Error('blocked'); } }), { open: { a: true }, kind: 'do' });
+  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all', layout: 'full' });
+  assert.deepEqual(normalizeNeededUi(null), { open: {}, kind: 'all', layout: 'full' });
+  assert.deepEqual(normalizeNeededUi({ open: [], kind: 'check' }), { open: {}, kind: 'check', layout: 'full' });
+  assert.deepEqual(loadNeededUi({ getItem() { throw new Error('blocked'); } }), { open: {}, kind: 'all', layout: 'full' });
+  assert.deepEqual(saveNeededUi({ open: { a: true }, kind: 'do' }, { setItem() { throw new Error('blocked'); } }), { open: { a: true }, kind: 'do', layout: 'full' });
 });
 
 test('search: records cover every item kind and open their home page', () => {
@@ -4511,4 +4522,410 @@ test('named Needed views: active view scopes print and share output', () => {
   const empty = neededForView(seed.needed, { kind: 'ask', cats: ['computers'] });
   assert.equal(empty.categories.length, 0);
   assert.ok(neededPrintHtml(empty, { title: 'Needed list · Errands' }).includes('No items in this view.'));
+});
+/* ------------------------------------------------ follow-up feature batch 6 */
+
+test('health trends: weekly sleep debt, mood by weekday, 30-day hydration and meals', () => {
+  const seed = makeSeed(T);
+  const ht = seed.healthTrackers;
+  const debt = sleepDebt(ht, T);
+  assert.equal(debt.days, 7);
+  assert.equal(debt.logged, 4);
+  assert.equal(debt.shortNights, 3);
+  assert.equal(debt.debt, 4.1);
+  assert.equal(debt.avg, 7);
+  assert.equal(debt.need, 8);
+
+  assert.equal(parseKey(T).getDay(), 2); // Tuesday
+  const mood = moodByWeekday(ht, T);
+  assert.equal(mood.weekdays.length, 7);
+  assert.equal(mood.logged, 2);
+  assert.deepEqual(mood.weekdays.map((d) => d.label), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  assert.equal(mood.weekdays[0].days, 1);
+  assert.equal(mood.weekdays[0].avg, 3.6);
+  assert.equal(mood.weekdays[1].days, 1);
+  assert.equal(mood.weekdays[1].avg, 4);
+  assert.equal(mood.weekdays[2].days, 0);
+  assert.equal(mood.weekdays[2].avg, 0);
+  assert.equal(mood.best.label, 'Tue');
+  assert.equal(mood.low.label, 'Mon');
+
+  const water = hydrationTrend(ht, T);
+  assert.equal(water.days, 30);
+  assert.equal(water.logged, 4);
+  assert.equal(water.met, 2);
+  assert.equal(water.total, 28);
+  assert.equal(water.avg, 7);
+  assert.equal(water.target, 8);
+  const meals = mealTrend(ht, T);
+  assert.equal(meals.days, 30);
+  assert.equal(meals.logged, 2);
+  assert.equal(meals.full, 1);
+  assert.equal(meals.total, 6);
+  assert.equal(meals.avg, 3);
+  assert.equal(meals.fullPct, 3);
+
+  const trends = healthTrends(ht, T);
+  assert.equal(trends.sleepDebt.debt, debt.debt);
+  assert.equal(trends.moodWeekday.weekdays.length, 7);
+  assert.equal(trends.hydration30.met, water.met);
+  assert.equal(trends.meal30.logged, meals.logged);
+  const html = viewHealthTrackers({ state: seed, ui: { view: 'health', healthTab: 'trends' }, todayKey: T });
+  assert.ok(html.includes('Weekly sleep debt'));
+  assert.ok(html.includes('Mood by weekday'));
+  assert.ok(html.includes('30-day hydration'));
+  assert.ok(html.includes('30-day meals'));
+});
+
+test('needed bulk add and compact checklist print layouts', () => {
+  assert.deepEqual(NEEDED_PRINT_LAYOUTS, ['full', 'compact', 'checklist']);
+  assert.equal(NEEDED_PRINT_LAYOUT_LABELS.checklist, 'Checklist');
+  assert.equal(normalizeNeededPrintLayout('compact'), 'compact');
+  assert.equal(normalizeNeededPrintLayout('nonsense'), 'full');
+  assert.equal(normalizeNeededPrintLayout(null), 'full');
+
+  const parsed = parseNeededBulk('Milk\nbuy: Eggs\n- get: Shampoo\n\n# note\nlook into: Laptop stand', 'do');
+  assert.deepEqual(parsed, [
+    { text: 'Milk', kind: 'do' },
+    { text: 'Eggs', kind: 'buy' },
+    { text: 'Shampoo', kind: 'get' },
+    { text: 'Laptop stand', kind: 'lookinto' },
+  ]);
+
+  const seed = makeSeed(T);
+  const fresh = normalizeNeeded(seed.needed);
+  const res = bulkAddNeededItems(seed.needed, 'groceries', 'Milk\nbuy: Bread\nget: Tea', 'buy');
+  assert.equal(res.added, 3);
+  const cat = res.needed.categories.find((c) => c.id === 'groceries');
+  assert.ok(cat.items.some((i) => i.text === 'Milk' && i.kind === 'buy'));
+  assert.ok(cat.items.some((i) => i.text === 'Bread' && i.kind === 'buy'));
+  assert.ok(cat.items.some((i) => i.text === 'Tea' && i.kind === 'get'));
+  assert.equal(fresh.categories.find((c) => c.id === 'groceries').items.length,
+    seed.needed.categories.find((c) => c.id === 'groceries').items.length);
+  const empty = bulkAddNeededItems(seed.needed, 'groceries', '  \n# none', 'buy');
+  assert.equal(empty.added, 0);
+
+  const view = neededForView(res.needed, ['groceries'], 'all');
+  const full = neededPrintHtml(view, { title: 'Needed', layout: 'full' });
+  const compact = neededPrintHtml(view, { title: 'Needed', layout: 'compact' });
+  const checklist = neededPrintHtml(view, { title: 'Needed', layout: 'checklist' });
+  assert.ok(compact.includes('layout-compact'));
+  assert.ok(compact.includes('column-count:2'));
+  assert.ok(!compact.includes('layout-checklist'));
+  assert.ok(checklist.includes('layout-checklist'));
+  assert.ok(checklist.includes('.item-main em{display:none}'));
+  assert.ok(checklist.includes('class="box"'));
+  assert.ok(!full.includes('layout-compact'));
+  assert.ok(full.includes('class="box"'));
+});
+
+test('records saved filters, shift-range selection and undo helpers', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.deepEqual(loadRecordFilters(storage), { views: [], activeId: '' });
+  const bad = normalizeRecordFilters({ views: [{ id: 'x', name: 'Bad', type: 'nope', status: 'weird', query: ' a ' }, null, { name: '' }], activeId: 'x' });
+  assert.equal(bad.views.length, 1);
+  assert.equal(bad.views[0].type, 'all');
+  assert.equal(bad.views[0].status, 'all');
+  assert.equal(bad.views[0].query, 'a');
+  assert.equal(bad.views[0].id, 'x');
+
+  let list = [];
+  list = upsertRecordFilter(list, { name: 'Open tasks', type: 'task', status: 'open', query: 'lab' });
+  assert.equal(list.length, 1);
+  const firstId = list[0].id;
+  list = upsertRecordFilter(list, { name: 'open tasks', type: 'note', status: 'done', query: '' });
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, firstId);
+  assert.equal(list[0].type, 'note');
+  for (let i = 0; i < RECORD_FILTER_LIMIT + 3; i += 1) list = upsertRecordFilter(list, { name: `F${i}`, type: 'all', status: 'all', query: '' });
+  assert.equal(list.length, RECORD_FILTER_LIMIT);
+  const saved = saveRecordFilters({ views: list, activeId: list[1].id }, storage);
+  assert.equal(saved.activeId, list[1].id);
+  assert.ok(mem.get(RECORD_FILTERS_KEY).includes(list[1].name));
+  const loaded = loadRecordFilters(storage);
+  assert.equal(loaded.views.length, RECORD_FILTER_LIMIT);
+  assert.equal(loaded.activeId, list[1].id);
+  const removed = removeRecordFilter(list, list[1].id);
+  assert.equal(removed.length, RECORD_FILTER_LIMIT - 1);
+  assert.ok(!removed.some((v) => v.id === list[1].id));
+  mem.set(RECORD_FILTERS_KEY, '{broken');
+  assert.deepEqual(loadRecordFilters(storage), { views: [], activeId: '' });
+  assert.deepEqual(loadRecordFilters({ getItem() { throw new Error('blocked'); } }), { views: [], activeId: '' });
+
+  const seed = makeSeed(T);
+  const records = stateRecords(seed, T);
+  assert.ok(records.length > 8);
+  const keys = records.map((r) => r.key);
+  assert.deepEqual(recordRangeKeys(records, keys[2], keys[5]), keys.slice(2, 6));
+  assert.deepEqual(recordRangeKeys(records, keys[5], keys[2]), keys.slice(2, 6));
+  assert.deepEqual(recordRangeKeys(records, keys[3], keys[3]), [keys[3]]);
+  assert.deepEqual(recordRangeKeys(records, 'missing', keys[4]), [keys[4]]);
+  assert.deepEqual(recordRangeKeys(records, 'missing', 'nope'), []);
+
+  const ui = { view: 'records', recordType: 'all', recordStatus: 'all', recordQuery: '', recordFilters: saved.views, recordFilter: saved.activeId, recordUndo: { count: 2, snapshot: {} }, recordSelected: [] };
+  const html = viewRecords({ state: seed, ui, todayKey: T });
+  assert.ok(html.includes('Saved filters'));
+  assert.ok(html.includes('data-act="records-filter-open"'));
+  assert.ok(html.includes('records-undo'));
+  assert.ok(html.includes('data-act="records-undo-delete"'));
+  assert.ok(html.includes('Shift-click to select a range'));
+  assert.ok(html.includes('Records helper'));
+  assert.ok(html.includes('data-form="records-helper"'));
+});
+
+test('permissions: owner labels give edit rights, guest view is read-only and private pages stay hidden', () => {
+  const seed = makeSeed(T);
+  const state = { ...seed, pageOwners: { tasks: 'Jonas Weber', notes: 'Me', habits: 'Me' }, pageAccess: { habits: 'private' } };
+  assert.equal(youLabels(state).has('Me'), true);
+  assert.equal(youLabels(state).has('Maya Chen'), true);
+  assert.equal(youLabels(state).has('Maya'), true);
+  assert.deepEqual(actorChoices(state), ['Me', 'Jonas Weber', 'guest']);
+  assert.equal(actorLabel(GUEST), 'Guest (read-only)');
+  assert.equal(actorLabel(SELF), 'Me (owner)');
+
+  const mine = { view: 'notes', actor: 'Me', guestView: false };
+  assert.equal(canEditPage(state, mine, 'notes'), true);
+  assert.equal(canEditPage(state, mine, 'tasks'), false);
+  assert.equal(pageAccessInfo(state, mine, 'tasks').reason, 'owner');
+  assert.ok(readOnlyMessage(state, mine, 'tasks').includes('owned by Jonas Weber'));
+  const asJonas = { view: 'tasks', actor: 'Jonas Weber', guestView: false };
+  assert.equal(currentActor(asJonas), 'Jonas Weber');
+  assert.equal(canEditPage(state, asJonas, 'tasks'), true);
+  assert.equal(canEditPage(state, asJonas, 'notes'), false);
+
+  const guest = { view: 'notes', guestView: true, actor: 'guest' };
+  assert.equal(isGuest(guest), true);
+  assert.equal(canEditPage(state, guest, 'notes'), false);
+  assert.equal(canViewPage(state, guest, 'notes'), true);
+  assert.equal(canViewPage(state, guest, 'habits'), false);
+  assert.equal(pageGuestAccess(state, 'habits'), 'private');
+  assert.equal(pageGuestAccess(state, 'notes'), 'view');
+  assert.equal(pageAccessInfo(state, guest, 'notes').reason, 'guest');
+  assert.deepEqual(GUEST_ACCESS, ['view', 'private']);
+  assert.equal(GUEST_ACCESS_LABELS.private, 'Owner only');
+  assert.equal(isReadOnlyAllowedAct('records-filter-open'), true);
+  assert.equal(isReadOnlyAllowedAct('record-delete'), false);
+  assert.equal(isReadOnlyAllowedAct('guest-exit'), true);
+
+  let access = normalizePageAccess({ notes: 'private', habits: 'nonsense', bogus: 'private', tasks: 'view' });
+  assert.deepEqual(access, { notes: 'private' });
+  access = setPageAccess(access, 'habits', 'private');
+  assert.equal(access.habits, 'private');
+  access = setPageAccess(access, 'tasks', 'view');
+  assert.equal(access.tasks, undefined);
+
+  const withAccess = { ...state, pageAccess: { habits: 'private' } };
+  const sidebarGuest = sidebarHtml({ state: withAccess, ui: { view: 'notes', navGroup: 'all', actor: 'guest', guestView: true }, todayKey: T });
+  assert.ok(!sidebarGuest.includes('data-nav="habits"'));
+  assert.ok(sidebarGuest.includes('data-nav="notes"'));
+  assert.ok(sidebarGuest.includes('data-actor-select'));
+  const top = topbarHtml({ state: withAccess, ui: { view: 'notes', theme: 'paper', actor: 'guest', guestView: true }, todayKey: T });
+  assert.ok(top.includes('tb-actor-chip'));
+  const guestView = renderView({ state: withAccess, ui: { view: 'notes', actor: 'guest', guestView: true, notesFilter: 'all' }, todayKey: T });
+  assert.ok(guestView.includes('access-banner'));
+  assert.ok(guestView.includes('Read-only guest view'));
+  const privateView = renderView({ state: withAccess, ui: { view: 'habits', actor: 'guest', guestView: true }, todayKey: T });
+  assert.ok(privateView.includes('private-page'));
+  const otherPage = renderView({ state, ui: { view: 'tasks', actor: 'Me', guestView: false }, todayKey: T });
+  assert.ok(otherPage.includes('access-banner'));
+  const ownPage = renderView({ state, ui: { view: 'notes', actor: 'Me', guestView: false, notesFilter: 'all' }, todayKey: T });
+  assert.ok(!ownPage.includes('access-banner'));
+});
+
+test('shared rooms: member roles, read-only viewers and guest access', () => {
+  const seed = normalizeState(makeSeed(T));
+  const room = seed.rooms.find((r) => r.id === 'room-bio');
+  assert.equal(room.roles['Maya Chen'], 'owner');
+  assert.equal(room.roles['Jonas Weber'], 'editor');
+  const mine = { actor: 'Me', guestView: false };
+  assert.equal(actorRoomName(seed, mine), 'Maya Chen');
+  assert.equal(roomRole(room, seed, mine), 'owner');
+  assert.equal(canEditRoom(room, seed, mine), true);
+  assert.equal(canManageRoom(room, seed, mine), true);
+  const asJonas = { actor: 'Jonas Weber', guestView: false };
+  assert.equal(roomRole(room, seed, asJonas), 'editor');
+  assert.equal(canEditRoom(room, seed, asJonas), true);
+  assert.equal(canManageRoom(room, seed, asJonas), false);
+  const privateRoom = seed.rooms.find((r) => !r.isPublic);
+  assert.ok(privateRoom);
+  assert.equal(roomRole(privateRoom, seed, { actor: 'Nobody Here', guestView: false }), null);
+  const guest = { actor: 'guest', guestView: true };
+  assert.equal(roomRole(room, seed, guest), 'guest');
+  assert.equal(canEditRoom(room, seed, guest), false);
+  assert.equal(canManageRoom(room, seed, guest), false);
+  assert.equal(roomRoleLabel('guest'), 'Guest · read-only');
+  assert.equal(roomRoleLabel('viewer'), 'Viewer');
+  assert.deepEqual(ROOM_ROLES, ['owner', 'editor', 'viewer']);
+  assert.equal(ROOM_ROLE_LABELS.owner, 'Owner');
+
+  assert.deepEqual(normalizeRooms(null), []);
+  const normRooms = normalizeRooms([{ id: 'r1', members: ['A', 'B'], roles: { B: 'viewer' } }]);
+  assert.deepEqual(normRooms[0].roles, { A: 'owner', B: 'viewer' });
+
+  let edited = addRoomMember(room, 'Alex Kim', 'editor');
+  assert.ok(edited.members.includes('Alex Kim'));
+  assert.equal(edited.roles['Alex Kim'], 'editor');
+  edited = setRoomMemberRole(edited, 'Alex Kim', 'viewer');
+  assert.equal(edited.roles['Alex Kim'], 'viewer');
+  assert.equal(canEditRoom(edited, seed, { actor: 'Alex Kim' }), false);
+  edited = setRoomMemberRole(edited, 'Maya Chen', 'viewer');
+  assert.equal(edited.roles['Maya Chen'], 'owner');
+  edited = removeRoomMember(edited, 'Maya Chen');
+  assert.ok(!edited.members.includes('Maya Chen'));
+  assert.equal(edited.roles['Jonas Weber'], 'owner');
+  const unchanged = setRoomMemberRole(room, 'Nobody', 'viewer');
+  assert.deepEqual(unchanged.roles, room.roles);
+
+  const ownerUi = { view: 'rooms', roomId: 'room-bio', roomTab: 'chat', actor: 'Me', guestView: false };
+  const ownerHtml = viewRooms({ state: seed, ui: ownerUi, todayKey: T });
+  assert.ok(ownerHtml.includes('data-form="room-chat"'));
+  assert.ok(ownerHtml.includes('role-chip'));
+  const viewerState = { ...seed, rooms: seed.rooms.map((r) => (r.id === 'room-bio' ? { ...r, roles: { ...r.roles, 'Maya Chen': 'viewer', 'Jonas Weber': 'owner' } } : r)) };
+  const viewerHtml = viewRooms({ state: viewerState, ui: ownerUi, todayKey: T });
+  assert.ok(viewerHtml.includes('Read-only room view'));
+  assert.ok(!viewerHtml.includes('data-form="room-chat"'));
+  assert.ok(!viewerHtml.includes('data-form="room-sticky"'));
+  const membersHtml = viewRooms({ state: seed, ui: { ...ownerUi, roomTab: 'members' }, todayKey: T });
+  assert.ok(membersHtml.includes('data-room-role'));
+  assert.ok(membersHtml.includes('data-form="room-member-add"'));
+  assert.ok(membersHtml.includes('room-guest-link'));
+  const memberViewer = viewRooms({ state: viewerState, ui: { ...ownerUi, roomTab: 'members' }, todayKey: T });
+  assert.ok(!memberViewer.includes('data-form="room-member-add"'));
+  assert.ok(!memberViewer.includes('data-room-role'));
+  const guestHtml = viewRooms({ state: seed, ui: { ...ownerUi, actor: 'guest', guestView: true }, todayKey: T });
+  assert.ok(guestHtml.includes('Read-only room view'));
+  assert.ok(guestHtml.includes('Guest · read-only'));
+  assert.ok(!guestHtml.includes('data-form="room-chat"'));
+  const guestList = viewRooms({ state: seed, ui: { view: 'rooms', actor: 'guest', guestView: true }, todayKey: T });
+  assert.ok(guestList.includes('room-bio'));
+  assert.ok(!guestList.includes('room-hist'));
+});
+
+test('thought cards: complete a linked task and preview linked notes', () => {
+  const seed = makeSeed(T);
+  assert.deepEqual(notePreview(null), { title: '', snippet: '' });
+  assert.deepEqual(notePreview({ title: 'Empty', body: '' }), { title: 'Empty', snippet: '' });
+  const long = 'a'.repeat(200);
+  const preview = notePreview({ title: 'Long', body: `<h2>${long}</h2>` }, 40);
+  assert.equal(preview.snippet.length, 40);
+  assert.ok(preview.snippet.endsWith('…'));
+  assert.equal(preview.title, 'Long');
+
+  const ctx = { state: seed, ui: {}, todayKey: T, timer: seed.timer };
+  const todayHtml = viewToday(ctx);
+  assert.ok(todayHtml.includes('data-act="idea-task-done"'));
+  assert.ok(todayHtml.includes('Linked task:'));
+  const id1Sheet = objectDialogHtml(ctx, 'idea', 'id1');
+  assert.ok(id1Sheet.includes('data-act="idea-task-done"'));
+  assert.ok(id1Sheet.includes('Complete linked task'));
+  const id3Sheet = objectDialogHtml(ctx, 'idea', 'id3');
+  assert.ok(id3Sheet.includes('Linked note preview'));
+  assert.ok(id3Sheet.includes('Causes of the First World War'));
+  assert.ok(id3Sheet.includes('class="idea-note-preview"'));
+});
+
+test('account, sync and helper layer behind the shared record model', () => {
+  const seed = normalizeState(makeSeed(T));
+  assert.equal(validEmail('maya@local.dayplanner'), true);
+  assert.equal(validEmail('not-an-email'), false);
+  assert.deepEqual(normalizeAccount(null), ACCOUNT_DEFAULT);
+  assert.deepEqual(normalizeSync(undefined), { version: 0, lastSyncAt: '', device: 'This browser', fingerprint: '', records: 0, byType: {} });
+  assert.equal(seed.account.signedIn, true);
+  assert.equal(seed.account.name, 'Maya Chen');
+  assert.equal(seed.sync.version, 0);
+
+  const records = stateRecords(seed, T);
+  const summary0 = syncSummary(seed, T);
+  assert.equal(summary0.signedIn, true);
+  assert.equal(summary0.records, records.length);
+  assert.equal(summary0.pending, records.length);
+  assert.equal(summary0.dirty, true);
+  assert.equal(summary0.synced, false);
+  assert.equal(recordFingerprint(seed, T), summary0.fingerprint);
+
+  const state = JSON.parse(JSON.stringify(seed));
+  const first = syncNow(state, { todayKey: T, at: '2026-12-15T10:00:00.000Z' });
+  assert.equal(first.ok, true);
+  assert.equal(first.changed, true);
+  assert.equal(first.version, 1);
+  assert.equal(first.records, records.length);
+  const second = syncNow(state, { todayKey: T, at: '2026-12-15T10:05:00.000Z' });
+  assert.equal(second.changed, false);
+  assert.equal(second.version, 1);
+  assert.equal(syncSummary(state, T).synced, true);
+  assert.equal(syncSummary(state, T).pending, 0);
+
+  assert.equal(updateRecord(state, records[0].type, records[0].id, { title: 'Changed for sync' }), true);
+  const dirty = syncSummary(state, T);
+  assert.equal(dirty.dirty, true);
+  assert.equal(dirty.pending, 1);
+  const third = syncNow(state, { todayKey: T });
+  assert.equal(third.changed, true);
+  assert.equal(third.version, 2);
+
+  const summary = helperRecordSummary(seed, T);
+  assert.equal(summary.total, records.length);
+  assert.equal(summary.done + summary.open, summary.total);
+  assert.ok(summary.used.length > 0);
+  const many = helperReply(seed, T, 'How many records do I have?');
+  assert.ok(many.includes(`${records.length} records`));
+  assert.ok(many.includes('Top kinds:'));
+  const books = helperReply(seed, T, 'how many books do I have?');
+  assert.ok(books.includes('book'));
+  const tasks = helperReply(seed, T, 'show my tasks');
+  assert.ok(tasks.includes('task'));
+  const sync = helperReply(state, T, 'What is my sync status?');
+  assert.ok(sync.includes('Maya Chen'));
+  assert.ok(sync.includes('Sync version 2'));
+  assert.equal(helperReply(seed, T, 'what is the weather'), null);
+  assert.equal(helperReply(seed, T, ''), null);
+
+  const out = signOut(state);
+  assert.equal(out.signedIn, false);
+  assert.equal(state.account.signedIn, false);
+  assert.equal(syncNow(state, { todayKey: T }).ok, false);
+  assert.equal(syncSummary(state, T).pending, 0);
+  assert.ok(helperReply(state, T, 'sync status').includes('signed out'));
+  const badName = signIn(state, { name: '', email: 'a@b.co' });
+  assert.equal(badName.ok, false);
+  const badEmail = signIn(state, { name: 'Maya', email: 'nope' });
+  assert.equal(badEmail.ok, false);
+  assert.equal(state.account.signedIn, false);
+  const good = signIn(state, { name: 'Maya Chen', email: 'MAYA@Local.Dayplanner', at: '2026-12-15T11:00:00.000Z' });
+  assert.equal(good.ok, true);
+  assert.equal(state.account.signedIn, true);
+  assert.equal(state.account.email, 'maya@local.dayplanner');
+  assert.equal(state.account.id, 'acct-maya-chen');
+
+  const ctx = { state: seed, ui: { view: 'ownership', ownerView: 'all' }, todayKey: T };
+  const own = viewOwnership(ctx);
+  assert.ok(own.includes('Account &amp; sync'));
+  assert.ok(own.includes('Access &amp; sharing'));
+  assert.ok(own.includes('data-form="account-signin"'));
+  assert.ok(own.includes('data-act="account-sync"'));
+  assert.ok(own.includes('data-act="account-signout"'));
+  assert.ok(own.includes('data-actor-select'));
+  assert.ok(own.includes('data-page-access'));
+  assert.ok(own.includes('value="Maya Chen"'));
+  assert.ok(own.includes('maya@local.dayplanner'));
+});
+
+test('store normalizes permissions, rooms, account and sync', () => {
+  const seed = makeSeed(T);
+  const legacy = { ...seed, account: { signedIn: false } };
+  delete legacy.sync;
+  delete legacy.pageAccess;
+  legacy.rooms = [{ id: 'old-room', name: 'Old', members: ['Maya Chen', 'Jonas Weber'] }];
+  const norm = normalizeState(legacy);
+  assert.deepEqual(norm.pageAccess, {});
+  assert.equal(norm.rooms[0].roles['Maya Chen'], 'owner');
+  assert.equal(norm.rooms[0].roles['Jonas Weber'], 'editor');
+  assert.equal(norm.account.signedIn, false);
+  assert.equal(norm.sync.version, 0);
+  const kept = normalizeState({ ...seed, pageAccess: { notes: 'private', habits: 'bad' }, account: { signedIn: true, name: 'Maya Chen', email: 'maya@local.dayplanner' }, sync: { version: 3, records: 5, lastSyncAt: '2026-12-15T10:00:00.000Z' } });
+  assert.deepEqual(kept.pageAccess, { notes: 'private' });
+  assert.equal(kept.account.signedIn, true);
+  assert.equal(kept.sync.version, 3);
+  assert.equal(kept.sync.records, 5);
 });

@@ -447,10 +447,149 @@ export function waterStreaks(trackers, todayKey = dateKey()) {
   return { current, best, days7: countRange(7), days30: countRange(30), target, recent };
 }
 
+// Weekly sleep debt: missed hours against an 8 hour need across the last 7 nights.
+const SLEEP_NEED_HOURS = 8;
+
+export function sleepDebt(trackers, todayKey = dateKey(), days = 7) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(60, Math.max(1, Math.round(Number(days) || 7)));
+  const nights = [];
+  let debt = 0;
+  let logged = 0;
+  let loggedHours = 0;
+  let shortNights = 0;
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const s = norm.sleep[k];
+    const hours = Number(s && s.hours) || 0;
+    const missing = hours > 0 ? oneDecimal(Math.max(0, SLEEP_NEED_HOURS - hours)) : 0;
+    if (hours > 0) {
+      logged += 1;
+      loggedHours += hours;
+      debt += missing;
+      if (missing > 0) shortNights += 1;
+    }
+    nights.push({ day: k, hours, missing });
+  }
+  return {
+    days: count,
+    need: SLEEP_NEED_HOURS,
+    debt: oneDecimal(debt),
+    logged,
+    shortNights,
+    avg: logged ? oneDecimal(loggedHours / logged) : 0,
+    nights,
+  };
+}
+
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function weekdayIndex(key) {
+  const d = new Date(`${key}T12:00:00`);
+  const day = d.getDay();
+  return Number.isFinite(day) ? (day + 6) % 7 : 0;
+}
+
+// Mood by weekday: average of each logged day's mood across the last 28 days.
+export function moodByWeekday(trackers, todayKey = dateKey(), days = 28) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(120, Math.max(7, Math.round(Number(days) || 28)));
+  const buckets = WEEKDAY_LABELS.map((label) => ({ label, sum: 0, days: 0 }));
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const avg = moodDayAverage(norm, k);
+    if (avg <= 0) continue;
+    const b = buckets[weekdayIndex(k)];
+    b.sum += avg;
+    b.days += 1;
+  }
+  const weekdays = buckets.map((b) => ({
+    label: b.label,
+    avg: b.days ? oneDecimal(b.sum / b.days) : 0,
+    days: b.days,
+  }));
+  const logged = weekdays.filter((w) => w.days > 0);
+  const best = logged.length ? logged.reduce((a, b) => (b.avg > a.avg ? b : a)) : null;
+  const low = logged.length ? logged.reduce((a, b) => (b.avg < a.avg ? b : a)) : null;
+  return { days: count, weekdays, best, low, logged: logged.length };
+}
+
+// 30-day hydration trend: one row per day with glasses, target met flag and averages.
+export function hydrationTrend(trackers, todayKey = dateKey(), days = 30) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(120, Math.max(1, Math.round(Number(days) || 30)));
+  const target = norm.water.target;
+  const rows = [];
+  let met = 0;
+  let logged = 0;
+  let total = 0;
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const glasses = Number(norm.water.log[k]) || 0;
+    const hit = glasses >= target;
+    if (glasses > 0) {
+      logged += 1;
+      total += glasses;
+    }
+    if (hit) met += 1;
+    rows.push({ day: k, glasses, met: hit });
+  }
+  return {
+    days: count,
+    target,
+    rows,
+    met,
+    logged,
+    total,
+    metPct: Math.round((met / count) * 100),
+    avg: logged ? oneDecimal(total / logged) : 0,
+  };
+}
+
+// 30-day meal trend: how many meals were logged each day, full days and averages.
+export function mealTrend(trackers, todayKey = dateKey(), days = 30) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(120, Math.max(1, Math.round(Number(days) || 30)));
+  const slots = MEAL_SLOT_IDS.length;
+  const rows = [];
+  let logged = 0;
+  let full = 0;
+  let total = 0;
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const d = norm.meals[k] || {};
+    const n = MEAL_SLOT_IDS.filter((slot) => d[slot]).length;
+    if (n > 0) {
+      logged += 1;
+      total += n;
+    }
+    if (n === slots) full += 1;
+    rows.push({ day: k, count: n, full: n === slots });
+  }
+  return {
+    days: count,
+    slots,
+    rows,
+    logged,
+    full,
+    total,
+    fullPct: Math.round((full / count) * 100),
+    avg: logged ? oneDecimal(total / logged) : 0,
+  };
+}
+
 export function healthTrends(trackers, todayKey = dateKey()) {
   return {
     sleepMood: sleepMoodTrend(trackers, todayKey),
     water: waterStreaks(trackers, todayKey),
+    sleepDebt: sleepDebt(trackers, todayKey),
+    moodWeekday: moodByWeekday(trackers, todayKey),
+    hydration30: hydrationTrend(trackers, todayKey),
+    meal30: mealTrend(trackers, todayKey),
   };
 }
 

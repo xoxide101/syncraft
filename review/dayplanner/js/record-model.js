@@ -7,7 +7,7 @@
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zk';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zl';
 
 export const RECORD_TYPES = [
   'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
@@ -830,4 +830,87 @@ export function bulkDeleteRecords(state, records) {
     if (rec && deleteRecord(state, rec.type, rec.id)) changed += 1;
   }
   return changed;
+}
+
+/* ---------------------------------------------------- saved Records filters */
+
+export const RECORD_FILTERS_KEY = 'studyplanner.mock.recordsfilters.v1';
+export const RECORD_FILTER_LIMIT = 8;
+
+export function normalizeRecordFilters(raw) {
+  const src = Array.isArray(raw) ? { views: raw } : raw && typeof raw === 'object' ? raw : {};
+  const views = [];
+  const seenIds = new Set();
+  const seenNames = new Set();
+  for (const item of Array.isArray(src.views) ? src.views : []) {
+    if (!item || typeof item !== 'object') continue;
+    const name = String(item.name || '').trim().slice(0, 40);
+    if (!name) continue;
+    const nameKey = name.toLowerCase();
+    if (seenNames.has(nameKey)) continue;
+    let id = String(item.id || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `filter-${views.length + 1}`;
+    while (seenIds.has(id)) id = `${id}-${views.length + 1}`;
+    const type = RECORD_TYPES.includes(item.type) ? item.type : 'all';
+    const status = ['open', 'done'].includes(item.status) ? item.status : 'all';
+    const query = String(item.query == null ? '' : item.query).trim().slice(0, 80);
+    seenNames.add(nameKey);
+    seenIds.add(id);
+    views.push({ id, name, type, status, query });
+    if (views.length >= RECORD_FILTER_LIMIT) break;
+  }
+  const activeId = typeof src.activeId === 'string' && views.some((view) => view.id === src.activeId) ? src.activeId : '';
+  return { views, activeId };
+}
+
+export function loadRecordFilters(storage) {
+  try {
+    const store = storage || globalThis.localStorage;
+    const raw = store ? JSON.parse(store.getItem(RECORD_FILTERS_KEY) || '{}') : {};
+    return normalizeRecordFilters(raw);
+  } catch (err) {
+    return normalizeRecordFilters({});
+  }
+}
+
+export function saveRecordFilters(raw, storage) {
+  const state = normalizeRecordFilters(raw);
+  try {
+    const store = storage || globalThis.localStorage;
+    if (store) store.setItem(RECORD_FILTERS_KEY, JSON.stringify(state));
+  } catch (err) {
+    // Keep the filters in memory if storage is blocked.
+  }
+  return state;
+}
+
+// Save a filter by name: an existing name is replaced, keeping its id.
+export function upsertRecordFilter(filters, filter) {
+  const list = normalizeRecordFilters({ views: filters }).views;
+  const cleanFilter = normalizeRecordFilters({ views: [filter] }).views[0];
+  if (!cleanFilter) return list;
+  const at = list.findIndex((item) => item.name.toLowerCase() === cleanFilter.name.toLowerCase());
+  if (at >= 0) {
+    cleanFilter.id = list[at].id;
+    list[at] = cleanFilter;
+    return list;
+  }
+  if (list.length >= RECORD_FILTER_LIMIT) return list;
+  list.push(cleanFilter);
+  return list;
+}
+
+export function removeRecordFilter(filters, id) {
+  return normalizeRecordFilters({ views: filters }).views.filter((item) => item.id !== id);
+}
+
+// Shift-range selection: every record key between two shown rows, in list order.
+export function recordRangeKeys(records, fromKey, toKey) {
+  const listOf = Array.isArray(records) ? records.filter(Boolean) : [];
+  const a = listOf.findIndex((r) => r.key === fromKey);
+  const b = listOf.findIndex((r) => r.key === toKey);
+  if (b < 0) return [];
+  if (a < 0) return [listOf[b].key];
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  return listOf.slice(lo, hi + 1).map((r) => r.key);
 }

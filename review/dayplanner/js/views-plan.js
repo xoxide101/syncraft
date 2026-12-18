@@ -1,58 +1,58 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217zk';
-import { stateRecords, recordsOn } from './record-model.js?v=20261217zk';
-import { preferredName } from './ownership.js?v=20261217zk';
+import { icon, ICON_NAMES } from './icons.js?v=20261217zl';
+import { stateRecords, recordsOn } from './record-model.js?v=20261217zl';
+import { preferredName } from './ownership.js?v=20261217zl';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217zk';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea } from './ideas.js?v=20261217zk';
+} from './logic.js?v=20261217zl';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea, notePreview } from './ideas.js?v=20261217zl';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217zk';
+} from './library.js?v=20261217zl';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217zk';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zk';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zk';
-import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zk';
+} from './dashboard.js?v=20261217zl';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS, NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout } from './needed.js?v=20261217zl';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zl';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zl';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261217zk';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zk';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zk';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zk';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zk';
+} from './lifestyle.js?v=20261217zl';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zl';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zl';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zl';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zl';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217zk';
+} from './views-core.js?v=20261217zl';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217zk';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zk';
-import { emailcraftInbox } from './emailcraft.js?v=20261217zk';
+} from './calendar.js?v=20261217zl';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zl';
+import { emailcraftInbox } from './emailcraft.js?v=20261217zl';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217zk';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zk';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zk';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zk';
+} from './clocktile.js?v=20261217zl';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zl';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zl';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zl';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261217zk';
-import { listRevisions } from './revisions.js?v=20261217zk';
+} from './tile-language.js?v=20261217zl';
+import { listRevisions } from './revisions.js?v=20261217zl';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217zk';
+} from './tile-builder.js?v=20261217zl';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -780,6 +780,7 @@ export function viewToday(ctx) {
   const ideaRows = shownIdeas.map((idea) => {
     const subj = idea.subject ? subjectOf(state, idea.subject) : null;
     const noteDest = idea.noteId ? (state.notes || []).find((n) => n.id === idea.noteId) : null;
+    const notePrev = noteDest ? notePreview(noteDest, 150) : null;
     const linkedTask = taskForIdea(idea, state.tasks);
     const taskDone = Boolean(linkedTask);
     const linkOpen = ui.ideaTaskId === idea.id;
@@ -815,8 +816,11 @@ export function viewToday(ctx) {
           <input class="input small" name="item" placeholder="Add checklist item…" aria-label="Add checklist item" maxlength="140" autocomplete="off" required />
           <button type="submit" class="btn small" title="Add checklist item" aria-label="Add checklist item">${icon('plus', 11)}</button>
         </form>
-        ${idea.noteId ? `<div class="idea-joined">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>` : ''}
-        ${linkedTask ? `<div class="idea-joined">${icon('tasks', 12)} <span>Linked task: <b>${esc(cut(linkedTask.title, 46))}</b>${linkedTask.done ? ' · Done' : ''}</span><button type="button" class="card-link" data-act="idea-open-task" data-task="${esc(linkedTask.id)}">Open task ${icon('right', 11)}</button></div>` : ''}
+        ${idea.noteId ? `<div class="idea-joined idea-note-joined">
+          <div class="idea-note-head">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>
+          ${noteDest ? `<p class="idea-note-preview">${esc(notePrev.snippet || 'This note is empty so far.')}</p>` : ''}
+        </div>` : ''}
+        ${linkedTask ? `<div class="idea-joined idea-task-line"><button type="button" class="task-check idea-task-check${linkedTask.done ? ' on' : ''}" data-act="idea-task-done" data-id="${esc(idea.id)}" aria-pressed="${linkedTask.done ? 'true' : 'false'}" aria-label="${linkedTask.done ? 'Reopen linked task' : 'Complete linked task'}: ${esc(linkedTask.title)}" title="${linkedTask.done ? 'Reopen linked task' : 'Complete linked task'}">${icon('check', 11)}</button><span>Linked task: <b>${esc(cut(linkedTask.title, 46))}</b>${linkedTask.done ? ' · Done' : ''}</span><button type="button" class="card-link" data-act="idea-open-task" data-task="${esc(linkedTask.id)}">Open task ${icon('right', 11)}</button></div>` : ''}
         ${boardRoom ? `<div class="idea-joined">${icon('board', 12)} <span>On whiteboard: <b>${esc(boardRoom.name)}</b></span><button type="button" class="card-link" data-act="idea-open-board" data-room="${esc(boardRoom.id)}">Open whiteboard ${icon('right', 11)}</button></div>` : ''}
         <div class="idea-actions">
           ${!idea.noteId ? `<button type="button" class="btn small primary" data-act="idea-join-toggle" data-id="${esc(idea.id)}">${icon('link', 12)} ${joinOpen ? 'Close join' : 'Add to note'}</button>` : ''}
@@ -1629,6 +1633,23 @@ export function viewToday(ctx) {
         <div class="needed-grand-list">${neededFlat.map((item) => `<div class="needed-item${item.done ? ' done' : ''}">${neededRowHtml(item.categoryId, item, item.categoryName)}</div>`).join('')}</div>
       </details>`
     : '';
+  const printLayout = normalizeNeededPrintLayout(ui.neededLayout);
+  const bulkCats = activeNeededView && catFilter.length ? neededAll.categories.filter((c) => catFilter.includes(c.id)) : neededAll.categories;
+  const bulkAddHtml = bulkCats.length ? `<details class="needed-bulk">
+        <summary>${icon('plus', 11)} Bulk add items</summary>
+        <form class="needed-bulk-form" data-form="needed-bulk-add">
+          <textarea class="input small" name="text" rows="3" placeholder="One item per line. Add a type like “buy: Milk” or “get: Shampoo” if you like." maxlength="2000" aria-label="Items to add, one per line" required></textarea>
+          <div class="needed-bulk-row">
+            <select class="input small" name="cat" aria-label="Category for the new items">${bulkCats.map((c) => `<option value="${esc(c.id)}"${c.id === (catFilter[0] || bulkCats[0].id) ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            <select class="input small" name="kind" aria-label="Default reminder type">${kindOptionsHtml(defaultKind)}</select>
+            <button type="submit" class="btn small primary">${icon('plus', 11)} Add items</button>
+          </div>
+          <span class="hint">${activeNeededView ? `Adds to ${esc(activeNeededView.name)} groups.` : 'Adds to the chosen category.'} Blank lines and lines starting with # are skipped.</span>
+        </form>
+      </details>` : '';
+  const printLayoutHtml = `<label class="needed-print-layout"><span>Print layout</span>
+        <select class="input small" data-needed-layout aria-label="Print layout for the Needed list">${NEEDED_PRINT_LAYOUTS.map((id) => `<option value="${id}"${id === printLayout ? ' selected' : ''}>${esc(NEEDED_PRINT_LAYOUT_LABELS[id])}</option>`).join('')}</select>
+      </label>`;
   const neededCard = tileCard('needed', {
     meta: `<span class="needed-meta">${activeNeededView ? `${esc(activeNeededView.name)} · ` : ''}${neededScopedSum.open} open · ${neededScopedSum.categories} lists</span>`,
     links: [
@@ -1638,6 +1659,8 @@ export function viewToday(ctx) {
     body: `<div class="dash-scroll needed-scroll">
       <div class="needed-filter" role="group" aria-label="Filter needed items by reminder type">${kindChips}</div>
       ${neededViewsHtml}
+      <div class="needed-tools-row">${printLayoutHtml}</div>
+      ${bulkAddHtml}
       ${neededGrandHtml}
       ${neededCats.map((cat, i) => neededCatHtml(cat, i)).join('') || `<div class="empty needed-empty-filter">${activeNeededView ? `No items in ${esc(activeNeededView.name)} yet.` : kindFilter === 'all' ? 'No categories yet. Add one below.' : `No items marked ${esc(neededKindLabel(kindFilter))} yet.`}</div>`}
       <form class="needed-add needed-add-cat" data-form="needed-cat">
