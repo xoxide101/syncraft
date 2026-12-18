@@ -1,11 +1,12 @@
 // Shared object viewer/editor dialog for every content type in planner state.
 
-import { icon } from './icons.js?v=20261217zh';
-import { esc } from './logic.js?v=20261217zh';
-import { optionsSubjects } from './views-core.js?v=20261217zh';
-import { noteToolbarHtml } from './views-know.js?v=20261217zh';
-import { objectInfo, fieldOptions } from './objects.js?v=20261217zh';
-import { libraryFolderBoards } from './library.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zj';
+import { esc } from './logic.js?v=20261217zj';
+import { optionsSubjects, cut } from './views-core.js?v=20261217zj';
+import { taskForIdea } from './ideas.js?v=20261217zj';
+import { noteToolbarHtml } from './views-know.js?v=20261217zj';
+import { objectInfo, fieldOptions } from './objects.js?v=20261217zj';
+import { libraryFolderBoards } from './library.js?v=20261217zj';
 
 function fieldValue(field, obj) {
   if (field.get) return field.get(obj);
@@ -85,6 +86,36 @@ function cardToolsHtml(ctx, type, id, info) {
   return `<div class="obj-tools">${convert}${promote}</div>`;
 }
 
+function ideaLinkPanelHtml(state, idea) {
+  if (!idea) return '';
+  const task = taskForIdea(idea, state && state.tasks);
+  const tasks = Array.isArray(state && state.tasks) ? state.tasks : [];
+  const row = task
+    ? `<div class="linked-row">
+        <button type="button" class="linked-main" data-act="idea-open-task" data-task="${esc(task.id)}">
+          <b>${esc(cut(task.title, 100))}</b>
+          <small>${task.done ? 'Done' : 'Open task'}${task.due ? ` · due ${esc(task.due)}` : ''}</small>
+        </button>
+        <button type="button" class="icon-btn tiny" data-act="idea-unlink-task" data-id="${esc(idea.id)}" title="Unlink task" aria-label="Unlink task from thought">${icon('close', 12)}</button>
+      </div>`
+    : '<p class="hint">No task is linked to this thought yet.</p>';
+  const form = tasks.length
+    ? `<form class="linked-form" data-form="idea-task-link">
+        <input type="hidden" name="idea" value="${esc(idea.id)}" />
+        <select class="input small" name="task" aria-label="Task to link">
+          <option value="">No task</option>
+          ${tasks.map((t) => `<option value="${esc(t.id)}"${task && task.id === t.id ? ' selected' : ''}>${esc(cut(t.title, 70))}${t.done ? ' · Done' : ''}</option>`).join('')}
+        </select>
+        <button type="submit" class="btn small primary">${icon('link', 11)} Save link</button>
+      </form>`
+    : '<p class="hint">Add a task first to link this thought.</p>';
+  return `<section class="linked-panel" aria-label="Linked task">
+    <div class="linked-head"><b>${icon('tasks', 13)} Linked task</b><span class="hint">${task ? '1 task' : 'None yet'}</span></div>
+    ${row}
+    ${form}
+  </section>`;
+}
+
 export function objectDialogHtml(ctx, type, id) {
   const info = objectInfo(ctx.state, type, id);
   if (!info) return '';
@@ -111,6 +142,7 @@ export function objectDialogHtml(ctx, type, id) {
         ${storageBtn}
       </div>
       ${cardToolsHtml(ctx, type, id, info)}
+      ${type === 'idea' ? ideaLinkPanelHtml(ctx.state, info.obj) : ''}
       <form class="form-grid item-form" data-form="obj-edit">
         <input type="hidden" name="object" value="${esc(type)}" />
         <input type="hidden" name="id" value="${esc(id)}" />

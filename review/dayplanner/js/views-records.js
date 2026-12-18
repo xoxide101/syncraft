@@ -1,14 +1,14 @@
 // Records and page ownership pages. These pages read state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261217zh';
-import { esc } from './logic.js?v=20261217zh';
-import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zj';
+import { esc } from './logic.js?v=20261217zj';
+import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261217zj';
 import {
   RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, stateRecords, summarizeRecords, filterRecords,
-} from './record-model.js?v=20261217zh';
-import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261217zh';
-import { normalizeProfile, normalizePageOwners, preferredName, ownerCount } from './ownership.js?v=20261217zh';
+} from './record-model.js?v=20261217zj';
+import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261217zj';
+import { normalizeProfile, normalizePageOwners, preferredName, ownerCount } from './ownership.js?v=20261217zj';
 
 function pageHead(eyebrow, title, sub, actions = '') {
   return `<div class="page-head">

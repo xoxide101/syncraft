@@ -17,7 +17,7 @@ import {
   noteTitleFromIdea, ideaWhen,
 } from '../js/logic.js';
 import { makeSeed } from '../js/seed.js';
-import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay } from '../js/ideas.js';
+import { normalizeIdeas, pruneIdeaLinks, ideaFacts, ideaFactsHtml, ideaBlockHtml, syncIdeaBlock, removeIdeaBlock, openChecklistItem, ideaChecklistReadHtml, ideaCarryState, touchIdea, ideaCalendarDay, taskForIdea, ideasForTask, setIdeaTask } from '../js/ideas.js';
 import {
   normalizeLibrary, cardChecklist, cardTypeLabel, cardFormLabel, librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   cardCheckItems, libraryTodoItems, libraryLooseNotes, libraryChecklists, toggleLibraryCheck, addLibraryInboxCard,
@@ -30,13 +30,15 @@ import {
   DASH_EMAIL_COUNTS, setDashEmailCount, DASH_WEATHER_MODES, setDashClock, setDashWeatherMode, CLOCK_WEATHER_DEFAULTS,
   setWidgetSize, setWidgetColumn, packGrid, placeWidget, setDashWeatherPlace, setDashWeatherUnit, WIDGET_MIN_W, WIDGET_MAX_W, TILE_MIN_H,
   DASH_COLUMNS, widgetMinW, tidyScreenSizes, screenEmptyRatio, HEIGHT_STEP_PX, DASH_STACKS, addStack, availableStacks, focusDashLayout,
-  sortPageByPriority, saveTidySnapshot, restoreTidySnapshot, hasTidySnapshot,
+  sortPageByPriority, saveTidySnapshot, restoreTidySnapshot, hasTidySnapshot, tileAutoScrollStep,
 } from '../js/dashboard.js';
 import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
   updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind, neededFlatItems,
   NEEDED_UI_KEY, normalizeNeededUi, loadNeededUi, saveNeededUi,
+  NEEDED_VIEWS_KEY, normalizeNeededViews, loadNeededViews, saveNeededViews, filterNeededByCategories,
+  upsertNeededView, removeNeededView,
 } from '../js/needed.js';
 import {
   defaultWorkday, normalizeWorkday, addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField,
@@ -72,7 +74,9 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, recordEditDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { searchEverything, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml } from '../js/views-core.js';
+import { viewToday } from '../js/views-plan.js';
+import { objectDialogHtml } from '../js/views-object.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
@@ -4231,4 +4235,109 @@ test('search: records cover every item kind and open their home page', () => {
   assert.equal(labels.includes('Grade modules'), false);
   assert.equal(labels.includes('Flashcards'), false);
   assert.ok(labels.includes('Records'));
+});
+
+test('tile auto-scroll: scrolls near the top and bottom edges only', () => {
+  assert.equal(tileAutoScrollStep(400, 100, 800), 0);
+  assert.ok(tileAutoScrollStep(790, 100, 800) > 0);
+  assert.ok(tileAutoScrollStep(110, 100, 800) < 0);
+  assert.equal(tileAutoScrollStep(800, 100, 800, 24), 24);
+  assert.equal(tileAutoScrollStep(0, 100, 800, 24), -24);
+  assert.equal(tileAutoScrollStep(400, 800, 100), 0);
+  assert.equal(tileAutoScrollStep(400, 100, 100), 0);
+  assert.equal(tileAutoScrollStep(NaN, 100, 800), 0);
+});
+
+test('thought and task links: helpers, seed link and linked sections in dialogs', () => {
+  const seed = makeSeed(T);
+  assert.equal(taskForIdea(seed.ideas[0], seed.tasks).id, 't1');
+  assert.deepEqual(ideasForTask(seed.ideas, 't1').map((idea) => idea.id), ['id1']);
+  const ideas = [{ id: 'i1', text: 'A', taskId: null, updatedAt: 'old' }];
+  const tasks = [{ id: 't1', title: 'Do it' }];
+  assert.equal(taskForIdea(ideas[0], tasks), null);
+  assert.equal(setIdeaTask(ideas, 'i1', 't1', tasks), true);
+  assert.equal(ideas[0].taskId, 't1');
+  assert.equal(taskForIdea(ideas[0], tasks).title, 'Do it');
+  assert.equal(setIdeaTask(ideas, 'i1', 'missing', tasks), false);
+  assert.equal(setIdeaTask(ideas, 'missing', 't1', tasks), false);
+  assert.equal(setIdeaTask(ideas, 'i1', '', tasks), true);
+  assert.equal(ideas[0].taskId, null);
+
+  const ctx = { state: seed, ui: {}, todayKey: T };
+  const taskSheet = itemDialogHtml(ctx, 'task:t1');
+  assert.ok(taskSheet.includes('Linked thoughts'));
+  assert.ok(taskSheet.includes('Ask Priya whether the checkpoint diagram'));
+  assert.ok(taskSheet.includes('data-form="task-link-idea"'));
+  assert.ok(taskSheet.includes('data-act="item-open-idea"'));
+  assert.ok(taskSheet.includes('data-act="task-unlink-idea"'));
+  const ideaSheet = objectDialogHtml(ctx, 'idea', 'id1');
+  assert.ok(ideaSheet.includes('Linked task'));
+  assert.ok(ideaSheet.includes('data-form="idea-task-link"'));
+  assert.ok(ideaSheet.includes('data-act="idea-open-task"'));
+  assert.ok(ideaSheet.includes('data-act="idea-unlink-task"'));
+  const taskRecord = recordEditDialogHtml(ctx, 'task', 't1');
+  assert.ok(taskRecord.includes('Linked thoughts'));
+  assert.ok(taskRecord.includes('data-act="record-open-related"'));
+  const ideaRecord = recordEditDialogHtml(ctx, 'idea', 'id1');
+  assert.ok(ideaRecord.includes('Linked task'));
+  assert.ok(ideaRecord.includes('data-id="t1"'));
+  const todayHtml = viewToday({ state: seed, ui: {}, todayKey: T, timer: seed.timer });
+  assert.ok(todayHtml.includes('Linked task:'));
+  assert.ok(todayHtml.includes('data-act="idea-open-task"'));
+  assert.ok(todayHtml.includes('data-act="idea-task-link-toggle"'));
+  assert.ok(todayHtml.includes('data-form="idea-task-link"') === false);
+});
+
+test('named needed views: normalize, save, filter and render Shopping vs Errands', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.deepEqual(loadNeededViews(storage), { views: [], activeId: '' });
+  const norm = normalizeNeededViews({
+    views: [
+      { id: 'shopping', name: 'Shopping', kind: 'buy', cats: ['groceries', 'papergoods', 'groceries', ''], open: { groceries: true, bad: 'yes' } },
+      { name: ' Shopping ', kind: 'get' }, { name: '' }, null,
+      { name: 'Errands', kind: 'nonsense', cats: ['schoolgym', 'computers'] },
+    ],
+    activeId: 'shopping',
+  });
+  assert.equal(norm.views.length, 2);
+  assert.equal(norm.views[0].name, 'Shopping');
+  assert.equal(norm.views[0].kind, 'buy');
+  assert.deepEqual(norm.views[0].cats, ['groceries', 'papergoods']);
+  assert.deepEqual(norm.views[0].open, { groceries: true });
+  assert.equal(norm.views[1].name, 'Errands');
+  assert.equal(norm.views[1].kind, 'all');
+  assert.equal(norm.activeId, 'shopping');
+  const saved = saveNeededViews({ views: norm.views, activeId: 'missing' }, storage);
+  assert.equal(saved.activeId, '');
+  assert.ok(mem.get(NEEDED_VIEWS_KEY).includes('Shopping'));
+  mem.set(NEEDED_VIEWS_KEY, '{broken');
+  assert.deepEqual(loadNeededViews(storage), { views: [], activeId: '' });
+
+  let views = upsertNeededView([], { name: 'Shopping', kind: 'buy', cats: ['groceries', 'papergoods'], open: { groceries: true } });
+  assert.equal(views.length, 1);
+  assert.equal(views[0].id, 'shopping');
+  views = upsertNeededView(views, { name: 'shopping', kind: 'all', cats: ['schoolgym'], open: {} });
+  assert.equal(views.length, 1);
+  assert.equal(views[0].kind, 'all');
+  assert.deepEqual(views[0].cats, ['schoolgym']);
+  views = upsertNeededView(views, { name: 'Errands', kind: 'get', cats: ['schoolgym', 'computers'] });
+  assert.equal(views.length, 2);
+  views = removeNeededView(views, 'shopping');
+  assert.deepEqual(views.map((v) => v.name), ['Errands']);
+
+  const seed = makeSeed(T);
+  const needed = normalizeNeeded(seed.needed);
+  assert.deepEqual(filterNeededByCategories(needed, ['groceries', 'papergoods']).categories.map((c) => c.id), ['groceries', 'papergoods']);
+  assert.equal(filterNeededByCategories(needed, []).categories.length, needed.categories.length);
+  const viewHtml = viewToday({ state: seed, ui: { neededViews: norm.views, neededView: 'shopping', neededCats: ['groceries', 'papergoods'], neededKind: 'buy', neededViewEdit: true }, todayKey: T, timer: seed.timer });
+  assert.ok(viewHtml.includes('data-act="needed-view-open"'));
+  assert.ok(viewHtml.includes('data-act="needed-view-del"'));
+  assert.ok(viewHtml.includes('Shopping'));
+  assert.ok(viewHtml.includes('Errands'));
+  assert.ok(viewHtml.includes('data-form="needed-view-save"'));
+  assert.ok(viewHtml.includes('name="cats"'));
+  assert.ok(viewHtml.includes('data-needed-cat="groceries"'));
+  assert.ok(viewHtml.includes('data-needed-cat="papergoods"'));
+  assert.ok(viewHtml.includes('data-needed-cat="computers"') === false);
 });

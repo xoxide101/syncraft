@@ -8,46 +8,46 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261217zh';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay } from './ideas.js?v=20261217zh';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zh';
-import { saveNeededUi, normalizeNeeded, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217zh';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zh';
-import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zh';
-import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zh';
+} from './logic.js?v=20261217zj';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261217zj';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261217zj';
+import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml } from './needed.js?v=20261217zj';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261217zj';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261217zj';
+import { setSleep, setWaterTarget, stepWater, setMood, setMeal, sleepFor, sleepSummary, waterFor, waterTarget, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261217zj';
 import {
   setYearlyGoalField, setYearlyReviewField, setYearlyReviewGoal, setLetterField, addBook, updateBook, removeBook,
   addBucketItem, toggleBucketItem, removeBucketItem, addDate, removeDate, addSelfcareItem, removeSelfcareItem, toggleSelfcare,
   addCleaningTask, toggleCleaningTask, removeCleaningTask, resetCleaning, addGroceryItem, toggleGroceryItem, removeGroceryItem,
   clearDoneGrocery, addBill, updateBill, toggleBill, removeBill, billsSummary, yearlyGoalsFor, yearlyReviewFor,
   GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
-} from './lifestyle.js?v=20261217zh';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zh';
-import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zh';
-import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zh';
-import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zh';
+} from './lifestyle.js?v=20261217zj';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261217zj';
+import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261217zj';
+import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261217zj';
+import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261217zj';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261217zh';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zh';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zh';
-import { subjectOf } from './views-core.js?v=20261217zh';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zh';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord } from './record-model.js?v=20261217zh';
-import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName } from './ownership.js?v=20261217zh';
-import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zh';
-import { coverById } from './covers.js?v=20261217zh';
-import { normalizeState } from './store.js?v=20261217zh';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261217zh';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zh';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zh';
-import { objectInfo, applyObjectField } from './objects.js?v=20261217zh';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zh';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zh';
-import { backupSummary } from './backup.js?v=20261217zh';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zh';
+} from './tile-builder.js?v=20261217zj';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261217zj';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261217zj';
+import { subjectOf } from './views-core.js?v=20261217zj';
+import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261217zj';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord } from './record-model.js?v=20261217zj';
+import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName } from './ownership.js?v=20261217zj';
+import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261217zj';
+import { coverById } from './covers.js?v=20261217zj';
+import { normalizeState } from './store.js?v=20261217zj';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261217zj';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261217zj';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261217zj';
+import { objectInfo, applyObjectField } from './objects.js?v=20261217zj';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261217zj';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261217zj';
+import { backupSummary } from './backup.js?v=20261217zj';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261217zj';
 
 let aiTimer = null;
 
@@ -82,6 +82,7 @@ const UNDO_LABELS = {
 
 function saveNeededState(ui) {
   saveNeededUi({ open: ui.neededOpen || {}, kind: ui.neededKind || 'all' });
+  saveNeededViews({ views: ui.neededViews || [], activeId: ui.neededView || '' });
 }
 
 // Jump to a record's home page after an edit or from the Records page.
@@ -2133,8 +2134,61 @@ export function handleClick(app, el) {
       break;
     }
     case 'needed-filter': {
-      ui.neededKind = el.dataset.kind || 'all';
+      const kind = el.dataset.kind || 'all';
+      ui.neededKind = kind;
+      if (kind === 'all') {
+        ui.neededView = '';
+        ui.neededCats = [];
+      }
       saveNeededState(ui);
+      app.render();
+      break;
+    }
+    case 'needed-view-open': {
+      const views = normalizeNeededViews({ views: ui.neededViews || [] }).views;
+      const view = views.find((item) => item.id === el.dataset.id);
+      if (!view) { app.toast('View not found.'); break; }
+      ui.neededViews = views;
+      ui.neededView = view.id;
+      ui.neededKind = view.kind;
+      ui.neededCats = view.cats.slice();
+      ui.neededOpen = { ...(ui.neededOpen || {}), ...view.open };
+      ui.neededViewEdit = false;
+      saveNeededState(ui);
+      app.toast(`View · ${view.name}`);
+      app.render();
+      break;
+    }
+    case 'needed-view-clear': {
+      ui.neededView = '';
+      ui.neededKind = 'all';
+      ui.neededCats = [];
+      ui.neededViewEdit = false;
+      saveNeededState(ui);
+      app.render();
+      break;
+    }
+    case 'needed-view-new-toggle': {
+      ui.neededViewEdit = !ui.neededViewEdit;
+      app.render();
+      break;
+    }
+    case 'needed-view-cancel': {
+      ui.neededViewEdit = false;
+      app.render();
+      break;
+    }
+    case 'needed-view-del': {
+      const id = el.dataset.id || '';
+      ui.neededViews = removeNeededView(ui.neededViews || [], id);
+      if (ui.neededView === id) {
+        ui.neededView = '';
+        ui.neededKind = 'all';
+        ui.neededCats = [];
+      }
+      ui.neededViewEdit = false;
+      saveNeededState(ui);
+      app.toast('View deleted');
       app.render();
       break;
     }
@@ -2680,6 +2734,7 @@ export function handleClick(app, el) {
       ui.ideaJoinId = null;
       ui.ideaEditId = null;
       ui.ideaMoveId = null;
+      ui.ideaTaskId = null;
       ui.ideaFocusId = null;
       app.render();
       break;
@@ -2744,6 +2799,7 @@ export function handleClick(app, el) {
       ui.ideaEditId = null;
       ui.ideaMoveId = null;
       ui.ideaBoardId = null;
+      ui.ideaTaskId = null;
       app.render();
       break;
     }
@@ -2753,6 +2809,7 @@ export function handleClick(app, el) {
       ui.ideaJoinId = null;
       ui.ideaMoveId = null;
       ui.ideaBoardId = null;
+      ui.ideaTaskId = null;
       app.render();
       break;
     }
@@ -2764,6 +2821,7 @@ export function handleClick(app, el) {
       ui.ideaEditId = null;
       ui.ideaJoinId = null;
       ui.ideaBoardId = null;
+      ui.ideaTaskId = null;
       app.render();
       break;
     }
@@ -2773,7 +2831,68 @@ export function handleClick(app, el) {
       ui.ideaEditId = null;
       ui.ideaJoinId = null;
       ui.ideaMoveId = null;
+      ui.ideaTaskId = null;
       app.render();
+      break;
+    }
+    case 'idea-task-link-toggle': {
+      const id = el.dataset.id;
+      ui.ideaTaskId = ui.ideaTaskId === id ? null : id;
+      ui.ideaEditId = null;
+      ui.ideaJoinId = null;
+      ui.ideaMoveId = null;
+      ui.ideaBoardId = null;
+      app.render();
+      break;
+    }
+    case 'idea-open-task': {
+      const task = (state.tasks || []).find((t) => t.id === el.dataset.task);
+      if (!task) { app.toast('Task not found.'); break; }
+      app.openItem(`task:${task.id}`);
+      break;
+    }
+    case 'idea-unlink-task': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === el.dataset.id);
+      if (!idea) return;
+      if (!idea.taskId) { app.toast('No task is linked.'); break; }
+      if (!setIdeaTask(ideas, idea.id, null, state.tasks)) return;
+      addHistory(state, 'capture', `Unlinked task from thought · ${idea.text}`);
+      app.toast('Task unlinked');
+      app.save();
+      app.render();
+      const dlg = document.getElementById('object-dialog');
+      if (dlg && dlg.open && ui.objectType === 'idea') app.openObject('idea', idea.id);
+      break;
+    }
+    case 'item-open-idea': {
+      const id = el.dataset.id || '';
+      if (!id) break;
+      app.closeDialog('item-dialog');
+      ui.itemId = null;
+      app.openObject('idea', id);
+      break;
+    }
+    case 'task-unlink-idea': {
+      const taskId = el.dataset.task || '';
+      const ideaId = el.dataset.idea || '';
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === ideaId);
+      if (!idea || !setIdeaTask(ideas, ideaId, null, state.tasks)) return;
+      addHistory(state, 'capture', `Unlinked thought from task · ${idea.text}`);
+      app.toast('Thought unlinked');
+      app.save();
+      app.render();
+      if (taskId) app.openItem(`task:${taskId}`);
+      break;
+    }
+    case 'record-open-related': {
+      const type = el.dataset.type || '';
+      const id = el.dataset.id || '';
+      app.closeDialog('record-edit-dialog');
+      ui.recordEdit = null;
+      if (type === 'idea' && id) app.openObject('idea', id);
+      else if (type === 'task' && id) app.openItem(`task:${id}`);
       break;
     }
     case 'idea-open-board': {
@@ -3331,6 +3450,44 @@ export function handleSubmit(app, form, submitter = null) {
       app.renderTileTemplates();
       break;
     }
+    case 'needed-view-save': {
+      const name = val(form, 'name').trim();
+      if (!name) return;
+      const checked = Array.from(form.querySelectorAll('input[name="cats"]:checked')).map((input) => input.value);
+      if (!checked.length) {
+        app.toast('Pick at least one group for this view.');
+        break;
+      }
+      const allCats = normalizeNeeded(state.needed).categories.map((c) => c.id);
+      const allChecked = allCats.length > 0 && allCats.every((id) => checked.includes(id));
+      const before = normalizeNeededViews({ views: ui.neededViews || [] }).views;
+      const existing = before.find((view) => view.name.toLowerCase() === name.toLowerCase());
+      if (!existing && before.length >= NEEDED_VIEW_LIMIT) {
+        app.toast(`You can keep up to ${NEEDED_VIEW_LIMIT} views. Delete one first.`);
+        break;
+      }
+      const savedList = upsertNeededView(before, {
+        id: existing ? existing.id : '',
+        name,
+        kind: val(form, 'kind') || 'all',
+        cats: allChecked ? [] : checked,
+        open: { ...(ui.neededOpen || {}) },
+      });
+      const saved = savedList.find((view) => view.name.toLowerCase() === name.toLowerCase());
+      if (!saved) { app.toast('Could not save view.'); break; }
+      ui.neededViews = savedList;
+      ui.neededView = saved.id;
+      ui.neededKind = saved.kind;
+      ui.neededCats = saved.cats.slice();
+      ui.neededOpen = { ...saved.open };
+      ui.neededViewEdit = false;
+      saveNeededState(ui);
+      addHistory(state, 'capture', `Saved needed view · ${saved.name}`);
+      app.toast(`${existing ? 'View updated' : 'View saved'} · ${saved.name}`);
+      app.save();
+      app.render();
+      break;
+    }
     case 'needed-rename-cat': {
       const name = val(form, 'name');
       if (!name.trim()) return;
@@ -3367,6 +3524,8 @@ export function handleSubmit(app, form, submitter = null) {
       state.needed = addNeededCategory(state.needed, name);
       const newCat = state.needed.categories[state.needed.categories.length - 1];
       if (newCat) ui.neededOpen = { ...(ui.neededOpen || {}), [newCat.id]: true };
+      ui.neededView = '';
+      ui.neededCats = [];
       saveNeededState(ui);
       addHistory(state, 'capture', `Added needed category · ${name.trim().slice(0, 60)}`);
       app.save();
@@ -4025,6 +4184,41 @@ export function handleSubmit(app, form, submitter = null) {
       app.toast('Name saved');
       app.save();
       app.render();
+      break;
+    }
+    case 'idea-task-link': {
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === val(form, 'idea'));
+      const taskId = val(form, 'task');
+      const task = taskId ? (state.tasks || []).find((t) => t.id === taskId) : null;
+      if (!idea) return;
+      if (taskId && !task) { app.toast('Task not found.'); return; }
+      if (!setIdeaTask(ideas, idea.id, task ? task.id : null, state.tasks)) return;
+      const changedNote = syncIdeaNote(state, idea);
+      ui.ideaTaskId = null;
+      addHistory(state, 'capture', task ? `Linked thought to task · ${task.title}` : `Unlinked thought from task · ${idea.text}`);
+      app.toast(task ? `Linked to task · ${task.title}${changedNote ? ' · note updated' : ''}` : `Thought unlinked${changedNote ? ' · note updated' : ''}`);
+      app.save();
+      app.render();
+      const dlg = document.getElementById('object-dialog');
+      if (dlg && dlg.open && ui.objectType === 'idea' && ui.objectId === idea.id) app.openObject('idea', idea.id);
+      break;
+    }
+    case 'task-link-idea': {
+      const taskId = val(form, 'task');
+      const ideaId = val(form, 'idea');
+      const task = (state.tasks || []).find((t) => t.id === taskId);
+      const ideas = ensureIdeas(state);
+      const idea = ideas.find((i) => i.id === ideaId);
+      if (!task) { app.toast('Task not found.'); return; }
+      if (!idea) { app.toast('Thought not found.'); return; }
+      if (!setIdeaTask(ideas, idea.id, task.id, state.tasks)) return;
+      syncIdeaNote(state, idea);
+      addHistory(state, 'capture', `Linked thought to task · ${task.title}`);
+      app.toast(`Thought linked · ${idea.text.slice(0, 40)}`);
+      app.save();
+      app.render();
+      app.openItem(`task:${task.id}`);
       break;
     }
     case 'idea-add': {

@@ -1,14 +1,14 @@
 // Know views for the day planner mockup: Notes, Grade calculator, Videos.
 
-import { icon } from './icons.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zj';
 import {
   esc, clamp, dateKey, timeAgo, formatDayMonth, formatTime, moduleStats, letterGrade, overallAverage, ideaWhen,
-} from './logic.js?v=20261217zh';
-import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217zh';
+} from './logic.js?v=20261217zj';
+import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261217zj';
 import {
   subjectOf, optionsSubjects, optionsAssessType, ASSESS_TYPES, pl, cut, subjChip,
-} from './views-core.js?v=20261217zh';
-import { notePlainText, noteWordCount, noteCharCount, sortNotes } from './note-templates.js?v=20261217zh';
+} from './views-core.js?v=20261217zj';
+import { notePlainText, noteWordCount, noteCharCount, sortNotes } from './note-templates.js?v=20261217zj';
 
 /* ------------------------------------------------------------------- notes */
 

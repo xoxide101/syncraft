@@ -1,20 +1,21 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zj';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zh';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zh';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zh';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zh';
+} from './logic.js?v=20261217zj';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zj';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zj';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zj';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zj';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zh';
+} from './calendar.js?v=20261217zj';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zh';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zh';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zj';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zj';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -118,6 +119,44 @@ export function taskRow(task, ctx, opts = {}) {
     </div>
     ${opts.noDelete ? '' : `<button type="button" class="icon-btn tiny task-x" data-act="del-task" data-id="${esc(task.id)}" title="Delete task" aria-label="Delete task: ${esc(task.title)}">${icon('trash', 14)}</button>`}
   </div>`;
+}
+
+function taskLinkPanelHtml(state, taskId) {
+  const linked = ideasForTask(state && state.ideas, taskId);
+  const allIdeas = (Array.isArray(state && state.ideas) ? state.ideas : [])
+    .filter((idea) => idea && typeof idea === 'object' && String(idea.text || '').trim());
+  const candidates = allIdeas.filter((idea) => idea.taskId !== taskId);
+  const rows = linked.map((idea) => `<div class="linked-row">
+      <button type="button" class="linked-main" data-act="item-open-idea" data-id="${esc(idea.id)}">
+        <b>${esc(cut(idea.text, 100))}</b>
+        <small>${idea.next ? `Next: ${esc(cut(idea.next, 70))}` : idea.where ? esc(cut(idea.where, 70)) : 'Thought inbox'}</small>
+      </button>
+      <button type="button" class="icon-btn tiny" data-act="task-unlink-idea" data-task="${esc(taskId)}" data-idea="${esc(idea.id)}" title="Unlink thought" aria-label="Unlink thought from task">${icon('close', 12)}</button>
+    </div>`).join('');
+  return `<section class="linked-panel" aria-label="Linked thoughts">
+    <div class="linked-head"><b>${icon('spark', 13)} Linked thoughts</b><span class="hint">${linked.length ? pl(linked.length, 'thought') : 'None yet'}</span></div>
+    ${rows || '<p class="hint">No thoughts are linked to this task yet.</p>'}
+    ${candidates.length ? `<form class="linked-form" data-form="task-link-idea">
+      <input type="hidden" name="task" value="${esc(taskId)}" />
+      <select class="input small" name="idea" aria-label="Thought to link">${candidates.map((idea) => `<option value="${esc(idea.id)}">${esc(cut(idea.text, 70))}${idea.taskId ? ' · linked elsewhere' : ''}</option>`).join('')}</select>
+      <button type="submit" class="btn small primary">${icon('link', 11)} Link thought</button>
+    </form>` : allIdeas.length ? '' : '<p class="hint">Add a thought in Thought inbox to link one here.</p>'}
+  </section>`;
+}
+
+function recordLinksHtml(state, type, id) {
+  if (type === 'task') {
+    const linked = ideasForTask(state && state.ideas, id);
+    if (!linked.length) return '';
+    return `<div class="record-links"><span class="field-label">Linked thoughts</span>${linked.map((idea) => `<button type="button" class="record-link-row" data-act="record-open-related" data-type="idea" data-id="${esc(idea.id)}">${icon('spark', 12)}<span>${esc(cut(idea.text, 100))}</span>${icon('right', 12)}</button>`).join('')}</div>`;
+  }
+  if (type === 'idea') {
+    const idea = (Array.isArray(state && state.ideas) ? state.ideas : []).find((item) => item && item.id === id);
+    const task = taskForIdea(idea, state && state.tasks);
+    if (!task) return '';
+    return `<div class="record-links"><span class="field-label">Linked task</span><button type="button" class="record-link-row" data-act="record-open-related" data-type="task" data-id="${esc(task.id)}">${icon('tasks', 12)}<span>${esc(cut(task.title, 100))}${task.done ? ' · Done' : ''}</span>${icon('right', 12)}</button></div>`;
+  }
+  return '';
 }
 
 /* ------------------------------------------------------------- chrome */
@@ -414,6 +453,7 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
     : calItem.refType === 'event'
       ? { kind: 'event', place: 'Calendar · Planner events', path: 'state.planner.events', view: 'Calendar' }
       : { kind: 'loose', place: 'Syncraft library · Loose card', path: 'state.syncraft', view: 'Syncraft library' };
+  const linkedPanel = calItem.refType === 'task' ? taskLinkPanelHtml(state, raw.id || '') : '';
   return `<div class="dialog-inner">
     <div class="dialog-head">
       <div><h3>${esc(heading)}</h3><p>${esc(sub)}</p></div>
@@ -428,6 +468,7 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
         </div>
         <button type="button" class="btn small" data-act="item-open-storage" data-object="${storage.kind}" data-id="${esc(raw.id || '')}">Open in ${esc(storage.view)} ${icon('right', 12)}</button>
       </div>
+      ${linkedPanel}
       ${form}
     </div>
   </div>`;
@@ -555,6 +596,7 @@ export function recordEditDialogHtml(ctx, type, id) {
   }
   const canSave = inputs.length > 0;
   const homeLabel = rec.home && rec.home.label ? rec.home.label : 'home page';
+  const related = recordLinksHtml(ctx.state, rec.type, rec.id);
   return `<div class="dialog-inner">
     <div class="dialog-head">
       <div><h3>Edit ${esc(label.toLowerCase())}</h3><p>Home: ${esc(homeLabel)} · changes save before the page jumps</p></div>
@@ -562,6 +604,7 @@ export function recordEditDialogHtml(ctx, type, id) {
     </div>
     <div class="dialog-body">
       ${rec.body ? `<p class="hint record-edit-preview">${esc(cut(rec.body, 200))}</p>` : ''}
+      ${related}
       <form class="form-grid item-form" data-form="record-edit">
         <input type="hidden" name="type" value="${esc(rec.type)}" />
         <input type="hidden" name="id" value="${esc(rec.id)}" />

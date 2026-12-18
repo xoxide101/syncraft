@@ -1,7 +1,7 @@
 // Thought inbox helpers for the day planner mockup. They own the idea shape,
 // the note-body block and the link between a thought and its note.
 
-import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zh';
+import { esc, uid, dateKey, formatDayMonth, formatTime } from './logic.js?v=20261217zj';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,60}$/;
 
@@ -140,6 +140,30 @@ export function ideaCarryState(idea, todayKey) {
 
 function ideaMarker(id) {
   return String(id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function taskForIdea(idea, tasks) {
+  if (!idea || !idea.taskId) return null;
+  const list = Array.isArray(tasks) ? tasks : [];
+  return list.find((task) => task && task.id === idea.taskId) || null;
+}
+
+export function ideasForTask(ideas, taskId) {
+  const id = String(taskId || '');
+  if (!id) return [];
+  return (Array.isArray(ideas) ? ideas : []).filter((idea) => idea && idea.taskId === id);
+}
+
+export function setIdeaTask(ideas, ideaId, taskId, tasks = null) {
+  const list = Array.isArray(ideas) ? ideas : [];
+  const idea = list.find((item) => item && item.id === ideaId);
+  if (!idea) return false;
+  const id = String(taskId || '');
+  if (id && !Array.isArray(tasks)) return false;
+  if (id && Array.isArray(tasks) && !tasks.some((task) => task && task.id === id)) return false;
+  idea.taskId = id || null;
+  touchIdea(idea);
+  return true;
 }
 
 export function ideaBlockHtml(idea) {

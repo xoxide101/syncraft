@@ -3,16 +3,16 @@
 // grocery list and bill tracker. These pages read state only; actions.js makes
 // every change.
 
-import { icon } from './icons.js?v=20261217zh';
+import { icon } from './icons.js?v=20261217zj';
 import {
   esc, formatDayLong, formatDayMonth, weekdayShort, weekDates,
-} from './logic.js?v=20261217zh';
-import { pl } from './views-core.js?v=20261217zh';
+} from './logic.js?v=20261217zj';
+import { pl } from './views-core.js?v=20261217zj';
 import {
   normalizeLifestyle, validYearKey, yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary,
   upcomingDates, selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
   REVIEW_ACCOMPLISHMENTS, BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS,
-} from './lifestyle.js?v=20261217zh';
+} from './lifestyle.js?v=20261217zj';
 
 const LIFE_TABS = [
   ['yearlygoals', 'Yearly goals'],

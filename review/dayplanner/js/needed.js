@@ -295,3 +295,95 @@ export function saveNeededUi(raw, storage) {
   }
   return state;
 }
+
+// Named Needed views such as Shopping (groceries, toiletries, paper goods)
+// or Errands (get/do items in school and computer groups).
+export const NEEDED_VIEWS_KEY = 'studyplanner.mock.neededviews.v1';
+export const NEEDED_VIEW_LIMIT = 8;
+
+export function normalizeNeededViews(raw) {
+  const src = Array.isArray(raw) ? { views: raw } : raw && typeof raw === 'object' ? raw : {};
+  const views = [];
+  const seenIds = new Set();
+  const seenNames = new Set();
+  for (const item of Array.isArray(src.views) ? src.views : []) {
+    if (!item || typeof item !== 'object') continue;
+    const name = cleanText(item.name, 40);
+    if (!name) continue;
+    const nameKey = name.toLowerCase();
+    if (seenNames.has(nameKey)) continue;
+    let id = slug(item.id || name, `view-${views.length + 1}`);
+    while (seenIds.has(id)) id = `${id}-${views.length + 1}`;
+    const cats = [];
+    for (const cat of Array.isArray(item.cats) ? item.cats : []) {
+      const catId = cleanText(cat, 60);
+      if (catId && !cats.includes(catId)) cats.push(catId);
+    }
+    const open = {};
+    if (item.open && typeof item.open === 'object' && !Array.isArray(item.open)) {
+      for (const [key, value] of Object.entries(item.open)) {
+        if (typeof value === 'boolean' && key && key.length <= 80) open[key] = value;
+      }
+    }
+    seenNames.add(nameKey);
+    seenIds.add(id);
+    views.push({
+      id,
+      name,
+      kind: NEEDED_KINDS.includes(item.kind) ? item.kind : 'all',
+      cats,
+      open,
+    });
+    if (views.length >= NEEDED_VIEW_LIMIT) break;
+  }
+  const activeId = typeof src.activeId === 'string' && views.some((view) => view.id === src.activeId) ? src.activeId : '';
+  return { views, activeId };
+}
+
+export function loadNeededViews(storage) {
+  try {
+    const store = storage || globalThis.localStorage;
+    const raw = store ? JSON.parse(store.getItem(NEEDED_VIEWS_KEY) || '{}') : {};
+    return normalizeNeededViews(raw);
+  } catch (err) {
+    return normalizeNeededViews({});
+  }
+}
+
+export function saveNeededViews(raw, storage) {
+  const state = normalizeNeededViews(raw);
+  try {
+    const store = storage || globalThis.localStorage;
+    if (store) store.setItem(NEEDED_VIEWS_KEY, JSON.stringify(state));
+  } catch (err) {
+    // Keep the state in memory if storage is blocked.
+  }
+  return state;
+}
+
+export function filterNeededByCategories(needed, catIds) {
+  const norm = normalizeNeeded(needed);
+  const ids = Array.isArray(catIds) ? catIds.filter(Boolean) : [];
+  if (!ids.length) return norm;
+  const set = new Set(ids);
+  return { categories: norm.categories.filter((cat) => set.has(cat.id)) };
+}
+
+export function upsertNeededView(views, view) {
+  const list = normalizeNeededViews({ views }).views;
+  const clean = normalizeNeededViews({ views: [view] }).views[0];
+  if (!clean) return list;
+  const at = list.findIndex((item) => item.name.toLowerCase() === clean.name.toLowerCase());
+  if (at >= 0) {
+    clean.id = list[at].id;
+    list[at] = clean;
+    return list;
+  }
+  if (list.length >= NEEDED_VIEW_LIMIT) return list;
+  list.push(clean);
+  return list;
+}
+
+export function removeNeededView(views, id) {
+  return normalizeNeededViews({ views }).views.filter((view) => view.id !== id);
+}

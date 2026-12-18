@@ -2,10 +2,10 @@
 // Layouts save in localStorage: screen count, widget order, tile sizes,
 // clock settings, weather place and range, email count and calendar mode.
 
-import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217zh';
-import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217zh';
-import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217zh';
-import { REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS } from './widget-registry.js?v=20261217zh';
+import { CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS } from './clocktile.js?v=20261217zj';
+import { WEATHER_MODES, WEATHER_UNITS, DEFAULT_WEATHER_PLACE } from './weather.js?v=20261217zj';
+import { BUILTIN_TILE_SPECS, getCustomTileWidgets } from './tile-builder.js?v=20261217zj';
+import { REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS } from './widget-registry.js?v=20261217zj';
 
 export const DASH_KEY = 'studyplanner.mock.dash.v1';
 export const DASH_VERSION = 11;
@@ -686,4 +686,18 @@ export function saveDashLayout(layout, storage) {
   } catch (err) {
     return false;
   }
+}
+
+// Scroll step in px for a tile drag near the top or bottom edge of the
+// visible dashboard area. Positive scrolls down, negative scrolls up.
+export function tileAutoScrollStep(y, top, bottom, maxStep = 24) {
+  const nums = [y, top, bottom, maxStep].map(Number);
+  if (!nums.every(Number.isFinite) || nums[2] <= nums[1]) return 0;
+  const [py, edgeTop, edgeBottom, cap] = nums;
+  const limit = Math.max(4, cap);
+  const edge = Math.min(76, Math.max(32, (edgeBottom - edgeTop) * 0.22));
+  const strength = (dist) => Math.min(limit, Math.round(8 + dist * (limit - 8)));
+  if (py >= edgeBottom - edge) return strength(Math.min(1, (py - (edgeBottom - edge)) / edge));
+  if (py <= edgeTop + edge) return -strength(Math.min(1, ((edgeTop + edge) - py) / edge));
+  return 0;
 }

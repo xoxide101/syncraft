@@ -1,34 +1,34 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zh';
-import { loadState, saveState, resetState } from './store.js?v=20261217zh';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zj';
+import { loadState, saveState, resetState } from './store.js?v=20261217zj';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261217zh';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zh';
-import { objectInfo } from './objects.js?v=20261217zh';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zh';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zh';
+} from './views.js?v=20261217zj';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zj';
+import { objectInfo } from './objects.js?v=20261217zj';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zj';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zj';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
-  screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217zh';
-import { icon } from './icons.js?v=20261217zh';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zh';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zh';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zh';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zh';
+  screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
+} from './dashboard.js?v=20261217zj';
+import { icon } from './icons.js?v=20261217zj';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zj';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zj';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zj';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zj';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zh';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zh';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zh';
-import { startViewFor } from './start-pref.js?v=20261217zh';
-import { decodeTemplateShare } from './planner-templates.js?v=20261217zh';
-import { loadNeededUi } from './needed.js?v=20261217zh';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zh';
+} from './stat-links.js?v=20261217zj';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zj';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zj';
+import { startViewFor } from './start-pref.js?v=20261217zj';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zj';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261217zj';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zj';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -61,6 +61,8 @@ function loadNavPrefs() {
 }
 const bootNav = loadNavPrefs();
 const bootNeeded = loadNeededUi();
+const bootNeededViews = loadNeededViews();
+const bootNeededView = bootNeededViews.views.find((v) => v.id === bootNeededViews.activeId) || null;
 
 const ui = {
   theme: initialTheme,
@@ -84,6 +86,7 @@ const ui = {
   ideaEditId: null,
   ideaMoveId: null,
   ideaBoardId: null,
+  ideaTaskId: null,
   ideaFocusId: null,
   dashLayout: bootDashLayout,
   focusMode: false,
@@ -106,6 +109,10 @@ const ui = {
   backupSummary: null,
   neededKind: bootNeeded.kind,
   neededOpen: bootNeeded.open,
+  neededViews: bootNeededViews.views,
+  neededView: bootNeededView ? bootNeededView.id : '',
+  neededCats: bootNeededView ? bootNeededView.cats.slice() : [],
+  neededViewEdit: false,
   neededItemEdit: null,
   neededCatEdit: null,
   workdaySlotDay: '',
@@ -1878,11 +1885,27 @@ function bindEvents() {
   let tileHold = null;
   let tileDrag = null;
   let tileResize = null;
+  let tileAutoRaf = 0;
 
   function clearTileHold() {
     if (!tileHold) return;
     clearTimeout(tileHold.timer);
     tileHold = null;
+  }
+
+  function stopTileAutoScroll() {
+    if (!tileAutoRaf) return;
+    cancelAnimationFrame(tileAutoRaf);
+    tileAutoRaf = 0;
+  }
+
+  function tileScrollBounds() {
+    const main = document.getElementById('main');
+    if (!main) return null;
+    const rect = main.getBoundingClientRect();
+    const head = document.querySelector('.dash-head');
+    const headBottom = head ? Math.max(rect.top, head.getBoundingClientRect().bottom) : rect.top;
+    return { main, top: headBottom, bottom: rect.bottom };
   }
 
   function beginTileDrag(ev, widget, startX = ev.clientX, startY = ev.clientY) {
@@ -1898,10 +1921,11 @@ function bindEvents() {
     ghost.style.top = `${rect.top}px`;
     document.body.appendChild(ghost);
     widget.classList.add('tile-drag-source');
+    stopTileAutoScroll();
     tileDrag = {
       id: ev.pointerId, widget, ghost,
       offX: startX - rect.left, offY: startY - rect.top,
-      startX, startY, moved: false,
+      startX, startY, lastX: startX, lastY: startY, moved: false,
       targetWidget: null, beforeId: null, before: null, targetPage: null, dot: null,
     };
   }
@@ -1962,6 +1986,7 @@ function bindEvents() {
 
   function finishTileDrag(e, cancelled) {
     clearTileHold();
+    stopTileAutoScroll();
     if (!tileDrag || (e && e.pointerId !== tileDrag.id)) return;
     const d = tileDrag;
     tileDrag = null;
@@ -2063,6 +2088,67 @@ function bindEvents() {
     if (e.cancelable) e.preventDefault();
   }
 
+  // While a tile is dragged, scroll the dashboard when the pointer is near
+  // the top or bottom edge so large tiles can reach beyond the first screen.
+  function tileDropTarget(d, x, y) {
+    clearTileDropMarks(d);
+    const el = document.elementFromPoint(x, y);
+    const dot = el && el.closest ? el.closest('.dash-dot') : null;
+    if (dot && !dot.disabled) {
+      d.dot = dot;
+      d.targetPage = Number(dot.dataset.slide);
+      dot.classList.add('tile-drop-dot');
+      return;
+    }
+    const under = el && el.closest ? el.closest('.dash-widget') : null;
+    let pane = under && under.closest('.dash-pane');
+    let target = under;
+    let before = true;
+    if (!target || target === d.widget || !pane || !pane.classList.contains('on')) {
+      const paneEl = el && el.closest ? el.closest('.dash-pane.on') : null;
+      const nearest = paneEl ? nearestDropTarget(paneEl, x, y, d.widget) : null;
+      if (!nearest) return;
+      target = nearest.widget;
+      pane = paneEl;
+      before = nearest.before;
+    } else {
+      const r = target.getBoundingClientRect();
+      before = y < r.top + r.height * 0.5;
+    }
+    d.targetWidget = target;
+    d.before = before;
+    d.targetPage = Number(pane.dataset.pane) || 0;
+    target.classList.add(before ? 'tile-drop-before' : 'tile-drop-after');
+    if (before) {
+      d.beforeId = target.dataset.widget;
+    } else {
+      let next = target.nextElementSibling;
+      while (next && (!next.classList || !next.classList.contains('dash-widget') || next === d.widget)) next = next.nextElementSibling;
+      d.beforeId = next ? next.dataset.widget : null;
+    }
+  }
+
+  function scheduleTileAutoScroll(d) {
+    if (tileAutoRaf || !d || !d.moved) return;
+    const bounds = tileScrollBounds();
+    if (!bounds || !tileAutoScrollStep(d.lastY, bounds.top, bounds.bottom)) return;
+    tileAutoRaf = requestAnimationFrame(() => {
+      tileAutoRaf = 0;
+      const cur = tileDrag;
+      if (!cur || cur !== d || !cur.moved) return;
+      const bb = tileScrollBounds();
+      if (!bb) return;
+      const dy = tileAutoScrollStep(cur.lastY, bb.top, bb.bottom);
+      if (!dy) return;
+      const before = bb.main.scrollTop;
+      bb.main.scrollTop = before + dy;
+      if (bb.main.scrollTop !== before) {
+        tileDropTarget(cur, cur.lastX, cur.lastY);
+        scheduleTileAutoScroll(cur);
+      }
+    });
+  }
+
   function finishTileResize(e, cancelled) {
     if (!tileResize || (e && e.pointerId !== tileResize.id)) return;
     const r = tileResize;
@@ -2145,43 +2231,12 @@ function bindEvents() {
     if (e.cancelable) e.preventDefault();
     if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4) d.moved = true;
     if (!d.moved) return;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
     d.ghost.style.left = `${e.clientX - d.offX}px`;
     d.ghost.style.top = `${e.clientY - d.offY}px`;
-    clearTileDropMarks(d);
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const dot = el && el.closest ? el.closest('.dash-dot') : null;
-    if (dot && !dot.disabled) {
-      d.dot = dot;
-      d.targetPage = Number(dot.dataset.slide);
-      dot.classList.add('tile-drop-dot');
-      return;
-    }
-    const under = el && el.closest ? el.closest('.dash-widget') : null;
-    let pane = under && under.closest('.dash-pane');
-    let target = under;
-    let before = true;
-    if (!target || target === d.widget || !pane || !pane.classList.contains('on')) {
-      const paneEl = el && el.closest ? el.closest('.dash-pane.on') : null;
-      const nearest = paneEl ? nearestDropTarget(paneEl, e.clientX, e.clientY, d.widget) : null;
-      if (!nearest) return;
-      target = nearest.widget;
-      pane = paneEl;
-      before = nearest.before;
-    } else {
-      const r = target.getBoundingClientRect();
-      before = e.clientY < r.top + r.height * 0.5;
-    }
-    d.targetWidget = target;
-    d.before = before;
-    d.targetPage = Number(pane.dataset.pane) || 0;
-    target.classList.add(before ? 'tile-drop-before' : 'tile-drop-after');
-    if (before) {
-      d.beforeId = target.dataset.widget;
-    } else {
-      let next = target.nextElementSibling;
-      while (next && (!next.classList || !next.classList.contains('dash-widget') || next === d.widget)) next = next.nextElementSibling;
-      d.beforeId = next ? next.dataset.widget : null;
-    }
+    tileDropTarget(d, e.clientX, e.clientY);
+    scheduleTileAutoScroll(d);
   });
   // Keep a touch drag from scrolling the page once a tile has been picked up.
   document.addEventListener('touchmove', (e) => {

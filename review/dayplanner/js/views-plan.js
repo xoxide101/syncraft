@@ -1,58 +1,58 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261217zh';
-import { stateRecords, recordsOn } from './record-model.js?v=20261217zh';
-import { preferredName } from './ownership.js?v=20261217zh';
+import { icon, ICON_NAMES } from './icons.js?v=20261217zj';
+import { stateRecords, recordsOn } from './record-model.js?v=20261217zj';
+import { preferredName } from './ownership.js?v=20261217zj';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261217zh';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay } from './ideas.js?v=20261217zh';
+} from './logic.js?v=20261217zj';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea } from './ideas.js?v=20261217zj';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261217zh';
+} from './library.js?v=20261217zj';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261217zh';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zh';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zh';
-import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zh';
+} from './dashboard.js?v=20261217zj';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS } from './needed.js?v=20261217zj';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261217zj';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261217zj';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261217zh';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zh';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zh';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zh';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zh';
+} from './lifestyle.js?v=20261217zj';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261217zj';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261217zj';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261217zj';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261217zj';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261217zh';
+} from './views-core.js?v=20261217zj';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261217zh';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zh';
-import { emailcraftInbox } from './emailcraft.js?v=20261217zh';
+} from './calendar.js?v=20261217zj';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zj';
+import { emailcraftInbox } from './emailcraft.js?v=20261217zj';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261217zh';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zh';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zh';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zh';
+} from './clocktile.js?v=20261217zj';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261217zj';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261217zj';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261217zj';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261217zh';
-import { listRevisions } from './revisions.js?v=20261217zh';
+} from './tile-language.js?v=20261217zj';
+import { listRevisions } from './revisions.js?v=20261217zj';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261217zh';
+} from './tile-builder.js?v=20261217zj';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -780,7 +780,9 @@ export function viewToday(ctx) {
   const ideaRows = shownIdeas.map((idea) => {
     const subj = idea.subject ? subjectOf(state, idea.subject) : null;
     const noteDest = idea.noteId ? (state.notes || []).find((n) => n.id === idea.noteId) : null;
-    const taskDone = idea.taskId && (state.tasks || []).some((t) => t.id === idea.taskId);
+    const linkedTask = taskForIdea(idea, state.tasks);
+    const taskDone = Boolean(linkedTask);
+    const linkOpen = ui.ideaTaskId === idea.id;
     const joinOpen = ui.ideaJoinId === idea.id && !idea.noteId;
     const editOpen = ui.ideaEditId === idea.id;
     const moveOpen = ui.ideaMoveId === idea.id && Boolean(idea.noteId);
@@ -814,7 +816,7 @@ export function viewToday(ctx) {
           <button type="submit" class="btn small" title="Add checklist item" aria-label="Add checklist item">${icon('plus', 11)}</button>
         </form>
         ${idea.noteId ? `<div class="idea-joined">${icon('link', 12)} <span>Joined to note: <b>${esc(noteDest ? (noteDest.title || 'Untitled note') : 'a note')}</b></span>${noteDest ? `<button type="button" class="card-link" data-act="idea-open-note" data-note="${esc(noteDest.id)}">Open note ${icon('right', 11)}</button>` : ''}</div>` : ''}
-        ${taskDone ? `<div class="idea-joined">${icon('tasks', 12)} <span>Added to today’s tasks</span></div>` : ''}
+        ${linkedTask ? `<div class="idea-joined">${icon('tasks', 12)} <span>Linked task: <b>${esc(cut(linkedTask.title, 46))}</b>${linkedTask.done ? ' · Done' : ''}</span><button type="button" class="card-link" data-act="idea-open-task" data-task="${esc(linkedTask.id)}">Open task ${icon('right', 11)}</button></div>` : ''}
         ${boardRoom ? `<div class="idea-joined">${icon('board', 12)} <span>On whiteboard: <b>${esc(boardRoom.name)}</b></span><button type="button" class="card-link" data-act="idea-open-board" data-room="${esc(boardRoom.id)}">Open whiteboard ${icon('right', 11)}</button></div>` : ''}
         <div class="idea-actions">
           ${!idea.noteId ? `<button type="button" class="btn small primary" data-act="idea-join-toggle" data-id="${esc(idea.id)}">${icon('link', 12)} ${joinOpen ? 'Close join' : 'Add to note'}</button>` : ''}
@@ -823,6 +825,7 @@ export function viewToday(ctx) {
           ${!idea.noteId ? `<button type="button" class="btn small" data-act="idea-carry" data-id="${esc(idea.id)}" title="${carry.state === 'future' ? 'Bring this thought back to today' : 'Move this thought to tomorrow'}">${icon('calendar', 12)} ${carry.state === 'future' ? 'Bring to today' : 'Carry to tomorrow'}</button>` : ''}
           <button type="button" class="btn small" data-act="idea-board-toggle" data-id="${esc(idea.id)}" title="Place this thought on a shared whiteboard">${icon('board', 12)} ${boardOpen ? 'Close board' : (boardRoom ? 'Move to board' : 'Whiteboard')}</button>
           <button type="button" class="btn small" data-act="idea-edit-toggle" data-id="${esc(idea.id)}">${icon('edit', 12)} ${editOpen ? 'Close details' : 'More info'}</button>
+          <button type="button" class="btn small" data-act="idea-task-link-toggle" data-id="${esc(idea.id)}" title="Link this thought to an existing task">${icon('link', 12)} ${linkOpen ? 'Close task link' : (linkedTask ? 'Change task' : 'Link task')}</button>
           ${!taskDone ? `<button type="button" class="btn small" data-act="idea-task" data-id="${esc(idea.id)}">${icon('plus', 12)} Add task</button>` : ''}
           <button type="button" class="icon-btn tiny idea-del" data-act="idea-del" data-id="${esc(idea.id)}" title="Delete thought" aria-label="Delete thought: ${esc(idea.text)}">${icon('trash', 12)}</button>
         </div>
@@ -845,6 +848,16 @@ export function viewToday(ctx) {
               </select>
             </label>
             <button type="submit" class="btn small primary">${icon('right', 12)} Move thought</button>
+          </form>` : ''}
+        ${linkOpen ? `<form class="idea-join-form" data-form="idea-task-link">
+            <input type="hidden" name="idea" value="${esc(idea.id)}" />
+            <label class="field"><span class="field-label">Link this thought to a task</span>
+              <select class="input small" name="task" aria-label="Choose a task">
+                <option value="">No task</option>
+                ${(state.tasks || []).map((t) => `<option value="${esc(t.id)}"${t.id === idea.taskId ? ' selected' : ''}>${esc(cut(t.title, 64))}${t.done ? ' · Done' : ''}</option>`).join('')}
+              </select>
+            </label>
+            <button type="submit" class="btn small primary">${icon('link', 12)} Save link</button>
           </form>` : ''}
         ${boardOpen ? `<form class="idea-join-form" data-form="idea-board">
             <input type="hidden" name="idea" value="${esc(idea.id)}" />
@@ -874,7 +887,7 @@ export function viewToday(ctx) {
   const ideasCard = tileCard('ideas', {
     attrs: 'id="idea-inbox"',
     meta: `<span class="hint">${pl(waitingIdeas.length, 'thought')} waiting · ${joinedIdeas.length} joined</span>`,
-    body: `<p class="hint idea-intro">Add a thought as it comes. Open it later to add where, how, why and next step, turn it into a task or join it to a note.</p>
+    body: `<p class="hint idea-intro">Add a thought as it comes. Open it later to add where, how, why and next step, turn it into a task, link it to a task or join it to a note.</p>
     <form class="idea-capture" data-form="idea-add">
       <div class="idea-capture-main">
         <input class="input" name="text" placeholder="Type a thought…" aria-label="New thought" required maxlength="240" autocomplete="off" />
@@ -1516,13 +1529,18 @@ export function viewToday(ctx) {
   const neededAll = normalizeNeeded(state.needed);
   const neededSum = neededSummary(neededAll);
   const kindFilter = NEEDED_KINDS.includes(ui.neededKind) ? ui.neededKind : 'all';
-  const neededNorm = kindFilter === 'all' ? neededAll : filterNeededByKind(neededAll, kindFilter);
+  const neededViewList = Array.isArray(ui.neededViews) ? ui.neededViews : [];
+  const activeNeededView = neededViewList.find((v) => v.id === ui.neededView) || null;
+  const catFilter = Array.isArray(ui.neededCats) ? ui.neededCats.filter((id) => neededAll.categories.some((c) => c.id === id)) : [];
+  const neededScoped = catFilter.length ? filterNeededByCategories(neededAll, catFilter) : neededAll;
+  const neededScopedSum = catFilter.length ? neededSummary(neededScoped) : neededSum;
+  const neededNorm = kindFilter === 'all' ? neededScoped : filterNeededByKind(neededScoped, kindFilter);
   const neededCats = kindFilter === 'all' ? neededNorm.categories : neededNorm.categories.filter((c) => c.items.length);
   const defaultKind = kindFilter === 'all' ? 'buy' : kindFilter;
   const kindOptionsHtml = (selected) => NEEDED_KINDS.map((k) => `<option value="${k}"${k === selected ? ' selected' : ''}>${esc(NEEDED_KIND_LABELS[k])}</option>`).join('');
   const neededGroupOptions = (selected) => neededAll.categories.map((c) => `<option value="${esc(c.id)}"${c.id === selected ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
-  const kindChips = [`<button type="button" class="needed-chip${kindFilter === 'all' ? ' on' : ''}" data-act="needed-filter" data-kind="all" aria-pressed="${kindFilter === 'all'}">All <b>${neededSum.open}</b></button>`]
-    .concat(NEEDED_KINDS.map((k) => `<button type="button" class="needed-chip needed-chip-${k}${kindFilter === k ? ' on' : ''}" data-act="needed-filter" data-kind="${k}" aria-pressed="${kindFilter === k}">${esc(NEEDED_KIND_LABELS[k])} <b>${neededSum.kinds[k].open}</b></button>`)).join('');
+  const kindChips = [`<button type="button" class="needed-chip${kindFilter === 'all' ? ' on' : ''}" data-act="needed-filter" data-kind="all" aria-pressed="${kindFilter === 'all'}">All <b>${neededScopedSum.open}</b></button>`]
+    .concat(NEEDED_KINDS.map((k) => `<button type="button" class="needed-chip needed-chip-${k}${kindFilter === k ? ' on' : ''}" data-act="needed-filter" data-kind="${k}" aria-pressed="${kindFilter === k}">${esc(NEEDED_KIND_LABELS[k])} <b>${neededScopedSum.kinds[k].open}</b></button>`)).join('');
   const neededRowHtml = (catId, item, groupName = '') => `<button type="button" class="needed-check" data-act="needed-toggle" data-cat="${esc(catId)}" data-id="${esc(item.id)}" aria-pressed="${item.done ? 'true' : 'false'}" aria-label="${item.done ? 'Mark not needed' : 'Mark needed'}">${item.done ? icon('check', 11) : ''}</button>
           <div class="needed-main">
             <div class="needed-line"><span class="needed-text">${esc(item.text)}</span><span class="needed-kind kind-${esc(item.kind)}">${esc(neededKindLabel(item.kind))}</span>${groupName ? `<span class="needed-group-tag">${esc(groupName)}</span>` : ''}</div>
@@ -1577,7 +1595,33 @@ export function viewToday(ctx) {
       </div>
     </details>`;
   };
-  const neededFlat = neededFlatItems(neededAll, kindFilter);
+  const neededViewChips = neededViewList.map((view) => {
+    const on = Boolean(activeNeededView && activeNeededView.id === view.id);
+    return `<span class="needed-view-pill${on ? ' on' : ''}">
+      <button type="button" class="needed-view-btn" data-act="needed-view-open" data-id="${esc(view.id)}" aria-pressed="${on}">${esc(view.name)}</button>
+      <button type="button" class="needed-view-x" data-act="needed-view-del" data-id="${esc(view.id)}" aria-label="Delete view ${esc(view.name)}" title="Delete view">${icon('close', 10)}</button>
+    </span>`;
+  }).join('');
+  const viewFormCats = catFilter.length ? catFilter : neededAll.categories.map((c) => c.id);
+  const neededViewsHtml = `<div class="needed-views" role="group" aria-label="Named Needed views">
+      <button type="button" class="needed-view-all${!activeNeededView ? ' on' : ''}" data-act="needed-view-clear" aria-pressed="${!activeNeededView}">All</button>
+      ${neededViewChips}
+      <button type="button" class="needed-view-save-toggle card-link" data-act="needed-view-new-toggle" aria-expanded="${Boolean(ui.neededViewEdit)}">${icon(ui.neededViewEdit ? 'close' : 'plus', 11)} ${ui.neededViewEdit ? 'Close view form' : 'Save view'}</button>
+    </div>
+    ${ui.neededViewEdit ? `<form class="needed-view-form" data-form="needed-view-save">
+      <div class="needed-view-form-row">
+        <input class="input small" name="name" value="${esc(activeNeededView ? activeNeededView.name : '')}" placeholder="View name, e.g. Shopping" maxlength="40" required autocomplete="off" aria-label="View name" />
+        <select class="input small" name="kind" aria-label="View reminder type">
+          <option value="all"${kindFilter === 'all' ? ' selected' : ''}>All types</option>
+          ${NEEDED_KINDS.map((k) => `<option value="${k}"${kindFilter === k ? ' selected' : ''}>${esc(NEEDED_KIND_LABELS[k])}</option>`).join('')}
+        </select>
+        <button type="submit" class="btn small primary">${icon('check', 11)} Save view</button>
+        <button type="button" class="btn small" data-act="needed-view-cancel">Cancel</button>
+      </div>
+      <span class="hint">Pick the groups to include. Shopping can keep groceries and paper goods; Errands can keep school and computer items.</span>
+      <div class="needed-view-cats">${neededAll.categories.map((c) => `<label class="needed-view-cat"><input type="checkbox" name="cats" value="${esc(c.id)}"${viewFormCats.includes(c.id) ? ' checked' : ''} /> ${esc(c.name)}</label>`).join('')}</div>
+    </form>` : ''}`;
+  const neededFlat = neededFlatItems(neededScoped, kindFilter);
   const grandOpen = !(ui.neededOpen && ui.neededOpen.__all === false);
   const neededGrandHtml = neededFlat.length
     ? `<details class="needed-grand" aria-label="All needed items"${grandOpen ? ' open' : ''}>
@@ -1586,15 +1630,16 @@ export function viewToday(ctx) {
       </details>`
     : '';
   const neededCard = tileCard('needed', {
-    meta: `<span class="needed-meta">${neededSum.open} open · ${neededSum.categories} lists</span>`,
+    meta: `<span class="needed-meta">${activeNeededView ? `${esc(activeNeededView.name)} · ` : ''}${neededScopedSum.open} open · ${neededScopedSum.categories} lists</span>`,
     links: [
       { label: 'Print', icon: 'notes', act: 'needed-print' },
       { label: 'Share', icon: 'send', act: 'needed-share' },
     ],
     body: `<div class="dash-scroll needed-scroll">
       <div class="needed-filter" role="group" aria-label="Filter needed items by reminder type">${kindChips}</div>
+      ${neededViewsHtml}
       ${neededGrandHtml}
-      ${neededCats.map((cat, i) => neededCatHtml(cat, i)).join('') || `<div class="empty needed-empty-filter">${kindFilter === 'all' ? 'No categories yet. Add one below.' : `No items marked ${esc(neededKindLabel(kindFilter))} yet.`}</div>`}
+      ${neededCats.map((cat, i) => neededCatHtml(cat, i)).join('') || `<div class="empty needed-empty-filter">${activeNeededView ? `No items in ${esc(activeNeededView.name)} yet.` : kindFilter === 'all' ? 'No categories yet. Add one below.' : `No items marked ${esc(neededKindLabel(kindFilter))} yet.`}</div>`}
       <form class="needed-add needed-add-cat" data-form="needed-cat">
         <input class="input small" name="name" placeholder="New category (groceries, gym…)" maxlength="60" autocomplete="off" aria-label="New needed category" required />
         <button type="submit" class="btn small">${icon('plus', 11)} Add category</button>
