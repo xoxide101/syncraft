@@ -2,13 +2,13 @@
 // plus notes the user can add, edit and delete. Reads state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261217zr';
-import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261217zr';
-import { pl } from './views-core.js?v=20261217zr';
-import { MOOD_LABELS } from './health-trackers.js?v=20261217zr';
+import { icon } from './icons.js?v=20261217zs';
+import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261217zs';
+import { pl } from './views-core.js?v=20261217zs';
+import { MOOD_LABELS } from './health-trackers.js?v=20261217zs';
 import {
   validJournalDay, journalDayData, journalDaysWithEntries, journalStreak, journalMoodLabel, JOURNAL_MOODS,
-} from './journal.js?v=20261217zr';
+} from './journal.js?v=20261217zs';
 
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
 const INTENSITY_LABEL = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' };
@@ -173,6 +173,7 @@ export function viewJournal(ctx) {
         <button type="button" class="btn small" data-act="journal-day-prev" aria-label="Previous day">${icon('left', 13)} Prev</button>
         <button type="button" class="btn small" data-act="journal-day-today">Today</button>
         <button type="button" class="btn small" data-act="journal-day-next" aria-label="Next day">Next ${icon('right', 13)}</button>
+        <button type="button" class="btn small" data-act="journal-print">${icon('notes', 14)} Print day</button>
         <button type="button" class="btn small" data-nav="healthtrackers">${icon('heart', 14)} Health trackers</button>
       </div>
     </div>

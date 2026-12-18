@@ -146,7 +146,7 @@ const READONLY_ACTS = new Set([
   'week-prev', 'week-next', 'week-today', 'week-open-day',
   'ht-tab', 'ht-day-prev', 'ht-day-next', 'ht-day-today', 'ht-day-pick',
   'needed-filter', 'needed-view-open', 'needed-view-clear', 'needed-cat-toggle', 'needed-grand-toggle',
-  'needed-view-new-toggle', 'needed-view-cancel', 'needed-print', 'needed-share',
+  'needed-view-new-toggle', 'needed-view-cancel', 'needed-print', 'needed-share', 'gym-print', 'journal-print',
   'records-type', 'records-status', 'records-clear-selection', 'records-filter-open', 'records-filter-new-toggle',
   'records-filter-cancel', 'records-undo-dismiss',
   'lib-filter', 'lib-ladder', 'room-tab', 'room-back', 'room-open', 'room-doc', 'room-guest-open', 'room-guest-link',

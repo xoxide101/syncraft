@@ -9,6 +9,7 @@ const KIND_WORDS = {
   note: ['note'],
   event: ['event'],
   tracker: ['tracker', 'sleep log', 'health log'],
+  gym: ['gym', 'workout', 'exercise'],
   idea: ['thought', 'idea'],
   needed: ['needed'],
   libcard: ['library card', 'syncraft card'],

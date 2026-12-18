@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zr';
+import { icon } from './icons.js?v=20261217zs';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zr';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zr';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zr';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zr';
-import { libraryStructure } from './library.js?v=20261217zr';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zr';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zr';
+} from './logic.js?v=20261217zs';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zs';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zs';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zs';
+import { libraryStructure } from './library.js?v=20261217zs';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zs';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zs';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zr';
+} from './permissions.js?v=20261217zs';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zr';
+} from './calendar.js?v=20261217zs';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zr';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zr';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zs';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zs';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -579,12 +579,12 @@ export function searchDialogHtml() {
 }
 
 export const RECORD_ICONS = {
-  task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', idea: 'spark', needed: 'check',
+  task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', gym: 'flame', idea: 'spark', needed: 'check',
   card: 'cards', video: 'video', module: 'grades', goal: 'target', deadline: 'flag',
   book: 'book', bucket: 'star', bill: 'doc', grocery: 'tasks', project: 'flag', meeting: 'chat', habit: 'flame', subject: 'book', libcard: 'book',
 };
 export const RECORD_TONES = {
-  note: 'yellow', event: 'teal', tracker: 'green', idea: 'violet', needed: 'yellow', card: 'violet',
+  note: 'yellow', event: 'teal', tracker: 'green', gym: 'orange', idea: 'violet', needed: 'yellow', card: 'violet',
   video: 'pink', module: 'blue', goal: 'green', deadline: 'red', book: 'yellow', bucket: 'violet',
   bill: 'red', grocery: 'green', project: 'blue', meeting: 'teal', habit: 'orange', subject: 'blue', libcard: 'yellow',
 };
@@ -595,6 +595,7 @@ export function recordSubtitle(state, r, todayKey) {
   if (r.type === 'task') return `${subjectOf(state, r.subject).name} · ${r.done ? 'Done' : (r.date ? relativeDue(r.date, todayKey) : 'No date')}`;
   if (r.type === 'event') return `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
   if (r.type === 'tracker') return `${label} · ${r.date || 'No date'}`;
+  if (r.type === 'gym') return `${label} · ${r.meta.typeLabel || 'Workout'}${r.meta.minutes ? ` · ${r.meta.minutes} min` : ''} · ${r.meta.intensityLabel || 'Moderate'}`;
   if (r.type === 'note') return `${label} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
   if (r.type === 'idea') return `${label} · ${r.meta.where || 'Thought inbox'}${r.meta.next ? ` · Next: ${cut(r.meta.next, 40)}` : ''}`;
   if (r.type === 'needed') return `${label} · ${r.meta.categoryName || 'Needed'} · ${r.meta.kindLabel || ''}${r.done ? ' · Done' : ''}`;

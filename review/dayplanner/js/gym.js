@@ -1,7 +1,7 @@
 // Gym log: workout sessions, what you did in each session and weekly goals.
 // Pure data helpers only, so the tests can run them alone.
 
-import { addDays, dateKey, startOfWeek, uid } from './logic.js';
+import { addDays, dateKey, startOfWeek, uid, esc, formatDayLong, formatDayMonth } from './logic.js';
 
 export const GYM_TYPES = [
   { id: 'strength', label: 'Strength' },
@@ -211,4 +211,41 @@ export function gymWeekRows(gym, todayKey = dateKey()) {
       minutes: sessions.reduce((n, s) => n + s.minutes, 0),
     };
   });
+}
+
+// Clean print sheet for the whole gym log: weekly progress and every workout.
+export function gymPrintHtml(gym, opts = {}) {
+  const g = normalizeGym(gym);
+  const t = validDate(opts.todayKey) || dateKey();
+  const sum = gymSummary(g, t);
+  const subtitle = [
+    `Week of ${formatDayMonth(sum.weekStart)}`,
+    `${sum.weekSessions} of ${sum.goalSessions} sessions`,
+    `${sum.weekMinutes} of ${sum.goalMinutes} minutes`,
+  ].join(' · ');
+  const sessions = g.sessions.map((s) => `<article class="session">
+      <div class="session-head"><h3>${esc(s.title)}</h3><span>${esc(formatDayLong(s.date))}</span></div>
+      <div class="meta">${esc(GYM_TYPE_LABELS[s.type] || 'Other')} · ${s.minutes ? `${s.minutes} min` : 'No time logged'} · ${esc(GYM_INTENSITY_LABELS[s.intensity] || 'Moderate')}</div>
+      ${s.details ? `<p class="details">${esc(s.details)}</p>` : ''}
+      ${s.notes ? `<p class="notes">Notes: ${esc(s.notes)}</p>` : ''}
+    </article>`).join('');
+  const css = `body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:28px;color:#1d1b16;background:#fff;line-height:1.45}
+h1{font-size:22px;margin:0 0 4px}p.meta{margin:0 0 16px;color:#6b6458;font-size:12px}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid #d8d2c4;padding-bottom:4px;margin:18px 0 8px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}.stat{border:1px solid #d8d2c4;border-radius:6px;padding:7px 9px;break-inside:avoid}.stat b{display:block;font-size:18px}.stat span{color:#6b6458;font-size:11px}
+.session{break-inside:avoid;border-bottom:1px dotted #d8d2c4;padding:8px 0}.session-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.session-head h3{margin:0;font-size:14px}.session-head span{color:#6b6458;font-size:11px;white-space:nowrap}
+.meta{color:#6b6458;font-size:11px;margin-top:2px}.details{white-space:pre-wrap;margin:6px 0 0;font-size:12px}.notes{margin:5px 0 0;font-size:11.5px;color:#6b6458}.muted{color:#8a8377;font-style:italic;font-size:12px}
+.foot{margin-top:18px;color:#8a8377;font-size:10.5px}@media print{body{margin:12mm}}`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Gym log</title><style>${css}</style></head><body>
+    <h1>Gym log</h1>
+    <p class="meta">${esc(subtitle)}</p>
+    <div class="stats">
+      <div class="stat"><b>${sum.weekSessions} of ${sum.goalSessions}</b><span>Sessions this week</span></div>
+      <div class="stat"><b>${sum.weekMinutes} of ${sum.goalMinutes}</b><span>Minutes this week</span></div>
+      <div class="stat"><b>${sum.totalSessions}</b><span>${sum.totalSessions === 1 ? 'Workout logged' : 'Workouts logged'}</span></div>
+      <div class="stat"><b>${sum.avgMinutes || '—'}${sum.avgMinutes ? ' min' : ''}</b><span>Average session</span></div>
+    </div>
+    <h2>Workouts (${g.sessions.length})</h2>
+    ${sessions || '<p class="muted">No workouts logged yet.</p>'}
+    <p class="foot">Printed from Dayplanner · ${esc(formatDayLong(t))}</p>
+  </body></html>`;
 }

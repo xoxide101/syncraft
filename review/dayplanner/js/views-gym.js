@@ -1,13 +1,13 @@
 // Gym log page: workout sessions, what you did in each session and weekly goals.
 // This page reads state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261217zr';
-import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort } from './logic.js?v=20261217zr';
-import { pl } from './views-core.js?v=20261217zr';
+import { icon } from './icons.js?v=20261217zs';
+import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort } from './logic.js?v=20261217zs';
+import { pl } from './views-core.js?v=20261217zs';
 import {
   normalizeGym, gymSummary, gymWeekRows, GYM_TYPES, GYM_TYPE_LABELS, GYM_INTENSITIES, GYM_INTENSITY_LABELS,
   GYM_GOAL_MAX_SESSIONS, GYM_GOAL_MAX_MINUTES, GYM_SESSION_MAX_MINUTES,
-} from './gym.js?v=20261217zr';
+} from './gym.js?v=20261217zs';
 
 function statCard(label, iconName, value, unit, sub) {
   return `<div class="card stat">
@@ -101,6 +101,7 @@ export function viewGym(ctx) {
         <p class="page-sub">Log workouts and the details of what you did: exercises, sets, weights or distance. This page is ready for more health sections later.</p>
       </div>
       <div class="page-actions">
+        <button type="button" class="btn small" data-act="gym-print">${icon('notes', 14)} Print gym log</button>
         <button type="button" class="btn small" data-nav="healthtrackers">${icon('heart', 14)} Health trackers</button>
         <button type="button" class="btn small" data-nav="journal">${icon('notes', 14)} Daily diary</button>
       </div>

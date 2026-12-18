@@ -66,9 +66,9 @@ import {
   mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, sleepDebt, moodByWeekday, hydrationTrend, mealTrend, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
 } from '../js/health-trackers.js';
 import { viewHealthTrackers } from '../js/views-health-trackers.js';
-import { defaultGym, normalizeGym, gymSummary, gymWeekRows, gymSessionsFor, addGymSession, updateGymSession, deleteGymSession, setGymGoal, GYM_TYPE_IDS, GYM_INTENSITY_IDS } from '../js/gym.js';
+import { defaultGym, normalizeGym, gymSummary, gymWeekRows, gymSessionsFor, addGymSession, updateGymSession, deleteGymSession, setGymGoal, gymPrintHtml, GYM_TYPE_IDS, GYM_INTENSITY_IDS } from '../js/gym.js';
 import { viewGym } from '../js/views-gym.js';
-import { JOURNAL_MOODS, JOURNAL_MOOD_IDS, journalMoodLabel, validJournalDay, journalEntriesFor, journalDaysWithEntries, journalStreak, upsertJournalEntry, removeJournalEntry, journalDayData } from '../js/journal.js';
+import { JOURNAL_MOODS, JOURNAL_MOOD_IDS, journalMoodLabel, validJournalDay, journalEntriesFor, journalDaysWithEntries, journalStreak, upsertJournalEntry, removeJournalEntry, journalDayData, journalPrintHtml } from '../js/journal.js';
 import { viewJournal } from '../js/views-journal.js';
 import {
   defaultLifestyle, normalizeLifestyle, validYearKey, yearlyGoalsFor, setYearlyGoalField, yearlyReviewFor,
@@ -88,7 +88,7 @@ import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../j
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
 import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords, RECORD_FILTERS_KEY, RECORD_FILTER_LIMIT, normalizeRecordFilters, loadRecordFilters, saveRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys } from '../js/record-model.js';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, gymRecord, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords, RECORD_FILTERS_KEY, RECORD_FILTER_LIMIT, normalizeRecordFilters, loadRecordFilters, saveRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys } from '../js/record-model.js';
 import {
   SELF, GUEST, GUEST_ACCESS, GUEST_ACCESS_LABELS, ROOM_ROLES, ROOM_ROLE_LABELS, youLabels, currentActor, isGuest, actorChoices, actorLabel,
   normalizePageAccess, setPageAccess, pageGuestAccess, canViewPage, canEditPage, pageAccessInfo, readOnlyMessage, isReadOnlyAllowedAct, isReadOnlyUiTarget,
@@ -722,7 +722,7 @@ test('dashboard layout: screens, widget moves, removal and local storage', () =>
   assert.deepEqual(base.pages[0].slice(0, 4), ['ideas', 'calendarMini', 'due', 'plan']);
   assert.equal(base.pages[0].length + base.pages[1].length + base.pages[2].length, DASH_WIDGETS.length);
   assert.deepEqual(base.pages[2], LAUNCH_WIDGETS);
-  assert.equal(LAUNCH_WIDGETS.length, 14);
+  assert.equal(LAUNCH_WIDGETS.length, 15);
   for (const id of LAUNCH_WIDGETS) {
     assert.ok(widgetDef(id), `${id} is a widget`);
     assert.equal(widgetDef(id).span, 6);
@@ -2852,6 +2852,21 @@ test('gym log: sessions, details, weekly goal and page views', () => {
   const editHtml = viewGym({ state: seed, ui: { gymEdit: 'gym1' }, todayKey: T });
   assert.ok(editHtml.includes('Save changes'));
   assert.ok(editHtml.includes('Bench press'));
+  assert.ok(html.includes('data-act="gym-print"'));
+
+  // Gym print sheet: weekly progress, every workout and clean escaping.
+  const printHtml = gymPrintHtml(g, { todayKey: T });
+  assert.ok(printHtml.includes('Gym log'));
+  assert.ok(printHtml.includes('1 of 4'));
+  assert.ok(printHtml.includes('Upper body strength'));
+  assert.ok(printHtml.includes('Bench press'));
+  assert.ok(printHtml.includes('Felt strong'));
+  assert.equal(printHtml.includes('<script'), false);
+  assert.ok(gymPrintHtml(null).includes('No workouts logged yet.'));
+  const unsafe = normalizeGym({ sessions: [{ id: 'x', date: T, title: '<b>Run</b>', details: '<script>alert(1)</script>' }] });
+  const safePrint = gymPrintHtml(unsafe, { todayKey: T });
+  assert.equal(safePrint.includes('<script>alert'), false);
+  assert.ok(safePrint.includes('&lt;script&gt;'));
 });
 
 test('journal: daily diary gathers day data and saves, edits and deletes notes', () => {
@@ -2936,6 +2951,28 @@ test('journal: daily diary gathers day data and saves, edits and deletes notes',
   assert.ok(editHtml.includes('data-act="journal-cancel-edit"'));
   assert.ok(editHtml.includes('I finished the first full draft'));
   assert.equal(seed.life.journal.length, 2);
+  assert.ok(html.includes('data-act="journal-print"'));
+
+  // Diary print sheet: the day summary and its notes, with clean escaping.
+  const printToday = journalPrintHtml(seed, T, { todayKey: T });
+  assert.ok(printToday.includes('Journal · '));
+  assert.ok(printToday.includes(formatDayLong(T)));
+  assert.ok(printToday.includes('8 h'));
+  assert.ok(printToday.includes('Toast and tea'));
+  assert.ok(printToday.includes('Upper body strength'));
+  assert.ok(printToday.includes('Cell cycle study group'));
+  assert.ok(printToday.includes('Top priorities'));
+  assert.ok(printToday.includes('No notes for this day.'));
+  assert.equal(printToday.includes('<script'), false);
+  const printPrev = journalPrintHtml(seed, addDays(T, -1), { todayKey: T });
+  assert.ok(printPrev.includes('A small win'));
+  assert.ok(printPrev.includes('I finished the first full draft'));
+  assert.equal(printPrev.includes('Top priorities'), false);
+  const unsafeState = JSON.parse(JSON.stringify(seed));
+  unsafeState.life.journal = [{ id: 'x', date: T, title: '<b>Note</b>', mood: 'good', body: '<script>alert(1)</script>' }];
+  const safePrint = journalPrintHtml(unsafeState, T, { todayKey: T });
+  assert.equal(safePrint.includes('<script>alert'), false);
+  assert.ok(safePrint.includes('&lt;script&gt;'));
 });
 
 test('lifestyle pages: yearly goals, review, letter, reading, bucket, dates, self-care, cleaning, grocery and bills', () => {
@@ -3680,7 +3717,7 @@ test('notes: structured templates, pin order, word count and duplicate helpers',
 });
 
 test('dashboard launch tiles: one tile per new page, homes on screen 3 and older saves migrate', () => {
-  const expected = ['yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare', 'cleaning', 'grocery', 'bills', 'customPages', 'noteTemplates', 'notes', 'healthTrackers'];
+  const expected = ['yearlyGoals', 'yearlyReview', 'letter', 'readingList', 'bucketList', 'birthdays', 'selfCare', 'cleaning', 'grocery', 'bills', 'customPages', 'noteTemplates', 'notes', 'healthTrackers', 'journal'];
   assert.deepEqual(LAUNCH_WIDGETS, expected);
   const base = defaultDashLayout();
   assert.equal(base.slides, 3);
@@ -3698,6 +3735,7 @@ test('dashboard launch tiles: one tile per new page, homes on screen 3 and older
   assert.equal(widgetDef('yearlyGoals').title, 'Yearly goals');
   assert.equal(widgetDef('readingList').title, 'Reading list');
   assert.equal(widgetDef('healthTrackers').title, 'Health trackers');
+  assert.equal(widgetDef('journal').title, 'Journal');
   assert.deepEqual(missingWidgets(base), []);
 
   // Removing a launch tile makes it available again in Edit layout.
@@ -3733,6 +3771,17 @@ test('dashboard launch tiles: one tile per new page, homes on screen 3 and older
   assert.deepEqual(three.pages[1], ['plan', 'emails']);
   assert.deepEqual(three.pages[2], ['library', ...expected]);
 
+  // A version 11 save keeps its tiles and gains the Journal launch tile.
+  const v11Store = {
+    data: { [DASH_KEY]: JSON.stringify({ slides: 3, pages: [['ideas'], ['plan'], expected.slice(0, -1)], v: 11 }) },
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; },
+    setItem(k, v) { this.data[k] = String(v); },
+    removeItem(k) { delete this.data[k]; },
+  };
+  const v11 = loadDashLayout(v11Store);
+  assert.deepEqual(v11.pages[2], expected);
+  assert.equal(JSON.parse(v11Store.data[DASH_KEY]).v, DASH_VERSION);
+
   // A save at the current version is left alone.
   const current = {
     data: { [DASH_KEY]: JSON.stringify({ slides: 1, pages: [['ideas']], v: DASH_VERSION }) },
@@ -3744,9 +3793,9 @@ test('dashboard launch tiles: one tile per new page, homes on screen 3 and older
 });
 
 test('widget registry: one list drives builder specs, templates, priority and launch targets', () => {
-  assert.equal(WIDGET_REGISTRY.length, 33);
+  assert.equal(WIDGET_REGISTRY.length, 34);
   assert.deepEqual(WIDGET_REGISTRY.map((w) => w.id), DASH_WIDGETS.map((w) => w.id));
-  assert.equal(new Set(WIDGET_REGISTRY.map((w) => w.id)).size, 33);
+  assert.equal(new Set(WIDGET_REGISTRY.map((w) => w.id)).size, 34);
   assert.deepEqual(REGISTRY_LAUNCH_IDS, LAUNCH_WIDGETS);
   assert.deepEqual(REGISTRY_PRIORITY_IDS, DASH_PRIORITY.slice(0, WIDGET_REGISTRY.length));
   for (const w of WIDGET_REGISTRY) {
@@ -3770,7 +3819,7 @@ test('widget registry: one list drives builder specs, templates, priority and la
     }
     if (w.launch) {
       assert.equal(widgetPage(w.id), w.nav);
-      assert.equal(VIEW_META[w.nav].group === 'Lifestyle' || VIEW_META[w.nav].group === 'Pages' || VIEW_META[w.nav].group === 'Know', true);
+      assert.equal(VIEW_META[w.nav].group === 'Lifestyle' || VIEW_META[w.nav].group === 'Pages' || VIEW_META[w.nav].group === 'Know' || VIEW_META[w.nav].group === 'Plan', true);
     }
   }
   assert.equal(registryWidget('missing'), null);
@@ -3800,15 +3849,15 @@ test('mini map: tiny pixel tiles for every screen, side by side, even with 2 or 
       }
     }
   }
-  // Launch screen (screen 3) marks all 14 launch tiles.
-  assert.equal(base[2].tiles.length, 14);
+  // Launch screen (screen 3) marks all 15 launch tiles.
+  assert.equal(base[2].tiles.length, 15);
   assert.equal(base[2].tiles.every((t) => t.launch), true);
   assert.deepEqual(base[2].tiles.map((t) => t.page).sort(), [...LAUNCH_WIDGETS.map((id) => registryWidget(id).nav)].sort());
 
-  // Launch pad profile is one screen with the same 14 tiles.
+  // Launch pad profile is one screen with the same 15 tiles.
   const pad = miniMapModel(defaultProfiles().launch);
   assert.equal(pad.length, 1);
-  assert.equal(pad[0].tiles.length, 14);
+  assert.equal(pad[0].tiles.length, 15);
   // Unknown widget ids still draw a tiny tile that opens the dashboard.
   const odd = miniMapModel({ slides: 1, pages: [['mystery', 'plan']], sizes: {} });
   assert.deepEqual(odd[0].tiles.map((t) => [t.id, t.page]), [['mystery', 'today'], ['plan', 'daily']]);
@@ -4057,7 +4106,7 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
 test('record model: one shape for every item kind', () => {
   const seed = makeSeed(T);
   assert.deepEqual(RECORD_TYPES, [
-    'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
+    'task', 'note', 'event', 'tracker', 'gym', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
     'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard',
   ]);
   assert.equal(RECORD_TYPE_LABELS.tracker, 'Tracker');
@@ -4071,7 +4120,7 @@ test('record model: one shape for every item kind', () => {
   const events = seed.planner.events;
   const neededCount = normalizeNeeded(seed.needed).categories.reduce((n, c) => n + c.items.length, 0);
   const cardCount = seed.decks.reduce((n, d) => n + (d.cards || []).length, 0);
-  const expected = seed.tasks.length + seed.notes.length + events.length + trackers.length
+  const expected = seed.tasks.length + seed.notes.length + events.length + trackers.length + seed.gym.sessions.length
     + seed.ideas.length + neededCount + cardCount + seed.videos.length + seed.modules.length
     + seed.life.goals.length + seed.workday.deadlines.length
     + seed.lifestyle.books.length + seed.lifestyle.bucket.length + seed.lifestyle.bills.length + seed.lifestyle.grocery.length
@@ -4098,6 +4147,7 @@ test('record model: one shape for every item kind', () => {
   assert.equal(sum.byType.note, seed.notes.length);
   assert.equal(sum.byType.event, events.length);
   assert.equal(sum.byType.tracker, trackers.length);
+  assert.equal(sum.byType.gym, seed.gym.sessions.length);
   assert.equal(sum.byType.idea, seed.ideas.length);
   assert.equal(sum.byType.needed, neededCount);
   assert.equal(sum.byType.card, cardCount);
@@ -4119,6 +4169,15 @@ test('record model: one shape for every item kind', () => {
   assert.ok(ideaRec && ideaRec.title.startsWith('Ask Priya'));
   assert.deepEqual(ideaRec.home, { view: 'today', label: 'Dashboard' });
   assert.equal(ideaRec.meta.where, 'Library, 2nd floor');
+  const gymRec = findRecord(records, 'gym', 'gym1');
+  assert.ok(gymRec);
+  assert.equal(gymRec.title, 'Upper body strength');
+  assert.equal(gymRec.meta.minutes, 45);
+  assert.equal(gymRec.meta.typeLabel, 'Strength');
+  assert.equal(gymRec.meta.intensityLabel, 'Moderate');
+  assert.ok(gymRec.body.includes('Bench press'));
+  assert.deepEqual(gymRec.home, { view: 'gym', label: 'Gym log' });
+  assert.equal(gymRecord(null), null);
   const neededRec = findRecord(records, 'needed', 'toiletries:t1');
   assert.ok(neededRec);
   assert.equal(neededRec.title, 'Toothpaste');
@@ -4322,11 +4381,15 @@ test('record edit: one update helper changes title, date and done in real state'
   assert.equal(seed.health.habits.find((h) => h.id === 'water').name, 'Water 8 cups');
   assert.equal(updateRecord(seed, 'subject', 'bio', { title: 'Cell Biology' }), true);
   assert.equal(seed.subjects.find((s) => s.id === 'bio').name, 'Cell Biology');
+  assert.equal(updateRecord(seed, 'gym', 'gym1', { title: 'Upper body A', date: addDays(T, 1) }), true);
+  assert.equal(seed.gym.sessions.find((s) => s.id === 'gym1').title, 'Upper body A');
+  assert.equal(seed.gym.sessions.find((s) => s.id === 'gym1').date, addDays(T, 1));
   // Bad edits are refused without touching state.
   assert.equal(updateRecord(seed, 'task', 'missing', { title: 'X' }), false);
   assert.equal(updateRecord(seed, 'task', 't1', { title: '   ' }), false);
   assert.equal(updateRecord(seed, 'task', 't1', { date: 'not-a-date' }), false);
   assert.equal(updateRecord(seed, 'tracker', `sleep-${T}`, { title: 'X' }), false);
+  assert.equal(updateRecord(seed, 'gym', 'missing', { title: 'X' }), false);
   assert.equal(updateRecord(seed, 'bogus', 'x', { title: 'X' }), false);
   assert.equal(updateRecord(null, 'task', 't1', { title: 'X' }), false);
 });
@@ -4348,6 +4411,11 @@ test('record edit sheet shows only supported fields and links home', () => {
   assert.ok(bookDlg.includes('Finished'));
   assert.ok(bookDlg.includes('Save &amp; open Reading list'));
   assert.equal(bookDlg.includes('name="date"'), false);
+  const gymDlg = recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'gym', 'gym1');
+  assert.ok(gymDlg.includes('name="title"'));
+  assert.ok(gymDlg.includes('name="date"'));
+  assert.ok(gymDlg.includes('Save &amp; open Gym log'));
+  assert.equal(gymDlg.includes('name="done"'), false);
   assert.equal(recordEditDialogHtml({ state: seed, ui: {}, todayKey: T }, 'task', 'missing'), '');
 });
 
@@ -4434,7 +4502,7 @@ test('search: records cover every item kind and open their home page', () => {
     task: 'tasks', note: 'notes', event: 'calendar', tracker: 'healthtrackers', idea: 'today', needed: 'today',
     card: 'flashcards', video: 'videos', module: 'grades', goal: 'life', deadline: 'deadlines',
     book: 'readinglist', bucket: 'bucketlist', bill: 'bills', grocery: 'grocery', project: 'projects', meeting: 'meetings',
-    habit: 'habits', subject: 'tasks', libcard: 'library',
+    habit: 'habits', subject: 'tasks', libcard: 'library', gym: 'gym',
   };
   const check = (query, type, titlePart) => {
     const groups = searchEverything(seed, query, T);
@@ -4460,6 +4528,7 @@ test('search: records cover every item kind and open their home page', () => {
   check('Industrial Revolution', 'project', 'History essay');
   check('Study group check-in', 'meeting', 'Study group');
   check('Stretch', 'habit', 'Stretch');
+  check('Upper body strength', 'gym', 'Upper body strength');
   check('Welcome to Syncraft', 'libcard', 'Welcome to Syncraft');
   // Old item groups were folded into Records, so each item appears once.
   const labels = searchEverything(seed, 'cell', T).map((g) => g.label);
@@ -4756,7 +4825,7 @@ test('records bulk actions: selection, bulk done and delete across record homes'
 
   const delState = makeSeed(T);
   const before = stateRecords(delState, T);
-  for (const type of ['task', 'note', 'event', 'needed', 'card', 'video', 'module', 'goal', 'deadline', 'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard']) {
+  for (const type of ['task', 'note', 'event', 'needed', 'card', 'video', 'module', 'goal', 'deadline', 'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard', 'gym']) {
     const rec = before.find((r) => r.type === type);
     assert.ok(rec, `seed has ${type}`);
     assert.equal(deleteRecord(delState, rec.type, rec.id), true, `delete ${type}`);
@@ -5000,6 +5069,8 @@ test('permissions: owner labels give edit rights, guest view is read-only and pr
   assert.equal(isReadOnlyAllowedAct('records-filter-open'), true);
   assert.equal(isReadOnlyAllowedAct('record-delete'), false);
   assert.equal(isReadOnlyAllowedAct('guest-exit'), true);
+  assert.equal(isReadOnlyAllowedAct('gym-print'), true);
+  assert.equal(isReadOnlyAllowedAct('journal-print'), true);
 
   let access = normalizePageAccess({ notes: 'private', habits: 'nonsense', bogus: 'private', tasks: 'view' });
   assert.deepEqual(access, { notes: 'private' });
@@ -5168,6 +5239,9 @@ test('account, sync and helper layer behind the shared record model', () => {
   assert.ok(books.includes('book'));
   const tasks = helperReply(seed, T, 'show my tasks');
   assert.ok(tasks.includes('task'));
+  const gymHelp = helperReply(seed, T, 'how many gym sessions do I have?');
+  assert.ok(gymHelp.includes('gym session'));
+  assert.ok(gymHelp.includes('Upper body strength'));
   const sync = helperReply(state, T, 'What is my sync status?');
   assert.ok(sync.includes('Maya Chen'));
   assert.ok(sync.includes('Sync version 2'));

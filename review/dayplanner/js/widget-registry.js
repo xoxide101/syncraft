@@ -43,6 +43,7 @@ export const WIDGET_REGISTRY = [
   { id: 'noteTemplates', title: 'Note templates', icon: 'doc', span: 6, minW: 4, defaultH: 0, options: ['Opens Notes templates'], cardClass: 'dash-launch-card', launch: true, nav: 'notetemplates', priority: 31 },
   { id: 'notes', title: 'Notes', icon: 'notes', span: 6, minW: 4, defaultH: 0, options: ['Opens Notes'], cardClass: 'dash-launch-card', launch: true, nav: 'notes', priority: 32 },
   { id: 'healthTrackers', title: 'Health trackers', icon: 'heart', span: 6, minW: 4, defaultH: 0, options: ['Opens Health trackers'], cardClass: 'dash-launch-card', launch: true, nav: 'healthtrackers', priority: 33 },
+  { id: 'journal', title: 'Journal', icon: 'edit', span: 6, minW: 4, defaultH: 0, options: ['Opens Journal'], cardClass: 'dash-launch-card', launch: true, nav: 'journal', priority: 34 },
 ];
 
 export const WIDGET_REGISTRY_MAP = new Map(WIDGET_REGISTRY.map((w) => [w.id, w]));

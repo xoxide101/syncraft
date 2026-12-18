@@ -1,20 +1,20 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zr';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zr';
-import { normalizeLibrary } from './library.js?v=20261217zr';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zr';
-import { normalizeWeather } from './weather.js?v=20261217zr';
-import { normalizeNeeded } from './needed.js?v=20261217zr';
-import { normalizeWorkday } from './workday.js?v=20261217zr';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zr';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zr';
-import { normalizeGym } from './gym.js?v=20261217zr';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zr';
-import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zr';
-import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zr';
-import { normalizeAccount, normalizeSync } from './account.js?v=20261217zr';
+import { makeSeed } from './seed.js?v=20261217zs';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zs';
+import { normalizeLibrary } from './library.js?v=20261217zs';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zs';
+import { normalizeWeather } from './weather.js?v=20261217zs';
+import { normalizeNeeded } from './needed.js?v=20261217zs';
+import { normalizeWorkday } from './workday.js?v=20261217zs';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zs';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zs';
+import { normalizeGym } from './gym.js?v=20261217zs';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zs';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zs';
+import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zs';
+import { normalizeAccount, normalizeSync } from './account.js?v=20261217zs';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 

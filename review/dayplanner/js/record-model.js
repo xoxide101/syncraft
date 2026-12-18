@@ -1,22 +1,23 @@
 // One record model: one shape for every item the planner keeps.
 //
 // Existing state keeps its own shape (tasks, notes, events, ideas, needed,
-// decks, videos, modules, healthTrackers, workday, lifestyle, habits, subjects,
-// and the Syncraft library cards).
+// decks, videos, modules, healthTrackers, gym, workday, lifestyle, habits,
+// subjects, and the Syncraft library cards).
 // These adapters read it into the shared record shape:
 //   { key, type, id, title, body, date, time, done, status, tags, subject, source, home, meta }
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zr';
-import { libraryCards, updateLibraryCard, removeLibraryCard } from './library.js?v=20261217zr';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zs';
+import { libraryCards, updateLibraryCard, removeLibraryCard } from './library.js?v=20261217zs';
+import { normalizeGym, updateGymSession, deleteGymSession, GYM_TYPE_LABELS, GYM_INTENSITY_LABELS } from './gym.js?v=20261217zs';
 
 export const RECORD_TYPES = [
-  'task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
+  'task', 'note', 'event', 'tracker', 'gym', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',
   'book', 'bucket', 'bill', 'grocery', 'project', 'meeting', 'habit', 'subject', 'libcard',
 ];
 export const RECORD_TYPE_LABELS = {
-  task: 'Task', note: 'Note', event: 'Event', tracker: 'Tracker', idea: 'Thought', needed: 'Needed item',
+  task: 'Task', note: 'Note', event: 'Event', tracker: 'Tracker', gym: 'Gym session', idea: 'Thought', needed: 'Needed item',
   card: 'Flashcard', video: 'Video', module: 'Grade module', goal: 'Life goal', deadline: 'Deadline',
   book: 'Book', bucket: 'Bucket item', bill: 'Bill', grocery: 'Grocery item',
   project: 'Project', meeting: 'Meeting', habit: 'Habit', subject: 'Subject', libcard: 'Syncraft card',
@@ -29,6 +30,7 @@ export const RECORD_EDIT_FIELDS = {
   note: { title: true },
   event: { title: true, date: 'Date' },
   tracker: {},
+  gym: { title: true, date: 'Date' },
   idea: { title: true, date: 'Day' },
   needed: { title: true, done: 'Done' },
   card: { title: true },
@@ -52,6 +54,7 @@ const HOME = {
   note: { view: 'notes', label: 'Notes' },
   event: { view: 'calendar', label: 'Calendar' },
   tracker: { view: 'healthtrackers', label: 'Health trackers' },
+  gym: { view: 'gym', label: 'Gym log' },
   idea: { view: 'today', label: 'Dashboard' },
   needed: { view: 'today', label: 'Dashboard' },
   card: { view: 'flashcards', label: 'Flashcards' },
@@ -216,6 +219,25 @@ export function trackerRecords(health) {
     }
   }
   return out;
+}
+
+// Gym sessions: one record per workout, with the details and weekly facts.
+export function gymRecord(session) {
+  if (!session || typeof session !== 'object' || !session.id) return null;
+  const typeLabel = GYM_TYPE_LABELS[session.type] || 'Other';
+  const intensityLabel = GYM_INTENSITY_LABELS[session.intensity] || 'Moderate';
+  return makeRecord({
+    type: 'gym', id: session.id, title: session.title || 'Workout', body: session.details || '', date: session.date || '',
+    tags: [typeLabel, intensityLabel], source: 'gym', home: HOME.gym,
+    meta: {
+      workoutType: session.type || 'other', typeLabel, intensity: session.intensity || 'moderate', intensityLabel,
+      minutes: Number(session.minutes) || 0, notes: session.notes || '',
+    },
+  });
+}
+
+export function gymRecords(gym) {
+  return normalizeGym(gym).sessions.map(gymRecord).filter(Boolean);
 }
 
 export function ideaRecord(idea) {
@@ -436,6 +458,7 @@ export function stateRecords(state, todayKey = '') {
     if (rec) out.push(rec);
   }
   out.push(...trackerRecords(s.healthTrackers));
+  out.push(...gymRecords(s.gym));
   for (const idea of list(s.ideas)) {
     const rec = ideaRecord(idea);
     if (rec) out.push(rec);
@@ -576,6 +599,15 @@ export function updateRecord(state, type, id, patch = {}) {
     return true;
   }
   if (type === 'tracker') return false;
+  if (type === 'gym') {
+    const patchGym = {};
+    if (title) patchGym.title = title;
+    if (when) patchGym.date = when;
+    const next = updateGymSession(state.gym, rid, patchGym);
+    if (!next) return false;
+    state.gym = next;
+    return true;
+  }
   if (type === 'idea') {
     const idea = list(state.ideas).find((i) => i && i.id === rid);
     if (!idea) return false;
@@ -812,6 +844,12 @@ export function deleteRecord(state, type, id) {
       return true;
     }
     return false;
+  }
+  if (type === 'gym') {
+    const next = deleteGymSession(state.gym, rid);
+    if (!next) return false;
+    state.gym = next;
+    return true;
   }
   if (type === 'idea') {
     if (!removeById(list(state.ideas))) return false;
