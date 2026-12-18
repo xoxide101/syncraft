@@ -2,18 +2,22 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zs';
+import { icon } from './icons.js?v=20261217zt';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zs';
-import { pl } from './views-core.js?v=20261217zs';
+} from './logic.js?v=20261217zt';
+import { pl } from './views-core.js?v=20261217zt';
 import {
   normalizeHealthTrackers, validDay, sleepFor, sleepSummary, sleepInsights, sleepStreak, waterFor, waterSummary,
   waterGlass, waterLitresFor, waterGoalLitres, moodFor, moodSummary, mealsFor, mealsSummary, healthTrends,
+  dailyFor, dailySummary, stepsTrend, weightTrend, STEPS_GOAL_DEFAULT, CALORIES_GOAL_DEFAULT, SORENESS_LABELS,
   TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX, WATER_GLASS_MIN, WATER_GLASS_MAX,
-} from './health-trackers.js?v=20261217zs';
+} from './health-trackers.js?v=20261217zt';
 
-const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
+const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals', activity: 'Activity', body: 'Body' };
+const MEASUREMENTS = [
+  ['waist', 'Waist'], ['chest', 'Chest'], ['hips', 'Hips'], ['arm', 'Arm'], ['thigh', 'Thigh'],
+];
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
 
 function selectedTab(ui) {
@@ -300,6 +304,121 @@ function mealsTab(ctx, trackers, day) {
     </div>`;
 }
 
+/* --------------------------------------------------------------- activity */
+
+function activityTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const data = dailyFor(trackers, day);
+  const sum = dailySummary(trackers, todayKey);
+  const stepsGoal = STEPS_GOAL_DEFAULT;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey, i - 13));
+  const cells = days.map((k) => {
+    const d = dailyFor(trackers, k);
+    const n = d.steps || 0;
+    const tone = n >= stepsGoal ? 'met' : n > 0 ? 'missed' : '';
+    const short = n >= 1000 ? `${Math.round((n / 1000) * 10) / 10}k` : n ? String(n) : '—';
+    return dayCell(k, {
+      tone, selected: day, today: todayKey, value: short,
+      title: n ? `${n} steps${n >= stepsGoal ? ' · goal met' : ` · ${stepsGoal} goal`}` : 'Not logged',
+    });
+  }).join('');
+  const stepsPct = Math.min(100, Math.round((data.steps / stepsGoal) * 100));
+  return `<div class="grid stats-4">
+      ${statCard('Steps today', 'tasks', data.steps ? esc(String(data.steps)) : '—', data.steps ? 'steps' : '', `Goal: ${stepsGoal} steps · ${stepsPct}% of goal.`)}
+      ${statCard('Heart rate', 'heart', data.heartRate ? esc(String(data.heartRate)) : '—', data.heartRate ? 'bpm' : '', sum.hrAvg7 ? `7-day average: ${sum.hrAvg7} bpm.` : 'Log your resting heart rate below.')}
+      ${statCard('Calories today', 'flame', data.calories ? esc(String(data.calories)) : '—', data.calories ? 'kcal' : '', `7-day average: ${sum.calAvg7 ? sum.calAvg7 : '—'} kcal · goal ${CALORIES_GOAL_DEFAULT}.`)}
+      ${statCard('Steps · 7-day average', 'progress', sum.stepsAvg7 ? esc(String(Math.round(sum.stepsAvg7))) : '—', '', `${pl(sum.stepsDays7, 'day')} logged this week.`)}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('tasks', 15)} Steps, heart rate and calories</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        <div class="ht-sleep-grid">
+          <label class="field"><span class="field-label">Steps</span>
+            <input class="input small" type="number" data-ht-daily="steps" min="0" max="100000" step="100" value="${data.steps ? esc(String(data.steps)) : ''}" placeholder="8000" aria-label="Steps" />
+          </label>
+          <label class="field"><span class="field-label">Heart rate (bpm)</span>
+            <input class="input small" type="number" data-ht-daily="heartRate" min="30" max="250" step="1" value="${data.heartRate ? esc(String(data.heartRate)) : ''}" placeholder="68" aria-label="Heart rate" />
+          </label>
+          <label class="field"><span class="field-label">Calories (kcal)</span>
+            <input class="input small" type="number" data-ht-daily="calories" min="0" max="20000" step="50" value="${data.calories ? esc(String(data.calories)) : ''}" placeholder="2200" aria-label="Calories" />
+          </label>
+        </div>
+        <div class="ht-water-dots" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${(i + 1) * 10 <= stepsPct ? 'on' : ''}"></i>`).join('')}</div>
+        <p class="hint" style="margin-top:8px">Steps count toward ${stepsGoal} a day. Heart rate is your resting rate. Each field saves as you type.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('calendar', 15)} Steps · last 14 days</span>
+          <span class="hint" style="margin-left:auto">Pick a day to edit it</span>
+        </div>
+        <div class="ht-grid">${cells}</div>
+        <div class="ht-legend">
+          <span><i class="ht-swatch met"></i> Goal met</span>
+          <span><i class="ht-swatch missed"></i> Logged</span>
+        </div>
+      </section>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------- body */
+
+function bodyTab(ctx, trackers, day) {
+  const { todayKey } = ctx;
+  const data = dailyFor(trackers, day);
+  const sum = dailySummary(trackers, todayKey);
+  const wt = weightTrend(trackers, todayKey, 90);
+  const measureFields = MEASUREMENTS.map(([id, label]) => `<label class="field">
+      <span class="field-label">${label} (cm)</span>
+      <input class="input small" type="number" data-ht-daily="${id}" min="10" max="300" step="0.5" value="${data[id] ? esc(String(data[id])) : ''}" placeholder="—" aria-label="${label} in cm" />
+    </label>`).join('');
+  const soreButtons = [1, 2, 3, 4, 5].map((n) => `<button type="button" class="ht-quality${data.soreness === n ? ' on' : ''}" data-act="ht-soreness-set" data-level="${n}" aria-pressed="${data.soreness === n ? 'true' : 'false'}">${n} · ${esc(SORENESS_LABELS[n])}</button>`).join('');
+  const readings = wt.rows.slice(-8).map((r) => `<li><span>${esc(formatDayLong(r.day))}</span><b>${esc(String(r.weightKg))} kg</b></li>`).join('');
+  const wtChange = sum.weightChange ? `${sum.weightChange > 0 ? '+' : ''}${sum.weightChange} kg from last reading` : 'No earlier reading to compare.';
+  return `<div class="grid stats-4">
+      ${statCard('Weight', 'heart', sum.weight ? esc(String(sum.weight)) : '—', sum.weight ? 'kg' : '', sum.weightDay ? `${wtChange} · last on ${esc(formatDayLong(sum.weightDay))}` : 'Log your weight below.')}
+      ${statCard('Weight change', 'progress', sum.weightChange ? `${sum.weightChange > 0 ? '+' : ''}${sum.weightChange}` : '0', 'kg', wt.rows.length ? `${wt.rows.length} readings · ${wt.min} to ${wt.max} kg` : 'Add two readings to see the change.')}
+      ${statCard('Waist', 'tasks', sum.waist ? esc(String(sum.waist)) : '—', sum.waist ? 'cm' : '', sum.waistChange ? `${sum.waistChange > 0 ? '+' : ''}${sum.waistChange} cm from last reading.` : 'No earlier waist reading.')}
+      ${statCard('Soreness today', 'flame', data.soreness ? esc(String(data.soreness)) : '—', data.soreness ? 'of 5' : '', data.soreness ? `${esc(SORENESS_LABELS[data.soreness])}${data.sorenessArea ? ` · ${esc(data.sorenessArea)}` : ''}` : 'Set how sore you feel below.')}
+    </div>
+
+    <div class="ht-split">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('heart', 15)} Weight, measurements and soreness</span>
+          <span class="hint" style="margin-left:auto">${esc(formatDayLong(day))}</span>
+        </div>
+        <div class="ht-sleep-grid">
+          <label class="field"><span class="field-label">Weight (kg)</span>
+            <input class="input small" type="number" data-ht-daily="weightKg" min="20" max="400" step="0.1" value="${data.weightKg ? esc(String(data.weightKg)) : ''}" placeholder="68.4" aria-label="Weight in kg" />
+          </label>
+        </div>
+        <div class="field" style="margin-top:10px">
+          <span class="field-label">Soreness</span>
+          <div class="ht-quality-row" role="group" aria-label="Soreness">${soreButtons}</div>
+        </div>
+        <label class="field" style="margin-top:10px"><span class="field-label">Sore area (optional)</span>
+          <input class="input" data-ht-daily="sorenessArea" value="${esc(data.sorenessArea)}" placeholder="e.g. Legs, shoulders, lower back" maxlength="80" autocomplete="off" aria-label="Sore area" />
+        </label>
+        <div class="ht-measure-grid" style="margin-top:10px">${measureFields}</div>
+        <p class="hint" style="margin-top:8px">Body measurements use centimetres. Tap a soreness number again to clear it. Every field saves as you type.</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">${icon('progress', 15)} Weight history</span>
+          <span class="hint" style="margin-left:auto">${pl(wt.rows.length, 'reading')}</span>
+        </div>
+        ${readings ? `<ul class="ht-readings">${readings}</ul>` : '<p class="hint">Add a weight reading to start your history.</p>'}
+        <p class="hint" style="margin-top:8px">${wt.rows.length ? `Change over the last ${wt.days} days: ${wt.change > 0 ? '+' : ''}${wt.change} kg.` : 'Readings appear here newest last.'}</p>
+      </section>
+    </div>`;
+}
+
 /* ----------------------------------------------------------------- trends */
 
 function healthTrendsHtml(ctx, trackers) {
@@ -366,7 +485,7 @@ function healthTrendsHtml(ctx, trackers) {
   return `<section class="card ht-trends" aria-label="Health trends">
       <div class="card-head">
         <span class="card-title">${icon('progress', 15)} Health trends</span>
-        <span class="hint" style="margin-left:auto">From your saved sleep, mood, water and meal logs</span>
+        <span class="hint" style="margin-left:auto">From your saved sleep, mood, water, meal and body logs</span>
       </div>
       <div class="ht-trend-cards">
         <article class="ht-trend-card">
@@ -408,13 +527,15 @@ export function viewHealthTrackers(ctx) {
   const body = tab === 'water' ? waterTab(ctx, trackers, day)
     : tab === 'mood' ? moodTab(ctx, trackers, day)
       : tab === 'meals' ? mealsTab(ctx, trackers, day)
-        : sleepTab(ctx, trackers, day);
+        : tab === 'activity' ? activityTab(ctx, trackers, day)
+          : tab === 'body' ? bodyTab(ctx, trackers, day)
+            : sleepTab(ctx, trackers, day);
 
   return `<div class="page-head">
       <div class="page-head-main">
         <div class="eyebrow">Pages · Health trackers</div>
         <h1 class="page-title">Health Trackers</h1>
-        <p class="page-sub">Sleep monitor, water intake, mood for 5 parts of the day and meal tracking. Every change saves as you type.</p>
+        <p class="page-sub">Sleep monitor, water intake, mood for 5 parts of the day, meals, steps, heart rate, calories, weight, measurements and soreness. Every change saves as you type.</p>
       </div>
       <div class="page-actions">
         <button type="button" class="btn small" data-act="ht-day-prev" aria-label="Previous day">${icon('left', 13)} Prev</button>

@@ -64,11 +64,13 @@ import {
   defaultHealthTrackers, normalizeHealthTrackers, validDay, sleepHoursFrom, sleepFor, setSleep, sleepSummary, sleepScore, sleepInsights, sleepStreak,
   waterFor, waterTarget, waterGlass, setWaterGlass, waterLitresFor, waterGoalLitres, setWater, stepWater, setWaterTarget, waterSummary, moodFor, setMood, moodSummary,
   mealsFor, setMeal, mealsSummary, healthTrackersSummary, healthTrends, sleepMoodTrend, waterStreaks, sleepDebt, moodByWeekday, hydrationTrend, mealTrend, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS,
+  setDaily, dailyFor, dailySummary, stepsTrend, weightTrend, SORENESS_LABELS, STEPS_GOAL_DEFAULT, CALORIES_GOAL_DEFAULT,
 } from '../js/health-trackers.js';
 import { viewHealthTrackers } from '../js/views-health-trackers.js';
-import { defaultGym, normalizeGym, gymSummary, gymWeekRows, gymSessionsFor, addGymSession, updateGymSession, deleteGymSession, setGymGoal, gymPrintHtml, GYM_TYPE_IDS, GYM_INTENSITY_IDS } from '../js/gym.js';
+import { defaultGym, normalizeGym, gymSummary, gymWeekRows, gymSessionsFor, addGymSession, updateGymSession, deleteGymSession, setGymGoal, gymPrintHtml, GYM_TYPE_IDS, GYM_INTENSITY_IDS, GYM_WEEKDAY_IDS, GYM_REST, GYM_TEMPLATE_LIMIT, gymRoutineWeek, addGymTemplate, deleteGymTemplate, setGymRoutineDay, parseGymExercises, gymExerciseHistory, gymPersonalBests, gymVolumeTrend } from '../js/gym.js';
 import { viewGym } from '../js/views-gym.js';
-import { JOURNAL_MOODS, JOURNAL_MOOD_IDS, journalMoodLabel, validJournalDay, journalEntriesFor, journalDaysWithEntries, journalStreak, upsertJournalEntry, removeJournalEntry, journalDayData, journalPrintHtml } from '../js/journal.js';
+import { JOURNAL_MOODS, JOURNAL_MOOD_IDS, journalMoodLabel, validJournalDay, journalEntriesFor, journalDaysWithEntries, journalStreak, upsertJournalEntry, removeJournalEntry, journalDayData, journalPrintHtml, JOURNAL_TEMPLATES, JOURNAL_TEMPLATE_IDS, journalTemplate, journalRange, journalPrintRangeHtml, journalMoodTrend, JOURNAL_RANGE_MAX_DAYS } from '../js/journal.js';
+import { DEFAULT_REMINDERS, normalizeReminders, setReminder, toggleReminderDay, reminderStatus, dueReminders, weeklySummary, weeklySummaryHtml } from '../js/reminders.js';
 import { viewJournal } from '../js/views-journal.js';
 import {
   defaultLifestyle, normalizeLifestyle, validYearKey, yearlyGoalsFor, setYearlyGoalField, yearlyReviewFor,
@@ -2631,7 +2633,8 @@ test('planner pages: index data, monthly planner, budget, review, quarterly, yea
 test('health trackers: sleep monitor, water intake, mood for 5 parts of the day and meal tracking', () => {
   const t0 = defaultHealthTrackers(T);
   const prev = addDays(T, -1);
-  assert.equal(TRACKER_TABS.length, 4);
+  assert.equal(TRACKER_TABS.length, 6);
+  assert.deepEqual(TRACKER_TABS, ['sleep', 'water', 'mood', 'meals', 'activity', 'body']);
   assert.equal(SLEEP_QUALITIES.length, 3);
   assert.equal(MOOD_PARTS.length, 5);
   assert.equal(MOOD_LABELS.length, 5);
@@ -5298,4 +5301,418 @@ test('store normalizes permissions, rooms, account and sync', () => {
   assert.equal(kept.account.signedIn, true);
   assert.equal(kept.sync.version, 3);
   assert.equal(kept.sync.records, 5);
+});
+test('print ranges: diary week, date range, gym range and PDF tips', () => {
+  const seed = makeSeed(T);
+  const range = journalRange(addDays(T, -6), T, T);
+  assert.equal(range.valid, true);
+  assert.equal(range.from, addDays(T, -6));
+  assert.equal(range.to, T);
+  assert.equal(range.days, 7);
+  assert.equal(journalRange('bad', T, T).valid, false);
+  const reversed = journalRange(T, addDays(T, -2), T);
+  assert.equal(reversed.from, addDays(T, -2));
+  assert.equal(reversed.to, T);
+  const tooLong = journalRange(addDays(T, -60), T, T);
+  assert.equal(tooLong.days, JOURNAL_RANGE_MAX_DAYS);
+
+  const weekHtml = journalPrintRangeHtml(seed, addDays(T, -6), T, { todayKey: T });
+  assert.ok(weekHtml.includes('Journal · Week'));
+  assert.equal((weekHtml.match(/class="day"/g) || []).length, 7);
+  assert.ok(weekHtml.includes('A small win'));
+  assert.ok(weekHtml.includes('Steps 7420'));
+  assert.ok(weekHtml.includes('Toast and tea'));
+  assert.ok(weekHtml.includes('Save as PDF'));
+  assert.ok(weekHtml.includes('No notes for this day.'));
+  assert.equal(weekHtml.includes('<script'), false);
+
+  const unsafe = JSON.parse(JSON.stringify(seed));
+  unsafe.life.journal = [{ id: 'x', date: T, title: '<b>Note</b>', mood: 'good', body: '<script>alert(1)</script>' }];
+  const safe = journalPrintRangeHtml(unsafe, T, T, { todayKey: T });
+  assert.equal(safe.includes('<script>alert'), false);
+  assert.ok(safe.includes('&lt;script&gt;'));
+
+  const dayGym = gymPrintHtml(seed.gym, { todayKey: T, from: T, to: T });
+  assert.ok(dayGym.includes('Workouts in range (1)'));
+  assert.ok(dayGym.includes('Upper body strength'));
+  assert.equal(dayGym.includes('Evening run'), false);
+  assert.ok(dayGym.includes('Save as PDF'));
+  assert.ok(dayGym.includes('Personal bests'));
+  const weekGym = gymPrintHtml(seed.gym, { todayKey: T, from: startOfWeek(T), to: addDays(startOfWeek(T), 6) });
+  assert.ok(weekGym.includes('Workouts in range (1)'));
+  assert.ok(weekGym.includes('Upper body strength'));
+  assert.equal(weekGym.includes('Evening run'), false);
+  assert.equal(weekGym.includes('Yoga and stretch'), false);
+  assert.ok(gymPrintHtml(seed.gym, { todayKey: T, from: addDays(T, 3), to: T }).includes('Workouts (4)'));
+
+  const page = viewJournal({ state: seed, ui: { journalDay: T }, todayKey: T });
+  assert.ok(page.includes('data-form="journal-print-range"'));
+  assert.ok(page.includes('data-act="journal-print-week"'));
+  assert.ok(page.includes('Print date range'));
+  assert.ok(page.includes('Save as PDF'));
+});
+
+test('journal templates: gratitude, workout reflection and end-of-day review', () => {
+  assert.deepEqual(JOURNAL_TEMPLATE_IDS, ['blank', 'gratitude', 'workout', 'endday']);
+  assert.equal(JOURNAL_TEMPLATES.length, 4);
+  assert.equal(journalTemplate('missing').id, 'blank');
+  assert.equal(journalTemplate('gratitude').label, 'Gratitude');
+  assert.ok(journalTemplate('gratitude').body.includes('grateful'));
+  assert.equal(journalTemplate('workout').label, 'Workout reflection');
+  assert.ok(journalTemplate('workout').body.includes('How it felt'));
+  assert.equal(journalTemplate('endday').label, 'End-of-day review');
+  assert.ok(journalTemplate('endday').body.includes('One thing I learned'));
+
+  const seed = makeSeed(T);
+  const html = viewJournal({ state: seed, ui: { journalDay: T, journalTemplate: 'gratitude' }, todayKey: T });
+  assert.ok(html.includes('data-act="journal-template"'));
+  assert.ok(html.includes('data-template="gratitude"'));
+  assert.ok(html.includes('data-template="workout"'));
+  assert.ok(html.includes('data-template="endday"'));
+  assert.ok(html.includes('Three things I am grateful for'));
+  assert.ok(html.includes('One person who helped me today'));
+  assert.ok(html.includes('aria-pressed="true"'));
+});
+
+test('journal chart: mood against sleep and water over 14 days', () => {
+  const seed = makeSeed(T);
+  let trend = journalMoodTrend(seed, T, 14);
+  assert.equal(trend.rows.length, 14);
+  assert.equal(trend.rows.at(-1).day, T);
+  assert.equal(trend.rows.at(-1).mood, 4);
+  assert.equal(trend.rows.at(-1).sleep, 8);
+  assert.equal(trend.rows.at(-1).water, 5);
+  assert.equal(trend.rows.at(-1).target, 8);
+  assert.equal(trend.moodDays, 2);
+  assert.equal(trend.sleepPairs, 2);
+  assert.equal(trend.waterPairs, 2);
+  assert.equal(trend.corrSleep, 0);
+  assert.equal(trend.corrWater, 0);
+
+  let ht = seed.healthTrackers;
+  ht = setMood(ht, addDays(T, -2), 'morning', 2);
+  ht = setMood(ht, addDays(T, -3), 'morning', 5);
+  trend = journalMoodTrend({ ...seed, healthTrackers: ht }, T, 14);
+  assert.equal(trend.sleepPairs, 4);
+  assert.equal(trend.waterPairs, 4);
+  assert.ok(trend.corrSleep >= -1 && trend.corrSleep <= 1);
+  assert.ok(trend.corrWater >= -1 && trend.corrWater <= 1);
+
+  const html = viewJournal({ state: seed, ui: { journalDay: T }, todayKey: T });
+  assert.ok(html.includes('Mood vs sleep &amp; water'));
+  assert.ok(html.includes('mood-line'));
+  assert.ok(html.includes('sleep-line'));
+  assert.ok(html.includes('mh-water'));
+  assert.ok(html.includes('correlation'));
+  assert.ok(html.includes('not proof'));
+});
+
+test('gym routines, templates, rest days, personal bests, history and volume', () => {
+  const g0 = defaultGym(T);
+  assert.equal(g0.templates.length, 3);
+  assert.deepEqual(g0.templates.map((x) => x.id), ['tpl1', 'tpl2', 'tpl3']);
+  const routine = gymRoutineWeek(g0, T);
+  assert.equal(routine.length, 7);
+  assert.deepEqual(routine.map((d) => d.label), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  assert.equal(routine[0].pick, 'tpl1');
+  assert.equal(routine[1].rest, true);
+  assert.equal(routine[1].today, true);
+  assert.equal(routine[5].pick, 'tpl3');
+  assert.equal(routine[4].pick, 'tpl1');
+  assert.equal(routine[4].today, false);
+
+  let g = addGymTemplate(g0, { name: 'Push day B', type: 'strength', minutes: 40, intensity: 'moderate', details: 'Shoulder press 3 × 8 at 12 kg' });
+  assert.equal(g.templates.length, 4);
+  const added = g.templates.at(-1);
+  assert.equal(added.name, 'Push day B');
+  g = setGymRoutineDay(g, 'tue', added.id);
+  assert.equal(gymRoutineWeek(g, T)[1].pick, added.id);
+  g = setGymRoutineDay(g, 'sun', GYM_REST);
+  assert.equal(gymRoutineWeek(g, T)[6].rest, true);
+  assert.equal(setGymRoutineDay(g, 'mon', 'missing').routine.mon, 'tpl1');
+  const removed = deleteGymTemplate(g, 'tpl1');
+  assert.equal(removed.templates.length, 3);
+  assert.equal(gymRoutineWeek(removed, T)[0].rest, true);
+  assert.equal(deleteGymTemplate(g, 'missing'), null);
+  assert.equal(GYM_TEMPLATE_LIMIT, 12);
+  assert.equal(GYM_WEEKDAY_IDS.length, 7);
+  assert.equal(normalizeGym({ templates: g0.templates, routine: { mon: 'tpl2', tue: 'nope' } }).routine.mon, 'tpl2');
+  assert.equal(normalizeGym({ templates: g0.templates, routine: { tue: 'nope' } }).routine.tue, undefined);
+
+  const parsed = parseGymExercises('Bench press 3 × 8 at 35 kg\nPull-up 3 × 8\nPlank 3 × 40 s\nSquat 4 x 6 at 100 lb\nRows 3×10 @ 25 kg');
+  assert.equal(parsed.length, 4);
+  assert.equal(parsed[0].exercise, 'Bench press');
+  assert.equal(parsed[0].sets, 3);
+  assert.equal(parsed[0].reps, 8);
+  assert.equal(parsed[0].weightKg, 35);
+  assert.equal(parsed[0].volume, 840);
+  assert.equal(parsed[1].weightKg, 0);
+  assert.equal(parsed[1].volume, 0);
+  assert.equal(parsed[2].weightKg, 45.4);
+  assert.equal(parsed[3].weightKg, 25);
+  assert.deepEqual(parseGymExercises(''), []);
+
+  const history = gymExerciseHistory(g0);
+  assert.equal(history.length, 7);
+  assert.ok(history.some((h) => h.exercise === 'Calf raises' && h.best.weightKg === 0));
+  const bench = history.find((h) => h.exercise === 'Bench press');
+  assert.ok(bench);
+  assert.equal(bench.entries.length, 1);
+  assert.equal(bench.entries[0].date, T);
+  assert.equal(bench.best.weightKg, 35);
+  const lunges = history.find((h) => h.exercise === 'Walking lunges');
+  assert.ok(lunges);
+  assert.equal(lunges.entries[0].sets, 3);
+  assert.equal(lunges.entries[0].reps, 12);
+  const bests = gymPersonalBests(g0);
+  assert.equal(bests.length, 5);
+  assert.equal(bests[0].exercise, 'Back squat');
+  assert.equal(bests[0].weightKg, 45);
+  assert.ok(bests.some((b) => b.exercise === 'Bench press' && b.weightKg === 35));
+
+  const volume = gymVolumeTrend(g0, T, 8);
+  assert.equal(volume.rows.length, 8);
+  assert.equal(volume.rows.at(-1).weekStart, startOfWeek(T));
+  assert.equal(volume.rows.at(-1).sessions, 1);
+  assert.equal(volume.rows.at(-1).minutes, 45);
+  assert.equal(volume.rows.at(-1).volume, 1830);
+  assert.equal(volume.rows.at(-2).sessions, 3);
+  assert.equal(volume.rows.at(-2).minutes, 108);
+  assert.equal(volume.rows.at(-2).volume, 2040);
+  assert.equal(volume.total, 3870);
+  assert.equal(volume.maxVolume, 2040);
+
+  const seed = makeSeed(T);
+  const html = viewGym({ state: seed, ui: { gymEdit: '' }, todayKey: T });
+  assert.ok(html.includes('Volume over time'));
+  assert.ok(html.includes('Weekly routine'));
+  assert.ok(html.includes('Rest day'));
+  assert.ok(html.includes('data-form="gym-routine"'));
+  assert.ok(html.includes('Workout templates'));
+  assert.ok(html.includes('data-form="gym-template-save"'));
+  assert.ok(html.includes('Upper body A'));
+  assert.ok(html.includes('Personal bests'));
+  assert.ok(html.includes('Back squat'));
+  assert.ok(html.includes('Exercise history'));
+  assert.ok(html.includes('Bench press'));
+  assert.ok(html.includes('data-form="gym-print-range"'));
+  assert.ok(html.includes('data-act="gym-print-week"'));
+  assert.ok(html.includes('data-act="gym-use-template"'));
+  assert.ok(html.includes('data-act="gym-template-del"'));
+  const useTpl = viewGym({ state: seed, ui: { gymEdit: '', gymTemplate: 'tpl2' }, todayKey: T });
+  assert.ok(useTpl.includes('Using template:'));
+  assert.ok(useTpl.includes('Leg day A'));
+  assert.ok(useTpl.includes('data-act="gym-clear-template"'));
+});
+
+test('health extras: steps, weight, measurements, heart rate, soreness and calories', () => {
+  const t0 = defaultHealthTrackers(T);
+  const daily = dailyFor(t0, T);
+  assert.equal(daily.steps, 7420);
+  assert.equal(daily.heartRate, 68);
+  assert.equal(daily.calories, 2050);
+  assert.equal(daily.weightKg, 68.4);
+  assert.equal(daily.waist, 78);
+  assert.equal(daily.chest, 94);
+  assert.equal(daily.hips, 98);
+  assert.equal(daily.arm, 29);
+  assert.equal(daily.thigh, 56);
+  assert.equal(daily.soreness, 2);
+  assert.equal(daily.sorenessArea, 'Shoulders');
+  assert.equal(SORENESS_LABELS[3], 'Moderate');
+  assert.equal(STEPS_GOAL_DEFAULT, 8000);
+  assert.equal(CALORIES_GOAL_DEFAULT, 2200);
+
+  let d = setDaily(t0, T, { steps: 8200, heartRate: 64, calories: 2400, weightKg: 68.2, waist: 77.5, chest: 93.5, hips: 97.5, arm: 28.5, thigh: 55.5, soreness: 3, sorenessArea: '  Legs  ' });
+  let got = dailyFor(d, T);
+  assert.equal(got.steps, 8200);
+  assert.equal(got.heartRate, 64);
+  assert.equal(got.calories, 2400);
+  assert.equal(got.weightKg, 68.2);
+  assert.equal(got.waist, 77.5);
+  assert.equal(got.soreness, 3);
+  assert.equal(got.sorenessArea, 'Legs');
+  d = setDaily(d, T, { steps: 999999, heartRate: 5, weightKg: 5, soreness: 9 });
+  got = dailyFor(d, T);
+  assert.equal(got.steps, 100000);
+  assert.equal(got.heartRate, 30);
+  assert.equal(got.weightKg, 0);
+  assert.equal(got.soreness, 5);
+  d = setDaily(d, T, { steps: '', soreness: 0 });
+  got = dailyFor(d, T);
+  assert.equal(got.steps, 0);
+  assert.equal(got.soreness, 0);
+  assert.equal(dailyFor(t0, 'bad').steps, 0);
+
+  const sum = dailySummary(t0, T);
+  assert.equal(sum.stepsGoal, 8000);
+  assert.equal(sum.caloriesGoal, 2200);
+  assert.equal(sum.hrAvg7, 67.3);
+  assert.equal(sum.calAvg7, 2140);
+  assert.equal(sum.weight, 68.4);
+  assert.equal(sum.weightChange, -0.2);
+  assert.equal(sum.waist, 78);
+  assert.equal(sum.waistChange, 0);
+  assert.equal(sum.sorenessAvg7, 2.3);
+
+  const steps = stepsTrend(t0, T, 7);
+  assert.equal(steps.rows.length, 7);
+  assert.equal(steps.goal, 8000);
+  assert.equal(steps.rows.at(-1).steps, 7420);
+  assert.equal(steps.goalDays, 2);
+  assert.equal(steps.total, 32890);
+  assert.equal(steps.avg, 4699);
+  const weights = weightTrend(t0, T, 90);
+  assert.equal(weights.rows.length, 4);
+  assert.equal(weights.first.weightKg, 68.9);
+  assert.equal(weights.last.weightKg, 68.4);
+  assert.equal(weights.change, -0.5);
+  assert.equal(weights.min, 68.4);
+  assert.equal(weights.max, 68.9);
+
+  const hsum = healthTrackersSummary(t0, T);
+  assert.equal(hsum.steps, 7420);
+  assert.equal(hsum.heartRate, 68);
+  assert.equal(hsum.calories, 2050);
+  assert.equal(hsum.weightKg, 68.4);
+  assert.equal(hsum.soreness, 2);
+  assert.equal(healthTrends(t0, T).steps7.avg, 4699);
+  assert.equal(healthTrends(t0, T).weight90.rows.length, 4);
+
+  const seed = makeSeed(T);
+  const activity = viewHealthTrackers({ state: seed, ui: { trackerTab: 'activity', trackerDay: T }, todayKey: T });
+  assert.ok(activity.includes('Steps, heart rate and calories'));
+  assert.ok(activity.includes('data-ht-daily="steps"'));
+  assert.ok(activity.includes('data-ht-daily="heartRate"'));
+  assert.ok(activity.includes('data-ht-daily="calories"'));
+  assert.ok(activity.includes('Calories today'));
+  const body = viewHealthTrackers({ state: seed, ui: { trackerTab: 'body', trackerDay: T }, todayKey: T });
+  assert.ok(body.includes('Weight, measurements and soreness'));
+  assert.ok(body.includes('data-ht-daily="weightKg"'));
+  assert.ok(body.includes('data-ht-daily="waist"'));
+  assert.ok(body.includes('data-ht-daily="chest"'));
+  assert.ok(body.includes('data-ht-daily="sorenessArea"'));
+  assert.ok(body.includes('data-act="ht-soreness-set"'));
+  assert.ok(body.includes('Weight history'));
+
+  const dayData = journalDayData(seed, T);
+  assert.equal(dayData.daily.steps, 7420);
+  assert.equal(dayData.daily.sorenessArea, 'Shoulders');
+  const print = journalPrintHtml(seed, T, { todayKey: T });
+  assert.ok(print.includes('Steps &amp; body'));
+  assert.ok(print.includes('7420 steps'));
+  const journalPage = viewJournal({ state: seed, ui: { journalDay: T }, todayKey: T });
+  assert.ok(journalPage.includes('Steps &amp; body'));
+  assert.ok(journalPage.includes('Steps: 7420 of 8000'));
+});
+
+test('reminders for diary and workouts, plus the weekly summary', () => {
+  assert.deepEqual(normalizeReminders(null), DEFAULT_REMINDERS);
+  const bad = normalizeReminders({ journal: { enabled: false, time: '99:99' }, gym: { enabled: true, time: '07:30', days: [9, 2, 2, 0] } });
+  assert.equal(bad.journal.enabled, false);
+  assert.equal(bad.journal.time, '20:00');
+  assert.equal(bad.gym.time, '07:30');
+  assert.deepEqual(bad.gym.days, [2]);
+  assert.deepEqual(normalizeReminders({ gym: { days: [] } }).gym.days, DEFAULT_REMINDERS.gym.days);
+
+  let rem = normalizeReminders(DEFAULT_REMINDERS);
+  rem = setReminder(rem, 'journal', { enabled: false, time: '21:15' });
+  assert.equal(rem.journal.enabled, false);
+  assert.equal(rem.journal.time, '21:15');
+  rem = setReminder(rem, 'gym', { time: 'bad' });
+  assert.equal(rem.gym.time, '18:00');
+  rem = setReminder(rem, 'gym', { days: [5] });
+  assert.deepEqual(rem.gym.days, [5]);
+  rem = toggleReminderDay(rem, 3);
+  assert.deepEqual(rem.gym.days, [3, 5]);
+  rem = toggleReminderDay(rem, 5);
+  assert.deepEqual(rem.gym.days, [3]);
+  assert.deepEqual(toggleReminderDay(rem, 99).gym.days, [3]);
+
+  const seed = makeSeed(T);
+  // Seed has diary notes on earlier days and a workout today.
+  let status = reminderStatus(seed, T, 21 * 60);
+  assert.equal(status[0].id, 'journal');
+  assert.equal(status[0].due, true);
+  assert.equal(status[0].doneToday, false);
+  assert.ok(status[0].text.includes('Time to write'));
+  assert.equal(status[1].id, 'gym');
+  assert.equal(status[1].doneToday, true);
+  assert.equal(status[1].due, false);
+  assert.equal(status[1].text, 'Workout logged today.');
+  assert.equal(dueReminders(seed, T, 21 * 60).length, 1);
+
+  status = reminderStatus(seed, T, 12 * 60);
+  assert.equal(status[0].due, false);
+  assert.ok(status[0].text.includes('20:00'));
+
+  const emptyState = {
+    ...seed,
+    life: { ...seed.life, journal: [] },
+    gym: { ...seed.gym, sessions: [] },
+    reminders: { journal: { enabled: true, time: '20:00' }, gym: { enabled: true, time: '18:00', days: [2] } },
+  };
+  status = reminderStatus(emptyState, T, 17 * 60);
+  assert.equal(status[0].due, false);
+  assert.equal(status[1].due, false);
+  status = reminderStatus(emptyState, T, 19 * 60);
+  assert.equal(status[0].due, false);
+  assert.equal(status[1].due, true);
+  assert.ok(status[1].text.includes('Time to log a workout'));
+  status = reminderStatus(emptyState, T, 20 * 60 + 30);
+  assert.equal(status[0].due, true);
+  assert.equal(status[1].due, true);
+  assert.equal(dueReminders(emptyState, T, 20 * 60 + 30).length, 2);
+
+  const restState = { ...emptyState, reminders: setReminder(emptyState.reminders, 'gym', { days: [1] }) };
+  status = reminderStatus(restState, T, 21 * 60);
+  assert.equal(status[1].scheduled, false);
+  assert.equal(status[1].due, false);
+  assert.ok(status[1].text.includes('Rest day'));
+  const offState = { ...emptyState, reminders: setReminder(emptyState.reminders, 'journal', { enabled: false }) };
+  assert.equal(reminderStatus(offState, T, 22 * 60)[0].due, false);
+  assert.equal(reminderStatus(offState, T, 22 * 60)[0].text, 'Diary reminder is off.');
+
+  const week = weeklySummary(seed, T);
+  assert.equal(week.weekStart, startOfWeek(T));
+  assert.equal(week.weekEnd, addDays(startOfWeek(T), 6));
+  assert.equal(week.journalNotes, 1);
+  assert.equal(week.journalDays, 1);
+  assert.equal(week.gymSessions, 1);
+  assert.equal(week.gymMinutes, 45);
+  assert.equal(week.gymVolume, 1830);
+  assert.equal(week.avgSleep, 6.9);
+  assert.equal(week.waterMetDays, 1);
+  assert.equal(week.moodAvg, 3.8);
+  assert.equal(week.stepsAvg, 8270);
+  assert.equal(week.stepsDays, 2);
+
+  const print = weeklySummaryHtml(seed, T);
+  assert.ok(print.includes('Weekly summary'));
+  assert.ok(print.includes('Diary notes'));
+  assert.ok(print.includes('Workouts'));
+  assert.ok(print.includes('Average sleep'));
+  assert.ok(print.includes('Save as PDF'));
+  assert.equal(print.includes('<script'), false);
+
+  const unsafe = JSON.parse(JSON.stringify(seed));
+  unsafe.life.journal = [{ id: 'x', date: T, title: '<b>Note</b>', mood: 'good', body: 'ok' }];
+  const safe = weeklySummaryHtml(unsafe, T);
+  assert.equal(safe.includes('<b>Note</b>'), false);
+  assert.ok(safe.includes('&lt;b&gt;Note&lt;/b&gt;'));
+
+  const page = viewJournal({ state: seed, ui: { journalDay: T }, todayKey: T });
+  assert.ok(page.includes('Reminders and weekly summary'));
+  assert.ok(page.includes('data-form="reminder-save"'));
+  assert.ok(page.includes('Remind me to write a diary note'));
+  assert.ok(page.includes('Remind me to log a workout'));
+  assert.ok(page.includes('data-act="reminder-browser"'));
+  assert.ok(page.includes('Weekly summary'));
+  assert.ok(page.includes('data-act="weekly-summary-print"'));
+  assert.ok(page.includes('Print weekly summary'));
+  assert.ok(page.includes('reminder-status'));
+  assert.equal(isReadOnlyAllowedAct('journal-print-week'), true);
+  assert.equal(isReadOnlyAllowedAct('gym-print-week'), true);
+  assert.equal(isReadOnlyAllowedAct('weekly-summary-print'), true);
+  assert.equal(isReadOnlyAllowedAct('reminder-browser'), true);
 });

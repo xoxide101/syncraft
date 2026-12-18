@@ -3,7 +3,22 @@
 
 import { addDays, dateKey } from './logic.js';
 
-export const TRACKER_TABS = ['sleep', 'water', 'mood', 'meals'];
+export const TRACKER_TABS = ['sleep', 'water', 'mood', 'meals', 'activity', 'body'];
+export const STEPS_GOAL_DEFAULT = 8000;
+export const CALORIES_GOAL_DEFAULT = 2200;
+export const DAILY_INPUTS = [
+  { id: 'steps', label: 'Steps', unit: 'steps', max: 100000, step: 100 },
+  { id: 'heartRate', label: 'Heart rate', unit: 'bpm', max: 250, step: 1 },
+  { id: 'calories', label: 'Calories', unit: 'kcal', max: 20000, step: 50 },
+  { id: 'weightKg', label: 'Weight', unit: 'kg', max: 400, min: 20, step: 0.1, decimal: true },
+  { id: 'waist', label: 'Waist', unit: 'cm', max: 300, min: 10, step: 0.5, decimal: true },
+  { id: 'chest', label: 'Chest', unit: 'cm', max: 300, min: 10, step: 0.5, decimal: true },
+  { id: 'hips', label: 'Hips', unit: 'cm', max: 300, min: 10, step: 0.5, decimal: true },
+  { id: 'arm', label: 'Arm', unit: 'cm', max: 300, min: 10, step: 0.5, decimal: true },
+  { id: 'thigh', label: 'Thigh', unit: 'cm', max: 300, min: 10, step: 0.5, decimal: true },
+];
+export const DAILY_NUMBER_FIELDS = [...DAILY_INPUTS.map((f) => f.id), 'soreness'];
+export const SORENESS_LABELS = ['', 'None', 'Mild', 'Moderate', 'Sore', 'Very sore'];
 export const SLEEP_QUALITIES = [
   { id: 'good', label: 'Good sleep' },
   { id: 'average', label: 'Average sleep' },
@@ -144,6 +159,44 @@ function normMeals(raw) {
   return out;
 }
 
+function cleanDailyValue(field, value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (field === 'steps') return Math.min(100000, Math.max(0, Math.round(n)));
+  if (field === 'heartRate') return Math.min(250, Math.max(30, Math.round(n)));
+  if (field === 'calories') return Math.min(20000, Math.max(0, Math.round(n)));
+  if (field === 'soreness') return Math.min(5, Math.max(1, Math.round(n)));
+  const def = DAILY_INPUTS.find((f) => f.id === field);
+  const min = def && def.min ? def.min : 0;
+  const max = def && def.max ? def.max : 1000;
+  if (n < min || n > max) return 0;
+  return Math.round(n * 10) / 10;
+}
+
+function normDaily(raw) {
+  const out = {};
+  const src = raw && typeof raw === 'object' ? raw : {};
+  for (const [key, value] of Object.entries(src)) {
+    if (!DATE_RE.test(key) || !value || typeof value !== 'object') continue;
+    const day = {};
+    let any = false;
+    for (const field of DAILY_NUMBER_FIELDS) {
+      const n = cleanDailyValue(field, value[field]);
+      if (n) {
+        day[field] = n;
+        any = true;
+      }
+    }
+    const area = clean(value.sorenessArea, 80);
+    if (area) {
+      day.sorenessArea = area;
+      any = true;
+    }
+    if (any) out[key] = day;
+  }
+  return out;
+}
+
 export function normalizeHealthTrackers(raw, base) {
   const fallback = base && typeof base === 'object' ? base : {};
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -152,6 +205,7 @@ export function normalizeHealthTrackers(raw, base) {
     water: src.water && typeof src.water === 'object' ? normWater(src.water) : normWater(fallback.water),
     mood: src.mood && typeof src.mood === 'object' ? normMood(src.mood) : normMood(fallback.mood),
     meals: src.meals && typeof src.meals === 'object' ? normMeals(src.meals) : normMeals(fallback.meals),
+    daily: src.daily && typeof src.daily === 'object' ? normDaily(src.daily) : normDaily(fallback.daily),
   };
 }
 
@@ -179,6 +233,12 @@ export function defaultHealthTrackers(todayKey = dateKey()) {
     meals: normMeals({
       [d(-1)]: { breakfast: 'Porridge and banana', lunch: 'Chicken wrap', dinner: 'Pasta with veg', snacks: 'Apple and nuts' },
       [t]: { breakfast: 'Toast and tea', lunch: 'Soup and bread' },
+    }),
+    daily: normDaily({
+      [d(-3)]: { steps: 10250, heartRate: 65, calories: 2320, weightKg: 68.9, waist: 78.5, chest: 94, hips: 98, arm: 29, thigh: 56, soreness: 2, sorenessArea: 'Shoulders' },
+      [d(-2)]: { steps: 6100, heartRate: 70, calories: 1980, weightKg: 68.8, waist: 78.5, chest: 94, hips: 98, arm: 29, thigh: 56, soreness: 2, sorenessArea: 'Legs' },
+      [d(-1)]: { steps: 9120, heartRate: 66, calories: 2210, weightKg: 68.6, waist: 78, chest: 94, hips: 98, arm: 29, thigh: 56, soreness: 3, sorenessArea: 'Legs' },
+      [t]: { steps: 7420, heartRate: 68, calories: 2050, weightKg: 68.4, waist: 78, chest: 94, hips: 98, arm: 29, thigh: 56, soreness: 2, sorenessArea: 'Shoulders' },
     }),
   };
 }
@@ -440,6 +500,130 @@ export function moodSummary(trackers, todayKey = dateKey()) {
   }
   const avg7 = weekVals.length ? Math.round((weekVals.reduce((a, b) => a + b, 0) / weekVals.length) * 10) / 10 : 0;
   return { avgToday, partsToday: todayVals.length, avg7, entries7: weekVals.length };
+}
+
+/* ------------------------------------------- steps, weight, vitals, soreness */
+
+const DAILY_FIELDS_ALL = DAILY_NUMBER_FIELDS;
+
+export function dailyFor(trackers, key) {
+  const norm = normalizeHealthTrackers(trackers);
+  const k = validDay(key);
+  const src = k && norm.daily[k] ? norm.daily[k] : {};
+  const out = { sorenessArea: src.sorenessArea || '' };
+  for (const field of DAILY_FIELDS_ALL) out[field] = Number(src[field]) || 0;
+  return out;
+}
+
+export function hasDaily(daily) {
+  if (!daily || typeof daily !== 'object') return false;
+  return DAILY_NUMBER_FIELDS.some((field) => Number(daily[field]) > 0) || Boolean(daily.sorenessArea);
+}
+
+export function setDaily(trackers, key, patch = {}) {
+  const norm = normalizeHealthTrackers(trackers);
+  const k = validDay(key);
+  if (!k || !patch || typeof patch !== 'object') return norm;
+  const day = { ...(norm.daily[k] || {}) };
+  for (const field of DAILY_NUMBER_FIELDS) {
+    if (patch[field] === undefined) continue;
+    const raw = patch[field];
+    if (raw === '' || raw === null) {
+      delete day[field];
+      continue;
+    }
+    const n = cleanDailyValue(field, raw);
+    if (n) day[field] = n;
+    else delete day[field];
+  }
+  if (patch.sorenessArea !== undefined) {
+    const area = clean(patch.sorenessArea, 80);
+    if (area) day.sorenessArea = area;
+    else delete day.sorenessArea;
+  }
+  if (hasDaily(day)) norm.daily[k] = day;
+  else delete norm.daily[k];
+  return norm;
+}
+
+export function dailySummary(trackers, todayKey = dateKey()) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const today = dailyFor(norm, t);
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
+  const pick = (field) => days7.map((k) => dailyFor(norm, k)[field] || 0).filter((n) => n > 0);
+  const avg = (list) => (list.length ? oneDecimal(list.reduce((a, b) => a + b, 0) / list.length) : 0);
+  const stepsAvg7 = avg(pick('steps'));
+  const hrAvg7 = avg(pick('heartRate'));
+  const calAvg7 = avg(pick('calories'));
+  const weights = Object.entries(norm.daily)
+    .map(([day, d]) => ({ day, value: Number(d.weightKg) || 0 }))
+    .filter((r) => r.value > 0)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const latestWeight = weights.length ? weights[weights.length - 1] : null;
+  const prevWeight = weights.length > 1 ? weights[weights.length - 2] : null;
+  const waistRows = Object.entries(norm.daily)
+    .map(([day, d]) => ({ day, value: Number(d.waist) || 0 }))
+    .filter((r) => r.value > 0)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const latestWaist = waistRows.length ? waistRows[waistRows.length - 1] : null;
+  const prevWaist = waistRows.length > 1 ? waistRows[waistRows.length - 2] : null;
+  const sorenessDays = days7.map((k) => dailyFor(norm, k)).filter((d) => d.soreness > 0);
+  return {
+    today,
+    stepsGoal: STEPS_GOAL_DEFAULT,
+    caloriesGoal: CALORIES_GOAL_DEFAULT,
+    stepsAvg7,
+    hrAvg7,
+    calAvg7,
+    stepsDays7: pick('steps').length,
+    weight: latestWeight ? latestWeight.value : 0,
+    weightDay: latestWeight ? latestWeight.day : '',
+    weightChange: latestWeight && prevWeight ? oneDecimal(latestWeight.value - prevWeight.value) : 0,
+    waist: latestWaist ? latestWaist.value : 0,
+    waistChange: latestWaist && prevWaist ? oneDecimal(latestWaist.value - prevWaist.value) : 0,
+    sorenessAvg7: avg(sorenessDays.map((d) => d.soreness)),
+  };
+}
+
+// Steps over the last N days with the daily goal, and weight readings in order.
+export function stepsTrend(trackers, todayKey = dateKey(), days = 7) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(60, Math.max(1, Math.round(Number(days) || 7)));
+  const rows = [];
+  let total = 0;
+  let goalDays = 0;
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const k = addDays(t, -i);
+    const steps = dailyFor(norm, k).steps || 0;
+    total += steps;
+    if (steps >= STEPS_GOAL_DEFAULT) goalDays += 1;
+    rows.push({ day: k, steps, met: steps >= STEPS_GOAL_DEFAULT });
+  }
+  return { days: count, goal: STEPS_GOAL_DEFAULT, rows, total, goalDays, avg: total ? Math.round(total / count) : 0 };
+}
+
+export function weightTrend(trackers, todayKey = dateKey(), days = 90) {
+  const norm = normalizeHealthTrackers(trackers);
+  const t = validDay(todayKey) || dateKey();
+  const count = Math.min(365, Math.max(1, Math.round(Number(days) || 90)));
+  const from = addDays(t, -(count - 1));
+  const rows = Object.entries(norm.daily)
+    .map(([day, d]) => ({ day, weightKg: Number(d.weightKg) || 0 }))
+    .filter((r) => r.weightKg > 0 && r.day >= from && r.day <= t)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const first = rows[0] || null;
+  const last = rows.length ? rows[rows.length - 1] : null;
+  return {
+    days: count,
+    rows,
+    first,
+    last,
+    change: first && last ? oneDecimal(last.weightKg - first.weightKg) : 0,
+    min: rows.length ? Math.min(...rows.map((r) => r.weightKg)) : 0,
+    max: rows.length ? Math.max(...rows.map((r) => r.weightKg)) : 0,
+  };
 }
 
 /* -------------------------------------------------------------- meal tracking */
@@ -723,6 +907,8 @@ export function healthTrends(trackers, todayKey = dateKey()) {
     moodWeekday: moodByWeekday(trackers, todayKey),
     hydration30: hydrationTrend(trackers, todayKey),
     meal30: mealTrend(trackers, todayKey),
+    steps7: stepsTrend(trackers, todayKey, 7),
+    weight90: weightTrend(trackers, todayKey, 90),
   };
 }
 
@@ -731,6 +917,7 @@ export function healthTrackersSummary(trackers, todayKey = dateKey()) {
   const w = waterSummary(trackers, todayKey);
   const m = moodSummary(trackers, todayKey);
   const me = mealsSummary(trackers, todayKey);
+  const d = dailySummary(trackers, todayKey);
   return {
     sleepHours: s.lastNight,
     sleepQuality: s.quality,
@@ -742,5 +929,10 @@ export function healthTrackersSummary(trackers, todayKey = dateKey()) {
     moodAvg: m.avgToday,
     moodParts: m.partsToday,
     meals: me.today,
+    steps: d.today.steps,
+    heartRate: d.today.heartRate,
+    calories: d.today.calories,
+    weightKg: d.today.weightKg,
+    soreness: d.today.soreness,
   };
 }

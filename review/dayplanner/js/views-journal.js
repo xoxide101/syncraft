@@ -2,13 +2,16 @@
 // plus notes the user can add, edit and delete. Reads state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261217zs';
-import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261217zs';
-import { pl } from './views-core.js?v=20261217zs';
-import { MOOD_LABELS } from './health-trackers.js?v=20261217zs';
+import { icon } from './icons.js?v=20261217zt';
+import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261217zt';
+import { pl } from './views-core.js?v=20261217zt';
+import { MOOD_LABELS, SORENESS_LABELS, STEPS_GOAL_DEFAULT } from './health-trackers.js?v=20261217zt';
 import {
   validJournalDay, journalDayData, journalDaysWithEntries, journalStreak, journalMoodLabel, JOURNAL_MOODS,
-} from './journal.js?v=20261217zs';
+  JOURNAL_TEMPLATES, journalTemplate, journalMoodTrend, JOURNAL_RANGE_MAX_DAYS,
+} from './journal.js?v=20261217zt';
+import { GYM_WEEKDAYS } from './gym.js?v=20261217zt';
+import { reminderStatus, weeklySummary } from './reminders.js?v=20261217zt';
 
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
 const INTENSITY_LABEL = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' };
@@ -33,6 +36,70 @@ function dayCard(title, iconName, body) {
     </section>`;
 }
 
+function printRangeForm(kind, from, to) {
+  return `<form class="print-range-form card" data-form="${kind}-print-range">
+      <b>${icon('notes', 14)} Print date range</b>
+      <label class="field"><span class="field-label">From</span><input class="input small" type="date" name="from" value="${esc(from)}" aria-label="Print range start date" required /></label>
+      <label class="field"><span class="field-label">To</span><input class="input small" type="date" name="to" value="${esc(to)}" aria-label="Print range end date" required /></label>
+      <button type="submit" class="btn small">${icon('notes', 13)} Print range</button>
+      <span class="hint">Use one week or any range up to ${JOURNAL_RANGE_MAX_DAYS} days. Choose Save as PDF in the print dialog to save a PDF.</span>
+    </form>`;
+}
+
+// SVG chart: mood line, sleep line and water bars for the last 14 days.
+function moodHealthChartHtml(state, todayKey) {
+  const trend = journalMoodTrend(state, todayKey, 14);
+  const n = trend.rows.length;
+  const left = 30;
+  const right = 548;
+  const top = 16;
+  const lineBottom = 116;
+  const barBottom = 164;
+  const barMax = 36;
+  const step = (right - left) / Math.max(1, n - 1);
+  const x = (i) => Math.round((left + i * step) * 10) / 10;
+  const moodY = (v) => Math.round((lineBottom - (Math.min(5, Math.max(0, v)) / 5) * (lineBottom - top)) * 10) / 10;
+  const sleepY = (v) => Math.round((lineBottom - (Math.min(10, Math.max(0, v)) / 10) * (lineBottom - top)) * 10) / 10;
+  const maxWater = Math.max(trend.target, ...trend.rows.map((r) => r.water), 1);
+  const moodPts = trend.rows.map((r, i) => (r.mood > 0 ? `${x(i)},${moodY(r.mood)}` : '')).filter(Boolean).join(' ');
+  const sleepPts = trend.rows.map((r, i) => (r.sleep > 0 ? `${x(i)},${sleepY(r.sleep)}` : '')).filter(Boolean).join(' ');
+  const bars = trend.rows.map((r, i) => {
+    const h = Math.round((r.water / maxWater) * barMax);
+    const y = barBottom - h;
+    return `<rect class="mh-water${r.water >= trend.target ? ' met' : ''}" x="${Math.round((x(i) - 8) * 10) / 10}" y="${y}" width="16" height="${h}" rx="2" data-day="${r.day}"><title>${esc(formatDayLong(r.day))} · ${r.water} of ${trend.target} glasses</title></rect>`;
+  }).join('');
+  const moodDots = trend.rows.map((r, i) => (r.mood > 0 ? `<circle class="mh-mood" cx="${x(i)}" cy="${moodY(r.mood)}" r="3.2" data-day="${r.day}"><title>${esc(formatDayLong(r.day))} · Mood ${r.mood} of 5</title></circle>` : '')).join('');
+  const sleepDots = trend.rows.map((r, i) => (r.sleep > 0 ? `<circle class="mh-sleep" cx="${x(i)}" cy="${sleepY(r.sleep)}" r="2.8" data-day="${r.day}"><title>${esc(formatDayLong(r.day))} · Sleep ${r.sleep} h</title></circle>` : '')).join('');
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line class="mh-grid" x1="${left}" x2="${right}" y1="${lineBottom - f * (lineBottom - top)}" y2="${lineBottom - f * (lineBottom - top)}" />`).join('');
+  const labels = trend.rows.map((r, i) => (i % 3 === 0 || i === n - 1 ? `<text class="mh-label" x="${x(i)}" y="182" text-anchor="middle">${esc(weekdayShort(r.day).slice(0, 2))} ${Number(r.day.slice(8, 10))}</text>` : '')).join('');
+  const corr = (nPairs, value) => (nPairs >= 3 ? `${value > 0 ? '+' : ''}${value}` : 'needs 3 days');
+  return `<section class="card" aria-label="Mood against sleep and water">
+      <div class="card-head">
+        <span class="card-title">${icon('progress', 15)} Mood vs sleep &amp; water · last 14 days</span>
+        <span class="hint" style="margin-left:auto">${pl(trend.moodDays, 'day')} with mood</span>
+      </div>
+      <div class="jr-chart-wrap">
+        <svg class="jr-chart" viewBox="0 0 560 190" role="img" aria-label="Mood line against sleep line and water bars for the last 14 days">
+          ${grid}
+          <line class="mh-axis" x1="${left}" x2="${right}" y1="${lineBottom}" y2="${lineBottom}" />
+          <line class="mh-axis" x1="${left}" x2="${right}" y1="${barBottom}" y2="${barBottom}" />
+          ${bars}
+          ${moodPts ? `<polyline class="mh-line mh-mood-line" points="${moodPts}" />` : ''}
+          ${sleepPts ? `<polyline class="mh-line mh-sleep-line" points="${sleepPts}" />` : ''}
+          ${moodDots}${sleepDots}${labels}
+          <text class="mh-label" x="4" y="22">5</text>
+          <text class="mh-label" x="4" y="116">0</text>
+        </svg>
+      </div>
+      <div class="jr-chart-legend">
+        <span><i class="mh-swatch mood"></i> Mood (0–5)</span>
+        <span><i class="mh-swatch sleep"></i> Sleep (0–10 h)</span>
+        <span><i class="mh-swatch water"></i> Water glasses (goal ${trend.target})</span>
+      </div>
+      <p class="hint">Mood vs sleep: ${pl(trend.sleepPairs, 'paired day')}, correlation ${corr(trend.sleepPairs, trend.corrSleep)}. Mood vs water: ${pl(trend.waterPairs, 'paired day')}, correlation ${corr(trend.waterPairs, trend.corrWater)}. These links show patterns, not proof.</p>
+    </section>`;
+}
+
 export function viewJournal(ctx) {
   const { state, ui, todayKey } = ctx;
   const day = validJournalDay(ui.journalDay) || todayKey;
@@ -40,6 +107,9 @@ export function viewJournal(ctx) {
   const counts = journalDaysWithEntries(state.life || {});
   const streak = journalStreak(state.life || {}, todayKey);
   const editing = ui.journalEdit ? data.entries.find((e) => e.id === ui.journalEdit) || null : null;
+  const tpl = journalTemplate(ui.journalTemplate || 'blank');
+  const reminderList = reminderStatus(state, todayKey, new Date());
+  const week = weeklySummary(state, todayKey);
 
   const weekStart = startOfWeek(day);
   const weekCells = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((k) => {
@@ -85,6 +155,24 @@ export function viewJournal(ctx) {
       <button type="button" class="btn small" data-nav="gym">${icon('heart', 13)} Open gym log</button>`
     : '<p class="hint">No gym session logged for this day.</p><button type="button" class="btn small" data-nav="gym">Open gym log</button>';
 
+  const daily = data.daily;
+  const dailyBits = [
+    daily.steps ? `Steps: ${daily.steps} of ${STEPS_GOAL_DEFAULT}` : '',
+    daily.heartRate ? `Heart rate: ${daily.heartRate} bpm` : '',
+    daily.calories ? `Calories: ${daily.calories} kcal` : '',
+    daily.weightKg ? `Weight: ${daily.weightKg} kg` : '',
+    daily.soreness ? `Soreness: ${SORENESS_LABELS[daily.soreness] || daily.soreness}${daily.sorenessArea ? ` (${daily.sorenessArea})` : ''}` : '',
+    daily.waist ? `Waist: ${daily.waist} cm` : '',
+    daily.chest ? `Chest: ${daily.chest} cm` : '',
+    daily.hips ? `Hips: ${daily.hips} cm` : '',
+    daily.arm ? `Arm: ${daily.arm} cm` : '',
+    daily.thigh ? `Thigh: ${daily.thigh} cm` : '',
+  ].filter(Boolean);
+  const dailyBody = dailyBits.length
+    ? `<ul class="jr-list">${dailyBits.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+      <button type="button" class="btn small" data-nav="healthtrackers">${icon('heart', 13)} Open health trackers</button>`
+    : '<p class="hint">No steps, weight, vitals or soreness logged for this day.</p><button type="button" class="btn small" data-nav="healthtrackers">Open health trackers</button>';
+
   const tasksBody = data.tasks.due.length
     ? `<ul class="jr-list">${data.tasks.due.map((t) => `<li>${t.done ? '✓' : '○'} ${esc(t.title)}${t.time ? ` · ${esc(t.time)}` : ''}</li>`).join('')}</ul>
       <p class="hint">${data.tasks.done} of ${data.tasks.total} tasks done.</p>`
@@ -114,6 +202,7 @@ export function viewJournal(ctx) {
     dayCard('Mood & meals', 'sun', moodMealsBody),
     dayCard('Habits', 'flame', habitsBody),
     dayCard('Gym', 'flame', gymBody),
+    dayCard('Steps & body', 'heart', dailyBody),
     dayCard('Tasks due', 'check', tasksBody),
     dayCard('Events', 'calendar', eventsBody),
     dayCard('Health check-in', 'heart', checkinBody),
@@ -137,30 +226,82 @@ export function viewJournal(ctx) {
       </article>`).join('')
     : '<div class="card"><div class="empty">No notes for this day yet. Add a note in the form.</div></div>';
 
-  const moodOpts = JOURNAL_MOODS.map(([id, label]) => `<option value="${id}"${(editing ? editing.mood : 'good') === id ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const moodValue = editing ? editing.mood : tpl.mood;
+  const moodOpts = JOURNAL_MOODS.map(([id, label]) => `<option value="${id}"${moodValue === id ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const templateChips = JOURNAL_TEMPLATES.map((t) => `<button type="button" class="btn small${!editing && tpl.id === t.id ? ' primary' : ''}" data-act="journal-template" data-template="${esc(t.id)}" aria-pressed="${!editing && tpl.id === t.id ? 'true' : 'false'}">${esc(t.label)}</button>`).join('');
   const editor = `<section class="card journal-add-card" id="journal-editor">
       <div class="card-head">
         <span class="card-title">${icon(editing ? 'edit' : 'plus', 15)} ${editing ? 'Edit note' : 'Add a note for this day'}</span>
         ${editing ? '<span class="hint" style="margin-left:auto">Editing</span>' : ''}
       </div>
+      ${editing ? '' : `<div class="jr-templates" role="group" aria-label="Journal templates"><span class="field-label">Templates</span><div class="jr-template-row">${templateChips}</div></div>`}
       <form class="journal-form" data-form="journal-save">
         <input type="hidden" name="id" value="${editing ? esc(editing.id) : ''}" />
         <label class="field"><span class="field-label">Title</span>
-          <input class="input" name="title" value="${esc(editing ? editing.title : '')}" placeholder="e.g. A good gym day" maxlength="100" autocomplete="off" aria-label="Journal note title" />
+          <input class="input" name="title" value="${esc(editing ? editing.title : tpl.title)}" placeholder="e.g. A good gym day" maxlength="100" autocomplete="off" aria-label="Journal note title" />
         </label>
         <div class="journal-form-row">
           <label class="field"><span class="field-label">Mood</span><select class="input" name="mood" aria-label="Journal mood">${moodOpts}</select></label>
           <label class="field"><span class="field-label">Date</span><input class="input" type="date" name="date" value="${esc(editing ? editing.date : day)}" required aria-label="Journal note date" /></label>
         </div>
         <label class="field"><span class="field-label">Note / details</span>
-          <textarea class="prod-textarea" name="body" rows="7" placeholder="What happened today? Add details, feelings, wins or what to change tomorrow." required maxlength="4000" aria-label="Journal note body">${editing ? esc(editing.body) : ''}</textarea>
+          <textarea class="prod-textarea" name="body" rows="7" placeholder="What happened today? Add details, feelings, wins or what to change tomorrow." required maxlength="4000" aria-label="Journal note body">${editing ? esc(editing.body) : esc(tpl.body)}</textarea>
         </label>
         <div class="gym-form-foot">
           <button type="submit" class="btn small primary">${icon('check', 13)} ${editing ? 'Save changes' : 'Add note'}</button>
           ${editing ? '<button type="button" class="btn small" data-act="journal-cancel-edit">Cancel</button>' : ''}
         </div>
-        <p class="hint">Notes save to this day. Add as many notes as you like, then edit or delete them.</p>
+        <p class="hint">Notes save to this day. Pick a template, fill in the blanks, then edit or delete the note later.</p>
       </form>
+    </section>`;
+
+  const dayNames = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
+  const reminderDayBoxes = GYM_WEEKDAYS.map((d) => `<label class="reminder-day"><input type="checkbox" name="gymDays" value="${d.weekday}"${state.reminders && state.reminders.gym && state.reminders.gym.days && state.reminders.gym.days.includes(d.weekday) ? ' checked' : ''} /><span>${esc(d.label)}</span></label>`).join('');
+  const reminderStatusHtml = reminderList.map((r) => `<li class="reminder-status${r.due ? ' due' : r.doneToday ? ' done' : ''}"><b>${esc(r.label)}</b> · ${esc(r.text)}</li>`).join('');
+  const remindersSection = `<section class="jr-section" aria-label="Reminders and weekly summary">
+      <div class="jr-grid">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">${icon('clock', 15)} Reminders</span>
+            <span class="hint" style="margin-left:auto">Diary note and workout</span>
+          </div>
+          <form class="gym-form" data-form="reminder-save">
+            <div class="reminder-row">
+              <label class="reminder-check"><input type="checkbox" name="journalOn"${state.reminders && state.reminders.journal && state.reminders.journal.enabled ? ' checked' : ''} /><span>Remind me to write a diary note</span></label>
+              <input class="input small" type="time" name="journalTime" value="${esc((state.reminders && state.reminders.journal && state.reminders.journal.time) || '20:00')}" aria-label="Diary reminder time" />
+            </div>
+            <div class="reminder-row">
+              <label class="reminder-check"><input type="checkbox" name="gymOn"${state.reminders && state.reminders.gym && state.reminders.gym.enabled ? ' checked' : ''} /><span>Remind me to log a workout</span></label>
+              <input class="input small" type="time" name="gymTime" value="${esc((state.reminders && state.reminders.gym && state.reminders.gym.time) || '18:00')}" aria-label="Workout reminder time" />
+            </div>
+            <div class="reminder-days" role="group" aria-label="Workout reminder days">${reminderDayBoxes}</div>
+            <div class="gym-form-foot">
+              <button type="submit" class="btn small primary">${icon('check', 13)} Save reminders</button>
+              <button type="button" class="btn small" data-act="reminder-browser">${icon('clock', 13)} Browser alerts</button>
+            </div>
+            <p class="hint">Browser alerts ask for notification permission. The status below works on this page even without alerts.</p>
+          </form>
+          <ul class="jr-list reminder-status-list">${reminderStatusHtml}</ul>
+        </section>
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">${icon('star', 15)} Weekly summary</span>
+            <span class="hint" style="margin-left:auto">${esc(formatDayMonth(week.weekStart, true))} to ${esc(formatDayMonth(week.weekEnd, true))}</span>
+          </div>
+          <div class="jr-list">
+            <div class="jr-row"><span>Diary notes</span><b>${week.journalNotes} · ${week.journalDays} of 7 days</b></div>
+            <div class="jr-row"><span>Workouts</span><b>${week.gymSessions} · ${week.gymMinutes} min · ${week.gymVolume} kg volume</b></div>
+            <div class="jr-row"><span>Average sleep</span><b>${week.avgSleep ? `${week.avgSleep} h` : '—'} · ${pl(week.sleepNights, 'night')}</b></div>
+            <div class="jr-row"><span>Water target</span><b>${week.waterMetDays} of 7 days</b></div>
+            <div class="jr-row"><span>Average mood</span><b>${week.moodAvg ? `${week.moodAvg} of 5` : '—'}</b></div>
+            <div class="jr-row"><span>Average steps</span><b>${week.stepsAvg || '—'} · ${pl(week.stepsDays, 'day')}</b></div>
+          </div>
+          <div class="gym-form-foot" style="margin-top:8px">
+            <button type="button" class="btn small" data-act="weekly-summary-print">${icon('notes', 13)} Print weekly summary</button>
+            <span class="hint">Save as PDF from the print dialog.</span>
+          </div>
+        </section>
+      </div>
     </section>`;
 
   return `<div class="page-head">
@@ -174,6 +315,7 @@ export function viewJournal(ctx) {
         <button type="button" class="btn small" data-act="journal-day-today">Today</button>
         <button type="button" class="btn small" data-act="journal-day-next" aria-label="Next day">Next ${icon('right', 13)}</button>
         <button type="button" class="btn small" data-act="journal-print">${icon('notes', 14)} Print day</button>
+        <button type="button" class="btn small" data-act="journal-print-week">${icon('notes', 14)} Print week</button>
         <button type="button" class="btn small" data-nav="healthtrackers">${icon('heart', 14)} Health trackers</button>
       </div>
     </div>
@@ -182,6 +324,8 @@ export function viewJournal(ctx) {
       <b>${icon('calendar', 14)} ${esc(formatDayLong(day))}</b>
       <span class="hint">${day === todayKey ? 'Today' : 'Pick Today to jump back.'} · ${pl(data.entries.length, 'note')} on this day · Journal streak: ${pl(streak.current, 'day')}</span>
     </div>
+
+    ${printRangeForm('journal', weekStart, addDays(weekStart, 6))}
 
     <section class="card" style="margin-bottom:14px">
       <div class="card-head">
@@ -205,6 +349,10 @@ export function viewJournal(ctx) {
       </div>
       <div class="jr-grid">${summaryCards}</div>
     </section>
+
+    ${moodHealthChartHtml(state, todayKey)}
+
+    ${remindersSection}
 
     <section class="jr-section">
       <div class="card-head" style="margin-bottom:8px">

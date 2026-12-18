@@ -6426,3 +6426,77 @@ span.mini-tile { cursor: default; }
   .gym-form-row { grid-template-columns: 1fr; }
   .jr-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* journal range print, templates, chart, reminders, gym routines and extras */
+.print-range-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; padding: 10px 12px; margin: 0 0 12px; }
+.print-range-form b { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; align-self: center; }
+.print-range-form .field { min-width: 128px; }
+.print-range-form .hint { flex: 1 1 220px; align-self: center; }
+.jr-templates { margin-bottom: 10px; }
+.jr-template-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.jr-chart-wrap { overflow-x: auto; margin: 2px 0 6px; }
+.jr-chart { display: block; width: 100%; min-width: 440px; height: auto; }
+.mh-grid { stroke: var(--card-line); stroke-width: 1; }
+.mh-axis { stroke: var(--ink-soft); stroke-width: 1; opacity: .45; }
+.mh-label { font-size: 9px; fill: var(--ink-soft); }
+.mh-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.mh-mood-line { stroke: var(--accent-deep); }
+.mh-sleep-line { stroke: #4d7fb3; stroke-dasharray: 5 4; }
+.mh-mood { fill: var(--accent-deep); }
+.mh-sleep { fill: #4d7fb3; }
+.mh-water { fill: #b9d8ee; }
+.mh-water.met { fill: #5b9bd5; }
+.jr-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 11.5px; color: var(--ink-soft); margin: 4px 0 6px; }
+.jr-chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.mh-swatch { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
+.mh-swatch.mood { background: var(--accent-deep); }
+.mh-swatch.sleep { background: repeating-linear-gradient(90deg, #4d7fb3 0 4px, transparent 4px 7px); }
+.mh-swatch.water { background: #5b9bd5; height: 8px; width: 8px; }
+.reminder-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.reminder-check { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink); flex: 1 1 190px; }
+.reminder-check input { width: 16px; height: 16px; accent-color: var(--accent-deep); }
+.reminder-row .input.small { flex: 0 0 108px; min-width: 0; }
+.reminder-days { display: flex; flex-wrap: wrap; gap: 5px; }
+.reminder-day { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--card-line); border-radius: 999px; padding: 3px 8px; font-size: 11.5px; background: var(--surface-2); cursor: pointer; }
+.reminder-day input { accent-color: var(--accent-deep); margin: 0; }
+.reminder-status-list { margin-top: 10px; }
+.reminder-status.due { color: #9a3b2d; font-weight: 600; }
+.reminder-status.done { color: #2f6b3a; }
+.gym-vol-chart { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; align-items: end; min-height: 132px; padding: 8px 2px 0; }
+.gym-vol-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.gym-vol-val { font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
+.gym-vol-track { width: 100%; max-width: 34px; height: 78px; display: flex; align-items: flex-end; background: var(--surface-2); border: 1px solid var(--card-line); border-radius: 5px; overflow: hidden; }
+.gym-vol-track i { display: block; width: 100%; min-height: 2px; background: linear-gradient(180deg, var(--accent-deep), #86b6dd); border-radius: 4px 4px 0 0; }
+.gym-vol-label { font-size: 9.5px; color: var(--ink-soft); white-space: nowrap; }
+.routine-list { display: flex; flex-direction: column; gap: 6px; }
+.routine-row { display: flex; align-items: center; gap: 8px; padding: 5px 7px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); }
+.routine-row.today { border-color: var(--accent-deep); background: var(--surface-2); }
+.routine-day { display: inline-flex; flex-direction: column; align-items: center; width: 36px; flex: 0 0 36px; line-height: 1.1; }
+.routine-day b { font-size: 11.5px; }
+.routine-day small { font-size: 9.5px; color: var(--ink-soft); }
+.routine-row .input.small { flex: 1 1 auto; min-width: 0; }
+.gym-pr-list li { margin-top: 4px; }
+.gym-history-list { display: flex; flex-direction: column; gap: 6px; }
+.gym-history-item { border: 1px solid var(--card-line); border-radius: 8px; padding: 6px 9px; background: var(--card); }
+.gym-history-item summary { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 12.5px; }
+.gym-history-item summary .hint { text-align: right; }
+.gym-history-item .jr-list { margin-top: 6px; }
+.gym-template-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.gym-template-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--card-line); border-radius: 8px; padding: 6px 8px; background: var(--surface-2); }
+.gym-template-row > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gym-template-row b { font-size: 12.5px; }
+.gym-template-row .hint { font-size: 10.5px; }
+.gym-template-note { margin: 0; }
+.ht-measure-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ht-readings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ht-readings li { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-soft); border-bottom: 1px dotted var(--card-line); padding-bottom: 3px; }
+.ht-readings b { color: var(--ink); }
+@media (max-width: 900px) {
+  .gym-vol-chart { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
+  .ht-measure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .print-range-form .field { flex: 1 1 130px; }
+  .gym-history-item summary { flex-direction: column; gap: 2px; }
+  .gym-history-item summary .hint { text-align: left; }
+}
