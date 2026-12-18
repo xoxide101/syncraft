@@ -1,25 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zm';
+import { icon } from './icons.js?v=20261217zn';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zm';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zm';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zm';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zm';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zm';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zm';
+} from './logic.js?v=20261217zn';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zn';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zn';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zn';
+import { libraryCards, libraryStructure } from './library.js?v=20261217zn';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zn';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zn';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zm';
+} from './permissions.js?v=20261217zn';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zm';
+} from './calendar.js?v=20261217zn';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zm';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zm';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zn';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zn';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -568,7 +569,7 @@ export function searchDialogHtml() {
   return `<div class="dialog-inner">
     <div class="search-input-row">
       ${icon('search', 16)}
-      <input id="search-input" type="search" placeholder="Search records, tasks, notes, cards, needed items…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
+      <input id="search-input" type="search" placeholder="Search records, tasks, notes, cards, library items…" autocomplete="off" spellcheck="false" aria-label="Search everything" />
       <button type="button" class="icon-btn tiny" data-act="close-dialog" data-dialog="search-dialog" aria-label="Close search">${icon('close', 15)}</button>
     </div>
     <div class="search-results" id="search-results"></div>
@@ -686,17 +687,55 @@ export function searchEverything(state, rawQuery, todayKey) {
       };
     }));
 
+  // Syncraft library: shelves, binders, folders, boards and cards, so the same
+  // search finds planner records and library items from any page.
+  const lib = state && state.syncraft && typeof state.syncraft === 'object' ? state.syncraft : null;
+  if (lib) {
+    const libItems = [];
+    const node = (object, id, title, sub, iconName, tone = 'blue') => ({ type: 'library', object, id, title, sub, icon: iconName, tone });
+    const structure = libraryStructure(lib);
+    const pushBinder = (binder, shelfName) => {
+      if (hit(binder.name, shelfName || '')) {
+        libItems.push(node('binder', binder.id, binder.name, `Library binder${shelfName ? ` · Shelf ${shelfName}` : ' · No shelf'}`, 'book'));
+      }
+      for (const folder of binder.folders) {
+        if (hit(folder.name, binder.name, shelfName || '')) {
+          libItems.push(node('folder', folder.id, folder.name, `Library folder · ${binder.name}`, 'book'));
+        }
+        for (const board of folder.boards) {
+          if (hit(board.name, binder.name, folder.name, shelfName || '')) {
+            libItems.push(node('board', board.id, board.name, `Library board · ${binder.name} / ${folder.name}`, 'board'));
+          }
+        }
+      }
+    };
+    for (const shelf of structure.shelves) {
+      if (hit(shelf.name, shelf.note || '')) {
+        libItems.push(node('shelf', shelf.id, shelf.name, `Library shelf · ${pl(shelf.counts.binders, 'binder')} · ${pl(shelf.counts.boards, 'board')}`, 'book'));
+      }
+      for (const binder of shelf.binders) pushBinder(binder, shelf.name);
+    }
+    for (const binder of structure.looseBinders) pushBinder(binder, '');
+    const cards = libraryCards(lib, 'all', 0).filter((card) => hit(
+      card.title, card.snippet, card.path, card.subcategory, card.typeLabel, card.formLabel, card.tags.join(' '),
+    ));
+    for (const card of cards) {
+      libItems.push(node('card', card.id, card.title, `Library card · ${card.path || 'Inbox'}`, 'notes', 'yellow'));
+    }
+    push('Syncraft library', libItems.slice(0, 24));
+  }
+
   return groups;
 }
 
 export function searchResultsHtml(ctx, query) {
   const q = String(query || '').trim();
   if (!q) {
-    return `<div class="empty">Type to search records (tasks, notes, events, tracker entries, books, bills, projects, habits, subjects) and more.<br><span class="hint">Try “cell”, “quiz” or “integration”.</span></div>`;
+    return `<div class="empty">Type to search records (tasks, notes, events, tracker entries, books, bills, projects, habits, subjects), Syncraft library items and more.<br><span class="hint">Try “cell”, “quiz” or “cork”.</span></div>`;
   }
   const groups = searchEverything(ctx.state, q, ctx.todayKey);
   if (!groups.length) return `<div class="empty">Nothing matches “${esc(q)}”.</div>`;
-  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}"${it.day ? ` data-day="${esc(it.day)}"` : ''} title="${it.type === 'view' ? 'Open section' : 'Edit, then open its home page'}">
+  return groups.map((g) => `<div class="sr-group">${esc(g.label)}</div>${g.items.map((it) => `<button type="button" class="sr-item" data-act="search-go" data-type="${esc(it.type)}" data-id="${esc(it.id)}"${it.object ? ` data-object="${esc(it.object)}"` : ''}${it.day ? ` data-day="${esc(it.day)}"` : ''} title="${it.type === 'view' ? 'Open section' : it.type === 'library' ? 'Open in the Syncraft library' : 'Edit, then open its home page'}">
       <span class="ico-wrap tone-${esc(it.tone)}">${icon(it.icon, 16)}</span>
       <span><div class="sr-title">${esc(it.title)}</div><div class="sr-sub">${esc(it.sub)}</div></span>
     </button>`).join('')}`).join('');

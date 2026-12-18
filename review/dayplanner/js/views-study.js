@@ -1,12 +1,12 @@
 // Learn views for the day planner mockup: Focus timer, Progress, Flashcards.
 
-import { icon } from './icons.js?v=20261217zm';
+import { icon } from './icons.js?v=20261217zn';
 import {
   esc, clamp, addDays, dateKey, dayDiff, formatDayMonth, formatTime, relativeDue, weekDates, startOfWeek,
   minutesOn, minutesInRange, minutesBySubject, studyStreak, bestStreak, dueCards, nextIntervalLabel,
   moduleStats, letterGrade, overallAverage, completionRate, goalValue, GOAL_METRICS,
-} from './logic.js?v=20261217zm';
-import { subjectOf, subjChip, optionsSubjects, pl } from './views-core.js?v=20261217zm';
+} from './logic.js?v=20261217zn';
+import { subjectOf, subjChip, optionsSubjects, pl } from './views-core.js?v=20261217zn';
 
 /* ------------------------------------------------------------------- timer */
 

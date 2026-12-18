@@ -2,7 +2,7 @@
 // Emailcraft keeps one mailbox document: account details plus a list of
 // messages. The Emails tile reads this block and shows the newest first.
 
-import { addDays } from './logic.js?v=20261217zm';
+import { addDays } from './logic.js?v=20261217zn';
 
 function at(dayKey, hour, minute = 0) {
   const [y, m, d] = dayKey.split('-').map(Number);

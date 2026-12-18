@@ -76,8 +76,8 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml } from '../js/views-core.js';
-import { viewToday } from '../js/views-plan.js';
+import { searchEverything, searchResultsHtml, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml } from '../js/views-core.js';
+import { viewToday, viewLibrary, viewCalendar } from '../js/views-plan.js';
 import { objectDialogHtml } from '../js/views-object.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
@@ -4247,6 +4247,30 @@ test('search: records cover every item kind and open their home page', () => {
   assert.equal(labels.includes('Grade modules'), false);
   assert.equal(labels.includes('Flashcards'), false);
   assert.ok(labels.includes('Records'));
+});
+
+test('search: Syncraft library items are found and open in the library', () => {
+  const seed = makeSeed(T);
+  const libGroup = (query) => searchEverything(seed, query, T).find((g) => g.label === 'Syncraft library');
+  const cork = libGroup('cork');
+  assert.ok(cork, 'Syncraft library group for cork');
+  assert.ok(cork.items.some((it) => it.type === 'library' && it.object === 'card' && it.title.includes('Cork')));
+  const welcome = libGroup('Welcome to Syncraft');
+  assert.ok(welcome && welcome.items.some((it) => it.object === 'card' && it.title === 'Welcome to Syncraft'));
+  const board = libGroup('Launch board');
+  assert.ok(board && board.items.some((it) => it.object === 'board' && it.title === 'Launch board'));
+  const shelf = libGroup('Studio');
+  assert.ok(shelf && shelf.items.some((it) => it.object === 'shelf' && it.title === 'Studio'));
+  assert.ok(libGroup('Projects, launches and making').items.some((it) => it.object === 'shelf'));
+  const html = searchResultsHtml({ state: seed, ui: {}, todayKey: T }, 'cork');
+  assert.ok(html.includes('data-type="library"'));
+  assert.ok(html.includes('data-object="card"'));
+  assert.ok(html.includes('Open in the Syncraft library'));
+  const ctx = { state: seed, ui: { view: 'library', libLadder: 'workbench' }, todayKey: T, timer: seed.timer };
+  assert.ok(viewLibrary(ctx).includes('data-nav="calendar"'));
+  const cal = viewCalendar({ ...ctx, ui: { view: 'calendar' } });
+  assert.ok(cal.includes('data-nav="library"'));
+  assert.ok(cal.includes('data-id="loose:'));
 });
 
 test('tile auto-scroll: scrolls near the top and bottom edges only', () => {
