@@ -3335,6 +3335,11 @@ html[data-theme="ruby-red-dark"] {
 }
 .tb-home-btn:hover { border-color: var(--line-strong); color: var(--ink); }
 .tb-home-sep { color: var(--ink-dim); font-size: 12px; }
+.tb-syncraft { display: none; }
+@media (max-width: 1040px) {
+  .tb-syncraft { display: inline-flex; width: 34px; height: 34px; border: 1px solid var(--card-line); background: var(--card); color: var(--ink-soft); text-decoration: none; }
+  .tb-syncraft:hover { border-color: var(--line-strong); color: var(--ink); }
+}
 .topbar .tb-search { flex: 0 0 auto; white-space: nowrap; }
 .topbar .tb-search-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .tb-search kbd { flex: 0 0 auto; }

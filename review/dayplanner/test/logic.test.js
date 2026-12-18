@@ -1209,6 +1209,24 @@ test('loose item edit: title and day update in a normalized library', () => {
   assert.equal(updateLibraryCard(seed.syncraft, 'missing', { title: 'Nope' }), null);
 });
 
+test('calendar: every Syncraft library card sits on its creation day', () => {
+  const seed = makeSeed(T);
+  const cards = libraryCards(seed.syncraft, 'all', 0);
+  const items = calendarItems(seed);
+  const cardItems = items.filter((it) => it.refType === 'loose');
+  assert.equal(cardItems.length, cards.filter((c) => c.createdAt).length);
+  const grouped = cards.find((c) => c.parentId);
+  const inbox = cards.find((c) => c.isInbox);
+  assert.ok(grouped && inbox);
+  for (const card of [grouped, inbox]) {
+    const it = items.find((x) => x.id === `loose:${card.id}`);
+    assert.ok(it, `calendar item for ${card.title}`);
+    assert.equal(it.cat, 'loose');
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(it.start));
+    assert.ok(it.subtitle.includes(card.typeLabel));
+  }
+});
+
 test('stat tiles: clickable targets, edits, add and remove, and saved connections', () => {
   const base = defaultStatLinks();
   assert.equal(base.length, STAT_BUILTINS.length);
@@ -4464,6 +4482,8 @@ test('ownership labels: owner views filter sidebar pages and show in topbar', ()
   const top = topbarHtml({ state, ui: { view: 'tasks', theme: 'paper' }, todayKey: T });
   assert.ok(top.includes('tb-owner'));
   assert.ok(top.includes('Maya'));
+  assert.ok(top.includes('tb-syncraft'));
+  assert.ok(top.includes('https://xoxide101.github.io/syncraft/'));
   const ownHtml = viewOwnership({ state, ui: { ownerView: 'Maya' }, todayKey: T });
   assert.ok(ownHtml.includes('data-owner-view'));
   assert.ok(ownHtml.includes('value="Maya" selected'));

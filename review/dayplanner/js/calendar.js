@@ -1,9 +1,9 @@
 // Unified calendar helpers for the day planner mockup. Tasks, planner events
-// and loose Syncraft cards become calendar items with a category and a start
+// and Syncraft cards become calendar items with a category and a start
 // and end day, so spans render across days in every calendar view.
 
-import { dateKey } from './logic.js?v=20261217zo';
-import { libraryLadder } from './library.js?v=20261217zo';
+import { dateKey } from './logic.js?v=20261217zp';
+import { libraryCards } from './library.js?v=20261217zp';
 
 export const CAL_CATS = {
   work: { label: 'Work / appointment', short: 'Work', color: '#2f6fed', bg: '#e6eefc' },
@@ -11,7 +11,7 @@ export const CAL_CATS = {
   test: { label: 'Test', short: 'Test', color: '#d9534f', bg: '#fbe3e1' },
   quiz: { label: 'Quiz', short: 'Quiz', color: '#c97a12', bg: '#fdf0d8' },
   deadline: { label: 'Deadline', short: 'Deadline', color: '#2f9e44', bg: '#e3f4e7' },
-  loose: { label: 'Loose item', short: 'Loose', color: '#5f6773', bg: '#eceff3' },
+  loose: { label: 'Library card', short: 'Card', color: '#5f6773', bg: '#eceff3' },
 };
 
 export const CAL_CAT_KEYS = ['work', 'lecture', 'test', 'quiz', 'deadline'];
@@ -107,8 +107,9 @@ export function calendarItems(state) {
       item: ev,
     });
   }
-  const ladder = libraryLadder(state.syncraft);
-  for (const card of ladder.lists.loose || []) {
+  // Every Syncraft library card, loose or in a group, inbox or resting, sits
+  // on the calendar on the day it was created.
+  for (const card of libraryCards(state.syncraft, 'all', 0)) {
     const raw = card.createdAt ? new Date(card.createdAt) : null;
     const at = raw && Number.isFinite(raw.getTime()) ? dateKey(raw) : '';
     if (!at) continue;
@@ -116,13 +117,13 @@ export function calendarItems(state) {
       id: `loose:${card.id}`,
       refType: 'loose',
       refId: card.id,
-      title: card.title || 'Loose item',
+      title: card.title || 'Untitled card',
       start: at,
       end: at,
       time: '',
       cat: 'loose',
       done: false,
-      subtitle: card.meta || 'Loose item',
+      subtitle: [card.typeLabel, card.path || 'Syncraft library'].filter(Boolean).join(' · '),
       item: card,
     });
   }

@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zo';
+import { icon } from './icons.js?v=20261217zp';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zo';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zo';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zo';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zo';
-import { libraryCards, libraryStructure } from './library.js?v=20261217zo';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zo';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zo';
+} from './logic.js?v=20261217zp';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zp';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zp';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zp';
+import { libraryCards, libraryStructure } from './library.js?v=20261217zp';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zp';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zp';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zo';
+} from './permissions.js?v=20261217zp';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zo';
+} from './calendar.js?v=20261217zp';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zo';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zo';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zp';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zp';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -268,6 +268,7 @@ export function topbarHtml(ctx) {
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
       <button type="button" class="icon-btn theme-top" data-act="open-theme" aria-label="Change theme" title="Theme: ${esc(themeDef(ui.theme).name)}">${icon('palette', 16)}</button>
+      <a class="icon-btn tb-syncraft" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener" aria-label="Open Syncraft app" title="Open Syncraft app in a new tab">${icon('external', 15)}</a>
       <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task" aria-label="Add a thought">${icon('plus', 15)}<span class="tb-capture-text">Add a thought</span></button>
     </div>`;
 }
@@ -431,9 +432,9 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
   const calItem = calendarItems(state).find((it) => it.id === itemId);
   if (!calItem) return '';
   const raw = calItem.item || {};
-  const heading = calItem.refType === 'task' ? 'Edit task' : calItem.refType === 'event' ? 'Edit event' : 'Edit loose item';
+  const heading = calItem.refType === 'task' ? 'Edit task' : calItem.refType === 'event' ? 'Edit event' : 'Edit library card';
   const sub = calItem.refType === 'loose'
-    ? 'Loose item from Syncraft. Change its title or the day it sits on.'
+    ? 'Library card from Syncraft. Change its title or the day it sits on.'
     : `${calCatLabel(calItem.cat)}${calItem.time ? ` · ${calItem.time}` : ''}`;
   const closeBtn = `<button type="button" class="icon-btn" data-act="close-dialog" data-dialog="item-dialog" aria-label="Close">${icon('close', 16)}</button>`;
   const foot = (extra = '') => `<div class="form-foot full">${extra}<button type="button" class="btn" data-act="close-dialog" data-dialog="item-dialog">Cancel</button><button type="submit" class="btn primary">Save changes</button></div>`;
@@ -488,7 +489,7 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
     ? { kind: 'task', place: 'Tasks', path: 'state.tasks', view: 'Tasks' }
     : calItem.refType === 'event'
       ? { kind: 'event', place: 'Calendar · Planner events', path: 'state.planner.events', view: 'Calendar' }
-      : { kind: 'loose', place: 'Syncraft library · Loose card', path: 'state.syncraft', view: 'Syncraft library' };
+      : { kind: 'loose', place: 'Syncraft library · Card', path: 'state.syncraft', view: 'Syncraft library' };
   const linkedPanel = calItem.refType === 'task' ? taskLinkPanelHtml(state, raw.id || '') : '';
   return `<div class="dialog-inner">
     <div class="dialog-head">

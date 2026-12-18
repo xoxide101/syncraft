@@ -15370,6 +15370,8 @@ const APP_MENUS = {
     { label: 'Workbench', action: () => openSection('workbench') },
     { label: 'Fit board', action: fit },
     { label: 'Study this board…', action: openStudy, hint: 'one card at a time' },
+    { sep: true },
+    { label: 'Open the Dayplanner review…', hint: 'new tab', action: () => window.open('./review/dayplanner/', '_blank', 'noopener') },
   ],
   file: [
     { label: 'New idea', hint: 'N', action: centerNote },
@@ -15453,6 +15455,7 @@ const APP_MENUS = {
   ],
   help: [
     { label: 'Keys and ideas', action: () => $('help-dialog').showModal() },
+    { label: 'Open the Dayplanner review…', hint: 'new tab', action: () => window.open('./review/dayplanner/', '_blank', 'noopener') },
     { label: 'Load example work…', action: loadExampleWork },
   ],
 };
