@@ -89,6 +89,11 @@ import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
 import { PLANNER_TEMPLATE_IDS, USER_TEMPLATES_KEY, USER_TEMPLATE_LIMIT, defaultPlannerTemplates, plannerTemplate, loadUserTemplates, saveUserTemplates, saveUserTemplate, deleteUserTemplate, allPlannerTemplates, normalizeUserTemplates, renameUserTemplate, overwriteUserTemplate, templateShareLink, templateShareFile, decodeTemplateShare, importSharedTemplate } from '../js/planner-templates.js';
 import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnMinimap, startViewFor } from '../js/start-pref.js';
+import {
+  PHONE_TILES_KEY, PHONE_TILE_VERSION, PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_SLOTS, PHONE_TILE_COMPONENTS,
+  defaultPhoneTileConfig, normalizePhoneTileConfig, loadPhoneTileConfig, savePhoneTileConfig, resetPhoneTileConfig,
+  phoneTileComponent, phoneTileToneColor, phoneTilesFromLayout, phoneTilesConfigJson,
+} from '../js/phone-tiles.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
 import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, gymRecord, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords, RECORD_FILTERS_KEY, RECORD_FILTER_LIMIT, normalizeRecordFilters, loadRecordFilters, saveRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys } from '../js/record-model.js';
 import {
@@ -3877,6 +3882,88 @@ test('mini map: tiny pixel tiles for every screen, side by side, even with 2 or 
   // Empty pages do not throw.
   assert.equal(miniMapModel({ slides: 2, pages: [[], []], sizes: {} }).length, 2);
   assert.equal(miniMapModel({}).length, 1);
+});
+
+test('phone tile mini map: Windows tiles config, current layout fill and JSON', () => {
+  const base = defaultPhoneTileConfig();
+  assert.equal(PHONE_TILES_KEY, 'studyplanner.mock.phonetiles.v1');
+  assert.equal(PHONE_TILE_VERSION, 1);
+  assert.equal(base.layout, 'tiles');
+  assert.equal(base.header, true);
+  assert.equal(base.tiles.length, 8);
+  assert.equal(PHONE_TILE_SLOTS.length, 8);
+  assert.equal(PHONE_TILE_GRID.cols, 4);
+  assert.equal(PHONE_TILE_GRID.rows, 7);
+  // The 8 tiles fill the 4 x 7 grid with no gaps and no overlaps.
+  const cells = new Map();
+  for (const t of base.tiles) {
+    assert.ok(t.x >= 1 && t.y >= 1 && t.x + t.w - 1 <= 4 && t.y + t.h - 1 <= 7, `${t.id} fits the grid`);
+    for (let x = t.x; x < t.x + t.w; x += 1) {
+      for (let y = t.y; y < t.y + t.h; y += 1) {
+        const key = `${x},${y}`;
+        assert.equal(cells.has(key), false, `${t.id} does not overlap at ${key}`);
+        cells.set(key, t.id);
+      }
+    }
+    const comp = phoneTileComponent(t.component);
+    assert.ok(comp && VIEW_META[comp.page], `${t.id} maps to a component that opens a page`);
+    assert.ok(PHONE_TILE_TONES.some((tone) => tone.id === t.tone), `${t.id} has a known tone`);
+    assert.ok(/^#[0-9a-f]{6}$/i.test(phoneTileToneColor(t.tone)), `${t.id} has a colour`);
+  }
+  assert.equal(cells.size, 28);
+  // Calendar tile is 2 x 3 at the bottom right.
+  const cal = base.tiles.find((t) => t.id === 'calendar');
+  assert.deepEqual([cal.x, cal.y, cal.w, cal.h], [3, 5, 2, 3]);
+  // Every registry widget plus the 3 phone tile parts can fill a tile.
+  assert.equal(PHONE_TILE_COMPONENTS.length, WIDGET_REGISTRY.length + 3);
+  for (const w of WIDGET_REGISTRY) assert.ok(phoneTileComponent(w.id), `${w.id} is a phone tile component`);
+  for (const id of ['habits', 'week', 'pageMap']) assert.ok(phoneTileComponent(id), `${id} is a phone tile component`);
+  assert.equal(phoneTileComponent('missing'), null);
+  // Normalize clamps geometry, rejects unknown parts and keeps defaults.
+  const norm = normalizePhoneTileConfig({ layout: 'map', header: false, tiles: [{ id: 'today', x: 99, y: -4, w: 30, h: 0, component: 'nope', label: '  My   day ', tone: 'nope' }] });
+  assert.equal(norm.layout, 'map');
+  assert.equal(norm.header, false);
+  const today = norm.tiles.find((t) => t.id === 'today');
+  assert.deepEqual([today.x, today.y, today.w, today.h, today.component, today.label], [1, 1, 4, 1, 'plan', 'My day']);
+  assert.equal(today.tone, 'blue');
+  assert.equal(normalizePhoneTileConfig(null).tiles.length, 8);
+  // Load, save and reset through a fake storage.
+  const mem = new Map();
+  const store = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  assert.equal(loadPhoneTileConfig(store).layout, 'tiles');
+  const saved = savePhoneTileConfig({ layout: 'map', header: false, tiles: [{ id: 'tasks', component: 'calendarMini', label: 'calendar', tone: 'red', x: 3, y: 1 }] }, store);
+  assert.equal(saved.layout, 'map');
+  const loaded = loadPhoneTileConfig(store);
+  assert.equal(loaded.header, false);
+  assert.equal(loaded.tiles.find((t) => t.id === 'tasks').component, 'calendarMini');
+  assert.equal(resetPhoneTileConfig(store).layout, 'tiles');
+  assert.equal(mem.size, 0);
+  // Current layout fills the tiles with dashboard components in screen order.
+  const fromLayout = phoneTilesFromLayout(defaultDashLayout());
+  assert.equal(fromLayout.layout, 'tiles');
+  assert.equal(fromLayout.tiles.find((t) => t.id === 'today').component, 'plan');
+  assert.equal(fromLayout.tiles.find((t) => t.id === 'tasks').component, 'due');
+  assert.equal(fromLayout.tiles.find((t) => t.id === 'calendar').component, 'calendarMonth');
+  assert.equal(new Set(fromLayout.tiles.map((t) => t.component)).size, 8);
+  for (const t of fromLayout.tiles) assert.ok(phoneTileComponent(t.component), `${t.id} picks a layout component`);
+  // Config JSON carries the settable layout, the current layout and all components.
+  const json = JSON.parse(phoneTilesConfigJson(base, defaultDashLayout()));
+  assert.equal(json.v, PHONE_TILE_VERSION);
+  assert.equal(json.layout, 'tiles');
+  assert.equal(json.grid.cols, 4);
+  assert.equal(json.grid.rows, 7);
+  assert.equal(json.tiles.length, 8);
+  assert.equal(json.components.length, PHONE_TILE_COMPONENTS.length);
+  assert.equal(json.currentLayout.screens, 3);
+  const screenTiles = miniMapModel(defaultDashLayout()).reduce((n, s) => n + s.tiles.length, 0);
+  assert.equal(json.currentLayout.components.length, screenTiles);
+  // Read-only data in the JSON is ignored when the config is applied again.
+  const roundTrip = normalizePhoneTileConfig(json);
+  assert.deepEqual(roundTrip, base);
 });
 
 test('planner templates gallery: ready-made layouts from defaults and profiles', () => {

@@ -7,8 +7,8 @@ import {
   normalizeHealthTrackers, sleepFor, sleepInsights, sleepScore, waterFor, waterTarget, waterLitresFor,
   waterGoalLitres, waterGlass, moodFor, mealsFor, dailyFor, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, MOOD_PART_IDS,
   SORENESS_LABELS, STEPS_GOAL_DEFAULT,
-} from './health-trackers.js?v=20261217zu';
-import { normalizeGym, gymSessionsFor } from './gym.js?v=20261217zu';
+} from './health-trackers.js?v=20261218a';
+import { normalizeGym, gymSessionsFor } from './gym.js?v=20261218a';
 
 export const JOURNAL_MOODS = [
   ['great', 'Great'],
