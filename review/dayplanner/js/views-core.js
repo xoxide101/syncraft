@@ -1,20 +1,20 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zf';
+import { icon } from './icons.js?v=20261217zg';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zf';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zf';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zf';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zf';
+} from './logic.js?v=20261217zg';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zg';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zg';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zg';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zf';
+} from './calendar.js?v=20261217zg';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zf';
-import { stateRecords, RECORD_TYPE_LABELS } from './record-model.js?v=20261217zf';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zg';
+import { stateRecords, RECORD_TYPE_LABELS } from './record-model.js?v=20261217zg';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -512,66 +512,33 @@ export function searchEverything(state, rawQuery, todayKey) {
     .map(([id, m]) => ({ type: 'view', id, title: m.title, sub: `Section · ${m.group}`, icon: m.icon, tone: 'neutral' })));
 
   // Records: tasks, notes, events and tracker entries share one shape.
-  const recordIcons = { task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart' };
-  const recordTones = { note: 'yellow', event: 'teal', tracker: 'green' };
+  const recordIcons = { task: 'tasks', note: 'notes', event: 'calendar', tracker: 'heart', idea: 'spark', needed: 'check', card: 'cards', video: 'video', module: 'grades', goal: 'target', deadline: 'flag' };
+  const recordTones = { note: 'yellow', event: 'teal', tracker: 'green', idea: 'violet', needed: 'yellow', card: 'violet', video: 'pink', module: 'blue', goal: 'green', deadline: 'red' };
   push('Records', stateRecords(state)
     .filter((r) => (r.type === 'task'
       ? hit(r.title, r.body, subjectOf(state, r.subject).name, TYPE_LABEL[r.meta.kind] || '')
-      : hit(r.title, r.body, r.subject ? subjectOf(state, r.subject).name : '', r.tags.join(' '))))
-    .slice(0, 14)
+      : hit(r.title, r.body, r.subject ? subjectOf(state, r.subject).name : '', r.tags.join(' '), r.meta.categoryName || '', r.meta.kindLabel || '', r.meta.deckName || '', r.meta.channel || '', r.meta.playlist || '', r.meta.code || '', r.meta.area || '')))
+    .slice(0, 18)
     .map((r) => {
       let sub = '';
+      const label = RECORD_TYPE_LABELS[r.type] || 'Record';
       if (r.type === 'task') sub = `${subjectOf(state, r.subject).name} · ${r.done ? 'Done' : (r.date ? relativeDue(r.date, todayKey) : 'No date')}`;
-      else if (r.type === 'event') sub = `${RECORD_TYPE_LABELS.event} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
-      else if (r.type === 'tracker') sub = `${RECORD_TYPE_LABELS.tracker} · ${r.date || 'No date'}`;
-      else sub = `${RECORD_TYPE_LABELS.note} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
+      else if (r.type === 'event') sub = `${label} · ${r.date || 'No date'}${r.time ? ` ${r.time}` : ''}${r.meta.location ? ` · ${r.meta.location}` : ''}`;
+      else if (r.type === 'tracker') sub = `${label} · ${r.date || 'No date'}`;
+      else if (r.type === 'note') sub = `${label} · ${subjectOf(state, r.subject).name} · ${r.tags.join(', ') || (r.meta.pin ? 'Pinned' : 'note')}`;
+      else if (r.type === 'idea') sub = `${label} · ${r.meta.where || 'Thought inbox'}${r.meta.next ? ` · Next: ${cut(r.meta.next, 40)}` : ''}`;
+      else if (r.type === 'needed') sub = `${label} · ${r.meta.categoryName || 'Needed'} · ${r.meta.kindLabel || ''}${r.done ? ' · Done' : ''}`;
+      else if (r.type === 'card') sub = `${label} · ${r.meta.deckName || 'Deck'}${r.tags.length ? ` · ${r.tags.join(', ')}` : ''}`;
+      else if (r.type === 'video') sub = `${label} · ${r.meta.channel || 'No channel'}${r.meta.playlist ? ` · ${r.meta.playlist}` : ''}${r.meta.watched ? ' · Watched' : ''}`;
+      else if (r.type === 'module') sub = `${label} · ${r.meta.code || 'no code'}`;
+      else if (r.type === 'goal') sub = `${label} · ${r.meta.area || 'Life'}${r.date ? ` · due ${r.date}` : ''}`;
+      else if (r.type === 'deadline') sub = `${label} · ${r.date || 'No date'}${r.done ? ' · Done' : ''}`;
+      else sub = `${label} · ${r.date || 'No date'}`;
       const tone = r.type === 'task'
         ? (r.meta.priority === 'high' ? 'red' : r.meta.priority === 'low' ? 'green' : 'yellow')
         : (recordTones[r.type] || 'yellow');
       return { type: r.type, id: r.id, day: r.date, title: r.title, sub, icon: recordIcons[r.type] || 'tasks', tone };
     }));
-
-  push('Flashcards', (state.decks || [])
-    .filter((d) => hit(d.name || '', (d.tags || []).join(' '), ...(d.cards || []).map((c) => `${c.front} ${c.back}`)))
-    .slice(0, 5)
-    .map((d) => ({
-      type: 'deck', id: d.id, title: d.name, icon: 'cards', tone: 'violet',
-      sub: `${pl((d.cards || []).length, 'card')} · ${subjectOf(state, d.subject).name}`,
-    })));
-
-  push('Videos', (state.videos || [])
-    .filter((v) => hit(v.title || '', v.channel || '', v.playlist || '', subjectOf(state, v.subject).name))
-    .slice(0, 5)
-    .map((v) => ({
-      type: 'video', id: v.id, title: v.title, icon: 'video', tone: 'pink',
-      sub: `${v.channel || 'No channel'} · ${v.playlist || 'No playlist'}`,
-    })));
-
-  push('Shared rooms', (state.rooms || [])
-    .filter((r) => hit(r.name || '', r.desc || '', subjectOf(state, r.subject).name))
-    .slice(0, 5)
-    .map((r) => ({
-      type: 'room', id: r.id, title: r.name, icon: 'rooms', tone: 'teal',
-      sub: `${r.isPublic ? 'Public' : 'Private'} · ${subjectOf(state, r.subject).name}`,
-    })));
-
-  push('Needed list', normalizeNeeded(state.needed).categories
-    .flatMap((cat) => cat.items
-      .filter((item) => hit(item.text, cat.name, neededKindLabel(item.kind), item.note || ''))
-      .map((item) => ({
-        type: 'needed', id: `${cat.id}:${item.id}`, title: item.text, icon: 'check',
-        sub: `${cat.name} · ${neededKindLabel(item.kind)} · ${item.done ? 'Done' : 'Needed'}`,
-        tone: item.done ? 'green' : 'yellow',
-      })))
-    .slice(0, 6));
-
-  push('Grade modules', (state.modules || [])
-    .filter((m) => hit(m.name || '', m.code || ''))
-    .slice(0, 4)
-    .map((m) => ({
-      type: 'grades', id: m.id, title: m.name, icon: 'grades', tone: 'blue',
-      sub: `Grade module · ${m.code || 'no code'}`,
-    })));
 
   return groups;
 }

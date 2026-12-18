@@ -102,4 +102,5 @@ export function installBuilderBlockDrag({ ui, recordBuilderUndo, normalizeBuilde
 
   document.addEventListener('pointerup', (e) => finishBuilderBlockDrag(e, false));
   document.addEventListener('pointercancel', (e) => finishBuilderBlockDrag(e, true));
+  document.addEventListener('lostpointercapture', (e) => finishBuilderBlockDrag(e, true));
 }

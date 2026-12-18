@@ -2,8 +2,8 @@
 // screen, so the mini launcher can show every screen side by side.
 // Pure data: no DOM here, so tests can check the packed positions.
 
-import { packGrid, DASH_COLUMNS } from './dashboard.js?v=20261217zf';
-import { registryWidget } from './widget-registry.js?v=20261217zf';
+import { packGrid, DASH_COLUMNS } from './dashboard.js?v=20261217zg';
+import { registryWidget } from './widget-registry.js?v=20261217zg';
 
 export const MINI_MIN_W = 3;
 

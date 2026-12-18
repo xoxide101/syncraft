@@ -5343,6 +5343,7 @@ html[data-theme="ruby-red-dark"] {
 .needed-scroll > * { flex: 0 0 auto; }
 .dash-widget:not(.has-custom-h) .dash-scroll.needed-scroll { max-height: 440px; }
 .needed-grand > summary { cursor: pointer; list-style: none; }
+.needed-scroll .needed-grand-list { max-height: none; overflow: visible; }
 .needed-grand > summary::-webkit-details-marker { display: none; }
 .needed-grand > summary::after { content: '▸'; color: var(--ink-dim); font-size: 11px; margin-left: 4px; }
 .needed-grand[open] > summary::after { content: '▾'; }

@@ -1,33 +1,34 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zf';
-import { loadState, saveState, resetState } from './store.js?v=20261217zf';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261217zg';
+import { loadState, saveState, resetState } from './store.js?v=20261217zg';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml,
-} from './views.js?v=20261217zf';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zf';
-import { objectInfo } from './objects.js?v=20261217zf';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zf';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zf';
+} from './views.js?v=20261217zg';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261217zg';
+import { objectInfo } from './objects.js?v=20261217zg';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261217zg';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261217zg';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot,
-} from './dashboard.js?v=20261217zf';
-import { icon } from './icons.js?v=20261217zf';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zf';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zf';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zf';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zf';
+} from './dashboard.js?v=20261217zg';
+import { icon } from './icons.js?v=20261217zg';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261217zg';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261217zg';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261217zg';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261217zg';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261217zf';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zf';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zf';
-import { startViewFor } from './start-pref.js?v=20261217zf';
-import { decodeTemplateShare } from './planner-templates.js?v=20261217zf';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zf';
+} from './stat-links.js?v=20261217zg';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261217zg';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261217zg';
+import { startViewFor } from './start-pref.js?v=20261217zg';
+import { decodeTemplateShare } from './planner-templates.js?v=20261217zg';
+import { loadNeededUi } from './needed.js?v=20261217zg';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261217zg';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -59,6 +60,7 @@ function loadNavPrefs() {
   }
 }
 const bootNav = loadNavPrefs();
+const bootNeeded = loadNeededUi();
 
 const ui = {
   theme: initialTheme,
@@ -102,7 +104,8 @@ const ui = {
   builderSize: 'regular',
   builderUndo: [],
   backupSummary: null,
-  neededKind: 'all',
+  neededKind: bootNeeded.kind,
+  neededOpen: bootNeeded.open,
   neededItemEdit: null,
   neededCatEdit: null,
   workdaySlotDay: '',
@@ -1695,14 +1698,6 @@ function bindEvents() {
     e.preventDefault();
     handleSubmit(app, form, e.submitter || null);
   });
-
-  document.addEventListener('toggle', (e) => {
-    const d = e.target;
-    if (!d || !d.matches || !d.matches('details.needed-cat')) return;
-    const id = d.dataset.neededCat;
-    if (!id) return;
-    ui.neededOpen = { ...(ui.neededOpen || {}), [id]: d.open };
-  }, true);
 
   document.addEventListener('input', (e) => {
     const t = e.target;

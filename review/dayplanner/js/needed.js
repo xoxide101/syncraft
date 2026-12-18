@@ -260,3 +260,38 @@ li.empty{color:#8a8377;font-style:italic}.item-main{display:flex;flex-wrap:wrap;
 function escapeHtml(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
+
+// Saved Needed tile UI state: which groups are open and the reminder-type filter.
+export const NEEDED_UI_KEY = 'studyplanner.mock.needed.v1';
+
+export function normalizeNeededUi(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const open = {};
+  if (src.open && typeof src.open === 'object' && !Array.isArray(src.open)) {
+    for (const [key, value] of Object.entries(src.open)) {
+      if (typeof value === 'boolean' && key && key.length <= 80) open[key] = value;
+    }
+  }
+  return { open, kind: NEEDED_KINDS.includes(src.kind) ? src.kind : 'all' };
+}
+
+export function loadNeededUi(storage) {
+  try {
+    const store = storage || globalThis.localStorage;
+    const raw = store ? JSON.parse(store.getItem(NEEDED_UI_KEY) || '{}') : {};
+    return normalizeNeededUi(raw);
+  } catch (err) {
+    return normalizeNeededUi({});
+  }
+}
+
+export function saveNeededUi(raw, storage) {
+  const state = normalizeNeededUi(raw);
+  try {
+    const store = storage || globalThis.localStorage;
+    if (store) store.setItem(NEEDED_UI_KEY, JSON.stringify(state));
+  } catch (err) {
+    // Keep the state in memory if storage is blocked.
+  }
+  return state;
+}

@@ -36,6 +36,7 @@ import {
   NEEDED_DEFAULT, normalizeNeeded, neededSummary, addNeededCategory, removeNeededCategory, addNeededItem,
   toggleNeededItem, removeNeededItem, clearDoneNeeded, neededText, neededPrintHtml, NEEDED_KINDS, neededKindLabel,
   updateNeededItem, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, filterNeededByKind, neededFlatItems,
+  NEEDED_UI_KEY, normalizeNeededUi, loadNeededUi, saveNeededUi,
 } from '../js/needed.js';
 import {
   defaultWorkday, normalizeWorkday, addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField,
@@ -2147,14 +2148,14 @@ test('smart tidy: priority sort clears columns and snapshots restore', () => {
 test('search: needed list items appear in global search', () => {
   const seed = makeSeed(T);
   const groups = searchEverything(seed, 'toothpaste', T);
-  const needed = groups.find((g) => g.label === 'Needed list');
-  assert.ok(needed);
-  assert.equal(needed.items[0].type, 'needed');
-  assert.equal(needed.items[0].title, 'Toothpaste');
-  assert.match(needed.items[0].sub, /Toiletries/);
-  assert.equal(needed.items[0].id, 'toiletries:t1');
-  const byCat = searchEverything(seed, 'groceries', T).find((g) => g.label === 'Needed list');
-  assert.ok(byCat && byCat.items.length >= 3);
+  const records = groups.find((g) => g.label === 'Records');
+  assert.ok(records);
+  const tooth = records.items.find((r) => r.type === 'needed' && r.title === 'Toothpaste');
+  assert.ok(tooth);
+  assert.match(tooth.sub, /Toiletries/);
+  assert.equal(tooth.id, 'toiletries:t1');
+  const byCat = searchEverything(seed, 'groceries', T).find((g) => g.label === 'Records').items.filter((r) => r.type === 'needed');
+  assert.ok(byCat.length >= 3);
 });
 
 test('dashboard layout: version 9 saves gain the Needed list tile without height changes', () => {
@@ -3814,16 +3815,22 @@ test('page registry: titles, icons and sidebar groups come from one list', () =>
   assert.equal(PAGE_GROUP_DEFS.every((g) => PAGE_GROUP_ITEMS.some((x) => x.id === g.id && x.label === g.label)), true);
 });
 
-test('record model: one shape for tasks, notes, events and tracker entries', () => {
+test('record model: one shape for every item kind', () => {
   const seed = makeSeed(T);
-  assert.deepEqual(RECORD_TYPES, ['task', 'note', 'event', 'tracker']);
+  assert.deepEqual(RECORD_TYPES, ['task', 'note', 'event', 'tracker', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline']);
   assert.equal(RECORD_TYPE_LABELS.tracker, 'Tracker');
+  assert.equal(RECORD_TYPE_LABELS.goal, 'Life goal');
   const trackers = trackerRecords(seed.healthTrackers);
   assert.ok(trackers.length > 0);
   const records = stateRecords(seed);
   const events = seed.planner.events;
-  assert.equal(records.length, seed.tasks.length + seed.notes.length + events.length + trackers.length);
-  assert.deepEqual([...new Set(records.map((r) => r.type))].sort(), ['event', 'note', 'task', 'tracker']);
+  const neededCount = normalizeNeeded(seed.needed).categories.reduce((n, c) => n + c.items.length, 0);
+  const cardCount = seed.decks.reduce((n, d) => n + (d.cards || []).length, 0);
+  const expected = seed.tasks.length + seed.notes.length + events.length + trackers.length
+    + seed.ideas.length + neededCount + cardCount + seed.videos.length + seed.modules.length
+    + seed.life.goals.length + seed.workday.deadlines.length;
+  assert.equal(records.length, expected);
+  assert.deepEqual([...new Set(records.map((r) => r.type))].sort(), [...RECORD_TYPES].sort());
   for (const r of records) {
     assert.equal(r.key, `${r.type}:${r.id}`);
     assert.ok(r.title.length > 0);
@@ -3842,6 +3849,53 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
   assert.equal(sum.byType.note, seed.notes.length);
   assert.equal(sum.byType.event, events.length);
   assert.equal(sum.byType.tracker, trackers.length);
+  assert.equal(sum.byType.idea, seed.ideas.length);
+  assert.equal(sum.byType.needed, neededCount);
+  assert.equal(sum.byType.card, cardCount);
+  assert.equal(sum.byType.video, seed.videos.length);
+  assert.equal(sum.byType.module, seed.modules.length);
+  assert.equal(sum.byType.goal, seed.life.goals.length);
+  assert.equal(sum.byType.deadline, seed.workday.deadlines.length);
+  // Every new kind keeps its own home page and facts.
+  const ideaRec = records.find((r) => r.type === 'idea' && r.id === 'id1');
+  assert.ok(ideaRec && ideaRec.title.startsWith('Ask Priya'));
+  assert.deepEqual(ideaRec.home, { view: 'today', label: 'Dashboard' });
+  assert.equal(ideaRec.meta.where, 'Library, 2nd floor');
+  const neededRec = findRecord(records, 'needed', 'toiletries:t1');
+  assert.ok(neededRec);
+  assert.equal(neededRec.title, 'Toothpaste');
+  assert.equal(neededRec.meta.categoryName, 'Toiletries');
+  assert.deepEqual(neededRec.home, { view: 'today', label: 'Dashboard' });
+  const deckSeed = seed.decks[0];
+  const cardRec = findRecord(records, 'card', `${deckSeed.id}:${deckSeed.cards[0].id}`);
+  assert.ok(cardRec);
+  assert.equal(cardRec.meta.deckName, deckSeed.name);
+  assert.equal(cardRec.title, deckSeed.cards[0].front);
+  assert.deepEqual(cardRec.home, { view: 'flashcards', label: 'Flashcards' });
+  const videoRec = findRecord(records, 'video', 'v1');
+  assert.ok(videoRec && videoRec.home.view === 'videos');
+  assert.ok(records.some((r) => r.type === 'module' && r.home.view === 'grades' && r.title === 'Biology'));
+  const goalRec = findRecord(records, 'goal', 'lg1');
+  assert.ok(goalRec);
+  assert.equal(goalRec.title, 'Run a half marathon');
+  assert.equal(goalRec.home.view, 'life');
+  assert.equal(goalRec.meta.area, 'health');
+  const deadlineRec = findRecord(records, 'deadline', 'dl1');
+  assert.ok(deadlineRec);
+  assert.equal(deadlineRec.home.view, 'workday');
+  // Multi-day tasks show on every day of their span.
+  const t7 = findRecord(records, 'task', 't7');
+  assert.ok(t7);
+  assert.equal(t7.date, '2026-12-17');
+  assert.equal(t7.meta.start, '2026-12-14');
+  assert.equal(recordsOn([t7], '2026-12-13').length, 0);
+  for (const day of ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']) assert.equal(recordsOn([t7], day).length, 1, `t7 on ${day}`);
+  assert.equal(recordsOn([t7], '2026-12-18').length, 0);
+  const t9 = findRecord(records, 'task', 't9');
+  assert.ok(t9);
+  for (const day of ['2026-12-16', '2026-12-18', '2026-12-20']) assert.equal(recordsOn([t9], day).length, 1, `t9 on ${day}`);
+  assert.equal(recordsOn([t9], '2026-12-15').length, 0);
+  assert.equal(recordsOn([t9], '2026-12-21').length, 0);
   // A multi-day event shows on each day of its span.
   const span = stateRecords({ planner: { events: [{ id: 'span1', title: 'Trip', date: '2026-12-14', endDate: '2026-12-16' }] } });
   assert.equal(recordsOn(span, '2026-12-13').length, 0);
@@ -3891,5 +3945,55 @@ test('record model: one shape for tasks, notes, events and tracker entries', () 
   assert.equal(eventRecord(null), null);
   assert.deepEqual(trackerRecords(null), []);
   assert.deepEqual(stateRecords(null), []);
-  assert.deepEqual(summarizeRecords(null), { total: 0, done: 0, open: 0, byType: { task: 0, note: 0, event: 0, tracker: 0 } });
+  assert.deepEqual(summarizeRecords(null), { total: 0, done: 0, open: 0, byType: Object.fromEntries(RECORD_TYPES.map((t) => [t, 0])) });
+  assert.deepEqual(stateRecords({}), []);
+  assert.deepEqual(stateRecords({ needed: { categories: [] } }), []);
+});
+
+test('needed tile ui state: open groups and kind filter save and load', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all' });
+  const saved = saveNeededUi({ open: { groceries: false, toiletries: true, __all: false }, kind: 'buy' }, storage);
+  assert.deepEqual(saved, { open: { groceries: false, toiletries: true, __all: false }, kind: 'buy' });
+  assert.ok(mem.get(NEEDED_UI_KEY).includes('toiletries'));
+  assert.deepEqual(loadNeededUi(storage), saved);
+  // Bad values are dropped or reset.
+  mem.set(NEEDED_UI_KEY, JSON.stringify({ open: { ok: true, bad: 'yes', long: true, '': false }, kind: 'nonsense' }));
+  const safe = loadNeededUi(storage);
+  assert.deepEqual(Object.keys(safe.open).sort(), ['long', 'ok']);
+  assert.equal(safe.kind, 'all');
+  mem.set(NEEDED_UI_KEY, '{broken');
+  assert.deepEqual(loadNeededUi(storage), { open: {}, kind: 'all' });
+  assert.deepEqual(normalizeNeededUi(null), { open: {}, kind: 'all' });
+  assert.deepEqual(normalizeNeededUi({ open: [], kind: 'check' }), { open: {}, kind: 'check' });
+  assert.deepEqual(loadNeededUi({ getItem() { throw new Error('blocked'); } }), { open: {}, kind: 'all' });
+  assert.deepEqual(saveNeededUi({ open: { a: true }, kind: 'do' }, { setItem() { throw new Error('blocked'); } }), { open: { a: true }, kind: 'do' });
+});
+
+test('search: records cover every item kind and open their home page', () => {
+  const seed = makeSeed(T);
+  const check = (query, type, titlePart) => {
+    const groups = searchEverything(seed, query, T);
+    const recs = groups.find((g) => g.label === 'Records');
+    assert.ok(recs, `Records group for ${query}`);
+    const hit = recs.items.find((r) => r.type === type && r.title.includes(titlePart));
+    assert.ok(hit, `${type} match for ${query}`);
+    assert.ok(VIEW_META[({ task: 'tasks', note: 'notes', event: 'calendar', tracker: 'healthtrackers', idea: 'today', needed: 'today', card: 'flashcards', video: 'videos', module: 'grades', goal: 'life', deadline: 'workday' })[type]]);
+    return hit;
+  };
+  check('Priya', 'idea', 'checkpoint diagram');
+  check('Toothpaste', 'needed', 'Toothpaste');
+  check('mitosis', 'card', '');
+  check('Amoeba', 'video', 'Cell Cycle');
+  check('BIOL 201', 'module', 'Biology');
+  check('half marathon', 'goal', 'Run a half marathon');
+  check('cell cycle', 'deadline', 'Quiz: cell cycle');
+  // Old item groups were folded into Records, so each item appears once.
+  const labels = searchEverything(seed, 'cell', T).map((g) => g.label);
+  assert.equal(labels.includes('Needed list'), false);
+  assert.equal(labels.includes('Videos'), false);
+  assert.equal(labels.includes('Grade modules'), false);
+  assert.equal(labels.includes('Flashcards'), false);
+  assert.ok(labels.includes('Records'));
 });

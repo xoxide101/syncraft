@@ -1,16 +1,16 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zf';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zf';
-import { normalizeLibrary } from './library.js?v=20261217zf';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zf';
-import { normalizeWeather } from './weather.js?v=20261217zf';
-import { normalizeNeeded } from './needed.js?v=20261217zf';
-import { normalizeWorkday } from './workday.js?v=20261217zf';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zf';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zf';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zf';
+import { makeSeed } from './seed.js?v=20261217zg';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zg';
+import { normalizeLibrary } from './library.js?v=20261217zg';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zg';
+import { normalizeWeather } from './weather.js?v=20261217zg';
+import { normalizeNeeded } from './needed.js?v=20261217zg';
+import { normalizeWorkday } from './workday.js?v=20261217zg';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zg';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zg';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zg';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
