@@ -4913,6 +4913,9 @@ test('account, sync and helper layer behind the shared record model', () => {
 
 test('store normalizes permissions, rooms, account and sync', () => {
   const seed = makeSeed(T);
+  const rawRoom = seed.rooms.find((r) => r.id === 'room-bio');
+  assert.equal(rawRoom.roles['Maya Chen'], 'owner');
+  assert.equal(rawRoom.roles['Jonas Weber'], 'editor');
   const legacy = { ...seed, account: { signedIn: false } };
   delete legacy.sync;
   delete legacy.pageAccess;

@@ -2,15 +2,15 @@
 // day and meal tracking. These pages read state only; actions.js makes every
 // change.
 
-import { icon } from './icons.js?v=20261217zl';
+import { icon } from './icons.js?v=20261217zm';
 import {
   esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek,
-} from './logic.js?v=20261217zl';
-import { pl } from './views-core.js?v=20261217zl';
+} from './logic.js?v=20261217zm';
+import { pl } from './views-core.js?v=20261217zm';
 import {
   normalizeHealthTrackers, validDay, sleepFor, sleepSummary, waterFor, waterSummary, moodFor, moodSummary,
   mealsFor, mealsSummary, healthTrends, TRACKER_TABS, SLEEP_QUALITIES, MOOD_PARTS, MOOD_LABELS, MEAL_SLOTS, WATER_TARGET_MAX,
-} from './health-trackers.js?v=20261217zl';
+} from './health-trackers.js?v=20261217zm';
 
 const TAB_LABELS = { sleep: 'Sleep', water: 'Water', mood: 'Mood', meals: 'Meals' };
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
@@ -313,7 +313,7 @@ function healthTrendsHtml(ctx, trackers) {
 
   const weekdayRows = weekdays.weekdays.map((w) => bar(w.label, w.avg ? w.avg.toFixed(1) : 0, 'mood')).join('');
   const weekdayBody = `<div class="ht-trend-rows">${weekdayRows}</div>
-    <p class="hint">${weekdays.best ? `Best day: ${esc(weekdays.best.label)} (${weekdays.best.avg} of 5) · Lowest: ${esc(weekdays.low.label)} (${weekdays.low.avg} of 5) · ${pl(weekdays.days, 'day')} of mood logs averaged.` : `Log mood on a few days to compare weekdays across the last ${weekdays.days} days.`}</p>`;
+    <p class="hint">${weekdays.best ? `Best day: ${esc(weekdays.best.label)} (${weekdays.best.avg} of 5) · Lowest: ${esc(weekdays.low.label)} (${weekdays.low.avg} of 5) · ${pl(weekdays.logged, 'day')} logged in the last ${weekdays.days} days.` : `Log mood on a few days to compare weekdays across the last ${weekdays.days} days.`}</p>`;
 
   const hydDots = hyd.rows.map((d) => `<i class="${d.met ? 'met' : d.glasses > 0 ? 'missed' : ''}" title="${esc(formatDayLong(d.day))} · ${d.glasses} of ${hyd.target} glasses"></i>`).join('');
   const hydBody = `<div class="ht-streak-grid">

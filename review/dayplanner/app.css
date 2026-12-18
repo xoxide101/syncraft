@@ -6376,3 +6376,15 @@ span.mini-tile { cursor: default; }
   .account-card .btn.small { min-height: 38px; }
   .account-card .input { min-height: 38px; }
 }
+
+@media (max-width: 720px) {
+  .room-member-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "av name del" ". role role";
+    align-items: center; row-gap: 6px; column-gap: 8px;
+  }
+  .room-member-row .avatar { grid-area: av; }
+  .room-member-row .room-member-name { grid-area: name; flex: none; min-width: 0; }
+  .room-member-row select { grid-area: role; width: 100%; min-width: 0; }
+  .room-member-row .icon-btn.tiny { grid-area: del; }
+}

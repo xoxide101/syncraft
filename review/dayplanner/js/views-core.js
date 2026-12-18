@@ -1,25 +1,25 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261217zl';
+import { icon } from './icons.js?v=20261217zm';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261217zl';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zl';
-import { coverArtHtml, coverById } from './covers.js?v=20261217zl';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zl';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zl';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zl';
+} from './logic.js?v=20261217zm';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261217zm';
+import { coverArtHtml, coverById } from './covers.js?v=20261217zm';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261217zm';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261217zm';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261217zm';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261217zl';
+} from './permissions.js?v=20261217zm';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261217zl';
+} from './calendar.js?v=20261217zm';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zl';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zl';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261217zm';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261217zm';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));

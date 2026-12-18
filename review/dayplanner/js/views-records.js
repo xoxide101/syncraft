@@ -1,20 +1,20 @@
 // Records and page ownership pages. These pages read state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261217zl';
-import { esc } from './logic.js?v=20261217zl';
-import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261217zl';
+import { icon } from './icons.js?v=20261217zm';
+import { esc } from './logic.js?v=20261217zm';
+import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261217zm';
 import {
   RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, stateRecords, summarizeRecords, filterRecords,
   bulkDoneEligible, normalizeRecordSelection, normalizeRecordFilters, RECORD_FILTER_LIMIT,
-} from './record-model.js?v=20261217zl';
-import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261217zl';
-import { normalizeProfile, normalizePageOwners, preferredName, ownerCount, ownerLabelList } from './ownership.js?v=20261217zl';
+} from './record-model.js?v=20261217zm';
+import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261217zm';
+import { normalizeProfile, normalizePageOwners, preferredName, ownerCount, ownerLabelList } from './ownership.js?v=20261217zm';
 import {
   GUEST_ACCESS, GUEST_ACCESS_LABELS, pageGuestAccess, isGuest, currentActor, actorChoices, actorLabel,
-} from './permissions.js?v=20261217zl';
-import { normalizeAccount, syncSummary } from './account.js?v=20261217zl';
-import { helperRecordSummary } from './helper.js?v=20261217zl';
+} from './permissions.js?v=20261217zm';
+import { normalizeAccount, syncSummary } from './account.js?v=20261217zm';
+import { helperRecordSummary } from './helper.js?v=20261217zm';
 
 function pageHead(eyebrow, title, sub, actions = '') {
   return `<div class="page-head">
@@ -258,7 +258,7 @@ export function viewOwnership(ctx) {
         <div class="owner-groups">${accessRows}</div>
       </details>
     </section>`;
-  return `${pageHead('Life · Ownership &amp; config', 'Page ownership &amp; config', 'Tell the planner your name and what to call you. Give each page an owner label, set guest access, and manage your local account and sync.', actions)}
+  return `${pageHead('Life · Ownership & config', 'Page ownership & config', 'Tell the planner your name and what to call you. Give each page an owner label, set guest access, and manage your local account and sync.', actions)}
     <div class="grid stats-4">
       ${statCard('Name', 'teacher', esc(profile.name || '—'), '', 'Shown on the planner and in shared rooms.')}
       ${statCard('What to call you', 'spark', esc(call === 'there' ? '—' : call), '', 'Used in the greeting and helper replies.')}

@@ -1,19 +1,19 @@
 // Browser storage for the day planner mockup. Everything lives in
 // localStorage; there are no server calls.
 
-import { makeSeed } from './seed.js?v=20261217zl';
-import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zl';
-import { normalizeLibrary } from './library.js?v=20261217zl';
-import { normalizeEmailcraft } from './emailcraft.js?v=20261217zl';
-import { normalizeWeather } from './weather.js?v=20261217zl';
-import { normalizeNeeded } from './needed.js?v=20261217zl';
-import { normalizeWorkday } from './workday.js?v=20261217zl';
-import { normalizePlannerPages } from './planner-pages.js?v=20261217zl';
-import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zl';
-import { normalizeLifestyle } from './lifestyle.js?v=20261217zl';
-import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zl';
-import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zl';
-import { normalizeAccount, normalizeSync } from './account.js?v=20261217zl';
+import { makeSeed } from './seed.js?v=20261217zm';
+import { normalizeIdeas, pruneIdeaLinks } from './ideas.js?v=20261217zm';
+import { normalizeLibrary } from './library.js?v=20261217zm';
+import { normalizeEmailcraft } from './emailcraft.js?v=20261217zm';
+import { normalizeWeather } from './weather.js?v=20261217zm';
+import { normalizeNeeded } from './needed.js?v=20261217zm';
+import { normalizeWorkday } from './workday.js?v=20261217zm';
+import { normalizePlannerPages } from './planner-pages.js?v=20261217zm';
+import { normalizeHealthTrackers } from './health-trackers.js?v=20261217zm';
+import { normalizeLifestyle } from './lifestyle.js?v=20261217zm';
+import { normalizeProfile, normalizePageOwners } from './ownership.js?v=20261217zm';
+import { normalizePageAccess, normalizeRooms } from './permissions.js?v=20261217zm';
+import { normalizeAccount, normalizeSync } from './account.js?v=20261217zm';
 
 export const STORAGE_KEY = 'studyplanner.mock.v1';
 
@@ -123,7 +123,7 @@ export function loadState() {
   } catch (err) {
     // A corrupt or blocked store falls back to fresh demo data.
   }
-  return makeSeed();
+  return normalize(makeSeed());
 }
 
 export function saveState(state) {
@@ -140,7 +140,7 @@ export function resetState() {
   } catch (err) {
     // ignore
   }
-  return makeSeed();
+  return normalize(makeSeed());
 }
 
 export function normalizeState(data) {

@@ -1,14 +1,14 @@
 // Sample data for the Student planner mockup. Dates sit around "today" so the
 // calendar, deadlines, charts and history always look alive.
 
-import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217zl';
-import { makeEmailcraftSeed } from './emailcraft.js?v=20261217zl';
-import { makeWeatherSeed } from './weather.js?v=20261217zl';
-import { NEEDED_DEFAULT } from './needed.js?v=20261217zl';
-import { defaultWorkday } from './workday.js?v=20261217zl';
-import { defaultPlannerPages } from './planner-pages.js?v=20261217zl';
-import { defaultHealthTrackers } from './health-trackers.js?v=20261217zl';
-import { defaultLifestyle } from './lifestyle.js?v=20261217zl';
+import { addDays, dateKey, startOfWeek } from './logic.js?v=20261217zm';
+import { makeEmailcraftSeed } from './emailcraft.js?v=20261217zm';
+import { makeWeatherSeed } from './weather.js?v=20261217zm';
+import { NEEDED_DEFAULT } from './needed.js?v=20261217zm';
+import { defaultWorkday } from './workday.js?v=20261217zm';
+import { defaultPlannerPages } from './planner-pages.js?v=20261217zm';
+import { defaultHealthTrackers } from './health-trackers.js?v=20261217zm';
+import { defaultLifestyle } from './lifestyle.js?v=20261217zm';
 
 function at(key, hour, minute = 0) {
   const [y, m, d] = String(key).split('-').map(Number);
@@ -417,6 +417,7 @@ export function makeSeed(today = dateKey()) {
       isPublic: true,
       desc: 'Cell cycle, mitosis and lab report prep.',
       members: ['Maya Chen', 'Jonas Weber', 'Priya Nair', 'Sam Okafor'],
+      roles: { 'Maya Chen': 'owner', 'Jonas Weber': 'editor', 'Priya Nair': 'editor', 'Sam Okafor': 'editor' },
       online: 2,
       createdAt: at(addDays(t, -4), 10, 0),
       chat: [
@@ -455,6 +456,7 @@ export function makeSeed(today = dateKey()) {
       isPublic: true,
       desc: 'Integration practice and problem set help.',
       members: ['Maya Chen', 'Leo Martins', 'Ana Sousa'],
+      roles: { 'Maya Chen': 'owner', 'Leo Martins': 'editor', 'Ana Sousa': 'editor' },
       online: 1,
       createdAt: at(addDays(t, -7), 13, 0),
       chat: [
@@ -483,6 +485,7 @@ export function makeSeed(today = dateKey()) {
       isPublic: false,
       desc: 'Draft feedback and source sharing.',
       members: ['Maya Chen', 'Noor Haddad', 'Tom Blake'],
+      roles: { 'Maya Chen': 'owner', 'Noor Haddad': 'editor', 'Tom Blake': 'editor' },
       online: 1,
       createdAt: at(addDays(t, -3), 16, 0),
       chat: [
