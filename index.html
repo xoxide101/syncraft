@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=217" />
+    <link rel="stylesheet" href="./app.css?v=218" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -64,6 +64,53 @@
       <button class="menu-root" data-app-menu="format" aria-haspopup="menu" aria-expanded="false">Format</button>
       <button class="menu-root" data-app-menu="help" aria-haspopup="menu" aria-expanded="false">Help</button>
       <button id="mode-switch" class="mode-switch" type="button" title="Switch between the whiteboard and the tiles">☰ Tiles</button>
+    </nav>
+
+    <nav id="ribbon" class="ribbon" aria-label="Insert, draw and history tools">
+      <div class="ribbon-tabs" role="tablist" aria-label="Ribbon tabs">
+        <button type="button" class="ribbon-tab on" role="tab" id="ribbon-tab-insert" data-ribbon-tab="insert" aria-selected="true" aria-controls="ribbon-insert">Insert</button>
+        <button type="button" class="ribbon-tab" role="tab" id="ribbon-tab-draw" data-ribbon-tab="draw" aria-selected="false" aria-controls="ribbon-draw" tabindex="-1">Draw</button>
+        <button type="button" class="ribbon-tab" role="tab" id="ribbon-tab-history" data-ribbon-tab="history" aria-selected="false" aria-controls="ribbon-history" tabindex="-1">History</button>
+      </div>
+      <div class="ribbon-panels">
+        <div id="ribbon-insert" class="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-insert">
+          <button type="button" class="ribbon-btn" data-ribbon-act="image" title="Put an image at the cursor in the open page">Image…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="sheet" title="Put a spreadsheet (.xlsx, .csv or .tsv) in as a table">Spreadsheet…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="word" title="Put the words and pictures of a Word file in the page">Word document…</button>
+          <span class="ribbon-sep" aria-hidden="true"></span>
+          <button type="button" class="ribbon-btn" data-ribbon-act="table" title="Put a 3 by 3 table at the cursor">Table</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="equation" title="Put an equation at the cursor">Equation…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="diagram" title="Put a diagram at the cursor">Diagram…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="drawing" title="Draw a sketch and put it at the cursor">Drawing…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="link" title="Put a link in the page">Link…</button>
+          <span class="ribbon-hint">These go in the open page at the cursor. With no page open, a new one opens.</span>
+        </div>
+        <div id="ribbon-draw" class="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-draw" hidden>
+          <button type="button" class="ribbon-btn" data-ribbon-act="drawing" title="Draw a sketch and put it in the page">Drawing in page…</button>
+          <span class="ribbon-sep" aria-hidden="true"></span>
+          <button type="button" class="ribbon-btn" data-ribbon-act="pen-board" title="Turn the pen on or off for the board">Pen on board</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="erase-board" title="Rub out ink strokes on the board">Eraser</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="undo-stroke" title="Remove the last ink stroke">Undo stroke</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="clear-ink" title="Clear the ink on this board">Clear ink</button>
+          <label class="ribbon-field">Colour
+            <select id="ribbon-ink-color" aria-label="Ink colour">
+              <option value="#1f2228">Ink black</option>
+              <option value="#e03131">Red</option>
+              <option value="#1971c2">Blue</option>
+              <option value="#2f9e44">Green</option>
+            </select>
+          </label>
+          <button type="button" class="ribbon-btn" data-ribbon-act="card-ink" title="Draw on the picked card">Draw on picked card</button>
+          <span class="ribbon-hint">A sketch goes in the page. The pen draws on the board or a picked card.</span>
+        </div>
+        <div id="ribbon-history" class="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-history" hidden>
+          <button type="button" class="ribbon-btn" data-ribbon-act="undo" title="Undo the last change">Undo</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="redo" title="Redo the last change">Redo</button>
+          <span class="ribbon-sep" aria-hidden="true"></span>
+          <button type="button" class="ribbon-btn" data-ribbon-act="history" title="Show the history of the open or picked card and restore a version">Card history…</button>
+          <span class="ribbon-hint">Undo and Redo work on the open page or the board. Card history restores an earlier version.</span>
+        </div>
+      </div>
     </nav>
     <div id="app-menu" class="app-menu" role="menu" hidden></div>
     <div id="group-menu" class="group-menu" role="menu" hidden>
@@ -760,6 +807,31 @@
       </form>
     </dialog>
 
+    <dialog id="ink-pad-dialog" class="dialog ink-pad-dialog" aria-label="Draw a sketch">
+      <div class="ink-pad-wrap">
+        <div class="props-head">
+          <div>
+            <h2>Draw a sketch</h2>
+            <p class="muted">The sketch goes in the page at the cursor.</p>
+          </div>
+          <button type="button" class="btn icon" id="ink-pad-close" aria-label="Close">×</button>
+        </div>
+        <div class="ink-pad-tools">
+          <button type="button" class="btn small" id="ink-pad-pen" aria-pressed="true">Pen</button>
+          <button type="button" class="btn small" id="ink-pad-eraser" aria-pressed="false">Eraser</button>
+          <label class="ink-pad-field">Colour <input type="color" id="ink-pad-color" value="#1f2228" /></label>
+          <label class="ink-pad-field">Size <input type="range" id="ink-pad-size" min="1" max="14" value="3" /></label>
+          <button type="button" class="btn small" id="ink-pad-undo">Undo</button>
+          <button type="button" class="btn small" id="ink-pad-clear">Clear</button>
+        </div>
+        <canvas id="ink-pad-canvas" class="ink-pad-canvas" width="640" height="320" aria-label="Sketch pad"></canvas>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="ink-pad-cancel">Cancel</button>
+          <button type="button" class="btn primary" id="ink-pad-insert">Insert drawing</button>
+        </div>
+      </div>
+    </dialog>
+
     <dialog id="props-dialog" class="dialog props-dialog">
       <form method="dialog">
         <div class="props-head">
@@ -858,6 +930,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=337"></script>
+    <script type="module" src="./js/app.js?v=338"></script>
   </body>
 </html>

@@ -7257,3 +7257,117 @@ body.space3d-on {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Ribbon tabs: Insert, Draw and History tools. */
+.ribbon {
+  position: relative;
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 6px;
+  background: #1e2127;
+  border-bottom: 1px solid var(--line);
+  color: #d8dbe1;
+}
+.ribbon-tabs { display: flex; gap: 3px; }
+.ribbon-tab {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  color: #aeb4bf;
+  font: 600 11.5px var(--ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.ribbon-tab:hover { color: #fff; background: #2e323a; }
+.ribbon-tab.on,
+.ribbon-tab[aria-selected="true"] { color: #fff; background: #343840; }
+.ribbon-panels { display: flex; }
+.ribbon-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+.ribbon-panel[hidden] { display: none; }
+.ribbon-btn {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid #3a3f48;
+  border-radius: 6px;
+  background: #2a2e35;
+  color: #e6e8ec;
+  font: 600 11px var(--ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.ribbon-btn:hover { background: #3b4250; border-color: #6f7a8d; color: #fff; }
+.ribbon-sep { width: 1px; height: 18px; margin: 0 3px; background: #3a3f48; }
+.ribbon-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 11px var(--ui, system-ui, sans-serif);
+  color: #cfd2d8;
+}
+.ribbon-field select {
+  padding: 3px 5px;
+  border: 1px solid #3a3f48;
+  border-radius: 5px;
+  background: #23262d;
+  color: #e6e8ec;
+  font: 11px var(--ui, system-ui, sans-serif);
+}
+.ribbon-hint {
+  margin-left: 4px;
+  font: 11px var(--ui, system-ui, sans-serif);
+  color: #8f96a3;
+}
+@media (max-width: 720px) {
+  .ribbon-hint { display: none; }
+}
+
+/* Drawing pad: a small sketch window that puts a picture in the page. */
+.ink-pad-dialog { width: min(94vw, 720px); max-height: 94vh; }
+.ink-pad-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.ink-pad-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.ink-pad-tools .btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.ink-pad-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 11px var(--ui, system-ui, sans-serif);
+  color: #cfd2d8;
+}
+.ink-pad-canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  background: #fff;
+  border: 1px solid #3a3f48;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.ink-pad-dialog .dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

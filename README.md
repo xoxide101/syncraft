@@ -150,6 +150,20 @@ Then open `http://localhost:8000/`.
   form. **Back to board** returns.
 - The menu bar has Home, File, Edit, View, Insert, Format and Help. File and View
   hold the usual commands: open, export, undo, copy, Workbench, zoom and fit.
+- The ribbon under the menu bar has three tabs: **Insert**, **Draw** and
+  **History**. **Insert** puts an image, a spreadsheet (`.xlsx`, `.csv` or
+  `.tsv`, as a table), a Word document (`.docx`, `.odt`, `.rtf` and other text
+  files) or a 3 × 3 table at the cursor in the open page. If no page is open, a
+  new note opens first. Equation, Diagram, Drawing and Link are there too. The
+  rich note window has matching **Image**, **Sheet**, **Word**, **Draw** and
+  **History** buttons on its bar. An image or a sketch goes inline at the
+  cursor; a spreadsheet or Word document goes after the current line, with a
+  new line after it. **Draw** opens the sketch pad (pen, eraser, colour, size,
+  undo, clear) and holds the board pen, eraser, undo stroke, clear ink, ink
+  colour and **Draw on picked card**. **History** has Undo, Redo and Card
+  history, which lists saved versions of the picked card and restores one. The
+  Insert menu also has **Insert image…**, **Insert spreadsheet…**, **Insert
+  Word document…** and **Draw in the page…**.
 - Search all work with **Ctrl/Cmd+K**, the magnifier, or **Home → Search all
   work**. Results group by section and group.
 - The bottom bar groups the work: Workbench, Shelves, Binders, Folders, Boards

@@ -8803,6 +8803,539 @@ function openFigureDialog(options) {
   area.focus();
 }
 
+/* ------------------------------------------- ribbon: insert, draw, history */
+
+// The document reader is large, so it loads the first time a Word file or a
+// document is put in a page.
+function loadCraftDocs() {
+  if (window.CraftDocs) return Promise.resolve(window.CraftDocs);
+  return new Promise((resolve) => {
+    const have = document.querySelector('script[data-syncraft-docs]');
+    if (have) {
+      have.addEventListener('load', () => resolve(window.CraftDocs || null), { once: true });
+      have.addEventListener('error', () => resolve(null), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = './js/vendor/craft-docs.js';
+    script.dataset.syncraftDocs = '1';
+    script.onload = () => resolve(window.CraftDocs || null);
+    script.onerror = () => resolve(null);
+    document.head.append(script);
+  });
+}
+
+// True when the rich note window is open and ready.
+function editorOpen() {
+  return Boolean(editorDialog && editorDialog.open && editorApi && editorApi.ed);
+}
+
+// The page an inline item goes in: the open note, the picked card, or a new
+// note when nothing is open. A page is a card with a rich text note.
+function openPageForInline() {
+  if (editorOpen()) return editorApi;
+  const picked = [...selected].map(findActiveNote).find((n) => n && n.class !== 'index' && !n.loose && !n.doc);
+  if (picked) {
+    openEditor(picked.id);
+    if (editorOpen()) return editorApi;
+  }
+  if (editorNoteId) {
+    const last = findActiveNote(editorNoteId);
+    if (last && last.class !== 'index' && !last.loose && !last.doc) {
+      openEditor(last.id);
+      if (editorOpen()) return editorApi;
+    }
+  }
+  const p = boardCenter();
+  const spot = freeSpot(p.x, p.y, 320, 230);
+  mark();
+  const note = makeNote('', spot.x - 160, spot.y - 115, 320, 230, newColor, { parentId: viewParent || null });
+  activeNotes().push(note);
+  sel = note.id;
+  selected = new Set([note.id]);
+  persist();
+  renderAll();
+  openEditor(note.id);
+  return editorOpen() ? editorApi : null;
+}
+
+// Put HTML in the open page. Inline pieces (a picture or a drawing) go at the
+// cursor. Blocks (a table, a Word file) go after the line the cursor is on,
+// with a fresh line after them to type on.
+function insertInlineHtml(html, opts = {}) {
+  const api = editorApi;
+  if (!api || !api.ed || !html) return false;
+  const ed = api.ed;
+  const tools = opts.tools || api.tools || {};
+  if (typeof tools.backSel === 'function') tools.backSel();
+  else ed.focus();
+  const sel = document.getSelection();
+  let range = sel && sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+  if (!range) {
+    range = document.createRange();
+    range.selectNodeContents(ed);
+    range.collapse(false);
+  }
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  if (!holder.innerHTML.trim()) return false;
+  if (!opts.block) {
+    const frag = document.createDocumentFragment();
+    const nodes = [...holder.childNodes];
+    nodes.forEach((node) => frag.append(node));
+    range.deleteContents();
+    range.insertNode(frag);
+    const last = nodes[nodes.length - 1];
+    if (!last) return false;
+    const space = document.createTextNode(' ');
+    last.parentNode.insertBefore(space, last.nextSibling);
+    const next = document.createRange();
+    next.setStart(space, 1);
+    next.collapse(true);
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(next);
+    }
+  } else {
+    let anchor = range.startContainer;
+    if (anchor.nodeType === 3) anchor = anchor.parentElement;
+    const host = anchor && anchor.nodeType === 1 ? anchor.closest('p,div,li,h1,h2,h3,h4,h5,h6,blockquote,pre') : null;
+    const next = document.createElement('p');
+    next.innerHTML = '<br>';
+    if (host && host !== ed && ed.contains(host)) {
+      const empty = !String(host.textContent || '').trim() && !host.querySelector('img,table,figure');
+      if (empty) {
+        host.replaceWith(holder);
+        holder.after(next);
+      } else {
+        host.after(holder, next);
+      }
+    } else {
+      range.deleteContents();
+      range.insertNode(holder);
+      holder.after(next);
+    }
+    const sel2 = document.getSelection();
+    const caret = document.createRange();
+    caret.setStart(next, 0);
+    caret.collapse(true);
+    if (sel2) {
+      sel2.removeAllRanges();
+      sel2.addRange(caret);
+    }
+  }
+  if (typeof tools.changed === 'function') tools.changed();
+  ed.focus();
+  return true;
+}
+
+function inlineImageData(file) {
+  if (!file || !/^image\/(png|jpe?g|gif|webp|svg\+xml)$/i.test(String(file.type || ''))) {
+    return Promise.reject(new Error('That is not a picture file.'));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      if (!dataUrl) { reject(new Error('The picture could not be read.')); return; }
+      if (file.size <= 180 * 1024 || /^image\/svg\+xml/i.test(String(file.type || ''))) { resolve(dataUrl); return; }
+      try {
+        const img = await new Promise((ok, no) => {
+          const el = new Image();
+          el.onload = () => ok(el);
+          el.onerror = () => no(new Error('The picture could not be read.'));
+          el.src = dataUrl;
+        });
+        const scale = Math.min(1, 1400 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL(String(file.type) === 'image/png' ? 'image/png' : 'image/jpeg', 0.84));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    reader.onerror = () => reject(new Error('The picture could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addInlineImage(file) {
+  if (!editorOpen() && !openPageForInline()) return;
+  toast('Reading the image…');
+  try {
+    const src = await inlineImageData(file);
+    const ok = insertInlineHtml(`<img src="${src}" alt="${esc(file.name || 'Image')}" style="max-width:100%">`);
+    toast(ok ? 'Image inserted in the page.' : 'The image could not be inserted.');
+  } catch (error) {
+    toast(error.message || 'The image could not be read.');
+  }
+}
+
+function sheetRowsCsv(text, delim) {
+  const s = String(text || '').replace(/\r\n?/g, '\n');
+  if (!s.trim()) return [];
+  const first = s.split('\n')[0];
+  const sep = delim || (first.split('\t').length > first.split(',').length ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"' && s[i + 1] === '"') { field += '"'; i += 1; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"' && !field) quoted = true;
+    else if (c === sep) { row.push(field); field = ''; }
+    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((cell) => String(cell || '').trim()));
+}
+
+function gridTableHtml(rows) {
+  const clean = rows.slice(0, 60).map((row) => row.slice(0, 12));
+  if (!clean.length) return '';
+  const width = Math.max(...clean.map((row) => row.length), 1);
+  return `<table style="border-collapse:collapse;width:100%"><tbody>${clean.map((row, ri) => `<tr>${Array.from({ length: width }, (_, ci) => {
+    const cell = row[ci] == null ? '' : String(row[ci]);
+    const style = `border:1px solid #b9b2a2;padding:4px 8px;vertical-align:top${ri === 0 ? ';font-weight:700;background:#f2efe6' : ''}`;
+    return `<td style="${style}">${esc(cell) || '<br>'}</td>`;
+  }).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+async function gridRowsFromFile(file) {
+  const name = String(file.name || '');
+  const ext = (name.toLowerCase().match(/\.([a-z0-9]+)$/) || ['', ''])[1];
+  if (ext === 'csv' || ext === 'tsv') {
+    return { rows: sheetRowsCsv(await file.text(), ext === 'tsv' ? '\t' : undefined), kind: ext.toUpperCase() };
+  }
+  if (ext === 'xlsx' || ext === 'xlsm') {
+    const entries = await zipReadText(file, (entry) => entry === 'xl/sharedStrings.xml' || /^xl\/worksheets\/[^/]+\.xml$/i.test(entry));
+    const sheetName = Object.keys(entries).filter((entry) => /^xl\/worksheets\/[^/]+\.xml$/i.test(entry)).sort()[0];
+    if (!sheetName) throw new Error('No worksheet was found in this file.');
+    const sharedXml = entries['xl/sharedStrings.xml'] || '';
+    const shared = sharedXml
+      ? [...new DOMParser().parseFromString(sharedXml, 'application/xml').querySelectorAll('si')].map((si) => [...si.querySelectorAll('t')].map((t) => t.textContent).join(''))
+      : [];
+    const doc = new DOMParser().parseFromString(entries[sheetName], 'application/xml');
+    const rows = [];
+    for (const rowEl of doc.querySelectorAll('row')) {
+      const cells = [];
+      for (const cell of rowEl.querySelectorAll('c')) {
+        const kind = cell.getAttribute('t');
+        let value = '';
+        if (kind === 's') value = shared[Number((cell.querySelector('v') || {}).textContent || 0)] || '';
+        else if (kind === 'inlineStr') value = [...cell.querySelectorAll('t')].map((t) => t.textContent || '').join('');
+        else if (kind === 'b') value = (cell.querySelector('v') || {}).textContent === '1' ? 'TRUE' : 'FALSE';
+        else value = (cell.querySelector('v') || {}).textContent || '';
+        cells[colIndex(cell.getAttribute('r'))] = value;
+      }
+      if (cells.length) rows.push(cells);
+      if (rows.length >= 60) break;
+    }
+    return { rows, kind: 'Excel' };
+  }
+  throw new Error('Use an .xlsx, .csv or .tsv file for a spreadsheet.');
+}
+
+async function addInlineSheet(file) {
+  if (!editorOpen() && !openPageForInline()) return;
+  toast('Reading the spreadsheet…');
+  try {
+    const got = await gridRowsFromFile(file);
+    const html = gridTableHtml(got.rows);
+    if (!html) { toast('That sheet has no cells to put in the page.'); return; }
+    const ok = insertInlineHtml(html, { block: true });
+    const cut = got.rows.length > 60 || got.rows.some((r) => r.length > 12);
+    toast(ok ? `Spreadsheet put in the page (${got.kind}).${cut ? ' It stops at 60 rows and 12 columns.' : ''}` : 'The spreadsheet could not be inserted.');
+  } catch (error) {
+    toast(error.message || 'The spreadsheet could not be read.');
+  }
+}
+
+async function addInlineWord(file) {
+  if (!editorOpen() && !openPageForInline()) return;
+  toast('Reading the document…');
+  try {
+    const D = await loadCraftDocs();
+    if (!D || typeof D.read !== 'function') throw new Error('The document reader did not load.');
+    const got = await D.read(file);
+    if (!got || !String(got.html || '').trim()) throw new Error('That document has no words to put in the page.');
+    const html = String(got.html || '');
+    if (html.length > 620000) throw new Error('That document is too large for one page. Save it smaller, or use Insert → Attach a document.');
+    const ok = insertInlineHtml(html, { block: true });
+    toast(ok ? `${got.kind || 'Document'} put in the page.` : 'The document could not be inserted.');
+  } catch (error) {
+    toast(error.message || 'The document could not be read.');
+  }
+}
+
+function insertInlineTable(rows = 3, cols = 3) {
+  if (!openPageForInline()) return;
+  const cells = Array.from({ length: rows }, () => `<tr>${Array.from({ length: cols }, () => '<td style="border:1px solid #b9b2a2;padding:4px 8px"><br></td>').join('')}</tr>`).join('');
+  const ok = insertInlineHtml(`<table style="border-collapse:collapse;width:100%"><tbody>${cells}</tbody></table>`, { block: true });
+  toast(ok ? 'Table inserted in the page.' : 'The table could not be inserted.');
+}
+
+async function insertInlineLink() {
+  const api = openPageForInline();
+  if (!api) return;
+  if (api.tools && typeof api.tools.saveSel === 'function') api.tools.saveSel();
+  const href = await askName('Insert a link', 'https://', 'The address to open.');
+  if (href == null) return;
+  const url = String(href).trim();
+  if (!/^(https?:|mailto:|tel:)/i.test(url)) { toast('Use an address that starts with https://, mailto: or tel:.'); return; }
+  const label = await askName('Link words', url, 'The words to show. Leave empty for the address.');
+  const text = label == null ? url : String(label).trim() || url;
+  const ok = insertInlineHtml(`<a href="${esc(url)}">${esc(text)}</a>`);
+  toast(ok ? 'Link inserted in the page.' : 'The link could not be inserted.');
+}
+
+function openInlineFigure(mode) {
+  const api = openPageForInline();
+  if (!api) return;
+  if (api.tools && typeof api.tools.saveSel === 'function') api.tools.saveSel();
+  openFigureDialog({
+    mode,
+    title: mode === 'math' ? 'Insert an equation' : 'Insert a diagram',
+    onInsert: (source, display) => insertFigureAtCursor(api.tools, mode, source, mode === 'math' ? display : true),
+  });
+}
+
+// The drawing pad: a small sketch goes in the page as a picture.
+let inkPadStrokes = [];
+let inkPadDrawing = null;
+let inkPadEraser = false;
+let inkPadTools = null;
+
+function inkPadPoint(event) {
+  const canvas = $('ink-pad-canvas');
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
+    y: ((event.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height,
+  };
+}
+
+function redrawInkPad() {
+  const canvas = $('ink-pad-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const stroke of inkPadStrokes) {
+    ctx.strokeStyle = stroke.colour;
+    ctx.lineWidth = stroke.size;
+    if (stroke.points.length === 1) {
+      ctx.fillStyle = stroke.colour;
+      ctx.beginPath();
+      ctx.arc(stroke.points[0].x, stroke.points[0].y, Math.max(0.6, stroke.size / 2), 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    stroke.points.forEach((pt, i) => (i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)));
+    ctx.stroke();
+  }
+}
+
+function setInkPadTool(eraser) {
+  inkPadEraser = Boolean(eraser);
+  $('ink-pad-pen')?.setAttribute('aria-pressed', inkPadEraser ? 'false' : 'true');
+  $('ink-pad-eraser')?.setAttribute('aria-pressed', inkPadEraser ? 'true' : 'false');
+}
+
+function openInkPad(tools) {
+  const api = editorApi;
+  if (!editorOpen() || !api) return;
+  inkPadTools = tools || api.tools;
+  if (inkPadTools && typeof inkPadTools.saveSel === 'function') inkPadTools.saveSel();
+  const dialog = $('ink-pad-dialog');
+  if (!dialog) return;
+  inkPadStrokes = [];
+  inkPadDrawing = null;
+  setInkPadTool(false);
+  $('ink-pad-color').value = String(penColor || inkColorEl.value || '#1f2228');
+  $('ink-pad-size').value = '3';
+  redrawInkPad();
+  if (!dialog.open) dialog.showModal();
+}
+
+function closeInkPad() {
+  inkPadDrawing = null;
+  const dialog = $('ink-pad-dialog');
+  if (dialog && dialog.open) dialog.close();
+}
+
+function insertInkPadDrawing() {
+  if (!inkPadStrokes.length) { toast('Draw something first.'); return; }
+  const canvas = $('ink-pad-canvas');
+  const src = canvas ? canvas.toDataURL('image/png') : '';
+  closeInkPad();
+  if (!src || !editorOpen()) { toast('Open a page to insert the drawing.'); return; }
+  const ok = insertInlineHtml(`<img src="${src}" alt="Drawing" style="max-width:100%">`, { tools: inkPadTools || editorApi.tools });
+  toast(ok ? 'Drawing inserted in the page.' : 'The drawing could not be inserted.');
+}
+
+// Open a file window for an inline insert. The cursor in the page is kept, so
+// the file lands where the person was typing.
+function openInlinePick(kind, tools) {
+  const api = openPageForInline();
+  if (!api) { toast('Open a page first.'); return; }
+  if (kind === 'draw') { openInkPad(tools || api.tools); return; }
+  if (tools && typeof tools.saveSel === 'function') tools.saveSel();
+  else if (api.tools && typeof api.tools.saveSel === 'function') api.tools.saveSel();
+  const accept = kind === 'image' ? 'image/*' : kind === 'sheet' ? '.xlsx,.xlsm,.csv,.tsv' : '.docx,.docm,.dotx,.odt,.rtf,.html,.htm,.md,.markdown,.txt';
+  // The note window is modal, so its file box goes inside it; otherwise the
+  // browser makes the box inert and the picker never opens.
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.hidden = true;
+  input.dataset.inlinePick = kind;
+  (editorDialog.open ? editorDialog : document.body).append(input);
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    input.remove();
+    if (!file) return;
+    if (kind === 'image') addInlineImage(file).catch(() => toast('The image could not be inserted.'));
+    else if (kind === 'sheet') addInlineSheet(file).catch(() => toast('The spreadsheet could not be inserted.'));
+    else addInlineWord(file).catch(() => toast('The document could not be inserted.'));
+  });
+  input.addEventListener('cancel', () => input.remove());
+  input.click();
+}
+
+function ribbonUndo() {
+  if (editorOpen() && typeof editorApi.undo === 'function') { editorApi.undo(); return; }
+  undo();
+}
+
+function ribbonRedo() {
+  if (editorOpen() && typeof editorApi.redo === 'function') { editorApi.redo(); return; }
+  redo();
+}
+
+function openCardHistory() {
+  let note = editorOpen() ? findActiveNote(editorNoteId) : null;
+  if (!note) note = [...selected].map(findActiveNote).find((n) => n && n.class !== 'index');
+  if (!note && editorNoteId) note = findActiveNote(editorNoteId);
+  if (!note) { toast('Pick a card to see its history.'); return; }
+  openProperties({ kind: 'note', id: note.id });
+}
+
+function ribbonAction(act) {
+  if (act === 'image' || act === 'sheet' || act === 'word' || act === 'drawing' || act === 'draw') { openInlinePick(act === 'drawing' || act === 'draw' ? 'draw' : act); return; }
+  if (act === 'table') { insertInlineTable(3, 3); return; }
+  if (act === 'equation') { openInlineFigure('math'); return; }
+  if (act === 'diagram') { openInlineFigure('diagram'); return; }
+  if (act === 'link') { insertInlineLink().catch(() => toast('The link could not be inserted.')); return; }
+  if (act === 'pen-board') { setPen(!penOn); return; }
+  if (act === 'erase-board') { $('ink-erase')?.click(); return; }
+  if (act === 'undo-stroke') { $('ink-undo')?.click(); return; }
+  if (act === 'clear-ink') { $('ink-clear')?.click(); return; }
+  if (act === 'card-ink') {
+    const note = [...selected].map(findActiveNote).find((n) => n && n.class !== 'index') || findActiveNote(editorNoteId);
+    if (!note) { toast('Pick a card, then draw on it.'); return; }
+    startCardInk(note);
+    return;
+  }
+  if (act === 'undo') { ribbonUndo(); return; }
+  if (act === 'redo') { ribbonRedo(); return; }
+  if (act === 'history') { openCardHistory(); return; }
+}
+
+function selectRibbonTab(name) {
+  document.querySelectorAll('[data-ribbon-tab]').forEach((tab) => {
+    const on = tab.dataset.ribbonTab === name;
+    tab.classList.toggle('on', on);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+    const panel = $(tab.getAttribute('aria-controls'));
+    if (panel) panel.hidden = !on;
+  });
+}
+
+document.querySelectorAll('[data-ribbon-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => selectRibbonTab(tab.dataset.ribbonTab));
+});
+document.querySelectorAll('[data-ribbon-act]').forEach((btn) => {
+  btn.addEventListener('click', () => ribbonAction(btn.dataset.ribbonAct));
+});
+$('ribbon-ink-color')?.addEventListener('change', (event) => {
+  inkColorEl.value = event.target.value;
+  penColor = String(event.target.value || '#1f2228');
+});
+// The drawing pad tools.
+$('ink-pad-pen')?.addEventListener('click', () => setInkPadTool(false));
+$('ink-pad-eraser')?.addEventListener('click', () => setInkPadTool(true));
+$('ink-pad-undo')?.addEventListener('click', () => { inkPadStrokes.pop(); redrawInkPad(); });
+$('ink-pad-clear')?.addEventListener('click', () => { inkPadStrokes = []; redrawInkPad(); });
+$('ink-pad-close')?.addEventListener('click', closeInkPad);
+$('ink-pad-cancel')?.addEventListener('click', closeInkPad);
+$('ink-pad-insert')?.addEventListener('click', insertInkPadDrawing);
+{
+  const canvas = $('ink-pad-canvas');
+  if (canvas) {
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button != null && event.button !== 0) return;
+      event.preventDefault();
+      try { canvas.setPointerCapture(event.pointerId); } catch { /* */ }
+      const base = Math.max(1, Number($('ink-pad-size').value) || 3);
+      const colour = inkPadEraser ? '#ffffff' : String($('ink-pad-color').value || '#1f2228');
+      inkPadDrawing = { colour, size: inkPadEraser ? base * 4 : base, points: [inkPadPoint(event)] };
+      inkPadStrokes.push(inkPadDrawing);
+      redrawInkPad();
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!inkPadDrawing) return;
+      event.preventDefault();
+      inkPadDrawing.points.push(inkPadPoint(event));
+      redrawInkPad();
+    });
+    const endPad = (event) => {
+      if (!inkPadDrawing) return;
+      inkPadDrawing = null;
+      try { canvas.releasePointerCapture(event.pointerId); } catch { /* */ }
+    };
+    canvas.addEventListener('pointerup', endPad);
+    canvas.addEventListener('pointercancel', endPad);
+  }
+}
+
+if (window.CraftEditor && window.CraftEditor.register) {
+  window.CraftEditor.register('syncraft-inline-image', {
+    group: 'insert',
+    make: (tools) => tools.btn('Image', 'Insert an image at the cursor', () => openInlinePick('image', tools)),
+  });
+  window.CraftEditor.register('syncraft-inline-sheet', {
+    group: 'insert',
+    make: (tools) => tools.btn('Sheet', 'Insert an .xlsx, .csv or .tsv spreadsheet as a table at the cursor', () => openInlinePick('sheet', tools)),
+  });
+  window.CraftEditor.register('syncraft-inline-word', {
+    group: 'insert',
+    make: (tools) => tools.btn('Word', 'Insert the words and pictures of a Word file at the cursor', () => openInlinePick('word', tools)),
+  });
+  window.CraftEditor.register('syncraft-inline-draw', {
+    group: 'insert',
+    make: (tools) => tools.btn('Draw', 'Draw a sketch and put it at the cursor', () => openInlinePick('draw', tools)),
+  });
+  window.CraftEditor.register('syncraft-card-history', {
+    group: 'history',
+    make: (tools) => tools.btn('History', 'Show this card history and restore an earlier version', () => openCardHistory()),
+  });
+}
+
 if (window.CraftEditor && window.CraftEditor.register) {
   window.CraftEditor.register('syncraft-copy-document', {
     group: 'insert',
@@ -15643,6 +16176,11 @@ const APP_MENUS = {
     { label: 'Study this board…', action: openStudy, hint: 'one card at a time' },
   ],
   insert: [
+    { label: 'Insert image…', hint: 'inline in the page', action: () => openInlinePick('image') },
+    { label: 'Insert spreadsheet…', hint: '.xlsx, .csv or .tsv inline', action: () => openInlinePick('sheet') },
+    { label: 'Insert Word document…', hint: '.docx inline in the page', action: () => openInlinePick('word') },
+    { label: 'Draw in the page…', hint: 'a sketch inline', action: () => openInlinePick('draw') },
+    { sep: true },
     { label: 'New idea', hint: 'N', action: centerNote },
     { label: 'Add from clipboard…', action: captureFromClipboard },
     { label: 'Add a file…', action: () => $('capture-file-input').click() },
