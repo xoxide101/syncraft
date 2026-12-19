@@ -20786,8 +20786,8 @@ window.addEventListener('resize', applyView);
 // The View tools sit in the left panel and in the View menu. A large page opens
 // in a full in-screen window that can also dock at the right. Small movable
 // components are plugins: each one registers once, then shows in the page
-// window and the View panel. The interface chooser on the main screen keeps
-// every shell in one list, so a new look is one more entry.
+// window and the View panel. The interface toggle on the main screen steps
+// through one list of shells, so a new look is one more entry.
 // View tools follow NoteCraft (MIT OR Apache-2.0); this code is written for Syncraft.
 
 const PAPER_TONES = [
@@ -21409,10 +21409,17 @@ function interfaceDef(id) {
   return INTERFACES.find((item) => item.id === id) || INTERFACES[0];
 }
 
+function nextInterfaceId(id) {
+  const at = INTERFACES.findIndex((item) => item.id === id);
+  return INTERFACES[(at + 1 + INTERFACES.length) % INTERFACES.length].id;
+}
+
 function renderInterfaceChooser() {
   const el = $('ui-chooser');
   if (!el) return;
-  el.innerHTML = '<span class="ui-chooser-label">Interface</span>' + INTERFACES.map((it) => `<button type="button" class="ui-choice${it.id === interfaceChoice ? ' on' : ''}" data-interface-pick="${esc(it.id)}" aria-pressed="${it.id === interfaceChoice ? 'true' : 'false'}" title="${esc(it.hint)}">${esc(it.name)}</button>`).join('') + '<span class="ui-chooser-more" title="More options can be added to this list">+ more later</span>';
+  const now = interfaceDef(interfaceChoice);
+  const next = interfaceDef(nextInterfaceId(now.id));
+  el.innerHTML = `<button type="button" class="ui-toggle" data-interface-next="${esc(next.id)}" aria-label="Interface: ${esc(now.name)}. Switch to ${esc(next.name)}." title="Current: ${esc(now.name)}. Click to switch to ${esc(next.name)}."><span class="ui-toggle-icon" aria-hidden="true">⇄</span><b>${esc(now.name)}</b><span class="ui-toggle-next">Next: ${esc(next.name)}</span></button>`;
 }
 
 function activePlaceName() {
@@ -21737,7 +21744,7 @@ function applyInterface(id, tell = true) {
   if (tell) {
     persist();
     toast(def.id === 'wm'
-      ? 'Windows Mobile interface is on. Use Start for the Today screen, and the Interface chooser to switch back.'
+      ? 'Windows Mobile interface is on. Use Start for the Today screen, and the Interface list there to switch back.'
       : 'Classic board interface is on.');
   }
 }
@@ -21804,6 +21811,8 @@ $('editor-page-window')?.addEventListener('click', () => {
 });
 
 $('ui-chooser')?.addEventListener('click', (event) => {
+  const next = event.target.closest('[data-interface-next]');
+  if (next) { setInterface(next.dataset.interfaceNext); return; }
   const pick = event.target.closest('[data-interface-pick]');
   if (pick) setInterface(pick.dataset.interfacePick);
 });

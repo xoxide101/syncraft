@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=223" />
+    <link rel="stylesheet" href="./app.css?v=224" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -214,7 +214,7 @@
       </aside>
 
             <main id="stage" class="stage" aria-label="Board">
-        <div id="ui-chooser" class="ui-chooser" role="group" aria-label="Interface chooser"></div>
+        <div id="ui-chooser" class="ui-chooser" role="group" aria-label="Interface toggle"></div>
 
         <svg id="flow-layer" class="flow-layer" aria-hidden="true"></svg>
         <svg id="frame-layer" class="flow-layer frame-layer" aria-hidden="true"></svg>
@@ -903,7 +903,7 @@
             <p>The <b>Workbench</b> tab at the far left of the bottom bar shows all 11 forms in one view. Open a form from there.</p>
             <p>The <b>View</b> panel at the top of the library finds pages and cards, adds ideas, quick notes and pages, and holds the View tools. <b>Full page</b> opens the picked card, or the whole page, in a large in-screen window with zoom, rule lines, paper colour and source. <b>Dock</b> keeps the window at the right side. A large card opens in the page window on its own. <b>New window</b> opens the page in a new browser window, and <b>Quick note</b> writes a note straight into the Inbox.</p>
             <p>Small components sit on top of a page window and move with a drag on their top bar. They come from plugins: an equation, a diagram, a table, a formula table and a position box. Pick one under <b>Components</b>, then press <b>+ Add</b>.</p>
-            <p>The <b>Interface</b> chooser at the top right of the board switches the main screen between the Classic board and the Windows Mobile (WM) shell. WM adds a title bar, a Today screen with the clock, tiles, pages and the interface list, and soft keys at the bottom. The chooser keeps every interface in one list, so more can be added later.</p>
+            <p>The single <b>Interface</b> toggle at the top right of the normal dashboard steps through every interface, starting with the Classic board and the Windows Mobile (WM) shell. One click changes to the next interface. WM adds a title bar, a Today screen with the clock, tiles, pages and the interface list, and soft keys at the bottom. The toggle reads from one list, so more interfaces can be added later.</p>
             <p>The menu bar has <b>Home</b>, <b>File</b>, <b>Edit</b>, <b>View</b>, <b>Insert</b>, <b>Format</b> and <b>Help</b>. File and View hold the usual commands.</p>
             <p>Press <b>Ctrl/Cmd+K</b>, or click the magnifier, to search all work. Results group by section and group.</p>
             <p>Use the small arrow at the search to close the library, and the arrow at the left edge to open it. Sections and Groups each have Collapse all and Expand all. Groups indent under their parent, even when the parent is a note.</p>
@@ -1009,6 +1009,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=345"></script>
+    <script type="module" src="./js/app.js?v=346"></script>
   </body>
 </html>

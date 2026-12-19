@@ -7624,7 +7624,7 @@ body.space3d-on {
 .pw-comp-text { min-height: 44px; outline: none; font: 12.5px/1.5 var(--ui); color: #1f2228; white-space: pre-wrap; }
 .pw-comp-text:empty::before { content: 'Type here…'; color: #928a7a; }
 
-/* ------------------------------------------------------- interface chooser */
+/* ------------------------------------------------------ interface toggle */
 .ui-chooser {
   position: absolute;
   top: 10px;
@@ -7632,33 +7632,37 @@ body.space3d-on {
   z-index: 45;
   display: flex;
   align-items: center;
-  gap: 4px;
   max-width: calc(100% - 28px);
-  padding: 4px 6px;
+  padding: 3px 4px;
   background: rgba(26, 28, 33, 0.92);
   border: 1px solid #3a3f48;
   border-radius: 999px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
   font: 10.5px var(--ui);
 }
-.ui-chooser-label { padding: 0 4px; color: var(--dim); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 8.5px; }
-.ui-choice {
-  min-height: 24px;
-  padding: 0 9px;
-  color: #cfd2d8;
+.ui-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 11px;
+  color: #f1f3f6;
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 999px;
-  font: 600 10.5px var(--ui);
+  font: 600 11px var(--ui);
   cursor: pointer;
   white-space: nowrap;
 }
-.ui-choice:hover { background: var(--chrome-3); }
-.ui-choice.on { background: var(--accent); color: var(--accent-ink); }
-.ui-chooser-more { padding: 0 5px; color: #7f838b; font-size: 9.5px; white-space: nowrap; }
+.ui-toggle:hover { background: var(--chrome-3); }
+.ui-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ui-toggle-icon { color: var(--accent); font-size: 14px; line-height: 1; }
+.ui-toggle b { font-weight: 700; }
+.ui-toggle-next { color: #aeb3bc; font-size: 10px; font-weight: 500; }
 @media (max-width: 720px) {
-  .ui-chooser { top: 8px; right: 8px; flex-wrap: wrap; border-radius: 10px; }
-  .ui-chooser-more { display: none; }
+  .ui-chooser { top: 8px; right: 8px; max-width: calc(100% - 16px); border-radius: 10px; }
+  .ui-toggle { white-space: normal; text-align: left; }
+  .ui-toggle-next { display: none; }
 }
 body.wm .ui-chooser { display: none; }
 

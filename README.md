@@ -39,10 +39,10 @@ Then open `http://localhost:8000/`.
   table and Position box. Pick one under Components, press + Add, then drag its
   top bar. Each comes from a plugin (`registerPageComponent`) and stays on the
   card.
-- **Interface chooser** on the main screen: switches between Classic board and
-  Windows Mobile (WM). WM adds a Pocket PC shell: title bar, Today screen with
-  clock, tiles, interface list, pages and cards, soft keys at the bottom, and a
-  silver skin. The Today tiles have **Auto fit** (fits all tiles into the WM
+- **Interface toggle** on the normal dashboard: one button that steps through
+  every interface, from Classic board to Windows Mobile (WM) and later ones.
+  WM adds a Pocket PC shell: title bar, Today screen with clock, tiles,
+  interface list, pages and cards, soft keys at the bottom, and a silver skin. The Today tiles have **Auto fit** (fits all tiles into the WM
   screen and keeps that fit when the screen changes size), **User selected**
   (your own positions and sizes) and **Default** (back to the default layout).
   In both modes, drag a tile to move it and drag its corner to size it; the
