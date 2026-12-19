@@ -1036,6 +1036,13 @@ input[type="checkbox"] { accent-color: #b65834; width: 15px; height: 15px; curso
 .pg-top .nav-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .pg-top .brand-block > div > span { color: var(--muted); }
 .pg-top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pg-dash-switch { gap: 6px; }
+.pg-dash-icon { color: var(--accent); font-size: 14px; line-height: 1; }
+.pg-dash-switch b { font-weight: 700; }
+.pg-dash-next { color: var(--muted); font-size: 11px; font-weight: 500; }
+@media (max-width: 720px) {
+  .pg-dash-next { display: none; }
+}
 
 .pg-hero { padding-top: 34px; padding-bottom: 24px; }
 .pg-hero h1 { font-size: clamp(34px, 5vw, 56px); margin: 10px 0 10px; max-width: 820px; }
@@ -3224,6 +3231,18 @@ const PG_KEY = 'standalone.planner.playground.v1';
 const PG_MARKER = '__standalonePlannerPlayground=';
 const DRAW_COLORS = ['#24313d', '#b65834', '#2f6f8f', '#2f8a5b', '#c23b5a', '#7c5cbf'];
 const TAB_COLORS = ['#b65834', '#2f6f8f', '#2f8a5b', '#c23b5a', '#7c5cbf', '#8a6a2f'];
+const DASH_SWITCH = [
+  { id: 'tiles', name: 'Windows Mobile' },
+  { id: 'grid', name: 'Grid dashboard' },
+];
+
+function dashSwitchPair() {
+  const id = state.setup.startTemplate;
+  if (id === 'tiles') return { now: DASH_SWITCH[0], next: DASH_SWITCH[1] };
+  if (id === 'grid') return { now: DASH_SWITCH[1], next: DASH_SWITCH[0] };
+  const tpl = START_TEMPLATES.find((t) => t.id === id);
+  return { now: { id, name: tpl ? tpl.name : 'Grid dashboard' }, next: DASH_SWITCH[1] };
+}
 
 const root = document.getElementById('pg-app');
 const toastEl = document.getElementById('pg-toast');
@@ -3703,11 +3722,13 @@ function renderDrawSection() {
 }
 
 function renderPlayground() {
+  const pair = dashSwitchPair();
   return `<div class="pg-shell">
     <header class="pg-top">
       <div class="landing-wrap nav-row">
         ${brandBlock('Playground · separate from the main planner')}
         <div class="pg-top-actions">
+          <button type="button" class="btn small pg-dash-switch" data-pg="dash-switch" data-next="${pair.next.id}" aria-label="Start page preview: ${esc(pair.now.name)}. Switch to ${esc(pair.next.name)}." title="Start page preview: ${esc(pair.now.name)}. Click to switch to ${esc(pair.next.name)}."><span class="pg-dash-icon" aria-hidden="true">⇄</span><b>${esc(pair.now.name)}</b><span class="pg-dash-next">Next: ${esc(pair.next.name)}</span></button>
           <a class="btn small ghost" href="./index.html">Open full planner ${icon('right', 13)}</a>
           <button type="button" class="btn small" data-pg="reset">Reset playground</button>
         </div>
@@ -3934,6 +3955,15 @@ document.addEventListener('click', (e) => {
   const action = el.dataset.pg;
   if (el.tagName === 'A') e.preventDefault();
 
+  if (action === 'dash-switch') {
+    const nextId = el.dataset.next === 'grid' ? 'grid' : 'tiles';
+    state.setup.startTemplate = nextId;
+    syncPlanner(state);
+    save();
+    renderAll(true);
+    showToast(`Preview: ${nextId === 'tiles' ? 'Windows Mobile' : 'Grid dashboard'}`);
+    return;
+  }
   if (action === 'start-template') {
     if (!START_TEMPLATES.some((t) => t.id === el.dataset.id)) return;
     state.setup.startTemplate = el.dataset.id;

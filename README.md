@@ -44,7 +44,11 @@ Then open `http://localhost:8000/`.
   Windows Mobile (WM) and later ones. On Syncraft it switches the screen in
   place. On Dayplanner it opens Syncraft in the next interface in a new tab.
   Syncraft also reads `?interface=classic` or `?interface=wm` from its address
-  once, then drops the query so the normal saved choice works again.
+  once, then drops the query so the normal saved choice works again. The WM
+  skin keeps white text on the top form tabs (Idea to Product) over the dark
+  tab backgrounds. The Standalone Planner playground (`review/standalone-planner/`)
+  has a sticky top bar switch between Windows Mobile (Phone mini map) and
+  Grid dashboard (At a glance) for size checks.
   WM adds a Pocket PC shell: title bar, Today screen with clock, tiles,
   interface list, pages and cards, soft keys at the bottom, and a silver skin. The Today tiles have **Auto fit** (fits all tiles into the WM
   screen and keeps that fit when the screen changes size), **User selected**

@@ -7838,8 +7838,11 @@ body.wm .ribbon-btn:hover { background: #e7f0fb; border-color: #3c6fa8; }
 body.wm .ribbon-hint, body.wm .ribbon-field { color: #444; }
 body.wm .ribbon-field select { color: #111; background: #fff; border-color: #8e8a83; }
 body.wm .tabs-bar, body.wm .cats-bar { background: linear-gradient(#e9e7e2, #cfccc6); border-color: #8e8a83; }
-body.wm .tab, body.wm .cat, body.wm .bar-arrow, body.wm .cat-active { color: #111; }
-body.wm .tab:hover, body.wm .cat:hover { background: #cfe3fa; color: #111; }
+body.wm .cat, body.wm .bar-arrow, body.wm .cat-active { color: #111; }
+body.wm .tab { color: #f1f3f6; }
+body.wm .tab:hover { background: #2a2e35; color: #ffffff; }
+body.wm .tab[aria-selected="true"] { color: #ffffff; }
+body.wm .cat:hover { background: #cfe3fa; color: #111; }
 body.wm .shell { background: #d6d3ce; }
 body.wm .sidebar { background: #ece9e3; color: #111; border-right: 1px solid #8e8a83; }
 body.wm .sidebar .row { color: #111; }
