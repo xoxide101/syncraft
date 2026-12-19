@@ -7,9 +7,12 @@ import { mapBook } from './core/book-map.js?v=16';
 import { readPdf } from './core/pdf-book.js?v=9';
 import { syncConfig, pullBoard, pushBoard } from './core/sync.js?v=1';
 import { boardTree as boardTreeOf, boardBranch, boardChildren, boardRows, fixBoardParents } from './boards.js?v=1';
-import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=33';
+import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=34';
 import { LADDER, RUNGS, rungText, moveFolder, moveBinder, shiftShelf, setShelfColor, setBinderColor, setShelfNote, shelfRows, boardRestoreBranch, deletedBytes, formatBytes } from './library.js?v=2';
-import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=44';
+import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=45';
+import { texFigure, MATH_EXAMPLES, TEX_MAX } from './core/math.js?v=1';
+import { mermaidFigure, DIAGRAM_EXAMPLES, DIAGRAM_MAX } from './core/diagram.js?v=1';
+import { enhanceFigures, figureHtml } from './core/figures.js?v=1';
 import { LINK_SPOTS, flowMap, cleanSpot, spotPoint, nearestSpot, rectOf } from './strings.js?v=3';
 import { openSpace } from './space.js?v=16';
 import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } from './ai.js?v=2';
@@ -2188,7 +2191,7 @@ function findActiveNote(id) {
   return activeNotes().find((n) => n.id === id);
 }
 
-const RICH_TAGS = new Set(['p', 'div', 'br', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'sub', 'sup', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'hr', 'font']);
+const RICH_TAGS = new Set(['p', 'div', 'br', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'sub', 'sup', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'hr', 'font', 'figure', 'figcaption']);
 const RICH_DROP = new Set(['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'select', 'textarea', 'link', 'meta', 'title', 'svg', 'math', 'template', 'noscript', 'head']);
 const RICH_ATTRS = {
   a: ['href', 'title'],
@@ -2197,7 +2200,14 @@ const RICH_ATTRS = {
   th: ['colspan', 'rowspan'],
   table: ['border', 'cellpadding', 'cellspacing', 'data-cre-page'],
   font: ['color', 'face', 'size'],
+  span: ['class', 'data-tex', 'data-display', 'data-mermaid'],
+  div: ['class', 'data-tex', 'data-display', 'data-mermaid'],
+  pre: ['class', 'data-mermaid'],
+  code: ['class'],
+  figure: ['class'],
 };
+// The classes a saved equation or diagram wrapper may keep, and no others.
+const FIGURE_CLASSES = new Set(['craft-figure', 'craft-math', 'craft-diagram', 'craft-figure-ok', 'craft-figure-error', 'mermaid']);
 
 function splitStyle(value) {
   const out = [];
@@ -2279,6 +2289,15 @@ function sanitizeRich(html) {
           if (/^(https?:|data:image\/(png|jpe?g|gif|webp|svg\+xml);)/i.test(val)) el.setAttribute('src', val);
         } else if (name === 'data-cre-page') {
           el.setAttribute(name, val.slice(0, 300000));
+        } else if (name === 'class') {
+          const kept = val.split(/\s+/).filter((token) => FIGURE_CLASSES.has(token)).slice(0, 4);
+          if (kept.length) el.setAttribute('class', kept.join(' '));
+        } else if (name === 'data-tex') {
+          el.setAttribute(name, val.slice(0, TEX_MAX));
+        } else if (name === 'data-mermaid') {
+          el.setAttribute(name, val.slice(0, DIAGRAM_MAX));
+        } else if (name === 'data-display') {
+          el.setAttribute(name, val === '0' ? '0' : '1');
         } else if (['width', 'height', 'colspan', 'rowspan', 'border', 'cellpadding', 'cellspacing', 'size'].includes(name)) {
           if (/^\d{1,4}$/i.test(val)) el.setAttribute(name, val);
         } else {
@@ -2290,7 +2309,12 @@ function sanitizeRich(html) {
     }
   };
   walk(doc.body, out);
-  out.querySelectorAll('a:empty, b:empty, i:empty, u:empty, span:empty').forEach((x) => x.remove());
+  // An empty span goes, but an equation or diagram wrapper keeps its source
+  // in a data attribute and draws again when the note opens.
+  out.querySelectorAll('a:empty, b:empty, i:empty, u:empty, span:empty').forEach((x) => {
+    if (x.matches('[data-tex], [data-mermaid], .craft-figure')) return;
+    x.remove();
+  });
   return out.innerHTML;
 }
 
@@ -5490,6 +5514,34 @@ document.addEventListener('mousedown', (event) => {
 window.addEventListener('scroll', hideHighlightLink, true);
 window.addEventListener('resize', hideHighlightLink);
 
+// Add an equation card or a diagram card from the Insert menu.
+function addFigureCard(mode, source) {
+  const p = boardCenter();
+  const placed = activeNotes().filter((n) => n.doc && n.doc.sections && n.doc.sections.some((s) => s.kind === 'math' || s.kind === 'diagram')).length % 4;
+  mark();
+  const note = makeNote('', p.x - (mode === 'diagram' ? 180 : 160) + placed * 20, p.y - 110 + placed * 20, mode === 'diagram' ? 360 : 320, mode === 'diagram' ? 240 : 170, mode === 'diagram' ? 'green' : 'blue', {
+    parentId: viewParent || null,
+    title: mode === 'diagram' ? 'Diagram' : 'Equation',
+  });
+  note.kind = 'doc';
+  note.doc = { sections: [{ id: uid(), kind: mode, text: String(source).slice(0, docTextMax(mode)), checked: false }] };
+  activeNotes().push(note);
+  sel = note.id;
+  selected = new Set([note.id]);
+  persist();
+  if (nudgeIntoPlace(note)) persist();
+  renderAll();
+  toast((mode === 'diagram' ? 'Diagram' : 'Equation') + ' added. Double-click it to change the source.');
+}
+
+function openFigureCard(mode) {
+  openFigureDialog({
+    mode,
+    title: mode === 'diagram' ? 'Add a diagram card' : 'Add an equation card',
+    onInsert: (source) => addFigureCard(mode, source),
+  });
+}
+
 // A chart from the Insert menu: a bar chart with example values.
 function addChart() {
   const p = boardCenter();
@@ -8610,15 +8662,169 @@ function openDocPicker(tools) {
     closeClipPop();
     tools.backSel();
     document.execCommand('insertHTML', false, html);
+    if (editorApi && editorApi.ed) enhanceFigures(editorApi.ed);
     tools.changed();
   });
   (editorDialog.open ? editorDialog : document.body).append(veil, pop);
+}
+
+// An equation or a diagram goes into the note at the cursor. The figure is
+// placed with a Range, so its class and source attributes stay in the note.
+function insertFigureAtCursor(tools, mode, source, display) {
+  const ed = editorApi && editorApi.ed;
+  if (!ed) return;
+  tools.backSel();
+  const sel = document.getSelection();
+  let range = sel && sel.rangeCount && ed.contains(sel.anchorNode) ? sel.getRangeAt(0) : null;
+  if (!range) {
+    range = document.createRange();
+    range.selectNodeContents(ed);
+    range.collapse(false);
+  }
+  // A caret inside an earlier figure goes after it, never inside it.
+  const inside = range.startContainer.nodeType === 1 ? range.startContainer.closest('.craft-figure') : range.startContainer.parentElement && range.startContainer.parentElement.closest('.craft-figure');
+  if (inside && ed.contains(inside)) {
+    range = document.createRange();
+    range.setStartAfter(inside);
+    range.collapse(true);
+  }
+  const holder = document.createElement('div');
+  holder.innerHTML = figureHtml(mode, source, { display });
+  const node = holder.firstElementChild;
+  if (!node) return;
+  range.deleteContents();
+  range.insertNode(node);
+  // Put the caret after the figure, with a space so typing goes on.
+  const space = document.createTextNode(' ');
+  node.parentNode.insertBefore(space, node.nextSibling);
+  const next = document.createRange();
+  next.setStart(space, 1);
+  next.collapse(true);
+  if (sel) {
+    sel.removeAllRanges();
+    sel.addRange(next);
+  }
+  enhanceFigures(ed);
+  tools.changed();
+  toast(mode === 'math' ? 'Equation inserted.' : 'Diagram inserted.');
+}
+
+// Draw the figures in the note window again after a pause.
+let editorFigureTimer = 0;
+function scheduleEditorFigures() {
+  clearTimeout(editorFigureTimer);
+  editorFigureTimer = setTimeout(() => {
+    editorFigureTimer = 0;
+    if (editorApi && editorApi.ed) enhanceFigures(editorApi.ed);
+  }, 260);
+}
+
+// A small window for an equation or a diagram: examples, source, live figure.
+let figurePop = null;
+let figureVeil = null;
+function closeFigureDialog() {
+  if (figurePop) figurePop.remove();
+  if (figureVeil) figureVeil.remove();
+  figurePop = null;
+  figureVeil = null;
+  document.removeEventListener('keydown', figureDialogKey, true);
+}
+function figureDialogKey(event) {
+  if (event.key === 'Escape' && figurePop) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeFigureDialog();
+  }
+}
+function openFigureDialog(options) {
+  closeFigureDialog();
+  const mode = options.mode === 'diagram' ? 'diagram' : 'math';
+  const examples = mode === 'math' ? MATH_EXAMPLES : DIAGRAM_EXAMPLES;
+  let display = options.display !== false;
+  const initial = options.initial || (mode === 'math' ? examples[0].tex : examples[0].source);
+  const veil = document.createElement('div');
+  veil.className = 'clip-veil figure-veil';
+  const pop = document.createElement('div');
+  pop.className = 'clip-pop figure-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-modal', 'true');
+  pop.setAttribute('aria-label', options.title || (mode === 'math' ? 'Equation' : 'Diagram'));
+  pop.innerHTML = `<div class="clip-head"><b>${esc(options.title || (mode === 'math' ? 'Add an equation' : 'Add a diagram'))}</b><button type="button" class="clip-x" aria-label="Close">×</button></div>
+    <div class="figure-gallery">${examples.map((item, i) => `<button type="button" class="figure-example${i === 0 ? ' on' : ''}" data-fixture="${i}">${esc(item.name)}</button>`).join('')}</div>
+    <textarea class="figure-source" rows="4" spellcheck="false" aria-label="${mode === 'math' ? 'TeX source' : 'Mermaid source'}">${esc(initial)}</textarea>
+    ${mode === 'math' ? '<label class="figure-display"><input type="checkbox" checked> Show on its own line</label>' : ''}
+    <div class="figure-preview" aria-live="polite"></div>
+    <div class="figure-actions"><button type="button" class="btn small" data-figure-cancel="1">Cancel</button><button type="button" class="btn small primary" data-figure-insert="1">Insert</button></div>`;
+  veil.addEventListener('click', closeFigureDialog);
+  pop.querySelector('.clip-x').addEventListener('click', closeFigureDialog);
+  const area = pop.querySelector('.figure-source');
+  const preview = pop.querySelector('.figure-preview');
+  const paint = () => {
+    const source = area.value.trim();
+    if (!source) {
+      preview.innerHTML = '<p class="figure-hint">Type a source, or pick an example.</p>';
+      return;
+    }
+    const res = mode === 'math' ? texFigure(source, { display, size: 22 }) : mermaidFigure(source);
+    if (res.ok) preview.innerHTML = res.svg;
+    else preview.innerHTML = `<p class="figure-error">${esc(res.error || 'The figure could not be drawn.')}</p><pre>${esc(source)}</pre>`;
+  };
+  pop.querySelectorAll('[data-fixture]').forEach((btn) => btn.addEventListener('click', () => {
+    const item = examples[Number(btn.dataset.fixture)];
+    area.value = item.tex || item.source || '';
+    pop.querySelectorAll('[data-fixture]').forEach((other) => other.classList.toggle('on', other === btn));
+    paint();
+  }));
+  const check = pop.querySelector('.figure-display input');
+  if (check) check.addEventListener('change', () => {
+    display = check.checked;
+    paint();
+  });
+  pop.querySelector('[data-figure-cancel]').addEventListener('click', closeFigureDialog);
+  pop.querySelector('[data-figure-insert]').addEventListener('click', () => {
+    const source = area.value.trim();
+    if (!source) {
+      area.focus();
+      return;
+    }
+    closeFigureDialog();
+    options.onInsert(source, display);
+  });
+  area.addEventListener('input', paint);
+  (editorDialog.open ? editorDialog : document.body).append(veil, pop);
+  figurePop = pop;
+  figureVeil = veil;
+  document.addEventListener('keydown', figureDialogKey, true);
+  paint();
+  area.focus();
 }
 
 if (window.CraftEditor && window.CraftEditor.register) {
   window.CraftEditor.register('syncraft-copy-document', {
     group: 'insert',
     make: (tools) => tools.btn('Board doc', 'Put a copy of a document from this board, or a picture from this note, into the text', () => openDocPicker(tools)),
+  });
+  window.CraftEditor.register('syncraft-equation', {
+    group: 'insert',
+    make: (tools) => tools.btn('Equation', 'Insert a maths equation at the cursor', () => {
+      tools.saveSel();
+      openFigureDialog({
+        mode: 'math',
+        title: 'Insert an equation',
+        onInsert: (source, display) => insertFigureAtCursor(tools, 'math', source, display),
+      });
+    }),
+  });
+  window.CraftEditor.register('syncraft-diagram', {
+    group: 'insert',
+    make: (tools) => tools.btn('Diagram', 'Insert a Mermaid diagram at the cursor', () => {
+      tools.saveSel();
+      openFigureDialog({
+        mode: 'diagram',
+        title: 'Insert a diagram',
+        onInsert: (source) => insertFigureAtCursor(tools, 'diagram', source, true),
+      });
+    }),
   });
 }
 
@@ -8715,6 +8921,11 @@ function openEditor(id, opts = {}) {
     ask: (title, text, options) => askName(title, (options && options.input && options.input.value) || '', text || ''),
     toast: (message) => toast(message),
   });
+  // Draw any equation or diagram the note holds, and watch for a pasted one.
+  if (editorApi && editorApi.ed) {
+    enhanceFigures(editorApi.ed);
+    editorApi.ed.addEventListener('input', scheduleEditorFigures);
+  }
   editorDialog.showModal();
   editorDialog.scrollTop = 0;
   requestAnimationFrame(() => {
@@ -14206,7 +14417,7 @@ function editDocSection(noteId, span) {
     }
     // Take the snapshot before the new text lands, so Undo goes back.
     mark();
-    sec.text = span.textContent.trim().slice(0, 400);
+    sec.text = span.textContent.trim().slice(0, docTextMax(sec.kind));
     if (moveDepth) sec.depth = nextBranchDepth(sec, moveDepth);
     // A pinned line reads from here, so its card title follows this edit.
     activeNotes().forEach((item) => {
@@ -15432,6 +15643,8 @@ const APP_MENUS = {
     { label: 'Add from clipboard…', action: captureFromClipboard },
     { label: 'Add a file…', action: () => $('capture-file-input').click() },
     { label: 'Attach a document…', action: pickDocFile, hint: 'Word, slides, sheet, EPUB' },
+    { label: 'Add an equation…', action: () => openFigureCard('math'), hint: 'TeX maths as a figure' },
+    { label: 'Add a diagram…', action: () => openFigureCard('diagram'), hint: 'Mermaid: flowchart, sequence, pie, chart' },
     { label: 'Map this board as a document', action: makeBoardMapDoc },
     { label: 'Map the API and the AI links', action: makeApiMapDoc },
     { label: 'Mind map from a web address…', action: mindMapFromWeb },
@@ -19270,6 +19483,7 @@ canvas.addEventListener('change', (event) => {
   const sec = note && note.doc && note.doc.sections.find((item) => item.id === pick.dataset.docKind);
   if (!sec) return;
   const next = pick.value;
+  const prevKind = sec.kind;
   if (next === 'file' && !sec.file) {
     attachDocFile(note.id, sec.id);
     renderBoard();
@@ -19283,9 +19497,12 @@ canvas.addEventListener('change', (event) => {
   else if (!['h2', 'bullet', 'num'].includes(next)) sec.depth = 0;
   if (next === 'date' && !/^\d{4}-\d{2}-\d{2}/.test(String(sec.text || ''))) sec.text = new Date().toISOString().slice(0, 10);
   if (next === 'table' && !String(sec.text || '').includes('|')) sec.text = 'Item | Owner; Plan | Me; Build | Me';
+  if (next === 'math' && prevKind !== 'math' && !/[\\^_]/.test(String(sec.text || ''))) sec.text = MATH_EXAMPLES[1].tex;
+  if (next === 'diagram' && prevKind !== 'diagram' && !/^(flowchart|graph|sequenceDiagram|pie|xychart-beta)\b/i.test(String(sec.text || '').trim())) sec.text = DIAGRAM_EXAMPLES[0].source;
+  sec.text = String(sec.text || '').slice(0, docTextMax(next));
   persist();
   renderBoard();
-  toast('Line kind: ' + next + '.');
+  toast('Line kind: ' + ((DOC_KINDS.find((item) => item.v === next) || {}).label || next) + '.');
 });
 
 const docFileInput = $('doc-file-input');

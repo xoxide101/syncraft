@@ -345,9 +345,7 @@ The full model, the class ladder and the rules for wrap and open are in
 
 ## Limit of this version
 
-A document line has a kind. Hover a line and pick the kind in the small box on
-the left: Title, Heading, Text, Bullet, Number, Check, Highlight, Quote, Code,
-Table, Date or File. **+ line** at the foot of the card adds a line. A table
+A document line has a kind. Hover a line and pick the kind in the small box on the left: Title, Heading, Text, Bullet, Number, Check, Highlight, Quote, Code, Table, Date, File, Equation or Diagram. **+ line** at the foot of the card adds a line. A table
 writes its rows as `Head | Head 2; Value | Value 2`, one row per `;`. A date
 line holds `YYYY-MM-DD`. A file line holds one file up to 400 KB; click it to
 save the file again.
@@ -611,6 +609,8 @@ moves it into another book. The menu on a card moves it, and its group
 children, onto another board; the card keeps its place, so the new board shows
 it where it was, and the strings that held it stay on the old board. No move
 ever changes a card's place on the board it lands on, and no move deletes data.
+
+**Insert → Add an equation…** puts a TeX equation card on the board, and **Insert → Add a diagram…** puts a Mermaid diagram card there. The window has a gallery to start from, a source box and a live figure. The equation source covers letters, numbers, operators, Greek letters and symbols, superscripts and subscripts, `\frac`, `\sqrt`, `\sum`, `\prod`, `\int` and `\lim` with limits, `\left … \right` delimiters, `\text`, accents, matrix and cases environments, and spacing. A command it does not know stays as text. The diagram source covers `flowchart` and `graph` (TD, TB, BT, LR, RL; node shapes, labelled edges, dashed and thick arrows), `sequenceDiagram` (actors, messages, notes, loop and alt blocks), `pie` and `xychart-beta` bar and line charts. A diagram type that is not drawn says why and keeps its source. In the note window, **Equation** and **Diagram** on the editor bar put a figure at the cursor, and a pasted `<pre class="mermaid">` block draws too. A figure keeps its source in a small data attribute and draws on load, so a note stays small. On a document card, choose **Equation** or **Diagram** as the line kind; double-click the line to change the source.
 
 **Insert → Add a chart** puts a chart card on the board. Pick the type in the
 box at the foot of the card: **Bar**, **Bar 3D**, **Bar flat**, **Pie**,

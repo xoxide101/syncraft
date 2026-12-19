@@ -2,8 +2,11 @@
 // The renderer takes the board context it reads, so this module keeps no app
 // state and the board module can draw a card at any time.
 
-import { esc, truncateTitle, cleanTags, cleanTodos, DOC_KINDS, CHART_COLORS, CHART_TYPES, STAGE_LABEL } from './model.js?v=32';
+import { esc, truncateTitle, cleanTags, cleanTodos, DOC_KINDS, CHART_COLORS, CHART_TYPES, STAGE_LABEL } from './model.js?v=34';
 import { SVG_NS, strokeEl } from './ink.js?v=2';
+import { texFigure } from './core/math.js?v=1';
+import { mermaidFigure } from './core/diagram.js?v=1';
+import { enhanceFigures } from './core/figures.js?v=1';
 
 const RESIZE_DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
@@ -266,6 +269,39 @@ export function docBody(note, ctx) {
         text.append(pic);
       }
       text.append(file);
+    } else if (sec.kind === 'math') {
+      // An equation line: the TeX source draws as a figure. If it cannot be
+      // drawn, the source stays as code.
+      const fig = texFigure(sec.text, { display: true, size: 20 });
+      if (fig.ok) {
+        const holder = document.createElement('div');
+        holder.className = 'doc-figure doc-math-figure';
+        holder.innerHTML = fig.svg;
+        text.append(holder);
+      } else {
+        const code = document.createElement('code');
+        code.className = 'doc-code';
+        code.textContent = sec.text;
+        text.append(code);
+      }
+    } else if (sec.kind === 'diagram') {
+      // A Mermaid line: the source draws as a figure. A diagram that cannot be
+      // drawn says why and keeps the source.
+      const fig = mermaidFigure(sec.text);
+      if (fig.ok) {
+        const holder = document.createElement('div');
+        holder.className = 'doc-figure doc-diagram-figure';
+        holder.innerHTML = fig.svg;
+        text.append(holder);
+      } else {
+        const why = document.createElement('div');
+        why.className = 'figure-error';
+        why.textContent = fig.error;
+        const code = document.createElement('code');
+        code.className = 'doc-code';
+        code.textContent = sec.text;
+        text.append(why, code);
+      }
     } else {
       text.append(ctx.inlineNode(sec.text));
     }
@@ -1067,6 +1103,8 @@ export function renderNote(note, ctx) {
   if (rich) {
     text.classList.add('rich');
     text.innerHTML = rich;
+    // Draw the equations and Mermaid diagrams the note holds.
+    enhanceFigures(text);
   } else if (contents) {
     text.classList.add('toc');
     for (const line of String(note.text || '').split('\n').map((item) => item.trim()).filter(Boolean)) {

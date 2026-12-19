@@ -446,22 +446,25 @@ export function cleanDoc(raw) {
   const sections = (Array.isArray(raw.sections) ? raw.sections : [])
     .filter((sec) => sec && typeof sec === 'object')
     .slice(0, DOC_SECTIONS_MAX)
-    .map((sec) => ({
-      id: sec.id ? String(sec.id) : uid(),
-      kind: kinds.includes(sec.kind) ? sec.kind : 'p',
-      text: String(sec.text == null ? '' : sec.text).slice(0, 400),
-      checked: !!sec.checked,
-      ...(Number.isInteger(sec.depth) && sec.depth > 0 ? { depth: Math.min(5, sec.depth) } : {}),
-      collapsed: sec.collapsed ? true : undefined,
-      hl: sec.hl ? true : undefined,
-      file: sec.file && sec.file.data
-        ? {
-          name: String(sec.file.name || 'file').slice(0, 120),
-          type: String(sec.file.type || '').slice(0, 80),
-          data: String(sec.file.data).slice(0, 700000),
-        }
-        : null,
-    }));
+    .map((sec) => {
+      const kind = kinds.includes(sec.kind) ? sec.kind : 'p';
+      return {
+        id: sec.id ? String(sec.id) : uid(),
+        kind,
+        text: String(sec.text == null ? '' : sec.text).slice(0, docTextMax(kind)),
+        checked: !!sec.checked,
+        ...(Number.isInteger(sec.depth) && sec.depth > 0 ? { depth: Math.min(5, sec.depth) } : {}),
+        collapsed: sec.collapsed ? true : undefined,
+        hl: sec.hl ? true : undefined,
+        file: sec.file && sec.file.data
+          ? {
+            name: String(sec.file.name || 'file').slice(0, 120),
+            type: String(sec.file.type || '').slice(0, 80),
+            data: String(sec.file.data).slice(0, 700000),
+          }
+          : null,
+      };
+    });
   return { sections };
 }
 
@@ -623,6 +626,9 @@ export function sectionsFromText(text) {
   const out = [];
   const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
   let inCode = false;
+  let fenceLang = '';
+  let diagramLines = null;
+  let mathLines = null;
   let tableRows = null;
   // The level of the last heading. The lines under it sit one step deeper, so
   // a heading can close its branch.
@@ -641,22 +647,62 @@ export function sectionsFromText(text) {
   };
   for (const raw of lines) {
     const line = raw.replace(/\t/g, '  ').trimEnd();
+    if (mathLines) {
+      const closeAt = line.indexOf('$$');
+      if (closeAt >= 0) {
+        const before = line.slice(0, closeAt);
+        if (before.trim()) mathLines.push(before.trimEnd());
+        push({ id: uid(), kind: 'math', text: mathLines.join('\n').trim().slice(0, 4000), checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) });
+        mathLines = null;
+      } else {
+        mathLines.push(line);
+      }
+      continue;
+    }
     if (!line.trim() && !inCode) {
       flushTable();
       continue;
     }
     if (/^\s*```/.test(line)) {
       flushTable();
-      inCode = !inCode;
+      if (inCode) {
+        if (diagramLines && fenceLang === 'mermaid') {
+          const source = diagramLines.join('\n').trim().slice(0, 4000);
+          if (source) push({ id: uid(), kind: 'diagram', text: source, checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) });
+        }
+        inCode = false;
+        fenceLang = '';
+        diagramLines = null;
+      } else {
+        inCode = true;
+        fenceLang = line.trim().replace(/^```/, '').trim().toLowerCase();
+        diagramLines = fenceLang === 'mermaid' ? [] : null;
+      }
       continue;
     }
     if (inCode) {
+      if (diagramLines) {
+        diagramLines.push(line);
+        continue;
+      }
       // Code keeps its indentation.
       if (!push({ id: uid(), kind: 'code', text: line.slice(0, 400), checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) })) break;
       continue;
     }
     const indent = Math.min(6, (line.match(/^\s*/) || [''])[0].length);
     const body0 = line.trim();
+    if (body0.startsWith('$$')) {
+      flushTable();
+      const inner = body0.slice(2);
+      const closeAt = inner.indexOf('$$');
+      if (closeAt >= 0) {
+        const tex = inner.slice(0, closeAt).trim().slice(0, 4000);
+        if (tex) push({ id: uid(), kind: 'math', text: tex, checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) });
+      } else {
+        mathLines = inner.trim() ? [inner.trimEnd()] : [];
+      }
+      continue;
+    }
     if (/^\|/.test(body0)) {
       // A row of a table. The line of dashes is the rule under the head row.
       if (/^\|?[\s:|-]+\|?$/.test(body0)) continue;
@@ -702,6 +748,13 @@ export function sectionsFromText(text) {
     const sec = { id: uid(), kind, text: body.slice(0, 400), checked };
     if (depth) sec.depth = depth;
     if (!push(sec)) break;
+  }
+  if (diagramLines && fenceLang === 'mermaid') {
+    const source = diagramLines.join('\n').trim().slice(0, 4000);
+    if (source) push({ id: uid(), kind: 'diagram', text: source, checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) });
+  }
+  if (mathLines && mathLines.length) {
+    push({ id: uid(), kind: 'math', text: mathLines.join('\n').trim().slice(0, 4000), checked: false, ...(headingDepth >= 0 ? { depth: childDepth(0) } : {}) });
   }
   flushTable();
   return out;
@@ -1204,7 +1257,14 @@ export const DOC_KINDS = [
   { v: 'table', label: 'Table' },
   { v: 'date', label: 'Date' },
   { v: 'file', label: 'File' },
+  { v: 'math', label: 'Equation' },
+  { v: 'diagram', label: 'Diagram' },
 ];
+
+// A TeX line or a Mermaid diagram needs more room than a text line.
+export function docTextMax(kind) {
+  return kind === 'math' || kind === 'diagram' ? 4000 : 400;
+}
 
 export const TAG_MAX = 24;
 
