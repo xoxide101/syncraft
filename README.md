@@ -27,6 +27,23 @@ Then open `http://localhost:8000/`.
 - Double-click an idea to open the full rich editor. It has headings, fonts,
   bold, lists, links, pictures, tables, colours and its own undo. Save keeps the
   note on the card with its formatting.
+- **View panel** (top of the library): finds pages and cards, adds an idea,
+  a quick note (Inbox) or a page, and holds the View tools: Full page, New
+  window (Ctrl+M), Dock, text zoom, rule lines, paper colour and page source.
+  The View menu holds the same tools and the interface choices.
+- **Page window**: full in-screen window, or docked at the right. It shows a
+  card as a Word-like page, or the whole board as one document when no card is
+  picked. A large card opens there on its own. Save keeps the words; Ctrl+S
+  saves too.
+- **Movable components** on a page window: Equation, Diagram, Table, Formula
+  table and Position box. Pick one under Components, press + Add, then drag its
+  top bar. Each comes from a plugin (`registerPageComponent`) and stays on the
+  card.
+- **Interface chooser** on the main screen: switches between Classic board and
+  Windows Mobile (WM). WM adds a Pocket PC shell: title bar, Today screen with
+  clock, tiles, interface list, pages and cards, soft keys at the bottom, and a
+  silver skin. The chooser comes from one list, so more interfaces can be added
+  later.
 - Every note and card has a title. If the title is empty, the first line of the
   content becomes the title. Long titles stop at 128 characters.
 - Every note and capture has a sub category and information. They travel with the

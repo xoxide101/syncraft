@@ -1063,9 +1063,44 @@ export function cleanDeleted(raw) {
   return out;
 }
 
+// Movable components on a page window: small plugin boxes (an equation, a
+// formula table, a position box) that sit over a page's words. Each one keeps
+// its plugin id, its place and its own small data object.
+export function cleanPageComponents(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw.slice(0, 60)) {
+    if (!item || typeof item !== 'object') continue;
+    const plugin = String(item.plugin || '').trim().slice(0, 40);
+    if (!plugin) continue;
+    const data = item.data && typeof item.data === 'object' && !Array.isArray(item.data) ? item.data : {};
+    const cleanData = {};
+    for (const key of Object.keys(data).slice(0, 20)) {
+      const value = data[key];
+      if (typeof value === 'string') cleanData[key] = value.slice(0, 4000);
+      else if (typeof value === 'number' && Number.isFinite(value)) cleanData[key] = value;
+      else if (typeof value === 'boolean') cleanData[key] = value;
+      else if (Array.isArray(value) && key === 'rows') {
+        cleanData.rows = value.slice(0, 12).map((row) => (Array.isArray(row) ? row.slice(0, 8).map((cell) => String(cell == null ? '' : cell).slice(0, 120)) : []));
+      }
+    }
+    out.push({
+      id: String(item.id || uid()).slice(0, 64),
+      plugin,
+      x: Math.max(0, Math.min(4000, number(item.x, 24))),
+      y: Math.max(0, Math.min(8000, number(item.y, 24))),
+      w: Math.max(120, Math.min(900, number(item.w, 280))),
+      data: cleanData,
+    });
+  }
+  return out;
+}
+
 export function cleanNotes(list) {
   const notes = (Array.isArray(list) ? list : []).filter((n) => n && n.id)
-    .map((n) => ({
+    .map((n) => {
+      const components = cleanPageComponents(n.components);
+      return {
       id: String(n.id),
       ...stampFields(n, new Date().toISOString()),
       class: n.class === 'index' ? 'index' : 'note',
@@ -1111,7 +1146,9 @@ export function cleanNotes(list) {
       attachments: cleanAttachments(n.attachments),
       frame: n.frame === 'puzzle' || n.frame === 'border' ? n.frame : n.puzzle === true ? 'puzzle' : null,
       frameGroup: n.frameGroup ? String(n.frameGroup) : null,
-    }));
+      ...(components.length ? { components } : {}),
+      };
+    });
   const ids = new Set(notes.map((n) => n.id));
   const byId = new Map(notes.map((n) => [n.id, n]));
   // A snapped piece belongs to a framed card that is still here.

@@ -7,9 +7,9 @@ import { mapBook } from './core/book-map.js?v=16';
 import { readPdf } from './core/pdf-book.js?v=9';
 import { syncConfig, pullBoard, pushBoard } from './core/sync.js?v=1';
 import { boardTree as boardTreeOf, boardBranch, boardChildren, boardRows, fixBoardParents } from './boards.js?v=1';
-import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=34';
+import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, cleanPageComponents, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=35';
 import { LADDER, RUNGS, rungText, moveFolder, moveBinder, shiftShelf, setShelfColor, setBinderColor, setShelfNote, shelfRows, boardRestoreBranch, deletedBytes, formatBytes } from './library.js?v=2';
-import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=46';
+import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=47';
 import { texFigure, MATH_EXAMPLES, TEX_MAX } from './core/math.js?v=1';
 import { mermaidFigure, DIAGRAM_EXAMPLES, DIAGRAM_MAX } from './core/diagram.js?v=2';
 import { enhanceFigures, figureHtml } from './core/figures.js?v=2';
@@ -145,6 +145,11 @@ let tagsClosed = false;
 let deletedClosed = false;
 let savedZoom = 0;
 let zoomSaveTimer = 0;
+// Which main-screen shell is shown, and how the page window looks. Both stay
+// with the UI marks, so a reload keeps them. More shells join INTERFACES below.
+let interfaceChoice = 'classic';
+let pageWindowPrefs = { zoom: 1, rules: false, paper: 'white' };
+let viewPanelClosed = false;
 
 function applyLayerClasses() {
   document.body.classList.toggle('strings-see', stringDepth === 'see');
@@ -1187,6 +1192,16 @@ function applySaved(saved) {
     if (typeof saved.ui.lastSection === 'string') lastSection = saved.ui.lastSection;
     if (Number.isFinite(saved.ui.zoom) && saved.ui.zoom >= 0.3 && saved.ui.zoom <= 2.4) savedZoom = saved.ui.zoom;
     if (TIDY_GAPS.includes(saved.ui.tidyGap)) tidyGap = saved.ui.tidyGap;
+    if (typeof saved.ui.interfaceId === 'string' && saved.ui.interfaceId) interfaceChoice = saved.ui.interfaceId.slice(0, 40);
+    if (saved.ui.pageWindow && typeof saved.ui.pageWindow === 'object') {
+      const pw = saved.ui.pageWindow;
+      pageWindowPrefs = {
+        zoom: Number.isFinite(pw.zoom) && pw.zoom >= 0.6 && pw.zoom <= 2.2 ? pw.zoom : 1,
+        rules: pw.rules === true,
+        paper: ['white', 'cream', 'grey', 'dark'].includes(pw.paper) ? pw.paper : 'white',
+      };
+    }
+    viewPanelClosed = saved.ui.viewClosed === true;
     if (active.kind === 'page') lastBoardId = active.pageId;
   }
   ensureActive();
@@ -1338,6 +1353,9 @@ function persist() {
       lastSection,
       zoom: Math.round(view.z * 1000) / 1000,
       tidyGap,
+      interfaceId: interfaceChoice,
+      pageWindow: { ...pageWindowPrefs },
+      viewClosed: viewPanelClosed,
     },
     savedAt: Date.now(),
   };
@@ -9368,6 +9386,13 @@ if (window.CraftEditor && window.CraftEditor.register) {
 function openEditor(id, opts = {}) {
   const note = findActiveNote(id);
   if (!note || note.class === 'index') return;
+  // A large card opens in the page window. The editor dialog stays for small
+  // cards; View > Full page and the card editor open the page window on purpose.
+  if (!opts.dialog && !opts.small && !note.loose && isLargeNote(note)) {
+    if (editorDialog.open) editorDialog.close();
+    openPageWindow(note.id, { mode: opts.pageMode === 'docked' ? 'docked' : 'full' });
+    return;
+  }
   if (note.loose) {
     editLoose(note);
     return;
@@ -16225,8 +16250,25 @@ function closeAppMenu() {
   }
 }
 
+function appMenuItems(key) {
+  const base = APP_MENUS[key] || [];
+  if (key !== 'view') return base;
+  return [
+    ...base,
+    { sep: true },
+    { label: 'Open in page window', hint: 'full page', action: () => openPageWindow(sel || null, { mode: 'full' }) },
+    { label: 'New window', hint: 'Ctrl+M', action: openNewWindow },
+    { label: 'New quick note', hint: 'Ctrl+Shift+M', action: openQuickNote },
+    ...INTERFACES.map((it) => ({
+      label: 'Interface: ' + it.name + (it.id === interfaceChoice ? ' \u2713' : ''),
+      hint: it.id === interfaceChoice ? 'in use' : 'switch',
+      action: () => setInterface(it.id),
+    })),
+  ];
+}
+
 function renderAppMenu(key) {
-  const items = APP_MENUS[key];
+  const items = appMenuItems(key);
   if (!items) return;
   appMenuEl.innerHTML = items.map((item, i) => {
     if (item.sep) return '<hr />';
@@ -16263,7 +16305,7 @@ appMenuEl.addEventListener('click', (event) => {
   const item = event.target.closest('[data-app-item]');
   if (!item) return;
   const key = appMenuKey;
-  const entry = APP_MENUS[key]?.[Number(item.dataset.appItem)];
+  const entry = appMenuItems(key)?.[Number(item.dataset.appItem)];
   closeAppMenu();
   if (entry && entry.action) entry.action();
 });
@@ -20726,6 +20768,857 @@ window.addEventListener('resize', applyView);
 // there is no page, so the plain version text and the link stay as they are.
 // The app folder carries its own build number, so the live site shows it too.
 // Inside the workspace the download page has the full list.
+/* ------------------------------------ page window, components and interfaces */
+// The View tools sit in the left panel and in the View menu. A large page opens
+// in a full in-screen window that can also dock at the right. Small movable
+// components are plugins: each one registers once, then shows in the page
+// window and the View panel. The interface chooser on the main screen keeps
+// every shell in one list, so a new look is one more entry.
+// View tools follow NoteCraft (MIT OR Apache-2.0); this code is written for Syncraft.
+
+const PAPER_TONES = [
+  { id: 'white', name: 'White' },
+  { id: 'cream', name: 'Cream' },
+  { id: 'grey', name: 'Grey' },
+  { id: 'dark', name: 'Dark' },
+];
+
+const INTERFACES = [
+  { id: 'classic', name: 'Classic board', hint: 'The dark board, the ribbon and the library.' },
+  { id: 'wm', name: 'Windows Mobile (WM)', hint: 'A Pocket PC-style shell with a Today screen and soft keys.' },
+];
+
+const PAGE_COMPONENT_PLUGINS = [];
+
+function registerPageComponent(plugin) {
+  if (!plugin || !plugin.id || typeof plugin.render !== 'function') return;
+  const entry = {
+    id: String(plugin.id),
+    label: plugin.label || String(plugin.id),
+    hint: plugin.hint || '',
+    defaults: plugin.defaults || (() => ({})),
+    render: plugin.render,
+  };
+  const at = PAGE_COMPONENT_PLUGINS.findIndex((item) => item.id === entry.id);
+  if (at >= 0) PAGE_COMPONENT_PLUGINS[at] = entry;
+  else PAGE_COMPONENT_PLUGINS.push(entry);
+}
+
+function componentPlugin(id) {
+  return PAGE_COMPONENT_PLUGINS.find((item) => item.id === id) || null;
+}
+
+function figurePreview(mode, source) {
+  if (!String(source || '').trim()) return '<p class="pw-comp-hint">Type a source to see the figure.</p>';
+  const res = mode === 'diagram' ? mermaidFigure(source) : texFigure(source, { display: true, size: 18 });
+  return res.ok ? res.svg : `<p class="pw-comp-err">${esc(res.error || 'The figure could not be drawn.')}</p>`;
+}
+
+// ---- the built-in component plugins
+registerPageComponent({
+  id: 'equation', label: 'Equation', hint: 'TeX maths in a small box',
+  defaults: () => ({ tex: 'a^2 + b^2 = c^2' }),
+  render(box, entry, api) {
+    const area = document.createElement('textarea');
+    area.className = 'pw-comp-input';
+    area.rows = 2;
+    area.spellcheck = false;
+    area.value = String(entry.data.tex || '');
+    area.setAttribute('aria-label', 'TeX equation');
+    const view = document.createElement('div');
+    view.className = 'pw-comp-view';
+    const paint = () => { view.innerHTML = figurePreview('math', area.value); };
+    area.addEventListener('input', () => { api.update({ tex: area.value }); paint(); });
+    paint();
+    box.append(area, view);
+  },
+});
+
+registerPageComponent({
+  id: 'diagram', label: 'Diagram', hint: 'Mermaid diagram in a small box',
+  defaults: () => ({ source: 'flowchart LR\n  A[Start] --> B[Next]' }),
+  render(box, entry, api) {
+    const area = document.createElement('textarea');
+    area.className = 'pw-comp-input';
+    area.rows = 3;
+    area.spellcheck = false;
+    area.value = String(entry.data.source || '');
+    area.setAttribute('aria-label', 'Mermaid diagram source');
+    const view = document.createElement('div');
+    view.className = 'pw-comp-view';
+    const paint = () => { view.innerHTML = figurePreview('diagram', area.value); };
+    area.addEventListener('input', () => { api.update({ source: area.value }); paint(); });
+    paint();
+    box.append(area, view);
+  },
+});
+
+registerPageComponent({
+  id: 'table', label: 'Table', hint: 'A small table you can type in',
+  defaults: () => ({ rows: [['A', 'B', 'C'], ['', '', ''], ['', '', '']] }),
+  render(box, entry, api) {
+    const table = document.createElement('table');
+    table.className = 'pw-comp-table';
+    const rows = Array.isArray(entry.data.rows) && entry.data.rows.length ? entry.data.rows : [['', '', ''], ['', '', ''], ['', '', '']];
+    const read = () => {
+      const out = [...table.rows].map((tr) => [...tr.cells].map((td) => td.innerText.replace(/\n/g, ' ').trim().slice(0, 120)));
+      api.update({ rows: out });
+    };
+    for (const row of rows.slice(0, 12)) {
+      const tr = document.createElement('tr');
+      for (const cell of (Array.isArray(row) ? row : ['']).slice(0, 8)) {
+        const td = document.createElement('td');
+        td.contentEditable = 'true';
+        td.textContent = String(cell == null ? '' : cell);
+        td.addEventListener('input', read);
+        tr.append(td);
+      }
+      table.append(tr);
+    }
+    box.append(table);
+  },
+});
+
+registerPageComponent({
+  id: 'formula-table', label: 'Formula table', hint: 'Names and equations in a small table',
+  defaults: () => ({ lines: 'Pythagoras = a^2 + b^2 = c^2\nSlope = m = (y_2 - y_1)/(x_2 - x_1)' }),
+  render(box, entry, api) {
+    const area = document.createElement('textarea');
+    area.className = 'pw-comp-input';
+    area.rows = 3;
+    area.spellcheck = false;
+    area.value = String(entry.data.lines || '');
+    area.title = 'One row for each line: a name, an equals sign, then the TeX formula';
+    area.setAttribute('aria-label', 'Formula table lines');
+    const view = document.createElement('div');
+    view.className = 'pw-comp-view';
+    const paint = () => {
+      const lines = String(area.value || '').split('\n').map((line) => line.trim()).filter(Boolean);
+      if (!lines.length) { view.innerHTML = '<p class="pw-comp-hint">Add a row: name = formula</p>'; return; }
+      const rows = lines.map((line) => {
+        const at = line.indexOf('=');
+        const name = at > 0 ? line.slice(0, at).trim() : 'Formula';
+        const tex = at > 0 ? line.slice(at + 1).trim() : line;
+        return `<tr><th>${esc(name)}</th><td>${figurePreview('math', tex)}</td></tr>`;
+      }).join('');
+      view.innerHTML = `<table class="pw-comp-ftable"><tbody>${rows}</tbody></table>`;
+    };
+    area.addEventListener('input', () => { api.update({ lines: area.value }); paint(); });
+    paint();
+    box.append(area, view);
+  },
+});
+
+registerPageComponent({
+  id: 'callout', label: 'Position box', hint: 'A small note box you can move over the page',
+  defaults: () => ({ text: 'A note beside the page.' }),
+  render(box, entry, api) {
+    const area = document.createElement('div');
+    area.className = 'pw-comp-text';
+    area.contentEditable = 'true';
+    area.spellcheck = true;
+    area.setAttribute('role', 'textbox');
+    area.setAttribute('aria-label', 'Position box text');
+    area.textContent = String(entry.data.text || '');
+    area.addEventListener('input', () => { api.update({ text: area.innerText.slice(0, 2000) }); });
+    box.append(area);
+  },
+});
+
+const pwEl = $('page-window');
+const pwTitle = $('pw-title');
+const pwKind = $('pw-kind');
+const pwScroll = $('pw-scroll');
+const pwSheet = $('pw-sheet');
+const pwContent = $('pw-content');
+const pwLayer = $('pw-layer');
+const pwSource = $('pw-source');
+const pwZoomEl = $('pw-zoom');
+const pwStatus = $('pw-status');
+
+let pageWindowNoteId = null;
+let pageWindowOpened = false;
+let pageWindowBoard = false;
+let pageWindowMode = 'full';
+let pageWindowSource = false;
+let pageWindowDirty = false;
+
+function isLargeNote(note) {
+  if (!note || note.class === 'index' || note.loose) return false;
+  const html = String(note.html || '');
+  const text = String(note.text || '');
+  const lines = note.doc && Array.isArray(note.doc.sections) ? note.doc.sections.length : 0;
+  const figures = (html.match(/data-tex=|data-mermaid=|craft-figure/g) || []).length;
+  return text.length > 700 || html.length > 2400 || lines > 10 || figures > 2 || (Array.isArray(note.components) && note.components.length > 0);
+}
+
+function pageWindowPaper() {
+  return PAPER_TONES.find((tone) => tone.id === pageWindowPrefs.paper) || PAPER_TONES[0];
+}
+
+function applyPageWindowPrefs() {
+  const paper = pageWindowPaper();
+  pwEl.dataset.paper = paper.id;
+  pwEl.dataset.rules = pageWindowPrefs.rules ? '1' : '0';
+  pwEl.dataset.mode = pageWindowMode;
+  pwEl.classList.toggle('docked', pageWindowMode === 'docked');
+  pwEl.hidden = !pageWindowOpened;
+  const zoom = Number(pageWindowPrefs.zoom) || 1;
+  const pct = Math.round(zoom * 100);
+  pwZoomEl.textContent = pct + '%';
+  pwSheet.style.setProperty('--pw-zoom', String(zoom));
+  pwContent.style.fontSize = (15 * zoom) + 'px';
+  const setBtn = (act, on, text) => {
+    const btn = pwEl.querySelector(`[data-pw="${act}"]`);
+    if (!btn) return;
+    if (on != null) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (text != null) btn.textContent = text;
+  };
+  setBtn('rules', pageWindowPrefs.rules);
+  setBtn('source', pageWindowSource);
+  setBtn('dock', pageWindowMode === 'docked');
+  setBtn('paper', null, 'Paper: ' + paper.name);
+  const viewZoom = $('view-zoom-label');
+  if (viewZoom) viewZoom.textContent = pct + '%';
+  const viewRules = document.querySelector('[data-view-act="rule-lines"]');
+  if (viewRules) viewRules.setAttribute('aria-pressed', pageWindowPrefs.rules ? 'true' : 'false');
+  const viewPaper = document.querySelector('[data-view-act="cycle-theme"]');
+  if (viewPaper) viewPaper.textContent = 'Paper: ' + paper.name;
+  const viewSource = document.querySelector('[data-view-act="page-source"]');
+  if (viewSource) viewSource.setAttribute('aria-pressed', pageWindowSource ? 'true' : 'false');
+}
+
+function docLinesHtml(note) {
+  return (note.doc.sections || []).map((line) => `<p data-doc-kind="${esc(line.kind || 'text')}">${esc(line.text || '')}</p>`).join('') || '<p><br></p>';
+}
+
+function noteBodyHtml(note) {
+  if (note.kind === 'doc' && note.doc && Array.isArray(note.doc.sections)) return docLinesHtml(note);
+  if (note.html) return sanitizeRich(note.html);
+  return textToHtml(note.text || '');
+}
+
+function pwCurrentNote() {
+  if (!pageWindowNoteId) return null;
+  const hit = findNoteEverywhere(pageWindowNoteId);
+  return hit ? hit.note : null;
+}
+
+function openPageWindow(id, opts = {}) {
+  let note = id ? (findActiveNote(id) || (findNoteEverywhere(id) || {}).note) : null;
+  if (!note && !opts.board && sel) note = findActiveNote(sel) || null;
+  if (note && note.class === 'index') { note = null; opts.board = true; }
+  if (editorDialog.open) editorDialog.close();
+  pageWindowBoard = !note;
+  pageWindowNoteId = note ? note.id : null;
+  pageWindowMode = opts.mode === 'docked' ? 'docked' : (opts.keepMode ? pageWindowMode : 'full');
+  pageWindowSource = false;
+  pageWindowDirty = false;
+  pageWindowOpened = true;
+  pwEl.hidden = false;
+  pwSource.hidden = true;
+  pwContent.hidden = false;
+  pwLayer.hidden = false;
+  if (note) {
+    const isDoc = note.kind === 'doc' && note.doc && Array.isArray(note.doc.sections);
+    const isLoose = Boolean(note.loose);
+    pwContent.innerHTML = noteBodyHtml(note) || '<p><br></p>';
+    pwContent.contentEditable = (isDoc || isLoose) ? 'false' : 'true';
+    pwTitle.textContent = displayTitle(note) || 'Untitled';
+    pwKind.textContent = isDoc ? `Document card · ${note.doc.sections.length} lines` : isLoose ? 'Loose idea' : 'Card';
+    pwStatus.textContent = isDoc ? 'Read the document here. Use Editor… to change its lines.' : isLoose ? 'Read the idea here. Use Editor… to change it.' : 'Edits stay here until you press Save.';
+    pwSource.value = isDoc ? note.doc.sections.map((line) => line.text || '').join('\n') : pwContent.innerHTML;
+    pwSource.readOnly = isDoc || isLoose;
+    enhanceFigures(pwContent);
+    renderPageWindowComponents(note);
+  } else {
+    const page = activePage();
+    const name = page ? page.name : 'Inbox';
+    const cards = activeNotes().filter((item) => item.class !== 'index');
+    const body = cards.map((item) => `<section class="pw-board-card"><h3>${esc(displayTitle(item) || 'Untitled')}</h3>${noteBodyHtml(item)}</section>`).join('');
+    pwContent.innerHTML = body || '<p><br></p>';
+    pwContent.contentEditable = 'false';
+    pwTitle.textContent = name;
+    pwKind.textContent = 'Board page · ' + cards.length + (cards.length === 1 ? ' card' : ' cards');
+    pwStatus.textContent = 'This is the whole page. Pick a card on the board to change its words.';
+    pwSource.value = body;
+    pwSource.readOnly = true;
+    enhanceFigures(pwContent);
+    pwLayer.replaceChildren();
+  }
+  applyPageWindowPrefs();
+  const saveBtn = pwEl.querySelector('[data-pw="save"]');
+  if (saveBtn) saveBtn.disabled = pageWindowBoard || Boolean(note && (note.kind === 'doc' || note.loose));
+  const compBtn = pwEl.querySelector('[data-pw="component"]');
+  if (compBtn) compBtn.disabled = pageWindowBoard;
+  pwScroll.scrollTop = 0;
+  if (pwContent.contentEditable === 'true') requestAnimationFrame(() => pwContent.focus({ preventScroll: true }));
+}
+
+function closePageWindow() {
+  pageWindowOpened = false;
+  pageWindowNoteId = null;
+  pageWindowBoard = false;
+  pageWindowSource = false;
+  pageWindowDirty = false;
+  pwLayer.replaceChildren();
+  pwEl.hidden = true;
+  pwSource.hidden = true;
+  pwContent.hidden = false;
+}
+
+function setPageZoom(next) {
+  const zoom = Math.round(Math.max(0.6, Math.min(2.2, next)) * 100) / 100;
+  pageWindowPrefs.zoom = zoom;
+  applyPageWindowPrefs();
+  persist();
+}
+
+function togglePageRules() {
+  pageWindowPrefs.rules = !pageWindowPrefs.rules;
+  applyPageWindowPrefs();
+  persist();
+  toast(pageWindowPrefs.rules ? 'Rule lines are on.' : 'Rule lines are off.');
+}
+
+function cyclePagePaper() {
+  const at = PAPER_TONES.findIndex((tone) => tone.id === pageWindowPrefs.paper);
+  pageWindowPrefs.paper = PAPER_TONES[(at + 1) % PAPER_TONES.length].id;
+  applyPageWindowPrefs();
+  persist();
+  toast('Paper: ' + pageWindowPaper().name + '.');
+}
+
+function togglePageSource() {
+  if (!pageWindowOpened) {
+    openPageWindow(sel || null, { mode: 'full' });
+    if (!pageWindowOpened) return;
+  }
+  pageWindowSource = !pageWindowSource;
+  if (pageWindowSource) {
+    const note = pwCurrentNote();
+    pwSource.value = pwContent.innerHTML;
+    pwSource.readOnly = pageWindowBoard || Boolean(note && (note.kind === 'doc' || note.loose));
+    pwSource.hidden = false;
+    pwContent.hidden = true;
+    pwLayer.hidden = true;
+    pwSource.focus();
+  } else {
+    if (!pwSource.readOnly) {
+      pwContent.innerHTML = sanitizeRich(pwSource.value) || textToHtml(pwSource.value);
+      enhanceFigures(pwContent);
+      pageWindowDirty = true;
+      pwStatus.textContent = 'Changed. Press Save to keep the page.';
+    }
+    pwSource.hidden = true;
+    pwContent.hidden = false;
+    pwLayer.hidden = false;
+    renderPageWindowComponents(pwCurrentNote());
+  }
+  applyPageWindowPrefs();
+}
+
+function savePageWindow() {
+  const note = pwCurrentNote();
+  if (!note) {
+    toast('Pick a card on the board to save its page.');
+    return false;
+  }
+  if (note.kind === 'doc' || note.loose) {
+    toast(note.kind === 'doc' ? 'Change a document line in the Editor.' : 'Change a loose idea on the board.');
+    return false;
+  }
+  if (pageWindowSource && !pwSource.readOnly) {
+    pwContent.innerHTML = sanitizeRich(pwSource.value) || textToHtml(pwSource.value);
+    enhanceFigures(pwContent);
+    pageWindowSource = false;
+    pwSource.hidden = true;
+    pwContent.hidden = false;
+    pwLayer.hidden = false;
+    renderPageWindowComponents(note);
+    applyPageWindowPrefs();
+  }
+  const text = String(pwContent.innerText || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+  if (text.length > NOTE_TEXT_MAX) {
+    toast(`This note is too long. A note holds ${NOTE_TEXT_MAX} characters.`);
+    return false;
+  }
+  const rawHtml = String(pwContent.innerHTML || '');
+  const html = sanitizeRich(rawHtml) || textToHtml(text);
+  if (html.length > 700000) {
+    toast('This note is too large to save. Remove a picture or some text.');
+    return false;
+  }
+  mark('Save the page');
+  note.text = text;
+  note.html = html;
+  if (!String(note.title || '').trim()) note.title = truncateTitle(contentTitle(note));
+  if (!persist()) {
+    toast('The page could not be saved.');
+    return false;
+  }
+  pageWindowDirty = false;
+  pwTitle.textContent = displayTitle(note) || 'Untitled';
+  pwStatus.textContent = 'Saved.';
+  renderAll();
+  enhanceFigures(pwContent);
+  toast('Page saved.');
+  return true;
+}
+
+function renderPageWindowComponents(note) {
+  pwLayer.replaceChildren();
+  if (!note || !Array.isArray(note.components)) return;
+  for (const part of note.components) {
+    const plugin = componentPlugin(part.plugin);
+    if (!plugin) continue;
+    if (!part.data || typeof part.data !== 'object') part.data = {};
+    const box = document.createElement('div');
+    box.className = 'pw-comp';
+    box.dataset.compId = part.id;
+    box.style.left = Math.max(0, Number(part.x) || 0) + 'px';
+    box.style.top = Math.max(0, Number(part.y) || 0) + 'px';
+    box.style.width = Math.max(120, Math.min(900, Number(part.w) || 280)) + 'px';
+    const bar = document.createElement('div');
+    bar.className = 'pw-comp-bar';
+    bar.title = 'Drag to move this box';
+    const grip = document.createElement('span');
+    grip.className = 'pw-comp-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    grip.textContent = '⠿';
+    const name = document.createElement('b');
+    name.className = 'pw-comp-name';
+    name.textContent = plugin.label;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'pw-comp-del';
+    del.title = 'Remove this component';
+    del.setAttribute('aria-label', 'Remove ' + plugin.label);
+    del.textContent = '✕';
+    bar.append(grip, name, del);
+    const body = document.createElement('div');
+    body.className = 'pw-comp-body';
+    const api = {
+      note,
+      part,
+      update(patch) {
+        Object.assign(part.data, patch);
+        pageWindowDirty = true;
+        pwStatus.textContent = 'Changed. Press Save to keep the page.';
+        persist();
+      },
+    };
+    plugin.render(body, part, api);
+    del.addEventListener('click', () => {
+      mark('Remove the ' + plugin.label);
+      note.components = note.components.filter((item) => item.id !== part.id);
+      persist();
+      renderPageWindowComponents(note);
+      toast(`${plugin.label} removed.`);
+    });
+    bar.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('.pw-comp-del')) return;
+      event.preventDefault();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const fromX = Math.max(0, Number(part.x) || 0);
+      const fromY = Math.max(0, Number(part.y) || 0);
+      const move = (ev) => {
+        part.x = Math.max(0, Math.round(fromX + ev.clientX - startX));
+        part.y = Math.max(0, Math.round(fromY + ev.clientY - startY));
+        box.style.left = part.x + 'px';
+        box.style.top = part.y + 'px';
+        pageWindowDirty = true;
+      };
+      const up = () => {
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        removeEventListener('pointercancel', up);
+        persist();
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
+    });
+    box.append(bar, body);
+    pwLayer.append(box);
+  }
+}
+
+function addPageComponent(pluginId, opts = {}) {
+  const plugin = componentPlugin(pluginId);
+  if (!plugin) { toast('That component plugin is not loaded.'); return null; }
+  let note = pwCurrentNote();
+  if (!note && sel) {
+    const picked = findActiveNote(sel);
+    if (picked && picked.class !== 'index') {
+      openPageWindow(picked.id, { mode: opts.mode === 'docked' ? 'docked' : 'full' });
+      note = pwCurrentNote();
+    }
+  }
+  if (!note) { toast('Pick a card on the board, or open a card in the page window, first.'); return null; }
+  if (note.kind === 'doc' || note.loose) { toast('Components go on a rich note. Open its Editor to change this card.'); return null; }
+  if (!Array.isArray(note.components)) note.components = [];
+  mark('Add the ' + plugin.label);
+  const count = note.components.length;
+  const part = {
+    id: 'cmp-' + uid().replace(/[^a-z0-9]/gi, '').slice(0, 8),
+    plugin: plugin.id,
+    x: 20 + (count % 2) * 330,
+    y: 20 + Math.floor(count / 2) * 150,
+    w: plugin.id === 'formula-table' ? 380 : plugin.id === 'table' ? 320 : 300,
+    data: JSON.parse(JSON.stringify(plugin.defaults() || {})),
+  };
+  note.components.push(part);
+  persist();
+  if (!pageWindowOpened || pageWindowNoteId !== note.id) openPageWindow(note.id, { mode: opts.mode === 'docked' ? 'docked' : 'full', keepMode: true });
+  else if (pageWindowSource) togglePageSource();
+  else renderPageWindowComponents(note);
+  toast(`${plugin.label} added. Drag its top bar to move it. Press Save to keep the page.`);
+  return part;
+}
+
+function renderComponentPicker() {
+  const pick = $('view-component-pick');
+  if (!pick) return;
+  const keep = pick.value;
+  pick.innerHTML = PAGE_COMPONENT_PLUGINS.map((plugin) => `<option value="${esc(plugin.id)}">${esc(plugin.label)}</option>`).join('');
+  if (PAGE_COMPONENT_PLUGINS.some((plugin) => plugin.id === keep)) pick.value = keep;
+}
+
+function openQuickNote() {
+  if (active.kind !== 'inbox') selectInbox();
+  const p = freeSpot(boardCenter().x, boardCenter().y, 360, 240);
+  mark('Quick note');
+  const note = makeNote('', p.x - 180, p.y - 120, 360, 240, newColor, { subcategory: 'Quick note', tags: ['quick'] });
+  data.inbox.notes.push(note);
+  sel = note.id;
+  selected = new Set([note.id]);
+  persist();
+  renderAll();
+  openPageWindow(note.id, { mode: 'full' });
+  toast('Quick note added to the Inbox. Type, then press Save.');
+}
+
+function openNewWindow() {
+  const url = new URL(window.location.href);
+  const params = new URLSearchParams(url.search);
+  params.set('window', 'page');
+  params.set('page', active.kind === 'page' ? active.pageId : 'inbox');
+  if (sel) params.set('card', sel); else params.delete('card');
+  url.search = params.toString();
+  url.hash = '';
+  window.open(url.toString(), '_blank', 'noopener');
+  toast('New window opened for this page.');
+}
+
+function addPageFromView() {
+  if (active.kind !== 'page') { toast('Open a binder page first, then add a page beside it.'); return; }
+  for (const nb of data.notebooks) {
+    for (const sec of nb.sections) {
+      if (sec.pages.some((page) => page.id === active.pageId)) { addPage(sec.id); return; }
+    }
+  }
+  toast('No binder holds this page.');
+}
+
+function renderViewFind() {
+  const input = $('view-find');
+  const box = $('view-find-results');
+  if (!input || !box) return;
+  const q = input.value.trim().toLowerCase();
+  if (!q) { box.hidden = true; box.innerHTML = ''; return; }
+  const { boards, cards } = librarySearchResults(q);
+  const total = boards.length + cards.length;
+  let html = `<p class="view-find-sum">${total} result${total === 1 ? '' : 's'}</p>`;
+  if (boards.length) {
+    html += boards.slice(0, 6).map((hit) => `<button type="button" class="view-hit" data-view-hit="board" data-view-id="${esc(hit.id)}"><span class="view-hit-kind">Board</span><b>${searchMark(hit.name, q)}</b></button>`).join('');
+  }
+  if (cards.length) {
+    html += cards.slice(0, 10).map((hit) => `<button type="button" class="view-hit" data-view-hit="${hit.kind}" data-view-id="${esc(hit.id)}"><span class="view-hit-kind">${esc(hit.kindLabel)}</span><b>${searchMark(hit.title, q)}</b><span class="view-hit-meta">${esc(hit.meta)}</span></button>`).join('');
+  }
+  if (!total) html = `<p class="view-find-sum">No matches for “${esc(input.value.trim())}”.</p>`;
+  box.innerHTML = html;
+  box.hidden = false;
+}
+
+function openViewHit(kind, id) {
+  if (kind === 'board') {
+    selectPage(id);
+  } else if (kind === 'section') {
+    openSection('folders', id);
+  } else {
+    const hit = findNoteEverywhere(id);
+    if (!hit) { toast('That card is not in the library now.'); return; }
+    if (hit.page) selectPage(hit.page.id); else selectInbox();
+    if (kind === 'group') openIndex(id);
+    else {
+      openNoteCard(id);
+      if (isLargeNote(hit.note)) openPageWindow(id, { mode: 'full' });
+    }
+  }
+  const box = $('view-find-results');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+  const input = $('view-find');
+  if (input) input.value = '';
+  if (sidebarIsFolded()) closeSidebar();
+}
+
+function viewAction(act) {
+  if (act === 'new-idea') centerNote();
+  else if (act === 'quick-note') openQuickNote();
+  else if (act === 'new-page') addPageFromView();
+  else if (act === 'full-page') openPageWindow(sel || null, { mode: 'full' });
+  else if (act === 'new-window') openNewWindow();
+  else if (act === 'dock-window') openPageWindow(sel || null, { mode: 'docked' });
+  else if (act === 'zoom-in') setPageZoom((Number(pageWindowPrefs.zoom) || 1) + 0.1);
+  else if (act === 'zoom-out') setPageZoom((Number(pageWindowPrefs.zoom) || 1) - 0.1);
+  else if (act === 'rule-lines') togglePageRules();
+  else if (act === 'cycle-theme') cyclePagePaper();
+  else if (act === 'page-source') togglePageSource();
+  else if (act === 'add-component') addPageComponent($('view-component-pick')?.value || '');
+}
+
+function applyViewPanelClosed() {
+  const panel = $('view-panel');
+  const toggle = $('view-toggle');
+  if (!panel || !toggle) return;
+  panel.classList.toggle('closed', viewPanelClosed);
+  toggle.setAttribute('aria-expanded', viewPanelClosed ? 'false' : 'true');
+  toggle.title = viewPanelClosed ? 'Show the View tools' : 'Hide the View tools';
+}
+
+function interfaceDef(id) {
+  return INTERFACES.find((item) => item.id === id) || INTERFACES[0];
+}
+
+function renderInterfaceChooser() {
+  const el = $('ui-chooser');
+  if (!el) return;
+  el.innerHTML = '<span class="ui-chooser-label">Interface</span>' + INTERFACES.map((it) => `<button type="button" class="ui-choice${it.id === interfaceChoice ? ' on' : ''}" data-interface-pick="${esc(it.id)}" aria-pressed="${it.id === interfaceChoice ? 'true' : 'false'}" title="${esc(it.hint)}">${esc(it.name)}</button>`).join('') + '<span class="ui-chooser-more" title="More options can be added to this list">+ more later</span>';
+}
+
+function activePlaceName() {
+  if (active.kind === 'page') {
+    const hit = findPage(active.pageId);
+    if (hit) return hit.page.name;
+  }
+  return 'Inbox';
+}
+
+function wmClockText() {
+  const now = new Date();
+  const time = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  let date = '';
+  try { date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); }
+  catch { date = now.toDateString(); }
+  return { time, date };
+}
+
+function renderWmToday() {
+  const el = $('wm-today');
+  if (!el) return;
+  const clock = wmClockText();
+  const pages = allPages();
+  const cards = activeNotes().filter((item) => item.class !== 'index').slice(0, 8);
+  el.innerHTML = `
+    <div class="wm-titlebar"><span class="wm-startflag" aria-hidden="true">⊞</span><b>Windows Mobile</b><span class="wm-title-clock">${esc(clock.time)}</span></div>
+    <div class="wm-today-body">
+      <div class="wm-hero">
+        <div class="wm-hero-brand"><span class="wm-logo" aria-hidden="true">⊞</span><div><b>Syncraft</b><small>Notes and boards</small></div></div>
+        <div class="wm-hero-clock"><b>${esc(clock.time)}</b><span>${esc(clock.date)}</span></div>
+      </div>
+      <div class="wm-tiles">
+        <button type="button" class="wm-tile" data-wm-act="board"><b>Open board</b><small>${esc(activePlaceName())}</small></button>
+        <button type="button" class="wm-tile" data-wm-act="new-idea"><b>New idea</b><small>add to the board</small></button>
+        <button type="button" class="wm-tile" data-wm-act="quick-note"><b>Quick note</b><small>goes in the Inbox</small></button>
+        <button type="button" class="wm-tile" data-wm-act="full-page"><b>Page window</b><small>full screen page</small></button>
+      </div>
+      <div class="wm-section">
+        <h3>Interface</h3>
+        <div class="wm-if-list">${INTERFACES.map((it) => `<button type="button" class="wm-if${it.id === interfaceChoice ? ' on' : ''}" data-interface-pick="${esc(it.id)}" aria-pressed="${it.id === interfaceChoice ? 'true' : 'false'}"><b>${esc(it.name)}</b><small>${esc(it.hint)}</small></button>`).join('')}<p class="wm-if-more">More interface options can be added to this list later.</p></div>
+      </div>
+      <div class="wm-section">
+        <h3>Pages</h3>
+        <div class="wm-items">${pages.slice(0, 10).map((entry) => `<button type="button" class="wm-item" data-wm-page="${esc(entry.page.id)}">${esc(entry.page.name)}</button>`).join('') || '<p class="wm-empty">No pages yet.</p>'}</div>
+      </div>
+      <div class="wm-section">
+        <h3>Cards on this board</h3>
+        <div class="wm-items">${cards.map((item) => `<button type="button" class="wm-item" data-wm-card="${esc(item.id)}">${esc(displayTitle(item) || 'Untitled')}</button>`).join('') || '<p class="wm-empty">No cards on this board.</p>'}</div>
+      </div>
+    </div>`;
+}
+
+function openWmToday() {
+  renderWmToday();
+  const el = $('wm-today');
+  if (el) el.hidden = false;
+}
+
+function closeWmToday() {
+  const el = $('wm-today');
+  if (el) el.hidden = true;
+}
+
+function applyInterface(id, tell = true) {
+  const def = interfaceDef(id);
+  interfaceChoice = def.id;
+  document.body.dataset.interface = def.id;
+  document.body.classList.toggle('wm', def.id === 'wm');
+  renderInterfaceChooser();
+  const bar = $('wm-bar');
+  if (bar) bar.hidden = def.id !== 'wm';
+  if (def.id === 'wm') renderWmToday();
+  else closeWmToday();
+  if (tell) {
+    persist();
+    toast(def.id === 'wm'
+      ? 'Windows Mobile interface is on. Use Start for the Today screen, and the Interface chooser to switch back.'
+      : 'Classic board interface is on.');
+  }
+}
+
+function setInterface(id) {
+  const def = interfaceDef(id);
+  if (interfaceChoice === def.id && document.body.dataset.interface === def.id) return;
+  applyInterface(def.id, true);
+  if (def.id === 'wm') openWmToday();
+}
+
+// ---- wiring
+$('view-toggle')?.addEventListener('click', () => {
+  viewPanelClosed = !viewPanelClosed;
+  applyViewPanelClosed();
+  persist();
+});
+$('view-find')?.addEventListener('input', renderViewFind);
+$('view-find')?.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') { event.target.value = ''; renderViewFind(); }
+});
+$('view-panel')?.addEventListener('click', (event) => {
+  const hit = event.target.closest('[data-view-hit]');
+  if (hit) { openViewHit(hit.dataset.viewHit, hit.dataset.viewId); return; }
+  const act = event.target.closest('[data-view-act]');
+  if (act) viewAction(act.dataset.viewAct);
+});
+
+pwContent.addEventListener('input', () => {
+  pageWindowDirty = true;
+  pwStatus.textContent = 'Changed. Press Save to keep the page.';
+});
+pwEl.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-pw]');
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.pw;
+  if (act === 'zoom-in') setPageZoom((Number(pageWindowPrefs.zoom) || 1) + 0.1);
+  else if (act === 'zoom-out') setPageZoom((Number(pageWindowPrefs.zoom) || 1) - 0.1);
+  else if (act === 'rules') togglePageRules();
+  else if (act === 'paper') cyclePagePaper();
+  else if (act === 'source') togglePageSource();
+  else if (act === 'dock') {
+    pageWindowMode = pageWindowMode === 'docked' ? 'full' : 'docked';
+    applyPageWindowPrefs();
+  } else if (act === 'component') addPageComponent($('view-component-pick')?.value || PAGE_COMPONENT_PLUGINS[0]?.id || '');
+  else if (act === 'save') savePageWindow();
+  else if (act === 'close') closePageWindow();
+  else if (act === 'editor') {
+    const id = pageWindowNoteId;
+    closePageWindow();
+    if (id) openEditor(id, { dialog: true, small: true });
+  }
+});
+pwEl.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    savePageWindow();
+  }
+});
+$('editor-page-window')?.addEventListener('click', () => {
+  const id = editorNoteId;
+  closeEditor();
+  if (id) openPageWindow(id, { mode: 'full' });
+});
+
+$('ui-chooser')?.addEventListener('click', (event) => {
+  const pick = event.target.closest('[data-interface-pick]');
+  if (pick) setInterface(pick.dataset.interfacePick);
+});
+$('wm-today')?.addEventListener('click', (event) => {
+  const pick = event.target.closest('[data-interface-pick]');
+  if (pick) { setInterface(pick.dataset.interfacePick); return; }
+  const act = event.target.closest('[data-wm-act]');
+  if (act) {
+    const kind = act.dataset.wmAct;
+    if (kind === 'board') closeWmToday();
+    else if (kind === 'new-idea') { closeWmToday(); centerNote(); }
+    else if (kind === 'quick-note') { closeWmToday(); openQuickNote(); }
+    else if (kind === 'full-page') { closeWmToday(); openPageWindow(sel || null, { mode: 'full' }); }
+    return;
+  }
+  const page = event.target.closest('[data-wm-page]');
+  if (page) { closeWmToday(); selectPage(page.dataset.wmPage); return; }
+  const card = event.target.closest('[data-wm-card]');
+  if (card) {
+    closeWmToday();
+    openNoteCard(card.dataset.wmCard);
+    const note = findActiveNote(card.dataset.wmCard);
+    if (isLargeNote(note)) openPageWindow(card.dataset.wmCard, { mode: 'full' });
+  }
+});
+$('wm-bar')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-wm-soft]');
+  if (!btn) return;
+  const which = btn.dataset.wmSoft;
+  if (which === 'start') {
+    const today = $('wm-today');
+    if (today && today.hidden) openWmToday(); else closeWmToday();
+  } else if (which === 'new') centerNote();
+  else if (which === 'page') openPageWindow(sel || null, { mode: 'full' });
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (event.key.toLowerCase() !== 'm') return;
+  const target = event.target;
+  if (target && target.closest && target.closest('input, textarea, [contenteditable="true"]')) return;
+  event.preventDefault();
+  if (event.shiftKey) openQuickNote();
+  else openNewWindow();
+});
+
+setInterval(() => {
+  if (!document.body.classList.contains('wm')) return;
+  const clock = wmClockText();
+  const titleClock = document.querySelector('.wm-title-clock');
+  if (titleClock) titleClock.textContent = clock.time;
+  const hero = document.querySelector('.wm-hero-clock');
+  if (hero) hero.innerHTML = `<b>${esc(clock.time)}</b><span>${esc(clock.date)}</span>`;
+}, 30000);
+
+renderComponentPicker();
+applyViewPanelClosed();
+applyInterface(interfaceChoice, false);
+applyPageWindowPrefs();
+if (interfaceChoice === 'wm') openWmToday();
+
+// A window opened with View > New window carries the page and the card in the
+// address, so it starts on that page with the card in the page window.
+(function openPageFromAddress() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('window') !== 'page') return;
+  const pageId = params.get('page');
+  if (pageId === 'inbox') selectInbox();
+  else if (pageId && findPage(pageId)) selectPage(pageId);
+  const card = params.get('card');
+  setTimeout(() => {
+    if (card && findNoteEverywhere(card)) openPageWindow(card, { mode: 'full' });
+    else openPageWindow(null, { mode: 'full', board: true });
+  }, 80);
+})();
+
 async function loadBuild() {
   try {
     const local = await fetch('./build.json', { cache: 'no-store' });

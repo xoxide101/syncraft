@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=218" />
+    <link rel="stylesheet" href="./app.css?v=219" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -142,6 +142,44 @@
           <input id="search" type="search" placeholder="Search the library…" autocomplete="off" aria-label="Search the library" />
           <button id="sidebar-close" class="sidebar-close" aria-label="Close the library" title="Close the library">‹</button>
         </div>
+        <section id="view-panel" class="view-panel" aria-label="View tools">
+          <button id="view-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="view-panel-body">
+            <span>View</span><span class="tag-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="view-panel-body" class="tag-panel-body view-panel-body">
+            <div class="view-find">
+              <input id="view-find" type="search" placeholder="Find a page or card…" aria-label="Find a page or card" autocomplete="off" />
+              <div id="view-find-results" class="view-find-results" hidden></div>
+            </div>
+            <div class="view-add">
+              <span class="view-label">Add</span>
+              <button type="button" class="view-btn" data-view-act="new-idea" title="Add a new card to this board">+ Idea</button>
+              <button type="button" class="view-btn" data-view-act="quick-note" title="Write a quick note in the Inbox (Ctrl+Shift+M)">Quick note</button>
+              <button type="button" class="view-btn" data-view-act="new-page" title="Add a new page to this binder">+ Page</button>
+            </div>
+            <div class="view-tools">
+              <span class="view-label">Page window</span>
+              <button type="button" class="view-btn" data-view-act="full-page" title="Open the picked card, or this page, in a large page window">Full page</button>
+              <button type="button" class="view-btn" data-view-act="new-window" title="Open this page in a new browser window (Ctrl+M)">New window</button>
+              <button type="button" class="view-btn" data-view-act="dock-window" title="Open a docked page window at the right">Dock</button>
+              <span class="view-row">
+                <button type="button" class="view-btn" data-view-act="zoom-out" title="Smaller page text">A−</button>
+                <span id="view-zoom-label" class="view-read">100%</span>
+                <button type="button" class="view-btn" data-view-act="zoom-in" title="Larger page text">A+</button>
+              </span>
+              <span class="view-row">
+                <button type="button" class="view-btn" data-view-act="rule-lines" aria-pressed="false" title="Show rule lines like note paper">Rules</button>
+                <button type="button" class="view-btn" data-view-act="cycle-theme" title="Change the paper colour">Paper: White</button>
+                <button type="button" class="view-btn" data-view-act="page-source" aria-pressed="false" title="Show the page source">Source</button>
+              </span>
+            </div>
+            <div class="view-components">
+              <span class="view-label">Components</span>
+              <select id="view-component-pick" aria-label="Component to add"></select>
+              <button type="button" class="view-btn" data-view-act="add-component" title="Add the chosen movable component to the page window">+ Add</button>
+            </div>
+          </div>
+        </section>
         <div id="tree-tools" class="tree-tools" hidden>
           <div class="tree-tool-row">
             <span class="tree-tool-label">Sections</span>
@@ -176,6 +214,7 @@
       </aside>
 
             <main id="stage" class="stage" aria-label="Board">
+        <div id="ui-chooser" class="ui-chooser" role="group" aria-label="Interface chooser"></div>
 
         <svg id="flow-layer" class="flow-layer" aria-hidden="true"></svg>
         <svg id="frame-layer" class="flow-layer frame-layer" aria-hidden="true"></svg>
@@ -442,6 +481,7 @@
             <h2 id="editor-heading">Edit the card</h2>
           </div>
           <span id="editor-capture-note" class="editor-capture-note" hidden>Captured item</span>
+          <button type="button" class="btn small" id="editor-page-window" title="Open this card in the large page window (unsaved edits here are dropped)">Open in page window</button>
         </div>
         <div class="editor-tabs" role="tablist" aria-label="What to edit">
           <button class="editor-tab on" type="button" role="tab" id="editor-tab-text" data-editor-tab="text" aria-selected="true" aria-controls="editor-pane-text">Text</button>
@@ -861,6 +901,9 @@
             <p>The pen, the ink colour, flow, cut, the strings, the pins and the to-do list sit in one tool bar. The <b>⇅</b> button moves it to the top of the board, and back to the bottom. The bar hides in the List, Explorer, Sheet, Tree, Pie and Calendar views.</p>
           <p>The 11 forms run across the top. Each opens a list for that form. The bottom bar groups the work: shelves, binders, folders, boards, groups, loose ideas and rest.</p>
             <p>The <b>Workbench</b> tab at the far left of the bottom bar shows all 11 forms in one view. Open a form from there.</p>
+            <p>The <b>View</b> panel at the top of the library finds pages and cards, adds ideas, quick notes and pages, and holds the View tools. <b>Full page</b> opens the picked card, or the whole page, in a large in-screen window with zoom, rule lines, paper colour and source. <b>Dock</b> keeps the window at the right side. A large card opens in the page window on its own. <b>New window</b> opens the page in a new browser window, and <b>Quick note</b> writes a note straight into the Inbox.</p>
+            <p>Small components sit on top of a page window and move with a drag on their top bar. They come from plugins: an equation, a diagram, a table, a formula table and a position box. Pick one under <b>Components</b>, then press <b>+ Add</b>.</p>
+            <p>The <b>Interface</b> chooser at the top right of the board switches the main screen between the Classic board and the Windows Mobile (WM) shell. WM adds a title bar, a Today screen with the clock, tiles, pages and the interface list, and soft keys at the bottom. The chooser keeps every interface in one list, so more can be added later.</p>
             <p>The menu bar has <b>Home</b>, <b>File</b>, <b>Edit</b>, <b>View</b>, <b>Insert</b>, <b>Format</b> and <b>Help</b>. File and View hold the usual commands.</p>
             <p>Press <b>Ctrl/Cmd+K</b>, or click the magnifier, to search all work. Results group by section and group.</p>
             <p>Use the small arrow at the search to close the library, and the arrow at the left edge to open it. Sections and Groups each have Collapse all and Expand all. Groups indent under their parent, even when the parent is a note.</p>
@@ -921,6 +964,42 @@
       </form>
     </dialog>
 
+    <section id="page-window" class="page-window" role="region" aria-label="Page window" hidden>
+      <header class="pw-bar">
+        <span class="pw-dot" aria-hidden="true"></span>
+        <b id="pw-title" class="pw-title">Page</b>
+        <span id="pw-kind" class="pw-kind"></span>
+        <div class="pw-tools">
+          <button type="button" class="pw-btn" data-pw="zoom-out" title="Smaller page text">A−</button>
+          <span id="pw-zoom" class="pw-read">100%</span>
+          <button type="button" class="pw-btn" data-pw="zoom-in" title="Larger page text">A+</button>
+          <button type="button" class="pw-btn" data-pw="rules" aria-pressed="false" title="Show rule lines like note paper">Rules</button>
+          <button type="button" class="pw-btn" data-pw="paper" title="Change the paper colour">Paper: White</button>
+          <button type="button" class="pw-btn" data-pw="source" aria-pressed="false" title="Show the page source">Source</button>
+          <button type="button" class="pw-btn" data-pw="dock" aria-pressed="false" title="Dock to the right side, or make it large">Dock</button>
+          <button type="button" class="pw-btn" data-pw="component" title="Add a movable component">+ Component</button>
+          <button type="button" class="pw-btn" data-pw="editor" title="Open the full editor for this card">Editor…</button>
+          <button type="button" class="pw-btn primary" data-pw="save" title="Save the page">Save</button>
+          <button type="button" class="pw-btn" data-pw="close" aria-label="Close the page window" title="Close">✕</button>
+        </div>
+      </header>
+      <div id="pw-scroll" class="pw-scroll">
+        <div id="pw-sheet" class="pw-sheet">
+          <div id="pw-content" class="pw-content" contenteditable="true" spellcheck="true" aria-label="Page content"></div>
+          <div id="pw-layer" class="pw-layer"></div>
+        </div>
+      </div>
+      <textarea id="pw-source" class="pw-source" spellcheck="false" aria-label="Page source" hidden></textarea>
+      <footer class="pw-foot"><span id="pw-status">Edits stay here until you press Save.</span></footer>
+    </section>
+
+    <section id="wm-today" class="wm-today" aria-label="Windows Mobile Today screen" hidden></section>
+    <div id="wm-bar" class="wm-bar" role="toolbar" aria-label="Windows Mobile soft keys" hidden>
+      <button type="button" class="wm-soft" data-wm-soft="start"><span aria-hidden="true">⊞</span> Start</button>
+      <button type="button" class="wm-soft" data-wm-soft="new">New</button>
+      <button type="button" class="wm-soft" data-wm-soft="page">Page</button>
+    </div>
+
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <script src="./js/vendor/craft-colors.js"></script>
@@ -930,6 +1009,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=338"></script>
+    <script type="module" src="./js/app.js?v=339"></script>
   </body>
 </html>
