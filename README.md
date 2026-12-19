@@ -46,8 +46,9 @@ Then open `http://localhost:8000/`.
   screen and keeps that fit when the screen changes size), **User selected**
   (your own positions and sizes) and **Default** (back to the default layout).
   In both modes, drag a tile to move it and drag its corner to size it; the
-  layout stays after a reload. The chooser comes from one list, so more
-  interfaces can be added later.
+  layout stays after a reload. Auto fit fits short screens and keeps the tiles
+  inside the board when the screen changes. The chooser comes from one list,
+  so more interfaces can be added later.
 - Every note and card has a title. If the title is empty, the first line of the
   content becomes the title. Long titles stop at 128 characters.
 - Every note and capture has a sub category and information. They travel with the

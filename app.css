@@ -7657,7 +7657,7 @@ body.space3d-on {
 .ui-choice.on { background: var(--accent); color: var(--accent-ink); }
 .ui-chooser-more { padding: 0 5px; color: #7f838b; font-size: 9.5px; white-space: nowrap; }
 @media (max-width: 720px) {
-  .ui-chooser { top: auto; bottom: 8px; right: 8px; flex-wrap: wrap; border-radius: 10px; }
+  .ui-chooser { top: 8px; right: 8px; flex-wrap: wrap; border-radius: 10px; }
   .ui-chooser-more { display: none; }
 }
 body.wm .ui-chooser { display: none; }
@@ -7703,7 +7703,9 @@ body.wm .wm-bar[hidden] { display: none; }
   top: 0;
   bottom: 32px;
   z-index: 70;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
   background: linear-gradient(#3a6ea5, #1f5a9c 64px, #d6d3ce 65px, #d6d3ce);
   color: #111;
   font: 12px var(--ui);
@@ -7750,7 +7752,7 @@ body.wm .wm-today:not([hidden]) { display: block; }
 .wm-layout-btn.on { background: #cfe3fa; border-color: #1f5a9c; box-shadow: inset 0 0 0 1px #1f5a9c; }
 .wm-layout-btn.wm-layout-default { font-weight: 500; }
 .wm-tile-hint { margin-left: auto; color: #555; font-size: 10.5px; }
-.wm-tiles { position: relative; margin: 8px 0 14px; min-height: 140px; }
+.wm-tiles { position: relative; margin: 8px 0 14px; min-height: 0; }
 .wm-tile {
   position: absolute;
   display: flex;

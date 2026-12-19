@@ -156,6 +156,7 @@ let wmTileMode = 'user';
 let wmTileUserLayout = null;
 let wmTileFitLayout = null;
 const WM_TILE_IDS = ['board', 'new-idea', 'quick-note', 'full-page'];
+const WM_TILE_MAX = 4000;
 
 function applyLayerClasses() {
   document.body.classList.toggle('strings-see', stringDepth === 'see');
@@ -21431,10 +21432,10 @@ function wmClockText() {
   return { time, date };
 }
 
-let wmTilePx = {};
-let wmTileBoard = { w: 0, h: 0 };
 let wmTileDrag = null;
-let wmTileSuppressClick = false;
+let wmTileSuppressTile = null;
+let wmTileClickTimer = 0;
+let wmResizeFrame = 0;
 
 function wmClamp(value, low, high) {
   return Math.max(low, Math.min(high, value));
@@ -21450,8 +21451,8 @@ function cleanWmTileLayout(raw, kind = 'px') {
     const x = Number(item.x), y = Number(item.y), w = Number(item.w), h = Number(item.h);
     if (![x, y, w, h].every(Number.isFinite)) continue;
     if (kind === 'frac') {
-      const cw = wmClamp(w, 0.08, 1);
-      const ch = wmClamp(h, 0.06, 1);
+      const cw = wmClamp(w, 0.01, 1);
+      const ch = wmClamp(h, 0.01, 1);
       out[id] = {
         x: wmClamp(x, 0, 1 - cw),
         y: wmClamp(y, 0, 1 - ch),
@@ -21460,10 +21461,10 @@ function cleanWmTileLayout(raw, kind = 'px') {
       };
     } else {
       out[id] = {
-        x: Math.max(0, Math.round(x)),
-        y: Math.max(0, Math.round(y)),
-        w: Math.max(60, Math.round(w)),
-        h: Math.max(36, Math.round(h)),
+        x: wmClamp(Math.round(x), 0, WM_TILE_MAX),
+        y: wmClamp(Math.round(y), 0, WM_TILE_MAX),
+        w: wmClamp(Math.round(w), 60, WM_TILE_MAX),
+        h: wmClamp(Math.round(h), 36, WM_TILE_MAX),
       };
     }
   }
@@ -21521,9 +21522,11 @@ function wmFitLayout(count, boardW, boardH) {
 function wmFitBoardHeight(board) {
   const today = $('wm-today');
   if (!today || today.hidden) return 320;
-  const top = board.getBoundingClientRect().top;
-  const bottom = today.getBoundingClientRect().bottom;
-  return Math.max(220, Math.floor(bottom - top - 16));
+  // Measure from the top of the scrolling content, so a scrolled Today screen
+  // does not make the tile area taller.
+  const todayRect = today.getBoundingClientRect();
+  const top = board.getBoundingClientRect().top - todayRect.top + today.scrollTop;
+  return Math.max(110, Math.floor(today.clientHeight - top - 12));
 }
 
 function applyWmTileModeButtons() {
@@ -21541,41 +21544,51 @@ function applyWmTileLayout() {
   if (!today || !board || today.hidden) return;
   const tiles = [...board.querySelectorAll('.wm-tile[data-wm-tile]')];
   if (!tiles.length) return;
-  const boardW = Math.max(200, Math.floor(board.getBoundingClientRect().width));
-  const rects = {};
+  let boardW = Math.floor(board.getBoundingClientRect().width);
+  if (boardW < 1) return;
+  let rects = {};
   let boardH = 140;
-  if (wmTileMode === 'fit') {
-    boardH = wmFitBoardHeight(board);
-    const auto = wmFitLayout(tiles.length, boardW, boardH);
-    const frac = wmCompleteLayout(cleanWmTileLayout(wmTileFitLayout, 'frac'), auto);
-    for (const tile of tiles) {
-      const id = tile.dataset.wmTile;
-      const f = frac[id] || auto[id];
-      const w = wmClamp(f.w * boardW, 60, boardW);
-      const h = wmClamp(f.h * boardH, 36, boardH);
-      rects[id] = {
-        x: wmClamp(f.x * boardW, 0, Math.max(0, boardW - w)),
-        y: wmClamp(f.y * boardH, 0, Math.max(0, boardH - h)),
-        w,
-        h,
-      };
+  // A taller tile board can add a scroll bar and change the board width. Lay
+  // out again with the new width so tiles never spill past the board edge.
+  for (let pass = 0; pass < 3; pass += 1) {
+    rects = {};
+    boardH = 140;
+    if (wmTileMode === 'fit') {
+      boardH = wmFitBoardHeight(board);
+      const auto = wmFitLayout(tiles.length, boardW, boardH);
+      const frac = wmCompleteLayout(cleanWmTileLayout(wmTileFitLayout, 'frac'), auto);
+      for (const tile of tiles) {
+        const id = tile.dataset.wmTile;
+        const f = frac[id] || auto[id];
+        const w = wmClamp(f.w * boardW, Math.min(60, boardW), boardW);
+        const h = wmClamp(f.h * boardH, Math.min(36, boardH), boardH);
+        rects[id] = {
+          x: wmClamp(f.x * boardW, 0, Math.max(0, boardW - w)),
+          y: wmClamp(f.y * boardH, 0, Math.max(0, boardH - h)),
+          w,
+          h,
+        };
+      }
+    } else {
+      const def = wmUserDefaultLayout(tiles.length, boardW);
+      const px = wmCompleteLayout(cleanWmTileLayout(wmTileUserLayout, 'px'), def);
+      for (const tile of tiles) {
+        const id = tile.dataset.wmTile;
+        const one = px[id] || def[id];
+        const w = wmClamp(one.w, Math.min(60, boardW), boardW);
+        const h = wmClamp(Math.max(36, one.h), 36, WM_TILE_MAX);
+        const x = wmClamp(one.x, 0, Math.max(0, boardW - w));
+        const y = wmClamp(Math.max(0, one.y), 0, Math.max(0, WM_TILE_MAX - h));
+        rects[id] = { x, y, w, h };
+        boardH = Math.max(boardH, y + h);
+      }
     }
-  } else {
-    const def = wmUserDefaultLayout(tiles.length, boardW);
-    const px = wmCompleteLayout(cleanWmTileLayout(wmTileUserLayout, 'px'), def);
-    for (const tile of tiles) {
-      const id = tile.dataset.wmTile;
-      const one = px[id] || def[id];
-      const w = wmClamp(one.w, 60, boardW);
-      const h = Math.max(36, one.h);
-      const x = wmClamp(one.x, 0, Math.max(0, boardW - w));
-      const y = Math.max(0, one.y);
-      rects[id] = { x, y, w, h };
-      boardH = Math.max(boardH, y + h);
-    }
+    board.style.height = `${boardH}px`;
+    const nextW = Math.floor(board.getBoundingClientRect().width);
+    if (nextW === boardW || nextW < 1) break;
+    boardW = nextW;
   }
   board.dataset.layout = wmTileMode;
-  board.style.height = `${boardH}px`;
   tiles.forEach((tile) => {
     const r = rects[tile.dataset.wmTile];
     if (!r) return;
@@ -21584,8 +21597,6 @@ function applyWmTileLayout() {
     tile.style.width = `${r.w}px`;
     tile.style.height = `${r.h}px`;
   });
-  wmTilePx = rects;
-  wmTileBoard = { w: boardW, h: boardH };
   applyWmTileModeButtons();
 }
 
@@ -21603,8 +21614,8 @@ function setWmTileLayoutMode(which) {
   if (which === 'fit') {
     wmTileMode = 'fit';
     if (today && board) {
-      const boardW = Math.max(200, Math.floor(board.getBoundingClientRect().width));
-      wmTileFitLayout = wmFitLayout(WM_TILE_IDS.length, boardW, wmFitBoardHeight(board));
+      const boardW = Math.floor(board.getBoundingClientRect().width);
+      if (boardW > 0) wmTileFitLayout = wmFitLayout(WM_TILE_IDS.length, boardW, wmFitBoardHeight(board));
       applyWmTileLayout();
     }
     persist();
@@ -21624,8 +21635,10 @@ function endWmTileDrag(event) {
   d.tile.classList.remove('dragging', 'sizing');
   document.body.classList.remove('wm-tile-dragging');
   if (!d.moved) return;
-  wmTileSuppressClick = true;
-  setTimeout(() => { wmTileSuppressClick = false; }, 0);
+  // Swallow only the click that follows this drag, and only on this tile.
+  wmTileSuppressTile = d.tile;
+  clearTimeout(wmTileClickTimer);
+  wmTileClickTimer = setTimeout(() => { wmTileSuppressTile = null; }, 450);
   if (d.mode === 'fit') {
     const out = {};
     for (const id of WM_TILE_IDS) {
@@ -21634,8 +21647,8 @@ function endWmTileDrag(event) {
       out[id] = {
         x: wmClamp(r.x / d.boardW, 0, 1),
         y: wmClamp(r.y / d.boardH, 0, 1),
-        w: wmClamp(r.w / d.boardW, 0.05, 1),
-        h: wmClamp(r.h / d.boardH, 0.04, 1),
+        w: wmClamp(r.w / d.boardW, 0.01, 1),
+        h: wmClamp(r.h / d.boardH, 0.01, 1),
       };
     }
     wmTileFitLayout = cleanWmTileLayout(out, 'frac') || out;
@@ -21648,9 +21661,7 @@ function endWmTileDrag(event) {
     const h = Math.max(140, bottom);
     d.board.style.height = `${h}px`;
     wmTileUserLayout = cleanWmTileLayout(d.rects, 'px');
-    wmTileBoard = { w: d.boardW, h };
   }
-  wmTilePx = d.rects;
   persist();
 }
 
@@ -21700,8 +21711,10 @@ function renderWmToday() {
 function openWmToday() {
   renderWmToday();
   const el = $('wm-today');
-  if (el) el.hidden = false;
-  requestAnimationFrame(() => applyWmTileLayout());
+  if (el) {
+    el.hidden = false;
+    applyWmTileLayout();
+  }
 }
 
 function closeWmToday() {
@@ -21717,8 +21730,10 @@ function applyInterface(id, tell = true) {
   renderInterfaceChooser();
   const bar = $('wm-bar');
   if (bar) bar.hidden = def.id !== 'wm';
-  if (def.id === 'wm') renderWmToday();
-  else closeWmToday();
+  const today = $('wm-today');
+  if (def.id === 'wm') {
+    if (today && !today.hidden) renderWmToday();
+  } else closeWmToday();
   if (tell) {
     persist();
     toast(def.id === 'wm'
@@ -21793,7 +21808,9 @@ $('ui-chooser')?.addEventListener('click', (event) => {
   if (pick) setInterface(pick.dataset.interfacePick);
 });
 $('wm-today')?.addEventListener('pointerdown', (event) => {
-  if (event.button != null && event.button !== 0) return;
+  wmTileSuppressTile = null;
+  clearTimeout(wmTileClickTimer);
+  if (wmTileDrag || (event.button != null && event.button !== 0)) return;
   const today = $('wm-today');
   const board = $('wm-tiles');
   const tile = event.target.closest('.wm-tile[data-wm-tile]');
@@ -21843,13 +21860,16 @@ $('wm-today')?.addEventListener('pointermove', (event) => {
     document.body.classList.add('wm-tile-dragging');
   }
   event.preventDefault();
-  const minW = 84;
-  const minH = 48;
   let { x, y, w, h } = d.startRect;
   if (d.resize) {
-    w = wmClamp(w + dx, Math.min(minW, d.boardW - x), Math.max(minW, d.boardW - x));
-    if (d.mode === 'fit') h = wmClamp(h + dy, Math.min(minH, d.boardH - y), Math.max(minH, d.boardH - y));
-    else h = Math.max(minH, h + dy);
+    const maxW = Math.max(1, d.boardW - x);
+    w = wmClamp(w + dx, Math.min(84, maxW), maxW);
+    if (d.mode === 'fit') {
+      const maxH = Math.max(1, d.boardH - y);
+      h = wmClamp(h + dy, Math.min(48, maxH), maxH);
+    } else {
+      h = Math.max(48, h + dy);
+    }
   } else {
     x = wmClamp(x + dx, 0, Math.max(0, d.boardW - w));
     if (d.mode === 'fit') y = wmClamp(y + dy, 0, Math.max(0, d.boardH - h));
@@ -21868,8 +21888,9 @@ $('wm-today')?.addEventListener('pointermove', (event) => {
   d.tile.style.width = `${w}px`;
   d.tile.style.height = `${h}px`;
 });
-$('wm-today')?.addEventListener('pointerup', endWmTileDrag);
-$('wm-today')?.addEventListener('pointercancel', endWmTileDrag);
+window.addEventListener('pointerup', endWmTileDrag);
+window.addEventListener('pointercancel', endWmTileDrag);
+window.addEventListener('blur', () => endWmTileDrag());
 $('wm-today')?.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   const tile = event.target.closest('.wm-tile[data-wm-tile]');
@@ -21878,7 +21899,11 @@ $('wm-today')?.addEventListener('keydown', (event) => {
   tile.click();
 });
 $('wm-today')?.addEventListener('click', (event) => {
-  if (wmTileSuppressClick) { wmTileSuppressClick = false; return; }
+  if (wmTileSuppressTile && wmTileSuppressTile.contains(event.target)) {
+    wmTileSuppressTile = null;
+    clearTimeout(wmTileClickTimer);
+    return;
+  }
   const pick = event.target.closest('[data-interface-pick]');
   if (pick) { setInterface(pick.dataset.interfacePick); return; }
   const layout = event.target.closest('[data-wm-layout]');
@@ -21916,8 +21941,12 @@ $('wm-bar')?.addEventListener('click', (event) => {
 
 window.addEventListener('resize', () => {
   if (!document.body.classList.contains('wm')) return;
-  const today = $('wm-today');
-  if (today && !today.hidden) applyWmTileLayout();
+  cancelAnimationFrame(wmResizeFrame);
+  wmResizeFrame = requestAnimationFrame(() => {
+    if (wmTileDrag) endWmTileDrag();
+    const today = $('wm-today');
+    if (today && !today.hidden) applyWmTileLayout();
+  });
 });
 
 window.addEventListener('keydown', (event) => {
