@@ -42,8 +42,12 @@ Then open `http://localhost:8000/`.
 - **Interface chooser** on the main screen: switches between Classic board and
   Windows Mobile (WM). WM adds a Pocket PC shell: title bar, Today screen with
   clock, tiles, interface list, pages and cards, soft keys at the bottom, and a
-  silver skin. The chooser comes from one list, so more interfaces can be added
-  later.
+  silver skin. The Today tiles have **Auto fit** (fits all tiles into the WM
+  screen and keeps that fit when the screen changes size), **User selected**
+  (your own positions and sizes) and **Default** (back to the default layout).
+  In both modes, drag a tile to move it and drag its corner to size it; the
+  layout stays after a reload. The chooser comes from one list, so more
+  interfaces can be added later.
 - Every note and card has a title. If the title is empty, the first line of the
   content becomes the title. Long titles stop at 128 characters.
 - Every note and capture has a sub category and information. They travel with the

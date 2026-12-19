@@ -150,6 +150,12 @@ let zoomSaveTimer = 0;
 let interfaceChoice = 'classic';
 let pageWindowPrefs = { zoom: 1, rules: false, paper: 'white' };
 let viewPanelClosed = false;
+// WM Today tiles: 'user' keeps pixel positions, 'fit' keeps shared fractions so
+// the tiles still fit when the WM screen changes size.
+let wmTileMode = 'user';
+let wmTileUserLayout = null;
+let wmTileFitLayout = null;
+const WM_TILE_IDS = ['board', 'new-idea', 'quick-note', 'full-page'];
 
 function applyLayerClasses() {
   document.body.classList.toggle('strings-see', stringDepth === 'see');
@@ -1202,6 +1208,12 @@ function applySaved(saved) {
       };
     }
     viewPanelClosed = saved.ui.viewClosed === true;
+    if (saved.ui.wmTiles && typeof saved.ui.wmTiles === 'object') {
+      const wt = saved.ui.wmTiles;
+      wmTileMode = wt.mode === 'fit' ? 'fit' : 'user';
+      wmTileUserLayout = cleanWmTileLayout(wt.user, 'px');
+      wmTileFitLayout = cleanWmTileLayout(wt.fit, 'frac');
+    }
     if (active.kind === 'page') lastBoardId = active.pageId;
   }
   ensureActive();
@@ -1356,6 +1368,7 @@ function persist() {
       interfaceId: interfaceChoice,
       pageWindow: { ...pageWindowPrefs },
       viewClosed: viewPanelClosed,
+      wmTiles: { mode: wmTileMode, user: wmTileUserLayout, fit: wmTileFitLayout },
     },
     savedAt: Date.now(),
   };
@@ -21418,12 +21431,236 @@ function wmClockText() {
   return { time, date };
 }
 
+let wmTilePx = {};
+let wmTileBoard = { w: 0, h: 0 };
+let wmTileDrag = null;
+let wmTileSuppressClick = false;
+
+function wmClamp(value, low, high) {
+  return Math.max(low, Math.min(high, value));
+}
+
+// Keeps the tile layout safe when it comes from an older build or a hand edit.
+function cleanWmTileLayout(raw, kind = 'px') {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  for (const id of WM_TILE_IDS) {
+    const item = raw[id];
+    if (!item || typeof item !== 'object') continue;
+    const x = Number(item.x), y = Number(item.y), w = Number(item.w), h = Number(item.h);
+    if (![x, y, w, h].every(Number.isFinite)) continue;
+    if (kind === 'frac') {
+      const cw = wmClamp(w, 0.08, 1);
+      const ch = wmClamp(h, 0.06, 1);
+      out[id] = {
+        x: wmClamp(x, 0, 1 - cw),
+        y: wmClamp(y, 0, 1 - ch),
+        w: cw,
+        h: ch,
+      };
+    } else {
+      out[id] = {
+        x: Math.max(0, Math.round(x)),
+        y: Math.max(0, Math.round(y)),
+        w: Math.max(60, Math.round(w)),
+        h: Math.max(36, Math.round(h)),
+      };
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function wmCompleteLayout(layout, fallback) {
+  const out = {};
+  for (const id of WM_TILE_IDS) {
+    const one = layout && layout[id] ? layout[id] : fallback[id];
+    if (one) out[id] = { ...one };
+  }
+  return out;
+}
+
+function wmUserDefaultLayout(count, boardW) {
+  const gap = 8;
+  const tileH = 90;
+  const cols = boardW < 360 ? 1 : Math.min(count, 2);
+  const rows = Math.ceil(count / cols);
+  const tileW = Math.floor((boardW - gap * (cols - 1)) / cols);
+  const out = {};
+  WM_TILE_IDS.forEach((id, i) => {
+    if (i >= count) return;
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    out[id] = { x: col * (tileW + gap), y: row * (tileH + gap), w: tileW, h: tileH };
+  });
+  return out;
+}
+
+// Fits every tile into the board: two columns on a normal screen, one row when
+// the board is very wide, and as many rows as the tiles need.
+function wmFitLayout(count, boardW, boardH) {
+  const gap = 8;
+  const cols = boardW >= boardH * 1.8 ? Math.min(count, 4) : Math.min(count, 2);
+  const rows = Math.ceil(count / cols);
+  const tileW = (boardW - gap * (cols - 1)) / cols;
+  const tileH = (boardH - gap * (rows - 1)) / rows;
+  const out = {};
+  WM_TILE_IDS.forEach((id, i) => {
+    if (i >= count) return;
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    out[id] = {
+      x: (col * (tileW + gap)) / boardW,
+      y: (row * (tileH + gap)) / boardH,
+      w: tileW / boardW,
+      h: tileH / boardH,
+    };
+  });
+  return out;
+}
+
+function wmFitBoardHeight(board) {
+  const today = $('wm-today');
+  if (!today || today.hidden) return 320;
+  const top = board.getBoundingClientRect().top;
+  const bottom = today.getBoundingClientRect().bottom;
+  return Math.max(220, Math.floor(bottom - top - 16));
+}
+
+function applyWmTileModeButtons() {
+  document.querySelectorAll('[data-wm-layout]').forEach((btn) => {
+    if (btn.dataset.wmLayout === 'default') return;
+    const on = btn.dataset.wmLayout === wmTileMode;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function applyWmTileLayout() {
+  const today = $('wm-today');
+  const board = $('wm-tiles');
+  if (!today || !board || today.hidden) return;
+  const tiles = [...board.querySelectorAll('.wm-tile[data-wm-tile]')];
+  if (!tiles.length) return;
+  const boardW = Math.max(200, Math.floor(board.getBoundingClientRect().width));
+  const rects = {};
+  let boardH = 140;
+  if (wmTileMode === 'fit') {
+    boardH = wmFitBoardHeight(board);
+    const auto = wmFitLayout(tiles.length, boardW, boardH);
+    const frac = wmCompleteLayout(cleanWmTileLayout(wmTileFitLayout, 'frac'), auto);
+    for (const tile of tiles) {
+      const id = tile.dataset.wmTile;
+      const f = frac[id] || auto[id];
+      const w = wmClamp(f.w * boardW, 60, boardW);
+      const h = wmClamp(f.h * boardH, 36, boardH);
+      rects[id] = {
+        x: wmClamp(f.x * boardW, 0, Math.max(0, boardW - w)),
+        y: wmClamp(f.y * boardH, 0, Math.max(0, boardH - h)),
+        w,
+        h,
+      };
+    }
+  } else {
+    const def = wmUserDefaultLayout(tiles.length, boardW);
+    const px = wmCompleteLayout(cleanWmTileLayout(wmTileUserLayout, 'px'), def);
+    for (const tile of tiles) {
+      const id = tile.dataset.wmTile;
+      const one = px[id] || def[id];
+      const w = wmClamp(one.w, 60, boardW);
+      const h = Math.max(36, one.h);
+      const x = wmClamp(one.x, 0, Math.max(0, boardW - w));
+      const y = Math.max(0, one.y);
+      rects[id] = { x, y, w, h };
+      boardH = Math.max(boardH, y + h);
+    }
+  }
+  board.dataset.layout = wmTileMode;
+  board.style.height = `${boardH}px`;
+  tiles.forEach((tile) => {
+    const r = rects[tile.dataset.wmTile];
+    if (!r) return;
+    tile.style.left = `${r.x}px`;
+    tile.style.top = `${r.y}px`;
+    tile.style.width = `${r.w}px`;
+    tile.style.height = `${r.h}px`;
+  });
+  wmTilePx = rects;
+  wmTileBoard = { w: boardW, h: boardH };
+  applyWmTileModeButtons();
+}
+
+function setWmTileLayoutMode(which) {
+  const today = $('wm-today');
+  const board = $('wm-tiles');
+  if (which === 'default') {
+    wmTileMode = 'user';
+    wmTileUserLayout = null;
+    applyWmTileLayout();
+    persist();
+    toast('Default tile layout is back. Drag or size tiles as you wish.');
+    return;
+  }
+  if (which === 'fit') {
+    wmTileMode = 'fit';
+    if (today && board) {
+      const boardW = Math.max(200, Math.floor(board.getBoundingClientRect().width));
+      wmTileFitLayout = wmFitLayout(WM_TILE_IDS.length, boardW, wmFitBoardHeight(board));
+      applyWmTileLayout();
+    }
+    persist();
+    toast('Auto fit is on. All tiles fit the WM screen. Drag a tile to move it, or drag its corner to size it.');
+    return;
+  }
+  wmTileMode = 'user';
+  if (today && board) applyWmTileLayout();
+  persist();
+  toast('User selected layout is on. Drag or size tiles as you wish.');
+}
+
+function endWmTileDrag(event) {
+  const d = wmTileDrag;
+  if (!d || (event && d.pointerId !== event.pointerId)) return;
+  wmTileDrag = null;
+  d.tile.classList.remove('dragging', 'sizing');
+  document.body.classList.remove('wm-tile-dragging');
+  if (!d.moved) return;
+  wmTileSuppressClick = true;
+  setTimeout(() => { wmTileSuppressClick = false; }, 0);
+  if (d.mode === 'fit') {
+    const out = {};
+    for (const id of WM_TILE_IDS) {
+      const r = d.rects[id];
+      if (!r) continue;
+      out[id] = {
+        x: wmClamp(r.x / d.boardW, 0, 1),
+        y: wmClamp(r.y / d.boardH, 0, 1),
+        w: wmClamp(r.w / d.boardW, 0.05, 1),
+        h: wmClamp(r.h / d.boardH, 0.04, 1),
+      };
+    }
+    wmTileFitLayout = cleanWmTileLayout(out, 'frac') || out;
+  } else {
+    let bottom = 0;
+    for (const id of WM_TILE_IDS) {
+      const r = d.rects[id];
+      if (r) bottom = Math.max(bottom, r.y + r.h);
+    }
+    const h = Math.max(140, bottom);
+    d.board.style.height = `${h}px`;
+    wmTileUserLayout = cleanWmTileLayout(d.rects, 'px');
+    wmTileBoard = { w: d.boardW, h };
+  }
+  wmTilePx = d.rects;
+  persist();
+}
+
 function renderWmToday() {
   const el = $('wm-today');
   if (!el) return;
   const clock = wmClockText();
   const pages = allPages();
   const cards = activeNotes().filter((item) => item.class !== 'index').slice(0, 8);
+  const fitOn = wmTileMode === 'fit';
   el.innerHTML = `
     <div class="wm-titlebar"><span class="wm-startflag" aria-hidden="true">⊞</span><b>Windows Mobile</b><span class="wm-title-clock">${esc(clock.time)}</span></div>
     <div class="wm-today-body">
@@ -21431,11 +21668,18 @@ function renderWmToday() {
         <div class="wm-hero-brand"><span class="wm-logo" aria-hidden="true">⊞</span><div><b>Syncraft</b><small>Notes and boards</small></div></div>
         <div class="wm-hero-clock"><b>${esc(clock.time)}</b><span>${esc(clock.date)}</span></div>
       </div>
-      <div class="wm-tiles">
-        <button type="button" class="wm-tile" data-wm-act="board"><b>Open board</b><small>${esc(activePlaceName())}</small></button>
-        <button type="button" class="wm-tile" data-wm-act="new-idea"><b>New idea</b><small>add to the board</small></button>
-        <button type="button" class="wm-tile" data-wm-act="quick-note"><b>Quick note</b><small>goes in the Inbox</small></button>
-        <button type="button" class="wm-tile" data-wm-act="full-page"><b>Page window</b><small>full screen page</small></button>
+      <div class="wm-tile-tools" role="group" aria-label="Tile layout">
+        <span class="wm-tile-tools-label">Tiles</span>
+        <button type="button" class="wm-layout-btn${fitOn ? ' on' : ''}" data-wm-layout="fit" aria-pressed="${fitOn ? 'true' : 'false'}" title="Fit all tiles into the WM screen">Auto fit</button>
+        <button type="button" class="wm-layout-btn${fitOn ? '' : ' on'}" data-wm-layout="user" aria-pressed="${fitOn ? 'false' : 'true'}" title="Use your own tile positions and sizes">User selected</button>
+        <button type="button" class="wm-layout-btn wm-layout-default" data-wm-layout="default" title="Go back to the default tile layout">Default</button>
+        <span class="wm-tile-hint">Drag a tile to move it. Drag its corner to size it.</span>
+      </div>
+      <div class="wm-tiles" id="wm-tiles" data-layout="${esc(wmTileMode)}">
+        <div class="wm-tile" data-wm-act="board" data-wm-tile="board" role="button" tabindex="0" aria-label="Open board"><b>Open board</b><small>${esc(activePlaceName())}</small><span class="wm-tile-resize" data-wm-resize title="Drag to resize" aria-hidden="true"></span></div>
+        <div class="wm-tile" data-wm-act="new-idea" data-wm-tile="new-idea" role="button" tabindex="0" aria-label="New idea"><b>New idea</b><small>add to the board</small><span class="wm-tile-resize" data-wm-resize title="Drag to resize" aria-hidden="true"></span></div>
+        <div class="wm-tile" data-wm-act="quick-note" data-wm-tile="quick-note" role="button" tabindex="0" aria-label="Quick note"><b>Quick note</b><small>goes in the Inbox</small><span class="wm-tile-resize" data-wm-resize title="Drag to resize" aria-hidden="true"></span></div>
+        <div class="wm-tile" data-wm-act="full-page" data-wm-tile="full-page" role="button" tabindex="0" aria-label="Page window"><b>Page window</b><small>full screen page</small><span class="wm-tile-resize" data-wm-resize title="Drag to resize" aria-hidden="true"></span></div>
       </div>
       <div class="wm-section">
         <h3>Interface</h3>
@@ -21450,12 +21694,14 @@ function renderWmToday() {
         <div class="wm-items">${cards.map((item) => `<button type="button" class="wm-item" data-wm-card="${esc(item.id)}">${esc(displayTitle(item) || 'Untitled')}</button>`).join('') || '<p class="wm-empty">No cards on this board.</p>'}</div>
       </div>
     </div>`;
+  applyWmTileLayout();
 }
 
 function openWmToday() {
   renderWmToday();
   const el = $('wm-today');
   if (el) el.hidden = false;
+  requestAnimationFrame(() => applyWmTileLayout());
 }
 
 function closeWmToday() {
@@ -21546,9 +21792,98 @@ $('ui-chooser')?.addEventListener('click', (event) => {
   const pick = event.target.closest('[data-interface-pick]');
   if (pick) setInterface(pick.dataset.interfacePick);
 });
+$('wm-today')?.addEventListener('pointerdown', (event) => {
+  if (event.button != null && event.button !== 0) return;
+  const today = $('wm-today');
+  const board = $('wm-tiles');
+  const tile = event.target.closest('.wm-tile[data-wm-tile]');
+  if (!today || !today.contains(tile) || !board) return;
+  const resize = event.target.closest('[data-wm-resize]');
+  const id = tile.dataset.wmTile;
+  const rects = {};
+  board.querySelectorAll('.wm-tile[data-wm-tile]').forEach((item) => {
+    rects[item.dataset.wmTile] = {
+      x: parseFloat(item.style.left) || 0,
+      y: parseFloat(item.style.top) || 0,
+      w: parseFloat(item.style.width) || 0,
+      h: parseFloat(item.style.height) || 0,
+    };
+  });
+  if (!rects[id]) return;
+  wmTileDrag = {
+    pointerId: event.pointerId,
+    tile,
+    board,
+    id,
+    resize: !!resize,
+    mode: wmTileMode,
+    boardW: Math.max(1, board.clientWidth),
+    boardH: Math.max(1, board.clientHeight),
+    startX: event.clientX,
+    startY: event.clientY,
+    startRect: { ...rects[id] },
+    rects,
+    moved: false,
+  };
+  try { tile.setPointerCapture(event.pointerId); } catch { /* older browsers */ }
+  if (resize) {
+    event.preventDefault();
+    tile.classList.add('sizing');
+  }
+});
+$('wm-today')?.addEventListener('pointermove', (event) => {
+  const d = wmTileDrag;
+  if (!d || d.pointerId !== event.pointerId) return;
+  const dx = event.clientX - d.startX;
+  const dy = event.clientY - d.startY;
+  if (!d.moved) {
+    if (Math.hypot(dx, dy) < 5) return;
+    d.moved = true;
+    d.tile.classList.add('dragging');
+    document.body.classList.add('wm-tile-dragging');
+  }
+  event.preventDefault();
+  const minW = 84;
+  const minH = 48;
+  let { x, y, w, h } = d.startRect;
+  if (d.resize) {
+    w = wmClamp(w + dx, Math.min(minW, d.boardW - x), Math.max(minW, d.boardW - x));
+    if (d.mode === 'fit') h = wmClamp(h + dy, Math.min(minH, d.boardH - y), Math.max(minH, d.boardH - y));
+    else h = Math.max(minH, h + dy);
+  } else {
+    x = wmClamp(x + dx, 0, Math.max(0, d.boardW - w));
+    if (d.mode === 'fit') y = wmClamp(y + dy, 0, Math.max(0, d.boardH - h));
+    else y = Math.max(0, y + dy);
+  }
+  if (d.mode === 'user') {
+    const bottom = Math.max(d.boardH, y + h);
+    if (bottom > d.boardH) {
+      d.boardH = bottom;
+      d.board.style.height = `${bottom}px`;
+    }
+  }
+  d.rects[d.id] = { x, y, w, h };
+  d.tile.style.left = `${x}px`;
+  d.tile.style.top = `${y}px`;
+  d.tile.style.width = `${w}px`;
+  d.tile.style.height = `${h}px`;
+});
+$('wm-today')?.addEventListener('pointerup', endWmTileDrag);
+$('wm-today')?.addEventListener('pointercancel', endWmTileDrag);
+$('wm-today')?.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const tile = event.target.closest('.wm-tile[data-wm-tile]');
+  if (!tile) return;
+  event.preventDefault();
+  tile.click();
+});
 $('wm-today')?.addEventListener('click', (event) => {
+  if (wmTileSuppressClick) { wmTileSuppressClick = false; return; }
   const pick = event.target.closest('[data-interface-pick]');
   if (pick) { setInterface(pick.dataset.interfacePick); return; }
+  const layout = event.target.closest('[data-wm-layout]');
+  if (layout) { setWmTileLayoutMode(layout.dataset.wmLayout); return; }
+  if (event.target.closest('[data-wm-resize]')) return;
   const act = event.target.closest('[data-wm-act]');
   if (act) {
     const kind = act.dataset.wmAct;
@@ -21577,6 +21912,12 @@ $('wm-bar')?.addEventListener('click', (event) => {
     if (today && today.hidden) openWmToday(); else closeWmToday();
   } else if (which === 'new') centerNote();
   else if (which === 'page') openPageWindow(sel || null, { mode: 'full' });
+});
+
+window.addEventListener('resize', () => {
+  if (!document.body.classList.contains('wm')) return;
+  const today = $('wm-today');
+  if (today && !today.hidden) applyWmTileLayout();
 });
 
 window.addEventListener('keydown', (event) => {
