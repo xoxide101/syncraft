@@ -7224,9 +7224,7 @@ body.space3d-on {
   color: #c8ccd4;
 }
 .figure-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   min-height: 84px;
   max-height: 230px;
   padding: 10px;
@@ -7234,8 +7232,11 @@ body.space3d-on {
   border-radius: 8px;
   background: #fdfbf5;
   color: #1f2228;
+  text-align: center;
 }
 .figure-preview svg {
+  display: block;
+  margin: 0 auto;
   max-width: 100%;
   height: auto;
 }

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { texFigure, texToText, MATH_EXAMPLES, TEX_MAX } from '../js/core/math.js';
-import { mermaidFigure, DIAGRAM_EXAMPLES } from '../js/core/diagram.js';
+import { mermaidFigure, diagramKind, DIAGRAM_EXAMPLES } from '../js/core/diagram.js';
 import { DOC_KINDS, cleanDoc, sectionsFromText, docTextMax } from '../js/model.js';
 
 test('every math example draws an svg figure', () => {
@@ -161,10 +161,80 @@ test('pie chart and xychart draw bars, lines and legends', () => {
 });
 
 test('a diagram type that is not drawn says why', () => {
-  const fig = mermaidFigure('gantt\n  title Plan');
+  const fig = mermaidFigure('journey\n  title A day');
   assert.equal(fig.ok, false);
-  assert.match(fig.error, /gantt/);
+  assert.match(fig.error, /journey/);
   assert.match(fig.error, /flowchart/);
+  assert.match(fig.error, /gantt/);
+});
+
+test('mind map draws a root, branches and links', () => {
+  const fig = mermaidFigure('mindmap\n  root((A notebook))\n    Pages\n      Words\n      Equations\n    Shapes\n    Files');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'mindmap');
+  for (const word of ['A notebook', 'Pages', 'Words', 'Equations', 'Shapes', 'Files']) assert.match(fig.svg, new RegExp('>' + word + '<'));
+  assert.match(fig.svg, /<path class="dg-edge"/);
+  assert.equal(fig.svg.includes('NaN'), false);
+});
+
+test('state diagram draws start and end points and transitions', () => {
+  const fig = mermaidFigure('stateDiagram-v2\n  [*] --> Ready\n  Ready --> Editing: type\n  Editing --> Saved: pause\n  Saved --> Editing: type again\n  Saved --> [*]');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'state');
+  for (const word of ['Ready', 'Editing', 'Saved', 'type', 'pause', 'type again']) assert.match(fig.svg, new RegExp('>' + word + '<'));
+  assert.match(fig.svg, /r="7" fill="currentColor"/);
+  assert.match(fig.svg, /class="dg-edge"/);
+  assert.equal(mermaidFigure('stateDiagram-v2\n  %% nothing').ok, false);
+});
+
+test('quadrant chart draws quadrants, axis ends and points', () => {
+  const fig = mermaidFigure('quadrantChart\n  title Ideas to try\n  x-axis Low effort --> High effort\n  y-axis Low value --> High value\n  quadrant-1 Do next\n  quadrant-2 Plan\n  quadrant-3 Skip\n  quadrant-4 Maybe\n  Page links: [0.75, 0.82]\n  Ink tools: [0.58, 0.72]');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'quadrant');
+  for (const word of ['Ideas to try', 'Low effort', 'High effort', 'Low value', 'High value', 'Do next', 'Plan', 'Skip', 'Maybe', 'Page links', 'Ink tools']) assert.match(fig.svg, new RegExp('>' + word + '<'));
+  assert.match(fig.svg, /<circle /);
+  assert.equal(mermaidFigure('quadrantChart\n  title Empty').error, 'The quadrant chart has no points.');
+});
+
+test('gantt chart draws sections, tasks and after links', () => {
+  const fig = mermaidFigure('gantt\n  title A small project\n  dateFormat YYYY-MM-DD\n  section Make\n  Sketch :done, a1, 2026-10-01, 2d\n  Write :active, a2, after a1, 3d\n  section Review\n  Share :a3, after a2, 1d');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'gantt');
+  for (const word of ['A small project', 'Make', 'Sketch', 'Write', 'Review', 'Share', 'Oct 1']) assert.match(fig.svg, new RegExp('>' + word + '<'));
+  assert.match(fig.svg, /<rect class="dg-node"/);
+  assert.equal(fig.svg.includes('NaN'), false);
+  assert.equal(mermaidFigure('gantt\n  title Plan').error, 'The Gantt chart has no tasks.');
+});
+
+test('class diagram draws classes, members and relationships', () => {
+  const fig = mermaidFigure('classDiagram\n  class Animal {\n    +String name\n    +eat()\n  }\n  Animal <|-- Duck\n  Duck : +swim()\n  Animal *-- Leg : has');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'class');
+  for (const word of ['Animal', 'Duck', 'Leg', '+String name', '+eat()', '+swim()', 'has']) assert.match(fig.svg, new RegExp('>' + word.replace(/[+()]/g, '\\$&') + '<'));
+  assert.match(fig.svg, /class="dg-edge"/);
+  assert.match(fig.svg, /<marker /);
+  assert.equal(mermaidFigure('classDiagram\n  %% nothing').ok, false);
+});
+
+test('ER diagram draws entities, attributes and cardinality', () => {
+  const fig = mermaidFigure('erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n    string email\n  }\n  ORDER {\n    int id PK\n    date created\n  }');
+  assert.equal(fig.ok, true);
+  assert.equal(fig.kind, 'er');
+  for (const word of ['CUSTOMER', 'ORDER', 'places', 'string name', 'int id PK', '||', 'o{']) assert.ok(fig.svg.includes('>' + word + '<'), word);
+  assert.match(fig.svg, /class="dg-edge"/);
+  assert.equal(fig.svg.includes('NaN'), false);
+  assert.equal(mermaidFigure('erDiagram\n  %% nothing').ok, false);
+});
+
+test('diagramKind names every diagram type', () => {
+  assert.equal(diagramKind('flowchart LR\n  A --> B'), 'flowchart');
+  assert.equal(diagramKind('stateDiagram-v2\n  A --> B'), 'state');
+  assert.equal(diagramKind('classDiagram\n  A <|-- B'), 'class');
+  assert.equal(diagramKind('erDiagram\n  A ||--o{ B : has'), 'er');
+  assert.equal(diagramKind('gantt\n  title T'), 'gantt');
+  assert.equal(diagramKind('mindmap\n  root'), 'mindmap');
+  assert.equal(diagramKind('quadrantChart\n  title T'), 'quadrant');
+  assert.equal(diagramKind('journey\n  title T'), '');
 });
 
 test('document lines know Equation and Diagram', () => {

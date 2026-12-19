@@ -4,7 +4,7 @@
 // The idea comes from NoteCraft. Pure helpers plus a small DOM pass.
 
 import { texFigure, TEX_MAX } from './math.js?v=1';
-import { mermaidFigure, DIAGRAM_MAX } from './diagram.js?v=1';
+import { mermaidFigure, DIAGRAM_MAX } from './diagram.js?v=2';
 
 function esc(text) {
   return String(text == null ? '' : text)

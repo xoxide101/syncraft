@@ -5,8 +5,8 @@
 import { esc, truncateTitle, cleanTags, cleanTodos, DOC_KINDS, CHART_COLORS, CHART_TYPES, STAGE_LABEL } from './model.js?v=34';
 import { SVG_NS, strokeEl } from './ink.js?v=2';
 import { texFigure } from './core/math.js?v=1';
-import { mermaidFigure } from './core/diagram.js?v=1';
-import { enhanceFigures } from './core/figures.js?v=1';
+import { mermaidFigure } from './core/diagram.js?v=2';
+import { enhanceFigures } from './core/figures.js?v=2';
 
 const RESIZE_DIRS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 

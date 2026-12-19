@@ -9,10 +9,10 @@ import { syncConfig, pullBoard, pushBoard } from './core/sync.js?v=1';
 import { boardTree as boardTreeOf, boardBranch, boardChildren, boardRows, fixBoardParents } from './boards.js?v=1';
 import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=34';
 import { LADDER, RUNGS, rungText, moveFolder, moveBinder, shiftShelf, setShelfColor, setBinderColor, setShelfNote, shelfRows, boardRestoreBranch, deletedBytes, formatBytes } from './library.js?v=2';
-import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=45';
+import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=46';
 import { texFigure, MATH_EXAMPLES, TEX_MAX } from './core/math.js?v=1';
-import { mermaidFigure, DIAGRAM_EXAMPLES, DIAGRAM_MAX } from './core/diagram.js?v=1';
-import { enhanceFigures, figureHtml } from './core/figures.js?v=1';
+import { mermaidFigure, DIAGRAM_EXAMPLES, DIAGRAM_MAX } from './core/diagram.js?v=2';
+import { enhanceFigures, figureHtml } from './core/figures.js?v=2';
 import { LINK_SPOTS, flowMap, cleanSpot, spotPoint, nearestSpot, rectOf } from './strings.js?v=3';
 import { openSpace } from './space.js?v=16';
 import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } from './ai.js?v=2';
@@ -8763,11 +8763,15 @@ function openFigureDialog(options) {
     const source = area.value.trim();
     if (!source) {
       preview.innerHTML = '<p class="figure-hint">Type a source, or pick an example.</p>';
+      preview.scrollTop = 0;
+      preview.scrollLeft = 0;
       return;
     }
     const res = mode === 'math' ? texFigure(source, { display, size: 22 }) : mermaidFigure(source);
     if (res.ok) preview.innerHTML = res.svg;
     else preview.innerHTML = `<p class="figure-error">${esc(res.error || 'The figure could not be drawn.')}</p><pre>${esc(source)}</pre>`;
+    preview.scrollTop = 0;
+    preview.scrollLeft = 0;
   };
   pop.querySelectorAll('[data-fixture]').forEach((btn) => btn.addEventListener('click', () => {
     const item = examples[Number(btn.dataset.fixture)];
@@ -15644,7 +15648,7 @@ const APP_MENUS = {
     { label: 'Add a file…', action: () => $('capture-file-input').click() },
     { label: 'Attach a document…', action: pickDocFile, hint: 'Word, slides, sheet, EPUB' },
     { label: 'Add an equation…', action: () => openFigureCard('math'), hint: 'TeX maths as a figure' },
-    { label: 'Add a diagram…', action: () => openFigureCard('diagram'), hint: 'Mermaid: flowchart, sequence, pie, chart' },
+    { label: 'Add a diagram…', action: () => openFigureCard('diagram'), hint: 'Mermaid: flow, sequence, pie, chart, mind map, state, class, ER, Gantt, quadrant' },
     { label: 'Map this board as a document', action: makeBoardMapDoc },
     { label: 'Map the API and the AI links', action: makeApiMapDoc },
     { label: 'Mind map from a web address…', action: mindMapFromWeb },
@@ -19498,7 +19502,7 @@ canvas.addEventListener('change', (event) => {
   if (next === 'date' && !/^\d{4}-\d{2}-\d{2}/.test(String(sec.text || ''))) sec.text = new Date().toISOString().slice(0, 10);
   if (next === 'table' && !String(sec.text || '').includes('|')) sec.text = 'Item | Owner; Plan | Me; Build | Me';
   if (next === 'math' && prevKind !== 'math' && !/[\\^_]/.test(String(sec.text || ''))) sec.text = MATH_EXAMPLES[1].tex;
-  if (next === 'diagram' && prevKind !== 'diagram' && !/^(flowchart|graph|sequenceDiagram|pie|xychart-beta)\b/i.test(String(sec.text || '').trim())) sec.text = DIAGRAM_EXAMPLES[0].source;
+  if (next === 'diagram' && prevKind !== 'diagram' && !/^(flowchart|graph|sequenceDiagram|pie|xychart-beta|mindmap|stateDiagram|classDiagram|erDiagram|gantt|quadrantChart)\b/i.test(String(sec.text || '').trim())) sec.text = DIAGRAM_EXAMPLES[0].source;
   sec.text = String(sec.text || '').slice(0, docTextMax(next));
   persist();
   renderBoard();
