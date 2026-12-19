@@ -46,7 +46,9 @@ Then open `http://localhost:8000/`.
   saved choice works again. The WM skin keeps white text on the top form tabs
   (Idea to Product) over the dark tab backgrounds. The Dayplanner top bar
   button switches between **At a glance** (Dashboard) and **Windows Mobile**
-  (Mini map with Windows tiles) for size checks. The Standalone Planner
+  (Mini map with Windows tiles) for size checks. The Dayplanner dashboard
+  pager shows numbered page buttons and left and right arrows at the top left.
+  The Standalone Planner
   playground (`review/standalone-planner/`) has a sticky top bar switch
   between Windows Mobile (Phone mini map) and Grid dashboard (At a glance).
   WM adds a Pocket PC shell: title bar, Today screen with clock, tiles,

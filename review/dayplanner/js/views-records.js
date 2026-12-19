@@ -1,20 +1,20 @@
 // Records and page ownership pages. These pages read state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261219b';
-import { esc } from './logic.js?v=20261219b';
-import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261219b';
+import { icon } from './icons.js?v=20261219c';
+import { esc } from './logic.js?v=20261219c';
+import { pl, RECORD_ICONS, RECORD_TONES, recordSubtitle } from './views-core.js?v=20261219c';
 import {
   RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, stateRecords, summarizeRecords, filterRecords,
   bulkDoneEligible, normalizeRecordSelection, normalizeRecordFilters, RECORD_FILTER_LIMIT,
-} from './record-model.js?v=20261219b';
-import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261219b';
-import { normalizeProfile, normalizePageOwners, preferredName, ownerCount, ownerLabelList } from './ownership.js?v=20261219b';
+} from './record-model.js?v=20261219c';
+import { PAGE_REGISTRY, PAGE_GROUP_DEFS, pageGroupLabel } from './page-registry.js?v=20261219c';
+import { normalizeProfile, normalizePageOwners, preferredName, ownerCount, ownerLabelList } from './ownership.js?v=20261219c';
 import {
   GUEST_ACCESS, GUEST_ACCESS_LABELS, pageGuestAccess, isGuest, currentActor, actorChoices, actorLabel,
-} from './permissions.js?v=20261219b';
-import { normalizeAccount, syncSummary } from './account.js?v=20261219b';
-import { helperRecordSummary } from './helper.js?v=20261219b';
+} from './permissions.js?v=20261219c';
+import { normalizeAccount, syncSummary } from './account.js?v=20261219c';
+import { helperRecordSummary } from './helper.js?v=20261219c';
 
 function pageHead(eyebrow, title, sub, actions = '') {
   return `<div class="page-head">

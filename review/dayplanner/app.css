@@ -3411,6 +3411,19 @@ html[data-theme="ruby-red-dark"] {
 }
 .dash-page .dash-step-btn:hover:not(:disabled) { border-color: var(--accent-deep); color: var(--ink); }
 .dash-page .dash-step-btn:disabled { opacity: 0.35; cursor: default; }
+.dash-page .dash-pager { gap: 4px; }
+.dash-page .dash-pager .dash-dots { gap: 3px; }
+.dash-page .dash-pager .dash-dot {
+  width: 26px; height: 26px; border: 1px solid var(--card-line); border-radius: 7px;
+  background: var(--card); color: var(--ink-soft); font-size: 11px; font-weight: 800; line-height: 1;
+}
+.dash-page .dash-pager .dash-dot:hover { border-color: var(--accent-deep); color: var(--ink); }
+.dash-page .dash-pager .dash-dot.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent-deep); }
+.dash-page .dash-pager .dash-dot:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 1px; }
+.dash-page .dash-pager .dash-count { white-space: nowrap; }
+@media (max-width: 1320px) {
+  .dash-page .dash-pager .dash-count { display: none; }
+}
 .dash-page .dash-pane { padding-left: 0; padding-right: 0; }
 
 /* compact stat tiles: the eight summary tiles plus the eight ladder tiles */
@@ -3454,7 +3467,8 @@ html[data-theme="ruby-red-dark"] {
   .dash-page .page-head.ag-head { flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
   .dash-page .dash-greeting { order: 1; flex: 1 1 100%; }
   .dash-page .dash-greeting .page-title { font-size: 22px; }
-  .dash-page .dash-pager { order: 2; }
+  .dash-page .dash-pager { order: 2; gap: 3px; }
+  .dash-page .dash-pager .dash-dot { width: 32px; height: 32px; font-size: 12px; }
   .dash-page .dash-nav { order: 3; margin-left: auto; gap: 4px; }
   .dash-page .dash-step-btn { width: 36px; height: 36px; }
   .dash-page .dash-nav .btn.small { min-height: 36px; padding: 6px 9px; font-size: 11.5px; }

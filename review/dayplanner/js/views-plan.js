@@ -1,59 +1,59 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261219b';
-import { stateRecords, recordsOn } from './record-model.js?v=20261219b';
-import { preferredName } from './ownership.js?v=20261219b';
+import { icon, ICON_NAMES } from './icons.js?v=20261219c';
+import { stateRecords, recordsOn } from './record-model.js?v=20261219c';
+import { preferredName } from './ownership.js?v=20261219c';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261219b';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea, notePreview } from './ideas.js?v=20261219b';
+} from './logic.js?v=20261219c';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea, notePreview } from './ideas.js?v=20261219c';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261219b';
+} from './library.js?v=20261219c';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261219b';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS, NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout } from './needed.js?v=20261219b';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261219b';
-import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261219b';
+} from './dashboard.js?v=20261219c';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS, NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout } from './needed.js?v=20261219c';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261219c';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261219c';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261219b';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261219b';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261219b';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261219b';
-import { journalEntriesFor, journalStreak } from './journal.js?v=20261219b';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261219b';
+} from './lifestyle.js?v=20261219c';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261219c';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261219c';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261219c';
+import { journalEntriesFor, journalStreak } from './journal.js?v=20261219c';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261219c';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261219b';
+} from './views-core.js?v=20261219c';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261219b';
-import { coverArtHtml, coverById } from './covers.js?v=20261219b';
-import { emailcraftInbox } from './emailcraft.js?v=20261219b';
+} from './calendar.js?v=20261219c';
+import { coverArtHtml, coverById } from './covers.js?v=20261219c';
+import { emailcraftInbox } from './emailcraft.js?v=20261219c';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261219b';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261219b';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261219b';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261219b';
+} from './clocktile.js?v=20261219c';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261219c';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261219c';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261219c';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261219b';
-import { listRevisions } from './revisions.js?v=20261219b';
+} from './tile-language.js?v=20261219c';
+import { listRevisions } from './revisions.js?v=20261219c';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261219b';
+} from './tile-builder.js?v=20261219c';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));
@@ -1900,10 +1900,10 @@ export function viewToday(ctx) {
     </div>`;
   };
   const panesHtml = Array.from({ length: slideCount }, (_, i) => paneHtml(i)).join('');
-  const dashDots = slideCount > 1 ? Array.from({ length: slideCount }, (_, i) => {
+  const dashDots = Array.from({ length: slideCount }, (_, i) => {
     const on = i === slideIndex;
-    return `<button type="button" role="tab" id="dash-dot-${i}" aria-controls="dash-pane-${i}" aria-selected="${on ? 'true' : 'false'}" aria-label="Screen ${i + 1} of ${slideCount}" class="dash-dot${on ? ' on' : ''}" data-act="dash-slide" data-slide="${i}" tabindex="${on ? '0' : '-1'}"><span class="dash-dot-mark"></span></button>`;
-  }).join('') : '';
+    return `<button type="button" role="tab" id="dash-dot-${i}" aria-controls="dash-pane-${i}" aria-selected="${on ? 'true' : 'false'}" aria-label="Page ${i + 1} of ${slideCount}" class="dash-dot dash-page-num${on ? ' on' : ''}" data-act="dash-slide" data-slide="${i}" tabindex="${on ? '0' : '-1'}">${i + 1}</button>`;
+  }).join('');
   const quickActions = `<div class="page-actions dash-quick-actions">
     ${cardsDueTotal ? `<button type="button" class="btn small" data-act="review-due">${icon('cards', 13)} Review ${cardsDueTotal} due</button>` : ''}
     ${coverButton}
@@ -1911,10 +1911,6 @@ export function viewToday(ctx) {
   </div>`;
   const dashHeadActions = `<div class="dash-nav page-actions dash-head-actions">
     ${statGroupToggle}
-    ${slideCount > 1 ? `<div class="dash-step-btns" role="group" aria-label="Dashboard screens">
-      <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-prev" aria-label="Previous screen" title="Previous screen"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
-      <button type="button" class="icon-btn tiny dash-arrow dash-step-btn" data-act="dash-next" aria-label="Next screen" title="Next screen"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
-    </div>` : ''}
     <button type="button" class="btn small dash-needed-btn" data-act="needed-jump" title="Show the Needed list tile">${icon('check', 12)} <span>Needed</span></button>
     <button type="button" class="btn small dash-focus-btn${ui.focusMode ? ' primary' : ''}" data-act="dash-focus" aria-pressed="${ui.focusMode ? 'true' : 'false'}" title="One screen with only the highest-priority tiles">${icon('target', 12)} <span>${ui.focusMode ? 'Exit focus' : 'Focus'}</span></button>
     <button type="button" class="btn small dash-stats-btn" data-act="stat-edit" title="Edit top tile connections" aria-label="Edit top tile connections">${icon('link', 12)} <span class="dash-stats-label">Edit tiles</span></button>
@@ -1927,7 +1923,7 @@ export function viewToday(ctx) {
       <div class="seg dash-slide-count" role="group" aria-label="Number of dashboard screens">
         ${[1, 2, 3].map((n) => `<button type="button" aria-pressed="${slideCount === n ? 'true' : 'false'}" class="${slideCount === n ? 'on' : ''}" data-act="dash-slides" data-count="${n}">${n} ${n === 1 ? 'screen' : 'screens'}</button>`).join('')}
       </div>
-      <span class="hint">Swipe, tap the arrows above the stats or tap the page dots to move between screens. Extra widgets move to the last screen when you reduce the count.</span>
+      <span class="hint">Swipe, tap the page numbers or the arrows at the top left to move between pages. Extra widgets move to the last page when you reduce the count.</span>
       <button type="button" class="card-link dash-reset" data-act="tile-builder-open">Tile builder</button>
       <button type="button" class="card-link dash-reset" data-act="tile-templates-open">Tile templates</button>
       <button type="button" class="card-link dash-reset" data-act="dash-tidy" title="Stretch tiles on this screen to fill empty gaps">Tidy screen</button>
@@ -1957,9 +1953,11 @@ export function viewToday(ctx) {
   return `<div class="today-page dash-page${ui.dashEdit ? ' dash-editing' : ''}">
     <div class="dash-head">
       <div class="page-head ag-head ag-head-slim">
-        <div class="dash-pager">
-          ${slideCount > 1 ? `<div class="dash-dots" role="tablist" aria-label="Dashboard screens">${dashDots}</div>` : ''}
-          <span class="dash-count" aria-live="polite">Screen ${slideIndex + 1} of ${slideCount}</span>
+        <div class="dash-pager" role="group" aria-label="Dashboard pages">
+          <button type="button" class="icon-btn tiny dash-arrow dash-step-btn dash-pager-prev" data-act="dash-prev" aria-label="Previous page" title="Previous page"${slideIndex === 0 ? ' disabled' : ''}>${icon('left', 15)}</button>
+          <div class="dash-dots" role="tablist" aria-label="Dashboard pages">${dashDots}</div>
+          <button type="button" class="icon-btn tiny dash-arrow dash-step-btn dash-pager-next" data-act="dash-next" aria-label="Next page" title="Next page"${slideIndex === slideCount - 1 ? ' disabled' : ''}>${icon('right', 15)}</button>
+          <span class="dash-count" aria-live="polite">Page ${slideIndex + 1} of ${slideCount}</span>
         </div>
         <div class="dash-greeting" title="Your dashboard · ${esc(subBits.join(' · '))} · ${focusToday} focus min today">
           <h1 class="page-title">${esc(greetingFor(new Date()))}, ${esc(firstName)}</h1>
@@ -1998,10 +1996,10 @@ export function viewToday(ctx) {
       </form>
     </div>
     ${editPanel}
-    <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard screen ${slideIndex + 1} of ${slideCount}">
+    <div class="dash-viewport" data-dash-viewport data-slide="${slideIndex}" data-slides="${slideCount}" aria-label="Dashboard page ${slideIndex + 1} of ${slideCount}">
       <div class="dash-track" style="--dash-index:${slideIndex}">${panesHtml}</div>
     </div>
-    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the arrows above the stats or tap the page dots to move between screens. Each screen keeps its place.' : 'One screen. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser.</span></div>
+    <div class="dash-foot-hint"><span class="hint">${slideCount > 1 ? 'Swipe left or right, tap the page numbers or arrows at the top left to move between pages. Each page keeps its place.' : 'One page. Use Edit layout to add screens or change widgets.'} Layout is saved for this browser.</span></div>
   </div>`;
 }
 

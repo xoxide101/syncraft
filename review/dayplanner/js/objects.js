@@ -2,7 +2,7 @@
 // Each entry points at the real record in planner state and describes its
 // main storage place, fields and the view that owns it.
 
-import { GOAL_METRICS } from './logic.js?v=20261219b';
+import { GOAL_METRICS } from './logic.js?v=20261219c';
 
 const PRIORITY = ['high', 'medium', 'low'];
 const CAL_CATS = ['work', 'lecture', 'test', 'quiz', 'deadline'];

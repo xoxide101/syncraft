@@ -1,3 +1,5 @@
+Build 135 brings back a clear page slider on the Dayplanner dashboard. The top left of the Dashboard now has left and right arrow buttons with numbered page buttons (1, 2, 3). Click a number or an arrow to move between dashboard pages. The old tiny page dots and separate header arrows are replaced by this one control. Tests: 202.
+
 Build 134 changes the Dayplanner top bar toggle on the Dashboard and Mini map pages. One click switches between At a glance (the Dashboard) and Windows Mobile (the Mini map with Windows tiles), so both layouts can be checked at different screen sizes. The toggle stays at the top right, and entering Windows Mobile sets the phone mini map to Windows tiles. Tests: 202.
 
 Build 133 makes the form tab text white on the Windows Mobile (WM) skin, so Idea, Sketch, Outline, Group, Folder, Binder, Shelf, Library, Collection, Volume and Product read clearly on the dark tabs. The Standalone Planner playground also gets a sticky top bar switch for its dashboard preview: one click flips between Windows Mobile (Phone mini map) and Grid dashboard (At a glance), so both layouts can be checked at different screen sizes. Tests: 202.
