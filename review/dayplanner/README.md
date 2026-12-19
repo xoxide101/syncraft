@@ -54,7 +54,7 @@ there again when this mockup changes.
 | Habit tracker | Monthly grid for every habit with month navigation, streaks, weekly and monthly consistency, perfect-day count and peak streak. Add or delete habits. Habits and ticks are shared with Health & fitness. |
 | Calendar events | Calendar shows events, tasks and loose cards together. Add an event or task with date, optional end date for multi-day spans, calendar class, start and end time, subject, priority, location, reminder and notes. Set an event end date later than its date for a span; a task uses date as its start and end date as its due day. Optionally add the title to the weekly plan notes. |
 | Page ownership & config | A Life page that saves your name, what to call you, optional pronouns and an optional role or note. The greeting uses what to call you first, then your first name. Each of the 54 pages gets an owner label with Set all to me and Clear owners shortcuts. Blank labels default to **Me**. Labels save in `studyplanner.mock.v1` under `profile` and `pageOwners`. Use the **View sidebar pages for** picker on this page or in the sidebar to show only one owner's pages in the sidebar; the current page owner shows as a pill in the topbar and in sidebar tooltips. Owner labels set access: you can edit pages owned by Me, your name or the owner picked in View as; other owner pages open read-only. Guests are read-only and private pages stay hidden. |
-| Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup (including layout profiles, top tile connections, tile templates, custom tiles and saved revisions), import a backup file with a summary of what was restored, and reset demo data. |
+| Settings & backup | Edit the display name, see what data is saved, export the whole planner as a JSON backup (including layout profiles, top tile connections, tile templates, custom tiles and saved revisions), import a backup file with a summary of what was restored, import an Excel spreadsheet, and reset demo data. Import spreadsheet reads an `.xlsx` workbook in the browser with no library. A **Digital Calendar** sheet fills the Monthly planner for its month (goals, theme and affirmation in the month notes, month to-dos and dated tasks on the Calendar with their done state). A **Task Tracker** sheet adds its weekday, daily, biweekly, monthly, quarterly, semi-annual and annual items to Tasks with a note of the frequency and ticked boxes. Any other sheet is saved as a note with its tables. Each import keeps a summary card with links to the planner pages, and importing the same file again does not make duplicate to-dos or tasks. |
 | Covers | Ten patterned planner covers drawn with pure CSS. Pick a cover and see it on your day planner. |
 
 Dashboard extras:
@@ -141,6 +141,7 @@ js/tile-language.js   shared tile language schema: fields, content modes, size r
 js/tile-templates.js  named tile templates, variables, sample data, content layout, saved custom templates and tile density
 js/revisions.js       saved template and tile builder revisions in localStorage
 js/backup.js          backup summary counts for the import summary card
+js/sheet-import.js    Excel .xlsx reader and Digital Calendar / Task Tracker import into planner data
 js/emailcraft.js      Emailcraft mailbox data: seed messages, normalization and newest-first inbox list
 js/clocktile.js       clock tile helpers: 12/24 hour time, date formats, analog hand angles and ISO week
 js/weather.js         Live Open-Meteo weather fetch, geocoding, PluginsCraft-shaped data, normalization and outlook ranges
@@ -204,6 +205,7 @@ npm run check
 
 ## Latest additions
 
+- **Spreadsheet import:** **Settings & backup** has an **Import spreadsheet** card for `.xlsx` files. A Digital Calendar sheet imports the month, goals, theme, affirmation, month to-dos and dated tasks with done states. A Task Tracker sheet imports its weekly, daily, biweekly, monthly, quarterly, semi-annual and annual items as tasks. Other sheets become a note with the sheet tables. The browser unzips the file and reads the sheet XML directly, so there is no build step and no dependency.
 - **Gym in Records:** each gym session is a **Gym session** record in Records, search, sync counts and the Records helper. Filter by kind, edit the title or date in the shared edit sheet, open it in the Gym log, or delete it from Records. The seed now has 138 records across 21 kinds.
 - **Journal on the Dashboard:** screen 3 has a **Journal** launch tile with today's note count, the latest note title and the journal streak. Older layouts gain it on upgrade (dashboard layout version 12).
 - **Print for gym and diary:** **Print gym log** prints weekly progress and all workouts with details; **Print day** prints the chosen diary day's data and notes. Both open a clean print window and work in read-only guest view.

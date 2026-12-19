@@ -48,6 +48,10 @@ Then open `http://localhost:8000/`.
   button switches between **At a glance** (Dashboard) and **Windows Mobile**
   (Mini map with Windows tiles) for size checks. The Dayplanner dashboard
   pager shows numbered page buttons and left and right arrows at the top left.
+  Dayplanner **Settings & backup** has an **Import spreadsheet** card that
+  reads `.xlsx` workbooks: Digital Calendar fills the Monthly planner and adds
+  dated tasks, Task Tracker adds its tracker items to Tasks, and other sheets
+  are saved as a note with their tables.
   The Standalone Planner
   playground (`review/standalone-planner/`) has a sticky top bar switch
   between Windows Mobile (Phone mini map) and Grid dashboard (At a glance).

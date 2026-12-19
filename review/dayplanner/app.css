@@ -1750,6 +1750,12 @@ button.tag-chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .backup-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 2px 14px; }
 .backup-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--card-line-soft); font-size: 12px; color: var(--ink-soft); }
 .backup-summary-row b { color: var(--ink); font-weight: 750; text-align: right; }
+.sheet-import-result { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--card-line-soft); }
+.sheet-import-list { margin: 8px 0 6px; padding-left: 18px; font-size: 12px; color: var(--ink-soft); }
+.sheet-import-list li { margin: 2px 0; }
+.sheet-import-result .card-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.obj-sheet-table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 12px; }
+.obj-sheet-table td { border: 1px solid var(--card-line-soft); padding: 4px 6px; vertical-align: top; }
 .sync-row { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
 .sync-row .hint { flex: 1 1 200px; }
 

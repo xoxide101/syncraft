@@ -3,6 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
 
 import {
   pad2, esc, clamp, dateKey, parseKey, addDays, addMonths, dayDiff, startOfWeek, weekDates, monthGrid,
@@ -123,6 +124,7 @@ import { timelinePatch, timelineOverlaps, snapMinutes, timeFromMinutes, calendar
 import { updateLibraryCard } from '../js/library.js';
 import { makeEmailcraftSeed, normalizeEmailcraft, emailcraftInbox } from '../js/emailcraft.js';
 import { objectTypes, objectInfo, applyObjectField } from '../js/objects.js';
+import { readXlsxSheets, parseDigitalCalendar, parseTaskTracker, importSpreadsheet, parseDateValue } from '../js/sheet-import.js';
 import { normalizeState } from '../js/store.js';
 import { THEMES, THEME_KEY, normalizeTheme, loadTheme, saveTheme, applyTheme, themeDef } from '../js/theme.js';
 import {
@@ -5802,4 +5804,256 @@ test('reminders for diary and workouts, plus the weekly summary', () => {
   assert.equal(isReadOnlyAllowedAct('gym-print-week'), true);
   assert.equal(isReadOnlyAllowedAct('weekly-summary-print'), true);
   assert.equal(isReadOnlyAllowedAct('reminder-browser'), true);
+});
+
+function xlsxColRef(c) {
+  let s = '';
+  let n = c + 1;
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function makeXlsxBuffer(sheets) {
+  const xmlEsc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const shared = [];
+  const sharedIndex = new Map();
+  const strIndex = (s) => {
+    if (!sharedIndex.has(s)) { sharedIndex.set(s, shared.length); shared.push(s); }
+    return sharedIndex.get(s);
+  };
+  const sheetXml = sheets.map((sheet) => {
+    const rowsXml = (sheet.rows || []).map((row, r) => {
+      const cells = (row || []).map((value, c) => {
+        if (value === '' || value == null) return '';
+        const ref = `${xlsxColRef(c)}${r + 1}`;
+        if (typeof value === 'boolean') return `<c r="${ref}" t="b"><v>${value ? 1 : 0}</v></c>`;
+        if (typeof value === 'number') return `<c r="${ref}"><v>${value}</v></c>`;
+        return `<c r="${ref}" t="s"><v>${strIndex(String(value))}</v></c>`;
+      }).join('');
+      return `<row r="${r + 1}">${cells}</row>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowsXml}</sheetData></worksheet>`;
+  });
+  const files = [];
+  files.push(['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`]);
+  files.push(['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`]);
+  files.push(['xl/sharedStrings.xml', `<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${shared.map((s) => `<si><t xml:space="preserve">${xmlEsc(s)}</t></si>`).join('')}</sst>`]);
+  sheets.forEach((s, i) => files.push([`xl/worksheets/sheet${i + 1}.xml`, sheetXml[i]]));
+
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, text] of files) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const raw = Buffer.from(text, 'utf8');
+    const comp = deflateRawSync(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    locals.push(local, nameBuf, comp);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(comp.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuf);
+    offset += local.length + nameBuf.length + comp.length;
+  }
+  const centralBuf = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(centralBuf.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, centralBuf, end]);
+}
+
+function digitalCalendarFixture() {
+  const rows = Array.from({ length: 32 }, () => []);
+  const put = (r, c, v) => { rows[r][c] = v; };
+  put(0, 1, 'MONTHLY CALENDAR');
+  put(3, 5, 'OCTOBER - 2025');
+  ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'].forEach((name, i) => put(4, 5 + i * 3, name));
+  const dates = (r, labels) => labels.forEach((label, i) => put(r, 5 + i * 3, label));
+  dates(5, [
+    'Sun Sep 28 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Mon Sep 29 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Tue Sep 30 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Wed Oct 01 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Thu Oct 02 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Fri Oct 03 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Sat Oct 04 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+  ]);
+  put(6, 1, 'SELECT MONTH:'); put(6, 2, 'October');
+  put(7, 1, 'ENTER YEAR:'); put(7, 2, '2025');
+  put(8, 1, 'START DAY:'); put(8, 2, 'Sunday');
+  put(5 + 1, 5, true); put(6, 6, 'Sample task 1'); put(6, 7, 'Sample task 1');
+  put(7, 5, true); put(7, 6, 'Sample task 2');
+  put(8, 5, false); put(8, 8, false); put(8, 9, 'Open Monday task');
+  put(10, 1, 'G O A L S   FOR THE MONTH'); put(10, 2, '[object Object]');
+  put(11, 2, 'Sample goal 1'); put(11, 4, false);
+  put(15, 1, 'T O - D O s   OF THE MONTH');
+  put(16, 2, 'Sample to-do 1'); put(16, 4, false);
+  put(20, 1, 'A F F I R M A T I O N');
+  put(21, 2, 'Keep going.');
+  put(24, 1, 'T H E M E OF THE MONTH');
+  put(25, 2, 'Focus and finish');
+  dates(26, [
+    'Sun Oct 05 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Mon Oct 06 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Tue Oct 07 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Wed Oct 08 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Thu Oct 09 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Fri Oct 10 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+    'Sat Oct 11 2025 00:00:00 GMT+0000 (Coordinated Universal Time)',
+  ]);
+  put(27, 8, true); put(27, 9, 'Week two task');
+  return { name: 'Digital Calendar', rows };
+}
+
+function taskTrackerFixture() {
+  const rows = Array.from({ length: 14 }, () => []);
+  const put = (r, c, v) => { rows[r][c] = v; };
+  put(0, 1, 'TASK TRACKER');
+  const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  days.forEach((d, i) => put(2, 1 + i * 8, d));
+  for (let r = 3; r <= 8; r += 1) days.forEach((d, i) => put(r, 1 + i * 8, false));
+  put(3, 2, 'Plan the week');
+  put(9, 1, 'DAILY');
+  'M T W T F S S'.split(' ').forEach((l, i) => put(9, 12 + i, l));
+  put(9, 20, 'BIWEEKLY'); put(9, 30, 'W1'); put(9, 31, 'W3');
+  put(9, 33, 'MONTHLY');
+  'J F M A M J J A S O N D'.split(' ').forEach((l, i) => put(9, 45 + i, l));
+  put(10, 2, 'Drink water'); put(10, 12, true);
+  put(10, 21, 'Team sync'); put(10, 30, true);
+  put(10, 34, 'Pay rent'); put(10, 54, true);
+  put(11, 1, 'QUARTERLY');
+  ['Q1', 'Q2', 'Q3', 'Q4'].forEach((l, i) => put(11, 14 + i, l));
+  put(11, 22, 'SEMI-ANNUAL'); put(11, 28, 'H1'); put(11, 29, 'H2');
+  put(11, 32, 'ANNUAL');
+  ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].forEach((l, i) => put(11, 40 + i, l));
+  put(12, 2, 'Quarterly review'); put(12, 14, true);
+  put(12, 23, 'Half-year check'); put(12, 28, true);
+  put(12, 33, 'Year review'); put(12, 40, true);
+  return { name: 'TaskTracker', rows };
+}
+
+test('sheet import: reads xlsx sheets, strings and check cells', async () => {
+  const buffer = makeXlsxBuffer([
+    { name: 'Calendar', rows: [['MONTHLY CALENDAR', ''], [true, 'Task one'], [false, 'Task two', 2025]] },
+    { name: 'Tracker', rows: [['TASK TRACKER']] },
+  ]);
+  const sheets = await readXlsxSheets(buffer);
+  assert.equal(sheets.length, 2);
+  assert.equal(sheets[0].name, 'Calendar');
+  assert.equal(sheets[1].name, 'Tracker');
+  assert.equal(sheets[0].rows[1][0], true);
+  assert.equal(sheets[0].rows[1][1], 'Task one');
+  assert.equal(sheets[0].rows[2][2], '2025');
+  assert.equal(parseDateValue('Sun Sep 28 2025 00:00:00 GMT+0000 (Coordinated Universal Time)'), '2025-09-28');
+  assert.equal(parseDateValue('1 October 2025'), '2025-10-01');
+  await assert.rejects(() => readXlsxSheets(Buffer.from('not a zip')), /not an Excel/);
+});
+
+test('sheet import: Digital Calendar maps month, goals, to-dos, theme and tasks', async () => {
+  const buffer = makeXlsxBuffer([digitalCalendarFixture()]);
+  const sheets = await readXlsxSheets(buffer);
+  const parsed = parseDigitalCalendar(sheets[0]);
+  assert.equal(parsed.month, 10);
+  assert.equal(parsed.year, 2025);
+  assert.deepEqual(parsed.goals, ['Sample goal 1']);
+  assert.deepEqual(parsed.todos, [{ text: 'Sample to-do 1', done: false }]);
+  assert.equal(parsed.affirmation, 'Keep going.');
+  assert.equal(parsed.theme, 'Focus and finish');
+  assert.deepEqual(parsed.tasks, [
+    { title: 'Sample task 1', due: '2025-09-28', done: true },
+    { title: 'Sample task 2', due: '2025-09-28', done: true },
+    { title: 'Open Monday task', due: '2025-09-29', done: false },
+    { title: 'Week two task', due: '2025-10-06', done: true },
+  ]);
+
+  const state = makeSeed('2026-12-19');
+  const before = state.tasks.length;
+  const res = importSpreadsheet(state, sheets, 'Copy of Digital Calendar_MARCHBORNS.xlsx', '2026-12-19');
+  assert.equal(res.kind, 'digital-calendar');
+  assert.equal(res.monthKey, '2025-10');
+  assert.equal(res.monthLabel, 'October 2025');
+  assert.equal(res.goals, 1);
+  assert.equal(res.todos, 1);
+  assert.equal(res.tasks, 4);
+  const month = state.plannerPages.months['2025-10'];
+  assert.equal(month.todos.length, 1);
+  assert.equal(month.todos[0].text, 'Sample to-do 1');
+  assert.ok(month.notes.includes('Theme: Focus and finish'));
+  assert.ok(month.notes.includes('Affirmation: Keep going.'));
+  assert.ok(month.notes.includes('- Sample goal 1'));
+  assert.equal(state.tasks.length, before + 4);
+  const task = state.tasks.find((t) => t.title === 'Sample task 1');
+  assert.equal(task.due, '2025-09-28');
+  assert.equal(task.done, true);
+  assert.equal(task.notes, 'Imported from Digital Calendar');
+
+  const again = importSpreadsheet(state, sheets, 'Copy of Digital Calendar_MARCHBORNS.xlsx', '2026-12-19');
+  assert.equal(again.todos, 0);
+  assert.equal(again.tasks, 0);
+  assert.equal(again.notes, 0);
+  assert.equal(state.tasks.length, before + 4);
+});
+
+test('sheet import: Task Tracker maps weekday, daily, biweekly and period items to tasks', async () => {
+  const buffer = makeXlsxBuffer([taskTrackerFixture()]);
+  const sheets = await readXlsxSheets(buffer);
+  const parsed = parseTaskTracker(sheets[0]);
+  assert.deepEqual(parsed.items.map((i) => [i.text, i.freq, i.day, i.done, i.ticks.join(',')]), [
+    ['Plan the week', 'Weekly', 'Monday', false, ''],
+    ['Drink water', 'Daily', '', false, 'M'],
+    ['Team sync', 'Biweekly', '', false, 'W1'],
+    ['Pay rent', 'Monthly', '', false, 'O'],
+    ['Quarterly review', 'Quarterly', '', false, 'Q1'],
+    ['Half-year check', 'Semi-annual', '', false, 'H1'],
+    ['Year review', 'Annual', '', false, 'JAN'],
+  ]);
+
+  const state = makeSeed('2026-12-19');
+  const before = state.tasks.length;
+  const res = importSpreadsheet(state, sheets, 'TaskTrackerMondayStart.xlsx', '2026-12-19');
+  assert.equal(res.kind, 'task-tracker');
+  assert.equal(res.items, 7);
+  assert.equal(res.tasks, 7);
+  assert.equal(state.tasks.length, before + 7);
+  const water = state.tasks.find((t) => t.title === 'Drink water');
+  assert.equal(water.notes, 'Imported from Task Tracker · Daily · Ticked: M');
+  assert.equal(water.due, '');
+  assert.equal(water.stage, 'todo');
+  const again = importSpreadsheet(state, sheets, 'TaskTrackerMondayStart.xlsx', '2026-12-19');
+  assert.equal(again.tasks, 0);
+  assert.equal(state.tasks.length, before + 7);
+});
+
+test('sheet import: an unknown sheet is saved as a note with its tables', () => {
+  const sheets = [{ name: 'Budget', rows: [['Item', 'Cost'], ['Books', '£20']] }];
+  const state = makeSeed('2026-12-19');
+  const notes = state.notes.length;
+  const res = importSpreadsheet(state, sheets, 'My Sheet.xlsx', '2026-12-19');
+  assert.equal(res.kind, 'generic');
+  assert.equal(res.notes, 1);
+  assert.equal(state.notes.length, notes + 1);
+  const note = state.notes[state.notes.length - 1];
+  assert.equal(note.title, 'Imported spreadsheet: My Sheet');
+  assert.ok(note.body.includes('<td>Book</td>') === false);
+  assert.ok(note.body.includes('<td>Books</td>'));
+  assert.ok(note.body.includes('<td>£20</td>'));
 });

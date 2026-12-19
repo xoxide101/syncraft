@@ -1,12 +1,12 @@
 // Life planner and backup views for the Student planner mockup. These pages
 // read state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261219c';
+import { icon } from './icons.js?v=20261219d';
 import {
   esc, formatDayLong, formatDayMonth, monthName, dayDiff, goalProgressPct, lifeGoalCompleted,
-} from './logic.js?v=20261219c';
-import { pl } from './views-core.js?v=20261219c';
-import { backupSummaryRows } from './backup.js?v=20261219c';
+} from './logic.js?v=20261219d';
+import { pl } from './views-core.js?v=20261219d';
+import { backupSummaryRows } from './backup.js?v=20261219d';
 
 export const LIFE_AREAS = [
   { id: 'health', label: 'Health', color: '#4f9a63' },
@@ -533,6 +533,39 @@ export function viewLife(ctx) {
 
 /* --------------------------------------------------------------- backup */
 
+function sheetImportHtml(ui) {
+  const res = ui && ui.sheetImport && typeof ui.sheetImport === 'object' ? ui.sheetImport : null;
+  if (!res) return '';
+  const rows = [];
+  if (res.kind === 'digital-calendar') {
+    rows.push(['Month', res.monthLabel || '']);
+    rows.push(['Goals for the month', res.goals || 0]);
+    rows.push(['Month to-dos added', res.todos || 0]);
+    rows.push(['Calendar tasks added', res.tasks || 0]);
+  } else if (res.kind === 'task-tracker') {
+    rows.push(['Tracker items read', res.items || 0]);
+    rows.push(['Tasks added', res.tasks || 0]);
+  } else {
+    rows.push(['Sheets read', res.sheets || 0]);
+    rows.push(['Notes added', res.notes || 0]);
+  }
+  const lines = [];
+  if (res.todoList && res.todoList.length) lines.push(...res.todoList.map((t) => `To-do: ${t}`));
+  if (res.taskList && res.taskList.length) lines.push(...res.taskList.map((t) => `Task: ${t}`));
+  if (res.noteTitle) lines.push(`Note: ${res.noteTitle}`);
+  const links = res.kind === 'digital-calendar'
+    ? `<button type="button" class="card-link" data-nav="monthplanner">Open Monthly planner</button><button type="button" class="card-link" data-nav="calendar">Open Calendar</button>`
+    : res.kind === 'task-tracker'
+      ? `<button type="button" class="card-link" data-nav="tasks">Open Tasks</button><button type="button" class="card-link" data-nav="track">Open Task tracker</button>`
+      : `<button type="button" class="card-link" data-nav="notes">Open Notes</button>`;
+  return `<div class="sheet-import-result" role="status">
+      <p class="hint" style="margin-bottom:6px"><b>${esc(res.kindLabel || 'Spreadsheet')} imported</b> · <code>${esc(res.fileName || '')}</code>${res.sheetName ? ` · ${esc(res.sheetName)}` : ''}${res.at ? ` · ${esc(new Date(res.at).toLocaleString())}` : ''}</p>
+      <div class="backup-summary-grid">${rows.map(([label, value]) => `<div class="backup-summary-row"><span>${esc(label)}</span><b>${esc(String(value))}</b></div>`).join('')}</div>
+      ${lines.length ? `<ul class="sheet-import-list">${lines.slice(0, 12).map((line) => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}
+      <div class="card-links">${links}</div>
+    </div>`;
+}
+
 export function viewBackup(ctx) {
   const { state } = ctx;
   const summary = ctx.ui && ctx.ui.backupSummary && typeof ctx.ui.backupSummary === 'object' ? ctx.ui.backupSummary : null;
@@ -591,6 +624,18 @@ export function viewBackup(ctx) {
             <input type="file" id="backup-import" accept=".json,application/json" aria-label="Import backup file" />
           </label>
         </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span class="card-title">${icon('upload', 15)} Import spreadsheet</span></div>
+        <p class="hint" style="margin-bottom:10px">Import an Excel workbook (.xlsx). A <b>Digital Calendar</b> sheet fills the Monthly planner for its month: goals, theme, affirmation, month to-dos and dated tasks on the Calendar. A <b>Task Tracker</b> sheet adds its items to Tasks. Any other sheet is saved as a note with its tables.</p>
+        <div class="backup-actions">
+          <label class="backup-import">
+            <span class="btn small">${icon('upload', 14)} Import spreadsheet</span>
+            <input type="file" id="spreadsheet-import" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Import spreadsheet file" />
+          </label>
+        </div>
+        ${sheetImportHtml(ctx.ui)}
       </section>
 
       <section class="card">
