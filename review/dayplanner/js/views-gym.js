@@ -1,14 +1,14 @@
 // Gym log page: workout sessions, what you did in each session and weekly goals.
 // This page reads state only; actions.js makes every change.
 
-import { icon } from './icons.js?v=20261218a';
-import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261218a';
-import { pl } from './views-core.js?v=20261218a';
+import { icon } from './icons.js?v=20261219a';
+import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261219a';
+import { pl } from './views-core.js?v=20261219a';
 import {
   normalizeGym, gymSummary, gymWeekRows, gymRoutineWeek, gymVolumeTrend, gymPersonalBests, gymExerciseHistory,
   GYM_TYPES, GYM_TYPE_LABELS, GYM_INTENSITIES, GYM_INTENSITY_LABELS, GYM_WEEKDAYS, GYM_REST,
   GYM_GOAL_MAX_SESSIONS, GYM_GOAL_MAX_MINUTES, GYM_SESSION_MAX_MINUTES, GYM_TEMPLATE_LIMIT,
-} from './gym.js?v=20261218a';
+} from './gym.js?v=20261219a';
 
 function statCard(label, iconName, value, unit, sub) {
   return `<div class="card stat">

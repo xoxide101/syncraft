@@ -4,7 +4,7 @@
 import {
   plannerTemplate, saveUserTemplate, USER_TEMPLATE_LIMIT,
   templateShareLink, templateShareFile, importSharedTemplate,
-} from './planner-templates.js?v=20261218a';
+} from './planner-templates.js?v=20261219a';
 
 export function handleTemplateShare(app, el) {
   const act = el && el.dataset ? el.dataset.act : '';

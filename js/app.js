@@ -21979,6 +21979,17 @@ setInterval(() => {
 
 renderComponentPicker();
 applyViewPanelClosed();
+// An interface link (for example from the Dayplanner top bar) opens that
+// interface once, then drops the query so the normal saved choice takes over.
+(function interfaceFromAddress() {
+  const params = new URLSearchParams(window.location.search);
+  const pick = params.get('interface');
+  if (!pick || !INTERFACES.some((item) => item.id === pick)) return;
+  interfaceChoice = pick;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('interface');
+  try { window.history.replaceState(null, '', url.pathname + url.search + url.hash); } catch { /* keep the address */ }
+})();
 applyInterface(interfaceChoice, false);
 applyPageWindowPrefs();
 if (interfaceChoice === 'wm') openWmToday();

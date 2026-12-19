@@ -1,26 +1,26 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261218a';
+import { icon } from './icons.js?v=20261219a';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261218a';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261218a';
-import { coverArtHtml, coverById } from './covers.js?v=20261218a';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261218a';
-import { libraryStructure } from './library.js?v=20261218a';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261218a';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261218a';
+} from './logic.js?v=20261219a';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261219a';
+import { coverArtHtml, coverById } from './covers.js?v=20261219a';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261219a';
+import { libraryStructure } from './library.js?v=20261219a';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261219a';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261219a';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261218a';
+} from './permissions.js?v=20261219a';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261218a';
+} from './calendar.js?v=20261219a';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261218a';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261218a';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261219a';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261219a';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -234,6 +234,30 @@ export function sidebarHtml(ctx) {
     </div>`;
 }
 
+export const SYNCRAFT_IFACES = [
+  { id: 'classic', name: 'Classic board' },
+  { id: 'wm', name: 'Windows Mobile (WM)' },
+];
+
+export const SYNCRAFT_URL = '../../';
+
+export function syncraftIfdef(id) {
+  return SYNCRAFT_IFACES.find((item) => item.id === id) || SYNCRAFT_IFACES[0];
+}
+
+export function nextSyncraftFace(id) {
+  const now = syncraftIfdef(id);
+  const at = SYNCRAFT_IFACES.findIndex((item) => item.id === now.id);
+  return SYNCRAFT_IFACES[(at + 1) % SYNCRAFT_IFACES.length];
+}
+
+export function syncraftToggleHtml(nowId = 'classic') {
+  const now = syncraftIfdef(nowId);
+  const next = nextSyncraftFace(now.id);
+  const href = `${SYNCRAFT_URL}?interface=${next.id}`;
+  return `<a class="tb-syncraft tb-if-toggle" data-syncraft-toggle data-syncraft-next="${next.id}" href="${href}" target="_blank" rel="noopener" aria-label="Syncraft: ${esc(now.name)}. Open ${esc(next.name)} in a new tab." title="Syncraft now: ${esc(now.name)}. Click to open ${esc(next.name)} in a new tab."><span class="tb-if-icon" aria-hidden="true">⇄</span><span class="tb-if-text"><b>${esc(now.name)}</b><span class="tb-if-next">Next: ${esc(next.name)}</span></span></a>`;
+}
+
 export function topbarHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const meta = VIEW_META[ui.view] || VIEW_META.today;
@@ -268,7 +292,7 @@ export function topbarHtml(ctx) {
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
       <button type="button" class="icon-btn theme-top" data-act="open-theme" aria-label="Change theme" title="Theme: ${esc(themeDef(ui.theme).name)}">${icon('palette', 16)}</button>
-      <a class="icon-btn tb-syncraft" href="https://xoxide101.github.io/syncraft/" target="_blank" rel="noopener" aria-label="Open Syncraft app" title="Open Syncraft app in a new tab">${icon('external', 15)}</a>
+      ${syncraftToggleHtml(ctx.syncraftNow)}
       <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task" aria-label="Add a thought">${icon('plus', 15)}<span class="tb-capture-text">Add a thought</span></button>
     </div>`;
 }
