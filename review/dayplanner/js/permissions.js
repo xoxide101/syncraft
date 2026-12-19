@@ -152,7 +152,7 @@ const READONLY_ACTS = new Set([
   'records-filter-cancel', 'records-undo-dismiss',
   'lib-filter', 'lib-ladder', 'room-tab', 'room-back', 'room-open', 'room-doc', 'room-guest-open', 'room-guest-link',
   'deck-open', 'deck-review', 'review-due', 'card-flip', 'backup-summary-dismiss', 'export-backup',
-  'calc-open', 'calc-key', 'tile-expand', 'open-history', 'search-go',
+  'calc-open', 'calc-key', 'tile-expand', 'open-history', 'search-go', 'view-format-toggle',
 ]);
 
 export function isReadOnlyAllowedAct(act) {

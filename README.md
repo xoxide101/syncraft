@@ -39,16 +39,16 @@ Then open `http://localhost:8000/`.
   table and Position box. Pick one under Components, press + Add, then drag its
   top bar. Each comes from a plugin (`registerPageComponent`) and stays on the
   card.
-- **Interface toggle** on the normal dashboard and on the Dayplanner dashboard
-  top bar: one button that steps through every interface, from Classic board to
-  Windows Mobile (WM) and later ones. On Syncraft it switches the screen in
-  place. On Dayplanner it opens Syncraft in the next interface in a new tab.
-  Syncraft also reads `?interface=classic` or `?interface=wm` from its address
-  once, then drops the query so the normal saved choice works again. The WM
-  skin keeps white text on the top form tabs (Idea to Product) over the dark
-  tab backgrounds. The Standalone Planner playground (`review/standalone-planner/`)
-  has a sticky top bar switch between Windows Mobile (Phone mini map) and
-  Grid dashboard (At a glance) for size checks.
+- **Interface toggle** on the normal dashboard: one button that steps through
+  every interface, from Classic board to Windows Mobile (WM) and later ones.
+  It switches the screen in place. Syncraft also reads `?interface=classic` or
+  `?interface=wm` from its address once, then drops the query so the normal
+  saved choice works again. The WM skin keeps white text on the top form tabs
+  (Idea to Product) over the dark tab backgrounds. The Dayplanner top bar
+  button switches between **At a glance** (Dashboard) and **Windows Mobile**
+  (Mini map with Windows tiles) for size checks. The Standalone Planner
+  playground (`review/standalone-planner/`) has a sticky top bar switch
+  between Windows Mobile (Phone mini map) and Grid dashboard (At a glance).
   WM adds a Pocket PC shell: title bar, Today screen with clock, tiles,
   interface list, pages and cards, soft keys at the bottom, and a silver skin. The Today tiles have **Auto fit** (fits all tiles into the WM
   screen and keeps that fit when the screen changes size), **User selected**

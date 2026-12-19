@@ -4888,8 +4888,8 @@ test('ownership labels: owner views filter sidebar pages and show in topbar', ()
   const top = topbarHtml({ state, ui: { view: 'tasks', theme: 'paper' }, todayKey: T });
   assert.ok(top.includes('tb-owner'));
   assert.ok(top.includes('Maya'));
-  assert.ok(top.includes('tb-syncraft'));
-  assert.ok(top.includes('href="../../?interface=wm"'));
+  assert.ok(top.includes('tb-if-toggle'));
+  assert.ok(top.includes('data-act="view-format-toggle"'));
   const ownHtml = viewOwnership({ state, ui: { ownerView: 'Maya' }, todayKey: T });
   assert.ok(ownHtml.includes('data-owner-view'));
   assert.ok(ownHtml.includes('value="Maya" selected'));

@@ -1,38 +1,38 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261219a';
-import { loadState, saveState, resetState } from './store.js?v=20261219a';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261219b';
+import { loadState, saveState, resetState } from './store.js?v=20261219b';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261219a';
-import { normalizeNavGroup, navGroupOf, syncraftIfdef } from './views-core.js?v=20261219a';
-import { objectInfo } from './objects.js?v=20261219a';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261219a';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261219a';
+} from './views.js?v=20261219b';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261219b';
+import { objectInfo } from './objects.js?v=20261219b';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261219b';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261219b';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261219a';
-import { icon } from './icons.js?v=20261219a';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261219a';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261219a';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261219a';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261219a';
+} from './dashboard.js?v=20261219b';
+import { icon } from './icons.js?v=20261219b';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261219b';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261219b';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261219b';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261219b';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261219a';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261219a';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261219a';
-import { startViewFor } from './start-pref.js?v=20261219a';
-import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261219a';
-import { decodeTemplateShare } from './planner-templates.js?v=20261219a';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261219a';
-import { dueReminders } from './reminders.js?v=20261219a';
-import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261219a';
-import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261219a';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261219a';
+} from './stat-links.js?v=20261219b';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261219b';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261219b';
+import { startViewFor } from './start-pref.js?v=20261219b';
+import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261219b';
+import { decodeTemplateShare } from './planner-templates.js?v=20261219b';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261219b';
+import { dueReminders } from './reminders.js?v=20261219b';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261219b';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261219b';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261219b';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -845,42 +845,8 @@ function openSearch(query = '') {
 
 /* ---------------------------------------------------------------- render */
 
-const SYNCRAFT_MARKS_KEY = 'syncraft.ui.v1';
-const DAYPLANNER_SYNCRAFT_KEY = 'studyplanner.mock.syncraft.v1';
-
-function syncraftNowId() {
-  try {
-    const marks = JSON.parse(localStorage.getItem(SYNCRAFT_MARKS_KEY) || 'null');
-    const fromMarks = marks && marks.ui && marks.ui.interfaceId;
-    if (fromMarks) return syncraftIfdef(fromMarks).id;
-    const own = localStorage.getItem(DAYPLANNER_SYNCRAFT_KEY);
-    if (own) return syncraftIfdef(own).id;
-  } catch (err) { /* storage can be off */ }
-  return 'classic';
-}
-
-function setSyncraftId(id) {
-  const next = syncraftIfdef(id).id;
-  let wrote = false;
-  try {
-    const raw = localStorage.getItem(SYNCRAFT_MARKS_KEY);
-    if (raw) {
-      const marks = JSON.parse(raw);
-      if (marks && marks.ui && typeof marks.ui === 'object') {
-        marks.ui.interfaceId = next;
-        localStorage.setItem(SYNCRAFT_MARKS_KEY, JSON.stringify(marks));
-        wrote = true;
-      }
-    }
-  } catch (err) { /* ignore */ }
-  if (!wrote) {
-    try { localStorage.setItem(DAYPLANNER_SYNCRAFT_KEY, next); } catch (err) { /* ignore */ }
-  }
-  return next;
-}
-
 function render() {
-  const ctx = { state, ui, todayKey, timer, review: app.review, syncraftNow: syncraftNowId() };
+  const ctx = { state, ui, todayKey, timer, review: app.review };
   const main = document.getElementById('main');
   const scroll = main ? main.scrollTop : 0;
   const activePane = document.querySelector('.dash-page .dash-pane.on');
@@ -1788,12 +1754,6 @@ function bindEvents() {
         openTileZoom(zoomWidget.dataset.widget);
         return;
       }
-    }
-    const syncToggle = t.closest('[data-syncraft-toggle]');
-    if (syncToggle) {
-      setSyncraftId(syncToggle.dataset.syncraftNext || syncraftNowId());
-      setTimeout(render, 0);
-      return;
     }
     const nav = t.closest('[data-nav]');
     if (nav) {

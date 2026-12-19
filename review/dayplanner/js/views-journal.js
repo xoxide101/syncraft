@@ -2,16 +2,16 @@
 // plus notes the user can add, edit and delete. Reads state only; actions.js
 // makes every change.
 
-import { icon } from './icons.js?v=20261219a';
-import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261219a';
-import { pl } from './views-core.js?v=20261219a';
-import { MOOD_LABELS, SORENESS_LABELS, STEPS_GOAL_DEFAULT } from './health-trackers.js?v=20261219a';
+import { icon } from './icons.js?v=20261219b';
+import { esc, addDays, formatDayLong, formatDayMonth, weekdayShort, startOfWeek } from './logic.js?v=20261219b';
+import { pl } from './views-core.js?v=20261219b';
+import { MOOD_LABELS, SORENESS_LABELS, STEPS_GOAL_DEFAULT } from './health-trackers.js?v=20261219b';
 import {
   validJournalDay, journalDayData, journalDaysWithEntries, journalStreak, journalMoodLabel, JOURNAL_MOODS,
   JOURNAL_TEMPLATES, journalTemplate, journalMoodTrend, JOURNAL_RANGE_MAX_DAYS,
-} from './journal.js?v=20261219a';
-import { GYM_WEEKDAYS } from './gym.js?v=20261219a';
-import { reminderStatus, weeklySummary } from './reminders.js?v=20261219a';
+} from './journal.js?v=20261219b';
+import { GYM_WEEKDAYS } from './gym.js?v=20261219b';
+import { reminderStatus, weeklySummary } from './reminders.js?v=20261219b';
 
 const QUALITY_LABEL = { good: 'Good sleep', average: 'Average sleep', poor: 'Poor sleep' };
 const INTENSITY_LABEL = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard' };
