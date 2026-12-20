@@ -83,8 +83,14 @@ import {
   BOOK_STATUSES, BUCKET_CATS, CLEAN_AREAS, CLEAN_FREQS, LIFE_TABS,
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
-import { searchEverything, searchResultsHtml, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml } from '../js/views-core.js';
+import { searchEverything, searchResultsHtml, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml, themeDialogHtml, activeFrontEnd, frontEndBarHtml, dayViewToggleHtml } from '../js/views-core.js';
 import { viewToday, viewLibrary, viewCalendar } from '../js/views-plan.js';
+import { viewMinimap } from '../js/views-launcher.js';
+import {
+  FRONT_ENDS, FRONT_STYLES, FRONT_IDS, FRONT_ENDS_KEY, frontEndDef, normalizeFrontEnd, normalizeFrontStyle, frontStyleDef, frontEndNext,
+  frontEndForView, defaultFrontEndState, normalizeFrontEndState, loadFrontEnds, saveFrontEnds, frontEndTheme, frontEndStyle,
+  setFrontEndTheme, setFrontEndStyle, setFrontEndMatch, applyFrontEndLook,
+} from '../js/front-ends.js';
 import { objectDialogHtml } from '../js/views-object.js';
 import { WIDGET_REGISTRY, registryWidget, REGISTRY_LAUNCH_IDS, REGISTRY_PRIORITY_IDS, widgetPage } from '../js/widget-registry.js';
 import { miniMapModel, miniTileStyle, miniScreenRatio, miniTileRows } from '../js/mini-map.js';
@@ -1652,6 +1658,125 @@ test('themes: six palettes, normalization and persistence', () => {
   assert.equal(applyTheme('nonsense', root), 'light');
   assert.equal(attrs['data-theme'], 'light');
   assert.equal(loadTheme({ getItem: () => { throw new Error('blocked'); } }), 'light');
+});
+
+test('front ends: Mini Map, Map, Glance and Core can match or use their own theme and style', () => {
+  assert.deepEqual(FRONT_IDS, ['mini-map', 'map', 'glance', 'core']);
+  assert.deepEqual(FRONT_ENDS.map((f) => f.name), ['Mini Map', 'Map', 'Glance', 'Core']);
+  assert.deepEqual(FRONT_STYLES.map((s) => s.id), ['classic', 'flat', 'bold']);
+  assert.equal(frontEndDef('map').name, 'Map');
+  assert.equal(normalizeFrontEnd('nope'), 'glance');
+  assert.equal(normalizeFrontStyle('nope'), 'classic');
+  assert.equal(frontStyleDef('bold').name, 'Bold');
+  assert.equal(frontEndNext('mini-map'), 'map');
+  assert.equal(frontEndNext('map'), 'glance');
+  assert.equal(frontEndNext('glance'), 'core');
+  assert.equal(frontEndNext('core'), 'mini-map');
+  assert.equal(frontEndForView('today'), 'glance');
+  assert.equal(frontEndForView('minimap', 'mini'), 'mini-map');
+  assert.equal(frontEndForView('minimap', 'map'), 'map');
+  assert.equal(frontEndForView('tasks'), 'core');
+  assert.equal(activeFrontEnd({ view: 'minimap', miniMode: 'map' }), 'map');
+  assert.equal(activeFrontEnd({ view: 'minimap' }), 'mini-map');
+
+  // Default: every front end matches the same theme and the classic style.
+  const base = defaultFrontEndState('night-slate');
+  assert.equal(base.match, true);
+  assert.deepEqual(Object.values(base.themes), ['night-slate', 'night-slate', 'night-slate', 'night-slate']);
+  assert.deepEqual(Object.values(base.styles), ['classic', 'classic', 'classic', 'classic']);
+  assert.equal(base.coreView, 'index');
+
+  // Match on: a new theme or style changes every front end.
+  const matched = setFrontEndTheme(base, 'glance', 'ruby-red-dark');
+  assert.equal(FRONT_IDS.every((id) => frontEndTheme(matched, id) === 'ruby-red-dark'), true);
+  const matchedStyle = setFrontEndStyle(matched, 'map', 'bold');
+  assert.equal(FRONT_IDS.every((id) => frontEndStyle(matchedStyle, id) === 'bold'), true);
+
+  // Match off: each front end keeps its own theme and style.
+  const split = setFrontEndMatch(matchedStyle, false, 'glance');
+  assert.equal(split.match, false);
+  const glanceBlue = setFrontEndTheme(split, 'glance', 'blue-sapphire');
+  const coreFlat = setFrontEndStyle(glanceBlue, 'core', 'flat');
+  const miniDark = setFrontEndTheme(coreFlat, 'mini-map', 'dark');
+  assert.equal(frontEndTheme(miniDark, 'mini-map'), 'dark');
+  assert.equal(frontEndTheme(miniDark, 'glance'), 'blue-sapphire');
+  assert.equal(frontEndTheme(miniDark, 'core'), 'ruby-red-dark');
+  assert.equal(frontEndStyle(miniDark, 'core'), 'flat');
+  assert.equal(frontEndStyle(miniDark, 'glance'), 'bold');
+
+  // Match on again: the active front end's look goes to all.
+  const back = setFrontEndMatch(miniDark, true, 'glance');
+  assert.equal(back.match, true);
+  assert.equal(FRONT_IDS.every((id) => frontEndTheme(back, id) === 'blue-sapphire'), true);
+  assert.equal(FRONT_IDS.every((id) => frontEndStyle(back, id) === 'bold'), true);
+
+  // Bad saved values are cleaned; an old theme seeds every front end.
+  const cleaned = normalizeFrontEndState({ match: false, themes: { map: 'bogus', glance: 'dark' }, styles: { core: 'nope' }, coreView: 'today' }, 'light');
+  assert.equal(frontEndTheme(cleaned, 'glance'), 'dark');
+  assert.equal(frontEndTheme(cleaned, 'map'), 'light');
+  assert.equal(frontEndStyle(cleaned, 'core'), 'classic');
+  assert.equal(cleaned.coreView, 'index');
+
+  // Persistence round trip.
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.equal(loadFrontEnds(storage, 'grey-slate').themes.core, 'grey-slate');
+  saveFrontEnds(miniDark, storage);
+  assert.ok(mem.get(FRONT_ENDS_KEY).includes('blue-sapphire'));
+  const loaded = loadFrontEnds(storage, 'light');
+  assert.equal(frontEndTheme(loaded, 'mini-map'), 'dark');
+  assert.equal(frontEndTheme(loaded, 'glance'), 'blue-sapphire');
+  assert.equal(frontEndStyle(loaded, 'core'), 'flat');
+
+  // Applying the active front end sets the theme, front end and style attributes.
+  const attrs = {};
+  const root = { setAttribute: (k, v) => { attrs[k] = v; } };
+  const look = applyFrontEndLook(miniDark, 'core', root);
+  assert.equal(look.theme, 'ruby-red-dark');
+  assert.equal(look.style, 'flat');
+  assert.equal(attrs['data-theme'], 'ruby-red-dark');
+  assert.equal(attrs['data-front'], 'core');
+  assert.equal(attrs['data-front-style'], 'flat');
+
+  // The menu and top bar list the four front ends in the same order.
+  const seed = makeSeed(T);
+  const ui = { view: 'tasks', navGroup: 'all', theme: 'light', frontEnds: miniDark, miniMode: 'mini' };
+  const side = sidebarHtml({ state: seed, ui, todayKey: T });
+  const order = [...side.matchAll(/class="fe-nav-btn[^"]*" data-act="front-end" data-front="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['mini-map', 'map', 'glance', 'core']);
+  assert.ok(side.includes('class="fe-nav-btn on" data-act="front-end" data-front="core"'));
+  const top = topbarHtml({ state: seed, ui, todayKey: T });
+  const barOrder = [...top.matchAll(/class="fe-bar-btn[^"]*" data-act="front-end" data-front="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(barOrder, ['mini-map', 'map', 'glance', 'core']);
+  assert.deepEqual([...frontEndBarHtml(ui).matchAll(/data-front="([^"]+)"/g)].map((m) => m[1]), ['mini-map', 'map', 'glance', 'core']);
+  assert.ok(top.includes('data-act="view-format-toggle"'));
+  assert.ok(top.includes('data-next="mini-map"'));
+  assert.equal(dayViewToggleHtml({ view: 'today' }).includes('Next: Core'), true);
+
+  // The theme dialog picks a front end, switches match, and offers themes and styles.
+  const dlg = themeDialogHtml({ ui });
+  const pickOrder = [...dlg.matchAll(/class="fe-pick[^"]*" data-act="front-end" data-front="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(pickOrder, ['mini-map', 'map', 'glance', 'core']);
+  assert.ok(dlg.includes('data-act="front-style" data-style="flat"'));
+  assert.ok(dlg.includes('Setting theme and style for <b>Core</b>'));
+  assert.ok(dlg.includes('class="theme-card on" data-act="theme-set" data-theme="ruby-red-dark"'));
+  assert.ok(dlg.includes('class="fe-style on" data-act="front-style" data-style="flat"'));
+  assert.ok(dlg.includes('data-change="front-match" /><span><b>Match all front ends</b>'));
+  const matchOn = themeDialogHtml({ ui: { ...ui, frontEnds: back } });
+  assert.ok(matchOn.includes('data-change="front-match" checked'));
+  assert.ok(matchOn.includes('class="theme-card on" data-act="theme-set" data-theme="blue-sapphire"'));
+
+  // Mini Map and Map are two front ends that share the Mini map page.
+  const layout = defaultDashLayout();
+  const phone = defaultPhoneTileConfig();
+  const mapHtml = viewMinimap({ state: seed, ui: { dashLayout: layout, phoneTiles: phone, miniMode: 'map' }, todayKey: T });
+  assert.ok(mapHtml.includes('class="mini-map"'));
+  assert.ok(mapHtml.includes('Front end · Map'));
+  assert.equal(mapHtml.includes('Phone-size mini map'), false);
+  const miniHtml = viewMinimap({ state: seed, ui: { dashLayout: layout, phoneTiles: phone, miniMode: 'mini' }, todayKey: T });
+  assert.ok(miniHtml.includes('Front end · Mini Map'));
+  assert.ok(miniHtml.includes('Phone-size mini map'));
+  assert.equal(miniHtml.includes('class="mini-map"'), false);
 });
 
 test('objects: registry resolves top-level and nested records with storage', () => {

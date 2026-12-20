@@ -1,38 +1,42 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261219d';
-import { loadState, saveState, resetState } from './store.js?v=20261219d';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261219e';
+import { loadState, saveState, resetState } from './store.js?v=20261219e';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261219d';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261219d';
-import { objectInfo } from './objects.js?v=20261219d';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261219d';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261219d';
+} from './views.js?v=20261219e';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261219e';
+import { objectInfo } from './objects.js?v=20261219e';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261219e';
+import {
+  loadFrontEnds, saveFrontEnds, normalizeFrontEnd, normalizeFrontEndState, frontEndDef, frontStyleDef,
+  frontEndForView, setFrontEndTheme, setFrontEndStyle, setFrontEndMatch, applyFrontEndLook,
+} from './front-ends.js?v=20261219e';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261219e';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261219d';
-import { icon } from './icons.js?v=20261219d';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261219d';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261219d';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261219d';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261219d';
+} from './dashboard.js?v=20261219e';
+import { icon } from './icons.js?v=20261219e';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261219e';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261219e';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261219e';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261219e';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261219d';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261219d';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261219d';
-import { startViewFor } from './start-pref.js?v=20261219d';
-import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261219d';
-import { decodeTemplateShare } from './planner-templates.js?v=20261219d';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261219d';
-import { dueReminders } from './reminders.js?v=20261219d';
-import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261219d';
-import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261219d';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261219d';
+} from './stat-links.js?v=20261219e';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261219e';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261219e';
+import { startViewFor } from './start-pref.js?v=20261219e';
+import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261219e';
+import { decodeTemplateShare } from './planner-templates.js?v=20261219e';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261219e';
+import { dueReminders } from './reminders.js?v=20261219e';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261219e';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261219e';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261219e';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -44,6 +48,7 @@ let state = loadState();
 const todayKey = dateKey();
 const defaultSubj = (state.subjects[0] && state.subjects[0].id) || '';
 const initialTheme = applyTheme(loadTheme());
+const bootFrontEnds = loadFrontEnds(undefined, initialTheme);
 function dashNeedsAutoTidy() {
   try {
     const raw = JSON.parse(window.localStorage.getItem(DASH_KEY) || 'null');
@@ -75,6 +80,9 @@ const bootGuest = (() => {
 const ui = {
   theme: initialTheme,
   view: 'today',
+  miniMode: 'mini',
+  frontEnd: 'glance',
+  frontEnds: bootFrontEnds,
   navOpen: false,
   navCollapsed: bootNav.collapsed,
   navGroup: bootNav.group,
@@ -804,16 +812,101 @@ function followStat(target) {
   setTimeout(() => flashDashSpot(widgetId, slide), delay);
 }
 
-function setTheme(id) {
-  const theme = normalizeTheme(id);
-  applyTheme(theme);
-  saveTheme(theme);
-  ui.theme = theme;
-  render();
+function refreshThemeDialog() {
   const dlg = document.getElementById('theme-dialog');
   if (dlg && dlg.open) dlg.innerHTML = themeDialogHtml({ state, ui, todayKey, timer, review: app.review });
+}
+
+function currentFront() {
+  return frontEndForView(ui.view, ui.miniMode);
+}
+
+function ensureFrontEnds() {
+  ui.frontEnds = normalizeFrontEndState(ui.frontEnds, normalizeTheme(ui.theme));
+  return ui.frontEnds;
+}
+
+// Put the active front end's theme and style on the page and save the choice.
+function syncFrontEndLook(frontId) {
+  const fe = ensureFrontEnds();
+  const active = normalizeFrontEnd(frontId || currentFront());
+  const look = applyFrontEndLook(fe, active);
+  if (ui.theme !== look.theme) {
+    ui.theme = look.theme;
+    saveTheme(look.theme);
+  }
+  if (active === 'core' && ui.view && ui.view !== 'today' && ui.view !== 'minimap' && VIEW_META[ui.view]) {
+    fe.coreView = ui.view;
+  }
+  ui.frontEnd = active;
+  fe.active = active;
+  saveFrontEnds(fe);
+  return look;
+}
+
+function setTheme(id) {
+  const fe = ensureFrontEnds();
+  const active = currentFront();
+  const theme = normalizeTheme(id);
+  ui.frontEnds = setFrontEndTheme(fe, active, theme);
+  saveFrontEnds(ui.frontEnds);
+  ui.theme = theme;
+  saveTheme(theme);
+  applyTheme(theme);
+  ui.frontEnd = active;
+  render();
+  refreshThemeDialog();
   const def = themeDef(theme);
-  toast(`Theme set · ${def.name}`);
+  toast(ui.frontEnds.match ? `Theme set for every front end · ${def.name}` : `Theme set · ${frontEndDef(active).name} · ${def.name}`);
+}
+
+function setFrontStyle(id) {
+  const fe = ensureFrontEnds();
+  const active = currentFront();
+  ui.frontEnds = setFrontEndStyle(fe, active, id);
+  saveFrontEnds(ui.frontEnds);
+  const look = syncFrontEndLook(active);
+  render();
+  refreshThemeDialog();
+  const name = frontStyleDef(look.style).name;
+  toast(ui.frontEnds.match ? `Style set for every front end · ${name}` : `Style set · ${frontEndDef(active).name} · ${name}`);
+}
+
+function setFrontMatch(on) {
+  const fe = ensureFrontEnds();
+  const active = currentFront();
+  ui.frontEnds = setFrontEndMatch(fe, !!on, active);
+  saveFrontEnds(ui.frontEnds);
+  syncFrontEndLook(active);
+  render();
+  refreshThemeDialog();
+  toast(on ? 'All front ends match' : 'Front ends can use different themes and styles');
+}
+
+// Open a front end: Mini Map, Map, Glance or Core. Each one keeps its own
+// theme and style, or shares them when Match is on.
+function setFrontEnd(id) {
+  const fe = ensureFrontEnds();
+  const want = normalizeFrontEnd(id);
+  if (want === 'core') {
+    const last = fe.coreView;
+    const view = VIEW_META[last] && last !== 'today' && last !== 'minimap' ? last : 'index';
+    ui.miniMode = 'mini';
+    ui.frontEnd = 'core';
+    syncFrontEndLook('core');
+    if (ui.view === view) render();
+    else setView(view);
+  } else {
+    if (want === 'mini-map') ui.miniMode = 'mini';
+    if (want === 'map') ui.miniMode = 'map';
+    ui.frontEnd = want;
+    syncFrontEndLook(want);
+    const view = frontEndDef(want).view;
+    if (ui.view === view) render();
+    else setView(view);
+  }
+  refreshThemeDialog();
+  toast(`Front end · ${frontEndDef(want).name}`);
 }
 
 function openHistory() {
@@ -930,6 +1023,7 @@ function go(view) {
     ui.deckId = null;
     app.review = null;
   }
+  syncFrontEndLook();
   const want = `#${view}`;
   if (location.hash !== want) {
     try { location.hash = view; } catch (err) { /* ignore */ }
@@ -1698,6 +1792,9 @@ const app = {
   openSearch,
   openTheme,
   setTheme,
+  setFrontStyle,
+  setFrontMatch,
+  setFrontEnd,
   openItem,
   openNewItem,
   openRecordEdit,
@@ -1759,7 +1856,9 @@ function bindEvents() {
     const nav = t.closest('[data-nav]');
     if (nav) {
       e.preventDefault();
-      setView(nav.dataset.nav);
+      const dest = nav.dataset.nav;
+      if (dest === 'minimap' && ui.view !== 'minimap') ui.miniMode = 'mini';
+      setView(dest);
       return;
     }
     const cmd = t.closest('[data-cmd]');
@@ -2769,6 +2868,8 @@ function boot() {
   } catch (err) { /* ignore */ }
   const initial = viewFromHash() || startViewFor({ width: window.innerWidth, hash: location.hash }) || 'today';
   ui.view = initial;
+  if (initial === 'minimap') ui.miniMode = 'mini';
+  syncFrontEndLook();
   try { window.history.replaceState(null, '', `#${initial}`); } catch (err) { /* ignore */ }
   bindEvents();
   render();

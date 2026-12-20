@@ -1,59 +1,59 @@
 // Plan views for the day planner mockup: At a glance day planner, Daily page, Weekly page, Calendar, Tasks.
 
-import { icon, ICON_NAMES } from './icons.js?v=20261219d';
-import { stateRecords, recordsOn } from './record-model.js?v=20261219d';
-import { preferredName } from './ownership.js?v=20261219d';
+import { icon, ICON_NAMES } from './icons.js?v=20261219e';
+import { stateRecords, recordsOn } from './record-model.js?v=20261219e';
+import { preferredName } from './ownership.js?v=20261219e';
 import {
   esc, clamp, dateKey, addDays, addMonths, formatDayLong, formatDayMonth, formatTime, monthName, relativeDue, greetingFor,
   tasksDueOn, sortTasks, openTasks, nextOpenTasks, minutesOn, minutesBySubject, weekDates, studyStreak,
   bestStreak, dueCards, parseKey, monthGrid, completionRate, startOfWeek,
   monthWeeks, dayHours, blankDayPlan, blankWeekPlan, ideaWhen, noteTitleFromIdea, timeAgo,
-} from './logic.js?v=20261219d';
-import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea, notePreview } from './ideas.js?v=20261219d';
+} from './logic.js?v=20261219e';
+import { ideaFactsHtml, ideaCarryState, ideaChecklistReadHtml, ideaCalendarDay, taskForIdea, notePreview } from './ideas.js?v=20261219e';
 import {
   librarySummary, libraryStructure, libraryCards, libraryLadder, LIB_LADDER,
   libraryTodoItems, libraryLooseNotes, libraryChecklists,
-} from './library.js?v=20261219d';
+} from './library.js?v=20261219e';
 import {
   normalizeDashLayout, widgetDef, missingWidgets, availableStacks, widgetSize, DASH_EMAIL_COUNTS, DASH_STACKS, hasTidySnapshot,
-} from './dashboard.js?v=20261219d';
-import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS, NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout } from './needed.js?v=20261219d';
-import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261219d';
-import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261219d';
+} from './dashboard.js?v=20261219e';
+import { normalizeNeeded, neededSummary, neededFlatItems, filterNeededByKind, filterNeededByCategories, neededKindLabel, NEEDED_KINDS, NEEDED_KIND_LABELS, NEEDED_PRINT_LAYOUTS, NEEDED_PRINT_LAYOUT_LABELS, normalizeNeededPrintLayout } from './needed.js?v=20261219e';
+import { PROFILE_IDS, PROFILE_LABELS } from './profiles.js?v=20261219e';
+import { WIDGET_REGISTRY, registryWidget } from './widget-registry.js?v=20261219e';
 import {
   yearlyGoalsFor, yearlyReviewFor, letterFor, daysUntil, booksSummary, bucketSummary, upcomingDates,
   selfcareSummary, cleaningSummary, grocerySummary, billsSummary, GOAL_AREAS, REVIEW_FIELDS, REVIEW_GOALS,
-} from './lifestyle.js?v=20261219d';
-import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261219d';
-import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261219d';
-import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261219d';
-import { journalEntriesFor, journalStreak } from './journal.js?v=20261219d';
-import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261219d';
+} from './lifestyle.js?v=20261219e';
+import { normalizePlannerPages, customTemplate } from './planner-pages.js?v=20261219e';
+import { sleepSummary, waterSummary, moodSummary, MOOD_LABELS } from './health-trackers.js?v=20261219e';
+import { NOTE_TEMPLATES, sortNotes, noteWordCount } from './note-templates.js?v=20261219e';
+import { journalEntriesFor, journalStreak } from './journal.js?v=20261219e';
+import { normalizeStatLinks, statTileIcon, statTargetLabel, statBuiltin } from './stat-links.js?v=20261219e';
 import {
   taskRow, subjectOf, optionsSubjects, optionsPriority, optionsTaskType, optionsCalCats, pl, cut, trailItem, dayNum, weekdayName,
-} from './views-core.js?v=20261219d';
+} from './views-core.js?v=20261219e';
 import {
   CAL_CATS, CAL_LEGEND, eventCategory, calCatColor, calCatLabel, calCatShort, calCatStyle, taskCategory, calendarItems, isSpan, itemsOnDay,
   monthWeekRows, weekBars, rangeLabel, timelineColumns, timelineRange,
-} from './calendar.js?v=20261219d';
-import { coverArtHtml, coverById } from './covers.js?v=20261219d';
-import { emailcraftInbox } from './emailcraft.js?v=20261219d';
+} from './calendar.js?v=20261219e';
+import { coverArtHtml, coverById } from './covers.js?v=20261219e';
+import { emailcraftInbox } from './emailcraft.js?v=20261219e';
 import {
   clockAngles, clockTimeParts, formatClockDate, clockWeek, localZoneName,
   CLOCK_STYLES, CLOCK_TIME_FORMATS, CLOCK_DATE_FORMATS, CLOCK_FONTS, CLOCK_STYLE_LABELS, CLOCK_DATE_LABELS, CLOCK_FONT_LABELS,
-} from './clocktile.js?v=20261219d';
-import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261219d';
-import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261219d';
-import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261219d';
+} from './clocktile.js?v=20261219e';
+import { weatherOutlook, WEATHER_MODES, convertTempF } from './weather.js?v=20261219e';
+import { normalizeCalcState, CALC_KEYS } from './calculator.js?v=20261219e';
+import { tileCard, tileDensity, listTileTemplates, getAssignedTemplate, resolveTileTemplate, getTileTemplateDef, templateJsonError } from './tile-templates.js?v=20261219e';
 import {
   TILE_LANGUAGE_FIELDS, TILE_LANGUAGE_CODE_MAP, TILE_CONTENT_MODE_LABELS, TILE_SIZES, TILE_SIZE_LABELS, TILE_SIZE_SHORT,
   TILE_SIZE_RULES, resolveTileVariant, tileSizeRule,
-} from './tile-language.js?v=20261219d';
-import { listRevisions } from './revisions.js?v=20261219d';
+} from './tile-language.js?v=20261219e';
+import { listRevisions } from './revisions.js?v=20261219e';
 import {
   BUILTIN_TILE_SPECS, BUILDER_SIZES, BUILDER_SIZE_LABELS, BUILDER_BLOCK_TYPES, BUILDER_BLOCK_LABELS, BUILDER_WIDTHS,
   builtinTileSpec, listBuilderTiles, getBuilderTile, defaultBuilderTile, builderDocCard, checklistToLines, linksToLines,
-} from './tile-builder.js?v=20261219d';
+} from './tile-builder.js?v=20261219e';
 
 function clock(sec) {
   const s = Math.max(0, Math.ceil(Number(sec) || 0));

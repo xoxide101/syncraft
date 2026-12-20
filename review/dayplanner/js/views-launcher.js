@@ -6,19 +6,19 @@
 // The templates gallery holds ready-made layouts, saved own templates (with
 // rename, overwrite, share, export and remove) and ways to import a shared one.
 
-import { icon } from './icons.js?v=20261219d';
-import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261219d';
-import { normalizeDashLayout } from './dashboard.js?v=20261219d';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261219d';
-import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261219d';
-import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261219d';
-import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261219d';
-import { sortNotes } from './note-templates.js?v=20261219d';
-import { PAGE_REGISTRY } from './page-registry.js?v=20261219d';
+import { icon } from './icons.js?v=20261219e';
+import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261219e';
+import { normalizeDashLayout } from './dashboard.js?v=20261219e';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261219e';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261219e';
+import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261219e';
+import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261219e';
+import { sortNotes } from './note-templates.js?v=20261219e';
+import { PAGE_REGISTRY } from './page-registry.js?v=20261219e';
 import {
   PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_COMPONENTS, phoneTileComponent, phoneTileToneColor,
   normalizePhoneTileConfig, phoneTilesConfigJson,
-} from './phone-tiles.js?v=20261219d';
+} from './phone-tiles.js?v=20261219e';
 
 function shortTitle(text, n = 18) {
   const s = String(text || '');
@@ -355,31 +355,46 @@ export function viewMinimap(ctx) {
   const phoneIndex = clamp(Number(ctx.ui.miniPhone) || 0, 0, screens.length - 1);
   const phoneCfg = normalizePhoneTileConfig(ctx.ui.phoneTiles);
   const startOn = loadStartOnMinimap();
-  return `<div class="page-head">
+  const mode = ctx.ui && ctx.ui.miniMode === 'map' ? 'map' : 'mini';
+  if (mode === 'map') {
+    return `<div class="page-head">
       <div class="page-head-main">
-        <div class="eyebrow">Dashboard · Mini map</div>
-        <h1 class="page-title">Mini map</h1>
-        <p class="page-sub">A tiny launcher view of your chosen layout. Every dashboard screen sits side by side on one page, even with 2 or 3 screens.</p>
+        <div class="eyebrow">Front end · Map</div>
+        <h1 class="page-title">Map</h1>
+        <p class="page-sub">Every dashboard screen sits side by side on one map. Tap a tiny tile to open its page.</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="btn small${startOn ? ' primary' : ''}" data-act="minimap-start-toggle" aria-pressed="${startOn}" title="Open the Mini map first when the screen is ${PHONE_MAX_WIDTH}px wide or less and the address has no page">${icon(startOn ? 'check' : 'right', 13)} Start on phones: ${startOn ? 'On' : 'Off'}</button>
+        <button type="button" class="btn small" data-act="front-end" data-front="mini-map">${icon('board', 13)} Mini Map</button>
         <button type="button" class="btn small" data-nav="templates">${icon('doc', 13)} Planner templates</button>
-        <button type="button" class="btn small primary" data-nav="today">${icon('left', 13)} Dashboard</button>
+        <button type="button" class="btn small primary" data-act="front-end" data-front="glance">${icon('glance', 13)} Glance</button>
       </div>
     </div>
     <section class="card mini-card">
       <div class="mini-card-head">
         <b>${screens.length} ${screens.length === 1 ? 'screen' : 'screens'} on one page</b>
-        <span class="hint">Kept separate from the dashboard for now. Each tiny block is one tile, placed where it sits on its screen. Tap a tiny tile to open its page.</span>
+        <span class="hint">This is the Map front end. Each tiny block is one tile, placed where it sits on its screen. Tap a tiny tile to open its page.</span>
       </div>
       ${miniMapHtml(layout)}
       <div class="mini-legend">
         <span class="mini-legend-item"><i class="mini-swatch"></i> Dashboard tile</span>
         <span class="mini-legend-item"><i class="mini-swatch is-launch"></i> Launch tile (opens a page)</span>
         <span class="mini-legend-item">${icon('glance', 12)} Tiles with no page of their own open the dashboard.</span>
-        ${startOn ? `<span class="mini-legend-item">${icon('check', 12)} Phones open here first when the address has no page.</span>` : ''}
       </div>
-    </section>
+    </section>`;
+  }
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Front end · Mini Map</div>
+        <h1 class="page-title">Mini Map</h1>
+        <p class="page-sub">The phone-size front end: live tiles fill one screen. Set the tiles below, or switch to Map to see every dashboard screen on one page.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn small${startOn ? ' primary' : ''}" data-act="minimap-start-toggle" aria-pressed="${startOn}" title="Open the Mini Map first when the screen is ${PHONE_MAX_WIDTH}px wide or less and the address has no page">${icon(startOn ? 'check' : 'right', 13)} Start on phones: ${startOn ? 'On' : 'Off'}</button>
+        <button type="button" class="btn small" data-act="front-end" data-front="map">${icon('expand', 13)} Map</button>
+        <button type="button" class="btn small" data-nav="templates">${icon('doc', 13)} Planner templates</button>
+        <button type="button" class="btn small primary" data-act="front-end" data-front="glance">${icon('glance', 13)} Glance</button>
+      </div>
+    </div>
     <section class="card mini-phone-card">
       <div class="mini-card-head">
         <b>Phone-size mini map</b>

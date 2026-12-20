@@ -1,26 +1,30 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261219d';
+import { icon } from './icons.js?v=20261219e';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261219d';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261219d';
-import { coverArtHtml, coverById } from './covers.js?v=20261219d';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261219d';
-import { libraryStructure } from './library.js?v=20261219d';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261219d';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261219d';
+} from './logic.js?v=20261219e';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261219e';
+import {
+  FRONT_ENDS, FRONT_STYLES, frontEndDef, frontEndNext, frontEndForView, frontEndTheme, frontEndStyle,
+  frontStyleDef, normalizeFrontEndState,
+} from './front-ends.js?v=20261219e';
+import { coverArtHtml, coverById } from './covers.js?v=20261219e';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261219e';
+import { libraryStructure } from './library.js?v=20261219e';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261219e';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261219e';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261219d';
+} from './permissions.js?v=20261219e';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261219d';
+} from './calendar.js?v=20261219e';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261219d';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261219d';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261219e';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261219e';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -34,6 +38,16 @@ export function normalizeNavGroup(group) {
 
 export function navGroupOf(view) {
   return pageNavGroup(view);
+}
+
+// The front end of the active page: Glance is the Dashboard, Mini Map and Map
+// share the Mini map page, and every other page is Core.
+export function activeFrontEnd(ui) {
+  return frontEndForView(ui && ui.view, ui && ui.miniMode);
+}
+
+export function frontEndStateOf(ui) {
+  return normalizeFrontEndState(ui && ui.frontEnds, normalizeTheme(ui && ui.theme));
 }
 
 export const PRIORITY_LABEL = { high: 'High', medium: 'Medium', low: 'Low' };
@@ -203,7 +217,7 @@ export function sidebarHtml(ctx) {
     const items = g.items.map((id) => {
       const meta = VIEW_META[id];
       const b = badges[id];
-      const active = ui.view === id;
+      const active = ui.view === id && !(id === 'minimap' && ui.miniMode === 'map');
       const owner = ownerLabelFor(owners, id);
       return `<button type="button" class="nav-item${active ? ' active' : ''}" data-nav="${id}"${active ? ' aria-current="page"' : ''} title="${esc(meta.title)} · Owner: ${esc(owner)}">
           ${icon(meta.icon, 17)}<span>${esc(meta.title)}</span>${b ? `<span class="nav-badge ${b.cls}">${b.n}</span>` : ''}
@@ -224,6 +238,7 @@ export function sidebarHtml(ctx) {
       </div>
       <span class="mock-pill" title="This is a mockup. Data stays in this browser.">Mock</span>
     </div>
+    ${frontEndNavHtml(ui)}
     ${switcher}
     ${emptyOwnerView}
     ${groups}
@@ -234,16 +249,49 @@ export function sidebarHtml(ctx) {
     </div>`;
 }
 
-export function dayViewToggleHtml(view = 'today') {
-  const onWin = view === 'minimap';
-  const now = onWin ? 'Windows Mobile' : 'At a glance';
-  const next = onWin ? 'At a glance' : 'Windows Mobile';
-  return `<button type="button" class="tb-if-toggle tb-view-toggle" data-act="view-format-toggle" data-next="${onWin ? 'today' : 'minimap'}" aria-label="View: ${now}. Switch to ${next}." title="View now: ${now}. Click to open ${next}."><span class="tb-if-icon" aria-hidden="true">⇄</span><span class="tb-if-text"><b>${now}</b><span class="tb-if-next">Next: ${next}</span></span></button>`;
+// Sidebar block: the four front ends in order, Mini Map, Map, Glance, Core.
+// Each button shows the theme colour of that front end.
+function frontEndNavHtml(ui) {
+  const fe = frontEndStateOf(ui);
+  const active = activeFrontEnd(ui);
+  const items = FRONT_ENDS.map((f) => {
+    const on = f.id === active;
+    const theme = themeDef(frontEndTheme(fe, f.id));
+    const style = frontStyleDef(frontEndStyle(fe, f.id));
+    const dot = theme.swatches[3] || theme.swatches[0];
+    return `<button type="button" class="fe-nav-btn${on ? ' on' : ''}" data-act="front-end" data-front="${esc(f.id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(f.name)}: ${esc(f.hint)} · Theme: ${esc(theme.name)} · Style: ${esc(style.name)}">
+        ${icon(f.icon, 14)}<span>${esc(f.name)}</span><i class="fe-dot" style="background:${esc(dot)}" aria-hidden="true"></i>
+      </button>`;
+  }).join('');
+  return `<div class="fe-nav" role="group" aria-label="Front ends">
+      <div class="fe-nav-head"><span>Front ends</span><small>${esc(frontEndDef(active).name)} now</small></div>
+      <div class="fe-nav-grid">${items}</div>
+    </div>`;
+}
+
+// One toggle in the top bar: shows the active front end and the next one.
+export function dayViewToggleHtml(arg = {}) {
+  const ui = typeof arg === 'string' ? { view: arg } : (arg || {});
+  const now = frontEndDef(activeFrontEnd(ui));
+  const next = frontEndDef(frontEndNext(now.id));
+  return `<button type="button" class="tb-if-toggle tb-view-toggle" data-act="view-format-toggle" data-next="${esc(next.id)}" aria-label="Front end: ${esc(now.name)}. Switch to ${esc(next.name)}." title="Front end now: ${esc(now.name)}. Click to open ${esc(next.name)}."><span class="tb-if-icon" aria-hidden="true">⇄</span><span class="tb-if-text"><b>${esc(now.name)}</b><span class="tb-if-next">Next: ${esc(next.name)}</span></span></button>`;
+}
+
+// Direct front end switch for the top bar, in order: Mini Map, Map, Glance, Core.
+export function frontEndBarHtml(arg = {}) {
+  const ui = typeof arg === 'string' ? { view: arg } : (arg || {});
+  const active = activeFrontEnd(ui);
+  const items = FRONT_ENDS.map((f) => {
+    const on = f.id === active;
+    return `<button type="button" class="fe-bar-btn${on ? ' on' : ''}" data-act="front-end" data-front="${esc(f.id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(f.name)}: ${esc(f.hint)}">${icon(f.icon, 13)}<span>${esc(f.name)}</span></button>`;
+  }).join('');
+  return `<div class="fe-bar" role="group" aria-label="Front ends">${items}</div>`;
 }
 
 export function topbarHtml(ctx) {
   const { state, ui, todayKey } = ctx;
   const meta = VIEW_META[ui.view] || VIEW_META.today;
+  const titleText = ui.view === 'minimap' ? (ui.miniMode === 'map' ? 'Map' : 'Mini Map') : meta.title;
   const owner = ownerLabelFor(state.pageOwners, ui.view);
   const access = pageAccessInfo(state, ui, ui.view);
   const accessChip = isGuest(ui)
@@ -262,11 +310,12 @@ export function topbarHtml(ctx) {
     </div>` : '';
   return `${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
     <div class="tb-title-wrap">
-      <span class="tb-title">${esc(meta.title)}</span>
+      <span class="tb-title">${esc(titleText)}</span>
       <span class="tb-owner" title="Page owner label">${icon('teacher', 11)} ${esc(owner)}</span>
       ${accessChip}
       <span class="tb-crumb">${esc(meta.group)} · ${esc(formatDayLong(todayKey))}</span>
     </div>
+    ${frontEndBarHtml(ui)}
     <div class="tb-right">
       <button type="button" class="tb-search" data-act="open-search" aria-label="Search everything">
         ${icon('search', 15)}<span class="tb-search-text">Search everything…</span><kbd>Ctrl K</kbd>
@@ -275,7 +324,7 @@ export function topbarHtml(ctx) {
       <span class="tb-date">${esc(formatDayMonth(todayKey))}</span>
       <span class="streak-chip" title="Focus streak">${icon('flame', 15)}<span class="week-badge-text">${streak} day${streak === 1 ? '' : 's'}</span></span>
       <button type="button" class="icon-btn theme-top" data-act="open-theme" aria-label="Change theme" title="Theme: ${esc(themeDef(ui.theme).name)}">${icon('palette', 16)}</button>
-      ${dayViewToggleHtml(ui.view)}
+      ${dayViewToggleHtml(ui)}
       <button type="button" class="btn primary capture-top" data-act="open-capture" data-type="task" aria-label="Add a thought">${icon('plus', 15)}<span class="tb-capture-text">Add a thought</span></button>
     </div>`;
 }
@@ -519,7 +568,12 @@ export function itemDialogHtml(ctx, itemId, opts = {}) {
 }
 
 export function themeDialogHtml(ctx) {
-  const current = normalizeTheme(ctx.ui.theme);
+  const ui = (ctx && ctx.ui) || {};
+  const fe = frontEndStateOf(ui);
+  const active = activeFrontEnd(ui);
+  const activeDef = frontEndDef(active);
+  const current = frontEndTheme(fe, active);
+  const style = frontEndStyle(fe, active);
   const cards = THEMES.map((theme) => {
     const on = theme.id === current;
     return `<button type="button" class="theme-card${on ? ' on' : ''}" data-act="theme-set" data-theme="${esc(theme.id)}" aria-pressed="${on ? 'true' : 'false'}">
@@ -529,13 +583,38 @@ export function themeDialogHtml(ctx) {
       <span class="theme-check">${on ? '✓ In use' : 'Use theme'}</span>
     </button>`;
   }).join('');
+  const picks = FRONT_ENDS.map((f) => {
+    const on = f.id === active;
+    const t = themeDef(frontEndTheme(fe, f.id));
+    const s = frontStyleDef(frontEndStyle(fe, f.id));
+    return `<button type="button" class="fe-pick${on ? ' on' : ''}" data-act="front-end" data-front="${esc(f.id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(f.name)}: ${esc(f.hint)}">
+        <span class="fe-pick-top">${icon(f.icon, 13)}<b>${esc(f.name)}</b></span>
+        <span class="theme-swatches" aria-hidden="true">${t.swatches.map((colour) => `<i style="background:${esc(colour)}"></i>`).join('')}</span>
+        <small>${esc(t.name)} · ${esc(s.name)}</small>
+      </button>`;
+  }).join('');
+  const styles = FRONT_STYLES.map((s) => {
+    const on = s.id === style;
+    return `<button type="button" class="fe-style${on ? ' on' : ''}" data-act="front-style" data-style="${esc(s.id)}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(s.hint)}">
+        <b>${esc(s.name)}</b><small>${esc(s.hint)}</small><span class="theme-check">${on ? '✓ In use' : 'Use style'}</span>
+      </button>`;
+  }).join('');
   return `<div class="dialog-inner">
     <div class="dialog-head">
-      <div><h3>Themes</h3><p>Pick a colour that is easy on your eyes. The theme is saved in this browser.</p></div>
+      <div><h3>Themes &amp; styles</h3><p>Pick a theme and a style. Each front end can match the others or use its own.</p></div>
       <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="theme-dialog" aria-label="Close">${icon('close', 16)}</button>
     </div>
     <div class="dialog-body">
+      <div class="fe-dialog-head">
+        <span class="field-label">Front end</span>
+        <label class="fe-match"><input type="checkbox" data-change="front-match"${fe.match ? ' checked' : ''} /><span><b>Match all front ends</b><small>${fe.match ? 'All four use the same theme and style.' : 'Each front end keeps its own theme and style.'}</small></span></label>
+      </div>
+      <div class="fe-dialog-pick" role="group" aria-label="Front ends">${picks}</div>
+      <p class="hint fe-dialog-now">Setting theme and style for <b>${esc(activeDef.name)}</b>${fe.match ? ' (all front ends match)' : ''}.</p>
+      <h4 class="fe-dialog-title">Theme</h4>
       <div class="theme-grid">${cards}</div>
+      <h4 class="fe-dialog-title">Style</h4>
+      <div class="fe-style-row">${styles}</div>
       <p class="hint">Light and dark use neutral tones. Grey Slate and Night Slate cut bright contrast. Blue Sapphire and Ruby Red Dark use deep colour for long sessions.</p>
     </div>
   </div>`;

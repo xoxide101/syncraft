@@ -152,7 +152,7 @@ const READONLY_ACTS = new Set([
   'records-filter-cancel', 'records-undo-dismiss',
   'lib-filter', 'lib-ladder', 'room-tab', 'room-back', 'room-open', 'room-doc', 'room-guest-open', 'room-guest-link',
   'deck-open', 'deck-review', 'review-due', 'card-flip', 'backup-summary-dismiss', 'export-backup',
-  'calc-open', 'calc-key', 'tile-expand', 'open-history', 'search-go', 'view-format-toggle',
+  'calc-open', 'calc-key', 'tile-expand', 'open-history', 'search-go', 'view-format-toggle', 'front-end', 'front-style', 'theme-set',
 ]);
 
 export function isReadOnlyAllowedAct(act) {
@@ -163,6 +163,7 @@ export function isReadOnlyAllowedAct(act) {
 const READONLY_UI_SELECTORS = [
   '[data-owner-view]', '[data-actor-select]', '[data-records-search]', '[data-record-select]',
   '[data-records-select-all]', '#records-search', '#note-search', '#video-search', '#search-input', '#board-subject',
+  '[data-change="front-match"]',
 ];
 
 export function isReadOnlyUiTarget(target) {

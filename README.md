@@ -44,9 +44,11 @@ Then open `http://localhost:8000/`.
   It switches the screen in place. Syncraft also reads `?interface=classic` or
   `?interface=wm` from its address once, then drops the query so the normal
   saved choice works again. The WM skin keeps white text on the top form tabs
-  (Idea to Product) over the dark tab backgrounds. The Dayplanner top bar
-  button switches between **At a glance** (Dashboard) and **Windows Mobile**
-  (Mini map with Windows tiles) for size checks. The Dayplanner dashboard
+  (Idea to Product) over the dark tab backgrounds. Dayplanner has four front
+  ends in order — **Mini Map**, **Map**, **Glance** and **Core** — in a sidebar
+  **Front ends** block and a top bar switch, plus a **⇄** toggle that steps to
+  the next front end. Each front end can match the others or use its own theme
+  and style (Classic, Flat, Bold) from the palette dialog. The Dayplanner dashboard
   pager shows numbered page buttons and left and right arrows at the top left.
   Dayplanner **Settings & backup** has an **Import spreadsheet** card that
   reads `.xlsx` workbooks: Digital Calendar fills the Monthly planner and adds

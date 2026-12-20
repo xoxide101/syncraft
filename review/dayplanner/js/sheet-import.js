@@ -4,8 +4,8 @@
 // A Task Tracker sheet adds its tracker items as tasks.
 // Any other sheet is saved as a note with its tables.
 
-import { uid, dateKey, pad2 } from './logic.js?v=20261219d';
-import { normalizePlannerPages } from './planner-pages.js?v=20261219d';
+import { uid, dateKey, pad2 } from './logic.js?v=20261219e';
+import { normalizePlannerPages } from './planner-pages.js?v=20261219e';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTH_LOOKUP = {};
