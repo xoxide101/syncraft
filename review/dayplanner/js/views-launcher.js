@@ -6,19 +6,19 @@
 // The templates gallery holds ready-made layouts, saved own templates (with
 // rename, overwrite, share, export and remove) and ways to import a shared one.
 
-import { icon } from './icons.js?v=20261219e';
-import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261219e';
-import { normalizeDashLayout } from './dashboard.js?v=20261219e';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261219e';
-import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261219e';
-import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261219e';
-import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261219e';
-import { sortNotes } from './note-templates.js?v=20261219e';
-import { PAGE_REGISTRY } from './page-registry.js?v=20261219e';
+import { icon } from './icons.js?v=20261219f';
+import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261219f';
+import { normalizeDashLayout } from './dashboard.js?v=20261219f';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261219f';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261219f';
+import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261219f';
+import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261219f';
+import { sortNotes } from './note-templates.js?v=20261219f';
+import { PAGE_REGISTRY } from './page-registry.js?v=20261219f';
 import {
   PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_COMPONENTS, phoneTileComponent, phoneTileToneColor,
   normalizePhoneTileConfig, phoneTilesConfigJson,
-} from './phone-tiles.js?v=20261219e';
+} from './phone-tiles.js?v=20261219f';
 
 function shortTitle(text, n = 18) {
   const s = String(text || '');
@@ -29,7 +29,7 @@ function miniScreenHtml(screen, opts = {}) {
   const tiles = screen.tiles.map((t) => {
     const cls = `mini-tile${t.launch ? ' is-launch' : ''}`;
     const style = miniTileStyle(t, screen);
-    const label = opts.labels && t.w >= 6 ? `<span class="mini-tile-label">${esc(shortTitle(t.title, 18))}</span>` : '';
+    const label = opts.labels && (opts.allLabels || t.w >= 6) ? `<span class="mini-tile-label">${esc(opts.allLabels ? t.title : shortTitle(t.title, 18))}</span>` : '';
     const inner = `<span class="mini-px">${icon(t.icon, opts.labels ? 11 : 8)}</span>${label}`;
     const data = `data-widget-id="${esc(t.id)}" data-screen="${screen.index}"`;
     if (opts.static) {
@@ -43,7 +43,7 @@ function miniScreenHtml(screen, opts = {}) {
 // Tiny pixel map of every screen in the layout, side by side on one row.
 export function miniMapHtml(layout, opts = {}) {
   const screens = miniMapModel(layout);
-  return `<div class="mini-map" style="--mini-screens:${screens.length}">${screens.map((s) => `<div class="mini-screen-wrap">${opts.hideLabels ? '' : `<div class="mini-screen-label"><span>Screen ${s.index + 1}</span><small>${s.tiles.length} ${s.tiles.length === 1 ? 'tile' : 'tiles'}</small></div>`}${miniScreenHtml(s, opts)}</div>`).join('')}</div>`;
+  return `<div class="mini-map${opts.labels ? ' has-labels' : ''}" style="--mini-screens:${screens.length}">${screens.map((s) => `<div class="mini-screen-wrap">${opts.hideLabels ? '' : `<div class="mini-screen-label"><span>Screen ${s.index + 1}</span><small>${s.tiles.length} ${s.tiles.length === 1 ? 'tile' : 'tiles'}</small></div>`}${miniScreenHtml(s, opts)}</div>`).join('')}</div>`;
 }
 
 // Phone-size mini map: one screen inside a phone frame, with tiny labels.
@@ -374,7 +374,7 @@ export function viewMinimap(ctx) {
         <b>${screens.length} ${screens.length === 1 ? 'screen' : 'screens'} on one page</b>
         <span class="hint">This is the Map front end. Each tiny block is one tile, placed where it sits on its screen. Tap a tiny tile to open its page.</span>
       </div>
-      ${miniMapHtml(layout)}
+      ${miniMapHtml(layout, { labels: true, allLabels: true })}
       <div class="mini-legend">
         <span class="mini-legend-item"><i class="mini-swatch"></i> Dashboard tile</span>
         <span class="mini-legend-item"><i class="mini-swatch is-launch"></i> Launch tile (opens a page)</span>

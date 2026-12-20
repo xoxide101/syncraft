@@ -1770,9 +1770,15 @@ test('front ends: Mini Map, Map, Glance and Core can match or use their own them
   const layout = defaultDashLayout();
   const phone = defaultPhoneTileConfig();
   const mapHtml = viewMinimap({ state: seed, ui: { dashLayout: layout, phoneTiles: phone, miniMode: 'map' }, todayKey: T });
-  assert.ok(mapHtml.includes('class="mini-map"'));
+  assert.ok(mapHtml.includes('class="mini-map has-labels"'));
   assert.ok(mapHtml.includes('Front end · Map'));
   assert.equal(mapHtml.includes('Phone-size mini map'), false);
+  // Every tile on the Map front end shows its name inside the tile.
+  const mapTiles = [...mapHtml.matchAll(/<button type="button" class="mini-tile[^"]*"[^>]*>([\s\S]*?)<\/button>/g)];
+  assert.ok(mapTiles.length > 0);
+  assert.equal(mapTiles.every((m) => m[1].includes('class="mini-tile-label"')), true);
+  assert.ok(mapHtml.includes('<span class="mini-tile-label">Thought inbox</span>'));
+  assert.ok(mapHtml.includes('<span class="mini-tile-label">To-dos</span>'));
   const miniHtml = viewMinimap({ state: seed, ui: { dashLayout: layout, phoneTiles: phone, miniMode: 'mini' }, todayKey: T });
   assert.ok(miniHtml.includes('Front end · Mini Map'));
   assert.ok(miniHtml.includes('Phone-size mini map'));

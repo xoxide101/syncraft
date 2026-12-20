@@ -6082,6 +6082,10 @@ span.mini-tile { cursor: default; }
 .mini-phone-body .mini-tile .mini-px { width: 11px; height: 11px; }
 .mini-phone-body .mini-tile .mini-px svg { width: 11px; height: 11px; }
 .mini-tile-label { font-size: 8px; line-height: 1.15; font-weight: 600; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mini-map.has-labels .mini-tile { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 3px; }
+.mini-map.has-labels .mini-tile .mini-px { width: 10px; height: 10px; }
+.mini-map.has-labels .mini-tile .mini-px svg { width: 10px; height: 10px; }
+.mini-map.has-labels .mini-tile-label { font-size: 9px; line-height: 1.15; }
 .mini-phone-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: auto; padding-top: 4px; }
 .mini-phone-dots { display: flex; gap: 6px; }
 .tpl-save-card { padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
