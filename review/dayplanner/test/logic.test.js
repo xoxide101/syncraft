@@ -112,6 +112,7 @@ import { ACCOUNT_DEFAULT, validEmail, normalizeAccount, signIn, signOut, normali
 import { helperRecordSummary, helperReply } from '../js/helper.js';
 import { viewRooms } from '../js/views-connect.js';
 import { renderView } from '../js/views.js';
+import { viewNotes, notesMapHtml, notesListHtml, noteViewMode } from '../js/views-know.js';
 import { normalizeProfile, preferredName, normalizePageOwners, pageOwner, setPageOwner, setAllPageOwners, ownerCount, ownerLabelFor, ownerLabelList, pageOwnerMatches } from '../js/ownership.js';
 import { viewRecords, viewOwnership, recordListHtml, recordsFilter } from '../js/views-records.js';
 import {
@@ -6261,3 +6262,46 @@ test('sheet import: an unknown sheet is saved as a note with its tables', () => 
   assert.ok(note.body.includes('<td>Books</td>'));
   assert.ok(note.body.includes('<td>£20</td>'));
 });
+
+test('notes: Notebook and Map views keep the same selected note', () => {
+  const state = makeSeed('2026-12-19');
+  const T = '2026-12-19';
+  const ui = { view: 'notes', noteId: 'n2', noteTag: '__all', noteQuery: '', noteView: 'notebook' };
+  const ctx = { state, ui, todayKey: T, timer: state.timer };
+
+  assert.equal(noteViewMode({}), 'notebook');
+  assert.equal(noteViewMode({ noteView: 'map' }), 'map');
+  assert.equal(noteViewMode({ noteView: 'other' }), 'notebook');
+
+  // Notebook view: n2 is the selected note in the list.
+  const notebook = viewNotes(ctx);
+  assert.ok(notebook.includes('data-act="note-view" data-view="map"'));
+  assert.ok(notebook.includes(`class="note-item on" data-act="note-select" data-id="n2"`));
+  assert.ok(notebook.includes('id="note-list"'));
+
+  // Switch to Map view: same note stays selected and is the one in the strip.
+  ui.noteView = 'map';
+  const map = viewNotes(ctx);
+  const mapHtml = notesMapHtml(ctx);
+  assert.ok(map.includes('id="notes-map"'));
+  assert.equal(ui.noteId, 'n2');
+  assert.equal((mapHtml.match(/note-map-card on/g) || []).length, 1);
+  assert.ok(mapHtml.includes(`class="note-map-card on" data-act="note-select" data-id="n2"`));
+  assert.ok(mapHtml.includes('aria-label="Integration rules to memorise (selected)"'));
+  assert.ok(mapHtml.includes('Selected note'));
+  assert.ok(mapHtml.includes('<b>Integration rules to memorise</b>'));
+  assert.ok(mapHtml.includes('data-act="note-view" data-view="notebook"'));
+  // Every note appears once on the map.
+  for (const n of state.notes) assert.ok(mapHtml.includes(`data-id="${n.id}"`), `map has ${n.id}`);
+  // The staged thought linked to n3 shows on its card.
+  const linked = state.ideas.find((i) => i.noteId);
+  if (linked) assert.ok(mapHtml.includes('1 staged thought'));
+
+  // Pick another note on the map, then go back to Notebook: that note is selected.
+  ui.noteId = state.notes[state.notes.length - 1].id;
+  ui.noteView = 'notebook';
+  const back = notesListHtml(ctx);
+  assert.ok(back.includes(`class="note-item on" data-act="note-select" data-id="${ui.noteId}"`));
+  assert.ok(viewNotes(ctx).includes('id="note-title"'));
+});
+

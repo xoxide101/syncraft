@@ -6,19 +6,19 @@
 // The templates gallery holds ready-made layouts, saved own templates (with
 // rename, overwrite, share, export and remove) and ways to import a shared one.
 
-import { icon } from './icons.js?v=20261220c';
-import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261220c';
-import { normalizeDashLayout } from './dashboard.js?v=20261220c';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261220c';
-import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261220c';
-import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261220c';
-import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261220c';
-import { sortNotes } from './note-templates.js?v=20261220c';
-import { PAGE_REGISTRY } from './page-registry.js?v=20261220c';
+import { icon } from './icons.js?v=20261220e';
+import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261220e';
+import { normalizeDashLayout } from './dashboard.js?v=20261220e';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261220e';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261220e';
+import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261220e';
+import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261220e';
+import { sortNotes } from './note-templates.js?v=20261220e';
+import { PAGE_REGISTRY } from './page-registry.js?v=20261220e';
 import {
   PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_COMPONENTS, phoneTileComponent, phoneTileToneColor,
   normalizePhoneTileConfig, phoneTilesConfigJson,
-} from './phone-tiles.js?v=20261220c';
+} from './phone-tiles.js?v=20261220e';
 
 function shortTitle(text, n = 18) {
   const s = String(text || '');

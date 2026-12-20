@@ -1,14 +1,14 @@
 // Know views for the day planner mockup: Notes, Grade calculator, Videos.
 
-import { icon } from './icons.js?v=20261220c';
+import { icon } from './icons.js?v=20261220e';
 import {
   esc, clamp, dateKey, timeAgo, formatDayMonth, formatTime, moduleStats, letterGrade, overallAverage, ideaWhen,
-} from './logic.js?v=20261220c';
-import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261220c';
+} from './logic.js?v=20261220e';
+import { ideaFactsHtml, ideaChecklistReadHtml } from './ideas.js?v=20261220e';
 import {
   subjectOf, optionsSubjects, optionsAssessType, ASSESS_TYPES, pl, cut, subjChip,
-} from './views-core.js?v=20261220c';
-import { notePlainText, noteWordCount, noteCharCount, sortNotes } from './note-templates.js?v=20261220c';
+} from './views-core.js?v=20261220e';
+import { notePlainText, noteWordCount, noteCharCount, sortNotes } from './note-templates.js?v=20261220e';
 
 /* ------------------------------------------------------------------- notes */
 
@@ -135,23 +135,83 @@ export function noteEditorHtml(ctx) {
     ${linkedHtml}`;
 }
 
+const NOTE_VIEWS = [['notebook', 'Notebook'], ['map', 'Map']];
+
+// The Notes view the user picked: the Notebook (list and editor) or the Map
+// (every note on one canvas, grouped by subject). Both read the same notes and
+// the same selected note (ui.noteId), so a view switch keeps the note.
+export function noteViewMode(ui) {
+  return ui && ui.noteView === 'map' ? 'map' : 'notebook';
+}
+
+export function notesMapHtml(ctx) {
+  const { state, ui } = ctx;
+  const all = state.notes || [];
+  const list = filteredNotes(state, ui);
+  if (!list.length) {
+    return `<div class="empty">${all.length ? 'No notes match your search or tag.' : 'No notes yet. Make your first one.'}</div>`;
+  }
+  const activeId = currentNoteId(state, ui);
+  const groups = new Map();
+  for (const n of list) {
+    const subj = subjectOf(state, n.subject);
+    const key = subj.id || 'general';
+    if (!groups.has(key)) groups.set(key, { name: subj.name || 'General', color: subj.color || '#8b8171', notes: [] });
+    groups.get(key).notes.push(n);
+  }
+  const cols = [...groups.values()].map((g) => {
+    const cards = g.notes.map((n) => {
+      const on = n.id === activeId;
+      const linked = (state.ideas || []).filter((i) => i && i.noteId === n.id).length;
+      const snippet = cut(notePlain(n), 110) || 'No text yet';
+      return `<button type="button" class="note-map-card${on ? ' on' : ''}${n.pin ? ' pinned' : ''}" data-act="note-select" data-id="${esc(n.id)}" aria-pressed="${on ? 'true' : 'false'}" aria-label="${esc(n.title || 'Untitled note')}${on ? ' (selected)' : ''}">
+          <span class="note-map-card-top">${n.pin ? `<span class="note-pin-badge">${icon('bookmark', 11)} Pinned</span>` : ''}${on ? '<span class="note-map-here">Selected</span>' : ''}</span>
+          <b>${esc(n.title || 'Untitled note')}</b>
+          <span class="note-map-snippet">${esc(snippet)}</span>
+          <span class="note-map-meta">${(n.tags || []).slice(0, 3).map((t) => `<span class="tag-chip">${esc(t)}</span>`).join('')}${linked ? `<span class="note-map-link">${icon('link', 11)} ${pl(linked, 'staged thought')}</span>` : ''}</span>
+        </button>`;
+    }).join('');
+    return `<section class="note-map-col" aria-label="${esc(g.name)} notes">
+        <div class="note-map-col-head"><span class="subj"><span class="dot" style="--dot-color:${esc(g.color)}"></span>${esc(g.name)}</span><small>${pl(g.notes.length, 'note')}</small></div>
+        <div class="note-map-cards">${cards}</div>
+      </section>`;
+  }).join('');
+  // Keep the same selected note in the strip even when a search or tag hides
+  // its card from the map.
+  const active = all.find((n) => n.id === activeId) || list[0];
+  const subj = subjectOf(state, active.subject);
+  const linked = (state.ideas || []).filter((i) => i && i.noteId === active.id).length;
+  const words = noteWordCount(active.body);
+  const pick = `<div class="note-map-pick">
+      <div class="note-map-pick-main">
+        <span class="note-map-pick-kicker">Selected note</span>
+        <b>${esc(active.title || 'Untitled note')}</b>
+        <span class="note-map-pick-sub"><span class="subj"><span class="dot" style="--dot-color:${esc(subj.color)}"></span>${esc(subj.name)}</span> · Updated ${esc(timeAgo(active.updatedAt))} · ${words} ${words === 1 ? 'word' : 'words'}${linked ? ` · ${pl(linked, 'staged thought')}` : ''}</span>
+      </div>
+      <button type="button" class="btn primary" data-act="note-view" data-view="notebook">${icon('edit', 14)} Edit in Notebook</button>
+    </div>`;
+  return `<div class="note-map">${cols}</div>${pick}`;
+}
+
 export function viewNotes(ctx) {
   const { state, ui } = ctx;
   const notes = state.notes || [];
   const tags = [...new Set(notes.flatMap((n) => n.tags || []))].sort((a, b) => a.localeCompare(b));
   const tag = ui.noteTag || '__all';
-  return `<div class="page-head">
-      <div class="page-head-main">
-        <div class="eyebrow">Know</div>
-        <h1 class="page-title">Notes</h1>
-        <p class="page-sub">Write it once. Tag it, search it and keep it in one place with your tasks and cards.</p>
+  const mode = noteViewMode(ui);
+  const viewSwitch = `<div class="seg note-view-switch" role="group" aria-label="Notes view">
+        ${NOTE_VIEWS.map(([id, label]) => `<button type="button" class="note-view-btn${mode === id ? ' on' : ''}" data-act="note-view" data-view="${id}" aria-pressed="${mode === id ? 'true' : 'false'}">${label}</button>`).join('')}
+      </div>`;
+  const filters = `<div class="card note-map-filters">
+      <input class="input" id="note-search" type="search" placeholder="Search notes and tags…" aria-label="Search notes" value="${esc(ui.noteQuery || '')}" autocomplete="off" />
+      <div class="chip-row" style="border-top:none;padding:10px 0 4px">
+        <button type="button" class="tag-chip${tag === '__all' ? ' on' : ''}" data-act="note-tag" data-tag="__all">All</button>
+        ${tags.map((t) => `<button type="button" class="tag-chip${tag === t ? ' on' : ''}" data-act="note-tag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
       </div>
-      <div class="page-actions">
-        <button type="button" class="btn" data-nav="notetemplates" title="Open note templates">${icon('doc', 15)} Templates</button>
-        <button type="button" class="btn primary" data-act="note-new">${icon('plus', 15)} New note</button>
-      </div>
-    </div>
-    <div class="notes-layout">
+    </div>`;
+  const body = mode === 'map'
+    ? `<div class="note-map-layout">${filters}<div id="notes-map">${notesMapHtml(ctx)}</div></div>`
+    : `<div class="notes-layout">
       <aside class="notes-side">
         <div class="card">
           <input class="input" id="note-search" type="search" placeholder="Search notes and tags…" aria-label="Search notes" value="${esc(ui.noteQuery || '')}" autocomplete="off" />
@@ -165,6 +225,19 @@ export function viewNotes(ctx) {
       </aside>
       <section class="card note-editor" id="note-editor">${noteEditorHtml(ctx)}</section>
     </div>`;
+  return `<div class="page-head">
+      <div class="page-head-main">
+        <div class="eyebrow">Know</div>
+        <h1 class="page-title">Notes</h1>
+        <p class="page-sub">Write it once. Tag it, search it and keep it in one place with your tasks and cards.</p>
+      </div>
+      <div class="page-actions">
+        ${viewSwitch}
+        <button type="button" class="btn" data-nav="notetemplates" title="Open note templates">${icon('doc', 15)} Templates</button>
+        <button type="button" class="btn primary" data-act="note-new">${icon('plus', 15)} New note</button>
+      </div>
+    </div>
+    ${body}`;
 }
 
 /* ------------------------------------------------------------------ grades */

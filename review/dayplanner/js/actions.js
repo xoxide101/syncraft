@@ -8,59 +8,59 @@ import {
   overallAverage, formatDayMonth, formatTime, relativeDue, dueCards as dueCardsOf,
   startOfWeek, parseKey, dayDiff, blankDayPlan, blankWeekPlan, KANBAN_STAGES, taskStage, lifeGoalCompleted, nextStepStatus,
   noteTitleFromIdea,
-} from './logic.js?v=20261220c';
-import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261220c';
-import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261220c';
-import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, NEEDED_KINDS, neededKindLabel, neededForView, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml, bulkAddNeededItems, normalizeNeededPrintLayout } from './needed.js?v=20261220c';
-import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261220c';
-import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261220c';
-import { setSleep, setWaterTarget, setWaterGlass, stepWater, setMood, setMeal, setDaily, dailyFor, dailySummary, sleepFor, sleepSummary, waterFor, waterTarget, waterGlass, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261220c';
-import { normalizeGym, addGymSession, updateGymSession, deleteGymSession, setGymGoal, addGymTemplate, deleteGymTemplate, setGymRoutineDay, gymPrintHtml, GYM_WEEKDAY_IDS, GYM_TEMPLATE_LIMIT } from './gym.js?v=20261220c';
-import { validJournalDay, upsertJournalEntry, removeJournalEntry, validJournalMood, journalPrintHtml, journalPrintRangeHtml, JOURNAL_RANGE_MAX_DAYS } from './journal.js?v=20261220c';
-import { normalizeReminders, setReminder, weeklySummaryHtml } from './reminders.js?v=20261220c';
+} from './logic.js?v=20261220e';
+import { ideaBlockHtml, normalizeIdeas, pruneIdeaLinks, removeIdeaBlock, syncIdeaBlock, openChecklistItem, touchIdea, ideaCalendarDay, setIdeaTask } from './ideas.js?v=20261220e';
+import { addStack, addWidget, defaultDashLayout, moveWidget, normalizeDashLayout, removeWidget, resizeWidget, setDashCalMode, setDashClock, setDashEmailCount, setDashWeatherMode, setDashWeatherUnit, setSlideCount, setWidgetSize, shiftWidget, widgetDef, widgetSize, sortPageByPriority, saveTidySnapshot, restoreTidySnapshot } from './dashboard.js?v=20261220e';
+import { saveNeededUi, saveNeededViews, normalizeNeeded, normalizeNeededViews, upsertNeededView, removeNeededView, NEEDED_VIEW_LIMIT, NEEDED_KINDS, neededKindLabel, neededForView, addNeededCategory, removeNeededCategory, addNeededItem, updateNeededItem, toggleNeededItem, removeNeededItem, clearDoneNeeded, renameNeededCategory, moveNeededCategory, moveNeededItem, moveNeededItemToCategory, neededText, neededPrintHtml, bulkAddNeededItems, normalizeNeededPrintLayout } from './needed.js?v=20261220e';
+import { addMatrixItem, toggleMatrixItem, moveMatrixItem, removeMatrixItem, setMatrixField, setScheduleSlot, clearScheduleDay, addMeeting, updateMeeting, removeMeeting, addMeetingAction, toggleMeetingAction, removeMeetingAction, addProject, updateProject, removeProject, addProjectTask, toggleProjectTask, removeProjectTask, addProjectMilestone, toggleProjectMilestone, removeProjectMilestone, addBreakdown, updateBreakdown, removeBreakdown, addBreakdownStep, toggleBreakdownStep, removeBreakdownStep, addDeadline, updateDeadline, toggleDeadline, removeDeadline, setReviewField } from './workday.js?v=20261220e';
+import { addMonthTodo, toggleMonthTodo, removeMonthTodo, setMonthNotes, addBudgetRow, updateBudgetRow, removeBudgetRow, setReviewField as setPlannerReviewField, setReviewRating, setQuarterField, setYearField, addCustomPage, updateCustomPage, removeCustomPage, setCustomField, setCustomTableCell, setCustomChecklistItem, toggleCustomChecklistItem, toggleCustomChallengeDay, setCustomRating, validMonth, validYear, shiftMonth } from './planner-pages.js?v=20261220e';
+import { setSleep, setWaterTarget, setWaterGlass, stepWater, setMood, setMeal, setDaily, dailyFor, dailySummary, sleepFor, sleepSummary, waterFor, waterTarget, waterGlass, waterSummary, mealsFor, mealsSummary, MEAL_SLOT_IDS, TRACKER_TABS } from './health-trackers.js?v=20261220e';
+import { normalizeGym, addGymSession, updateGymSession, deleteGymSession, setGymGoal, addGymTemplate, deleteGymTemplate, setGymRoutineDay, gymPrintHtml, GYM_WEEKDAY_IDS, GYM_TEMPLATE_LIMIT } from './gym.js?v=20261220e';
+import { validJournalDay, upsertJournalEntry, removeJournalEntry, validJournalMood, journalPrintHtml, journalPrintRangeHtml, JOURNAL_RANGE_MAX_DAYS } from './journal.js?v=20261220e';
+import { normalizeReminders, setReminder, weeklySummaryHtml } from './reminders.js?v=20261220e';
 import {
   setYearlyGoalField, setYearlyReviewField, setYearlyReviewGoal, setLetterField, addBook, updateBook, removeBook,
   addBucketItem, toggleBucketItem, removeBucketItem, addDate, removeDate, addSelfcareItem, removeSelfcareItem, toggleSelfcare,
   addCleaningTask, toggleCleaningTask, removeCleaningTask, resetCleaning, addGroceryItem, toggleGroceryItem, removeGroceryItem,
   clearDoneGrocery, addBill, updateBill, toggleBill, removeBill, billsSummary, yearlyGoalsFor, yearlyReviewFor,
   GOAL_AREAS, REVIEW_GOALS, REVIEW_FIELDS,
-} from './lifestyle.js?v=20261220c';
-import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261220c';
-import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261220c';
-import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261220c';
-import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261220c';
-import { normalizePhoneTileConfig, savePhoneTileConfig, resetPhoneTileConfig, phoneTilesFromLayout, phoneTilesConfigJson, phoneTileComponent } from './phone-tiles.js?v=20261220c';
+} from './lifestyle.js?v=20261220e';
+import { loadProfiles, saveProfile, saveProfiles, defaultProfiles, PROFILE_LABELS } from './profiles.js?v=20261220e';
+import { plannerTemplate, saveUserTemplate, deleteUserTemplate, saveUserTemplates, loadUserTemplates, USER_TEMPLATE_LIMIT, renameUserTemplate, overwriteUserTemplate } from './planner-templates.js?v=20261220e';
+import { handleTemplateShare, handleTemplateShareChange } from './template-share.js?v=20261220e';
+import { loadStartOnMinimap, saveStartOnMinimap } from './start-pref.js?v=20261220e';
+import { normalizePhoneTileConfig, savePhoneTileConfig, resetPhoneTileConfig, phoneTilesFromLayout, phoneTilesConfigJson, phoneTileComponent } from './phone-tiles.js?v=20261220e';
 import {
   saveBuilderTile, deleteBuilderTile, duplicateBuilderTile, getBuilderTile, builtinTileSpec, defaultBuilderTile,
   newBuilderBlock, normalizeBuilderTile, toggleBuilderCheck, moveBuilderBlock, duplicateBuilderBlock, resetBuilderStore, builderDocCard, BUILDER_SIZES,
   parseChecklistLines, parseLinkLines, checklistToLines, getBuilderStore, saveBuilderStore,
-} from './tile-builder.js?v=20261220c';
-import { TILE_CONTENT_MODES } from './tile-language.js?v=20261220c';
-import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261220c';
-import { subjectOf } from './views-core.js?v=20261220c';
-import { captureDialogHtml, notesListHtml, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261220c';
-import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord, filterRecords, normalizeRecordSelection, bulkSetRecordsDone, bulkDeleteRecords, normalizeRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys, RECORD_FILTER_LIMIT } from './record-model.js?v=20261220c';
-import { recordsFilter } from './views-records.js?v=20261220c';
-import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName, ownerLabelList } from './ownership.js?v=20261220c';
+} from './tile-builder.js?v=20261220e';
+import { TILE_CONTENT_MODES } from './tile-language.js?v=20261220e';
+import { addStatTile, defaultStatLinks, normalizeStatLinks, removeStatTile, saveStatLinks, setStatLabel, setStatTarget, statTargetLabel } from './stat-links.js?v=20261220e';
+import { subjectOf } from './views-core.js?v=20261220e';
+import { captureDialogHtml, notesListHtml, notesMapHtml, noteViewMode, videoGridHtml, searchResultsHtml, recordListHtml } from './views.js?v=20261220e';
+import { RECORD_TYPES, RECORD_TYPE_LABELS, stateRecords, findRecord, updateRecord, filterRecords, normalizeRecordSelection, bulkSetRecordsDone, bulkDeleteRecords, normalizeRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys, RECORD_FILTER_LIMIT } from './record-model.js?v=20261220e';
+import { recordsFilter } from './views-records.js?v=20261220e';
+import { normalizeProfile, setPageOwner, setAllPageOwners, preferredName, ownerLabelList } from './ownership.js?v=20261220e';
 import {
   GUEST, SELF, ROOM_ROLE_LABELS, actorChoices, addRoomMember, canEditPage, canEditRoom, canManageRoom, currentActor, isGuest,
   isReadOnlyAllowedAct, isReadOnlyUiTarget, readOnlyMessage, removeRoomMember, roomRole, roomRoleLabel,
   setPageAccess, setRoomMemberRole,
-} from './permissions.js?v=20261220c';
-import { normalizeAccount, signIn, signOut, syncNow, syncSummary } from './account.js?v=20261220c';
-import { helperReply } from './helper.js?v=20261220c';
-import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261220c';
-import { coverById } from './covers.js?v=20261220c';
-import { normalizeState } from './store.js?v=20261220c';
-import { GOAL_TEMPLATES } from './views-life.js?v=20261220c';
-import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261220c';
-import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261220c';
-import { objectInfo, applyObjectField } from './objects.js?v=20261220c';
-import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261220c';
-import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261220c';
-import { backupSummary } from './backup.js?v=20261220c';
-import { readXlsxSheets, importSpreadsheet } from './sheet-import.js?v=20261220c';
-import { tileTemplatePreviewCard } from './views-plan.js?v=20261220c';
+} from './permissions.js?v=20261220e';
+import { normalizeAccount, signIn, signOut, syncNow, syncSummary } from './account.js?v=20261220e';
+import { helperReply } from './helper.js?v=20261220e';
+import { noteTemplate, noteWordCount, noteCharCount } from './note-templates.js?v=20261220e';
+import { coverById } from './covers.js?v=20261220e';
+import { normalizeState } from './store.js?v=20261220e';
+import { GOAL_TEMPLATES } from './views-life.js?v=20261220e';
+import { calendarItems, calCatLabel, timeToMinutes, timelinePatch, timelineOverlaps } from './calendar.js?v=20261220e';
+import { updateLibraryCard, toggleLibraryCheck, addLibraryInboxCard, convertCardToChecklist, promoteInboxCard } from './library.js?v=20261220e';
+import { objectInfo, applyObjectField } from './objects.js?v=20261220e';
+import { saveTileTemplate, deleteTileTemplate, duplicateTileTemplate, resetTileTemplates, assignTileTemplate, getTileTemplateStore, saveTileTemplateStore, resolveTileTemplate } from './tile-templates.js?v=20261220e';
+import { listRevisions, getRevision, saveRevision, deleteRevision, getRevisionStore, saveRevisionStore, resetRevisions } from './revisions.js?v=20261220e';
+import { backupSummary } from './backup.js?v=20261220e';
+import { readXlsxSheets, importSpreadsheet } from './sheet-import.js?v=20261220e';
+import { tileTemplatePreviewCard } from './views-plan.js?v=20261220e';
 
 let aiTimer = null;
 
@@ -3575,6 +3575,14 @@ export function handleClick(app, el) {
       break;
     }
     case 'note-select': ui.noteId = el.dataset.id; app.render(); break;
+    case 'note-view': {
+      const view = el.dataset.view === 'map' ? 'map' : 'notebook';
+      if (noteViewMode(ui) === view) break;
+      ui.noteView = view;
+      app.render();
+      app.toast(view === 'map' ? 'Notes map · ' + ((currentNote(state, ui) || {}).title || 'No note selected') : 'Notebook view');
+      break;
+    }
     case 'note-open': {
       const noteId = el.dataset.id || '';
       if (!(state.notes || []).some((n) => n.id === noteId)) break;
@@ -6153,8 +6161,11 @@ export function handleInput(app, target) {
 
   if (id === 'note-search') {
     ui.noteQuery = target.value;
-    const list = document.getElementById('note-list');
-    if (list) list.innerHTML = notesListHtml(ctx(app));
+    const box = document.getElementById('notes-map') || document.getElementById('note-list');
+    if (box) {
+      const html = box.id === 'notes-map' ? notesMapHtml(ctx(app)) : notesListHtml(ctx(app));
+      box.innerHTML = html;
+    }
     return;
   }
   if (id === 'video-search') {

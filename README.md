@@ -52,7 +52,9 @@ Then open `http://localhost:8000/`.
   **Back** returns to the previous page and **Plan** opens the Planner index.
   Each Dayplanner Mini Map live tile has three actions: tap opens its page,
   long press configures the tile, and Expand opens its widget in a focused
-  view. Arrow keys and Select do the same on a flip phone. Each front end can match the others or use its own theme
+  view. Arrow keys and Select do the same on a flip phone. The Dayplanner Notes
+  page has **Notebook** and **Map** views of the same notes; a note selected in
+  Notebook stays selected when you switch to Map, and the reverse. Each front end can match the others or use its own theme
   and style (Classic, Flat, Bold) from the palette dialog. The Dayplanner dashboard
   pager shows numbered page buttons and left and right arrows at the top left.
   Dayplanner **Settings & backup** has an **Import spreadsheet** card that
