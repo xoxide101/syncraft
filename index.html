@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=225" />
+    <link rel="stylesheet" href="./app.css?v=227" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -64,6 +64,10 @@
       <button class="menu-root" data-app-menu="format" aria-haspopup="menu" aria-expanded="false">Format</button>
       <button class="menu-root" data-app-menu="help" aria-haspopup="menu" aria-expanded="false">Help</button>
       <button id="mode-switch" class="mode-switch" type="button" title="Switch between the whiteboard and the tiles">☰ Tiles</button>
+      <div id="ws-switch" class="ws-switch" role="group" aria-label="Main view">
+        <button type="button" class="ws-btn on" data-ws="whiteboard" aria-pressed="true" title="Show the freeform whiteboard">▦ Whiteboard</button>
+        <button type="button" class="ws-btn" data-ws="notebook" aria-pressed="false" title="Show the OneNote-style notebook with inline editing">▤ Notebook</button>
+      </div>
     </nav>
 
     <nav id="ribbon" class="ribbon" aria-label="Insert, draw and history tools">
@@ -225,6 +229,7 @@
         <svg id="ink-layer" class="ink-layer" aria-hidden="true"></svg>
         <div id="marquee" class="marquee" hidden></div>
         <section id="section-view" class="section-view" role="region" aria-label="Section" hidden></section>
+        <section id="notebook-view" class="notebook-view" role="region" aria-label="Notebook" hidden></section>
 
         <!-- The board's scroll bars: always shown, at the right and the bottom edge. -->
         <div id="board-scroll-y" class="board-scroll y" role="scrollbar" tabindex="0" aria-label="Scroll the board up and down (arrow keys, Page Up and Page Down, Home and End)" aria-orientation="vertical" aria-controls="canvas" aria-valuemin="0" aria-valuenow="0"><i class="board-thumb"></i></div>
@@ -1009,6 +1014,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=347"></script>
+    <script type="module" src="./js/app.js?v=351"></script>
   </body>
 </html>

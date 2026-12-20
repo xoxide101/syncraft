@@ -15,6 +15,20 @@ Then open `http://localhost:8000/`.
 - Shelves hold binders. A binder holds folders. A folder holds pages.
 - The Inbox holds quick ideas that have no page yet.
 - Every page is a board: sticky ideas, 16 basic colours plus a custom colour selector, drag, resize and zoom.
+- **Whiteboard | Notebook view switch** in the menu bar: **▦ Whiteboard**
+  shows the freeform board (the default) and **▤ Notebook** shows the same
+  page as a OneNote-style notebook sheet. The View menu has the same two
+  items, and the chosen view stays after a reload. The notebook has a
+  notebook picker, section tabs (each section opens on its last page), a page
+  list with block counts, and a page with an editable title and one block per
+  card in reading order. Edit in place: a group shows its cards under it, a
+  document card has editable lines (kind menu, check boxes, Enter splits a
+  line, Backspace on an empty line removes it), a list card has editable
+  items, a note card has an editable title and body, and To-do adds and
+  checks to-dos. **+ Write a new block** adds a card, the arrows move a block
+  up or down, and ✕ deletes it. Every change saves into the same card the
+  whiteboard shows, so the two views match. New pages, sections and notebooks
+  use the library dialogs.
 - **Fit** in the bottom right corner opens a menu: fit the whole board on the
   screen, or center the board at 100%, 75%, 50% or 25%. **Center at this size**
   keeps the current zoom and moves the board to the middle.
@@ -367,12 +381,14 @@ window.__SYNCRAFT__.dispatch({ type: 'addCard', title: 'From a tool', text: 'Hel
     app.css                 one stylesheet, no build
     js/app.js               library, board, notes, filing, save and undo
     js/cards.js             the text and the parts of every card
+    js/notebook.js          Notebook view helpers: blocks, reading order, doc lines
     js/ink.js               the ink of a board
     js/strings.js           where a string meets a card, and its flow number
     js/model.js             the saved document, checked on load
     js/library.js           the ladder and the higher-level moves
     js/boards.js            the board tree and its helpers
     test/library.test.js    small checks for the ladder and the moves
+    test/notebook.test.js   small checks for the Notebook view helpers
     js/core/storage.js      the `syncraft-db` IndexedDB copy
     check-vendor.mjs        fails when the vendor prefix change is missing
 

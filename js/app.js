@@ -18,6 +18,7 @@ import { openSpace } from './space.js?v=16';
 import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } from './ai.js?v=2';
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
+import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel } from './notebook.js?v=1';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';
@@ -148,6 +149,11 @@ let zoomSaveTimer = 0;
 // Which main-screen shell is shown, and how the page window looks. Both stay
 // with the UI marks, so a reload keeps them. More shells join INTERFACES below.
 let interfaceChoice = 'classic';
+// The main view: the whiteboard, or the Notebook view of the same boards.
+let wsMode = 'whiteboard';
+let nbEditState = null;
+const nbLastPage = new Map();
+let nbSaveTimer = 0;
 let pageWindowPrefs = { zoom: 1, rules: false, paper: 'white' };
 let viewPanelClosed = false;
 // WM Today tiles: 'user' keeps pixel positions, 'fit' keeps shared fractions so
@@ -1187,6 +1193,7 @@ function applySaved(saved) {
     if (sort && ['name', 'kind', 'stageKey', 'depth', 'strings'].includes(sort.key) && (sort.dir === 1 || sort.dir === -1)) sheetSort = { key: sort.key, dir: sort.dir };
     if (saved.ui.lastBoardId && typeof saved.ui.lastBoardId === 'string') lastBoardId = saved.ui.lastBoardId;
     if (saved.ui.active && (saved.ui.active.kind === 'inbox' || saved.ui.active.kind === 'page')) active = saved.ui.active;
+    if (saved.ui.workspace === 'notebook') wsMode = 'notebook';
     if (STRING_DEPTHS.includes(saved.ui.strings)) stringDepth = saved.ui.strings;
     pinsOn = saved.ui.pins !== false;
     dockTop = saved.ui.dock === 'top';
@@ -1351,6 +1358,7 @@ function persist() {
       treeClosed: [...treeClosed],
       outlineSections,
       sectionMode,
+      workspace: wsMode,
       sheetSort,
       lastBoardId,
       active,
@@ -2377,6 +2385,7 @@ function renderAll() {
   renderTabs();
   renderCats();
   renderSection();
+  renderNotebook();
   renderTopColors();
   paintSwatches();
   saveOpenView();
@@ -7718,8 +7727,8 @@ async function addBinder() {
   renderTree();
 }
 
-async function addNotebook(binderId) {
-  const name = await askName('New binder', '');
+async function addNotebook(binderId, title = 'New binder') {
+  const name = await askName(title, '');
   if (name == null) return;
   mark();
   const page = { id: uid(), name: 'Untitled page', notes: [] };
@@ -7744,10 +7753,10 @@ async function addNotebook(binderId) {
   fitSoon();
 }
 
-async function addSection(notebookId) {
+async function addSection(notebookId, title = 'New folder') {
   const notebook = data.notebooks.find((n) => n.id === notebookId);
   if (!notebook) return;
-  const name = await askName('New folder', '');
+  const name = await askName(title, '');
   if (name == null) return;
   mark();
   const page = { id: uid(), name: 'Untitled page', notes: [] };
@@ -15728,6 +15737,7 @@ canvas.addEventListener('contextmenu', (event) => {
 
 // A right-click on a string outside the canvas area still gets the string menu.
 stage.addEventListener('contextmenu', (event) => {
+  if (wsMode === 'notebook') return;
   if (event.target.closest('.note, .zoom, .object-bar, .empty, .size-panel, #tool-dock, .link-panel, .todo-panel, .context-menu')) return;
   const inkIndex = inkAt(event.clientX, event.clientY);
   if (inkIndex !== null) {
@@ -15749,6 +15759,7 @@ stage.addEventListener('contextmenu', (event) => {
 });
 
 stage.addEventListener('pointerdown', (event) => {
+  if (wsMode === 'notebook') return;
   if (!linkMenu.hidden) closeLinkMenu();
   if (event.target.closest('.note, .zoom, .object-bar, .empty, .size-panel, #tool-dock, .link-panel, .todo-panel')) return;
   if (event.button === 1 || spaceDown) {
@@ -16017,6 +16028,7 @@ function fileNotes(notes, row) {
 stage.addEventListener(
   'wheel',
   (event) => {
+    if (wsMode === 'notebook') return;
     event.preventDefault();
     const factor = event.deltaY < 0 ? 1.08 : 0.92;
     zoomAt(event.clientX, event.clientY, factor);
@@ -16269,6 +16281,9 @@ function appMenuItems(key) {
   if (key !== 'view') return base;
   return [
     ...base,
+    { sep: true },
+    { label: 'Whiteboard view', hint: wsMode === 'whiteboard' ? 'in use' : 'switch', action: () => setWorkspace('whiteboard') },
+    { label: 'Notebook view', hint: wsMode === 'notebook' ? 'in use' : 'switch', action: () => setWorkspace('notebook') },
     { sep: true },
     { label: 'Open in page window', hint: 'full page', action: () => openPageWindow(sel || null, { mode: 'full' }) },
     { label: 'New window', hint: 'Ctrl+M', action: openNewWindow },
@@ -16807,6 +16822,7 @@ async function pastePictureOnCard(note, file) {
 
 document.addEventListener('paste', (event) => {
   if (captureDialog.open) return;
+  if (wsMode === 'notebook') return;
   const target = event.target;
   if (target && target.closest && target.closest('input, textarea, [contenteditable="true"], .dialog')) return;
   const imageFile = clipboardImageFile(event);
@@ -16848,6 +16864,7 @@ document.addEventListener('dragover', (event) => {
 });
 
 document.addEventListener('drop', (event) => {
+  if (wsMode === 'notebook') return;
   const files = event.dataTransfer && event.dataTransfer.files;
   if (!files || !files.length) return;
   event.preventDefault();
@@ -19712,6 +19729,22 @@ document.addEventListener('keydown', (event) => {
   }
   if (document.querySelector('dialog[open]')) return;
 
+  if (wsMode === 'notebook') {
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      openSearch();
+    } else if (mod && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    } else if (mod && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      redo();
+    }
+    return;
+  }
+
   if (event.key === 'Escape' && !zoomMenu.hidden) {
     event.preventDefault();
     closeZoomMenu();
@@ -22041,6 +22074,940 @@ loadBuild().then((build) => {
     link.title = `Download Syncraft v${build.version}, revision ${build.revision}`;
   }
 });
+
+/* ---------------------------------------------------------------- notebook */
+// The Notebook view: a second view of the same boards, in the style of OneNote.
+// Left: notebook, sections and pages. Right: the open page as an editable
+// sheet. Every edit writes the same card the whiteboard shows, so the two views
+// always agree.
+
+function nbHit() {
+  return active.kind === 'page' ? findPage(active.pageId) : null;
+}
+
+function nbEnsurePage() {
+  if (active.kind === 'page' && findPage(active.pageId)) return;
+  const last = lastBoardId ? findPage(lastBoardId) : null;
+  const pick = last || allPages()[0] || null;
+  if (!pick) return;
+  active = { kind: 'page', pageId: pick.page.id };
+  lastBoardId = pick.page.id;
+  viewParent = null;
+  indexStack = [];
+  tagFilter = '';
+  wordFilter = '';
+  expanded.add('nb:' + pick.notebook.id);
+  expanded.add('sec:' + pick.section.id);
+  if (pick.notebook.binderId) expanded.add('binder:' + pick.notebook.binderId);
+}
+
+function wsButtons() {
+  for (const btn of document.querySelectorAll('[data-ws]')) {
+    const on = btn.dataset.ws === wsMode;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
+
+function applyWorkspace() {
+  const on = wsMode === 'notebook';
+  document.body.classList.toggle('notebooking', on);
+  const el = document.getElementById('notebook-view');
+  if (el && !on) el.hidden = true;
+  wsButtons();
+}
+
+function setWorkspace(mode, tell = true) {
+  const next = mode === 'notebook' ? 'notebook' : 'whiteboard';
+  const changed = wsMode !== next;
+  if (next === 'notebook') {
+    wsMode = 'notebook';
+    nbFlushSave();
+    nbEnsurePage();
+    sectionView = null;
+    applyWorkspace();
+    persist();
+    renderNotebook();
+    if (tell && changed) toast('Notebook view. The same page, ready to write.');
+    return;
+  }
+  if (wsMode !== 'whiteboard') {
+    nbFlushSave();
+    nbEditState = null;
+  }
+  wsMode = 'whiteboard';
+  applyWorkspace();
+  persist();
+  renderAll();
+  fitSoon();
+  if (tell && changed) toast('Whiteboard view. The same cards, on the board.');
+}
+
+function nbSetStatus(text) {
+  const el = document.getElementById('nb-status');
+  if (el) el.textContent = text;
+}
+
+function nbSaveSoon() {
+  nbSetStatus('Saving…');
+  clearTimeout(nbSaveTimer);
+  nbSaveTimer = setTimeout(() => {
+    nbSaveTimer = 0;
+    if (persist()) nbSetStatus('Saved');
+  }, 350);
+}
+
+function nbFlushSave() {
+  if (!nbSaveTimer) return;
+  clearTimeout(nbSaveTimer);
+  nbSaveTimer = 0;
+  if (persist()) nbSetStatus('Saved');
+}
+
+// Undo in the Notebook takes one snapshot for a whole visit to a field, not one
+// for each key. The snapshot is the data before the first change.
+function nbBeginEdit(label) {
+  nbEditState = { snapshot: JSON.stringify({ data, active }), label: label || 'Edit in Notebook', pushed: false };
+}
+
+function nbTouch(label) {
+  if (!nbEditState || nbEditState.pushed) return;
+  nbEditState.pushed = true;
+  clearStretchMarks();
+  const name = label || nbEditState.label;
+  activeAction = { label: name, kind: '', events: new Map() };
+  undoStack.push(nbEditState.snapshot);
+  undoNames.push(name);
+  if (undoStack.length > 60) {
+    undoStack.shift();
+    undoNames.shift();
+  }
+  redoStack = [];
+  redoNames = [];
+  renderHistoryButtons();
+}
+
+function nbEndEdit() {
+  nbFlushSave();
+  nbEditState = null;
+  if (wsMode !== 'notebook') return;
+  renderBoard();
+  renderChrome();
+  renderFlow();
+  renderCrumbs();
+  renderTree();
+}
+
+function nbCaretEnd(el) {
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const pick = window.getSelection();
+    pick.removeAllRanges();
+    pick.addRange(range);
+  } catch {
+    /* focus stays on the element */
+  }
+}
+
+function nbFocus(selector, selectAll = false) {
+  const el = document.querySelector('#notebook-view ' + selector);
+  if (!el) return;
+  if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  el.focus();
+  if (selectAll && typeof el.select === 'function') el.select();
+  else if (el.isContentEditable) nbCaretEnd(el);
+}
+
+function nbRichHtml(note) {
+  if (!note) return '';
+  const html = sanitizeRich(note.html || '');
+  if (html) return html;
+  return String(note.text || '').trim() ? textToHtml(note.text) : '';
+}
+
+function nbTodosHtml(note) {
+  const list = Array.isArray(note.todos) ? note.todos : [];
+  if (!list.length) return '';
+  const rows = list.map((task, i) => `<div class="nb-todo${task.done ? ' done' : ''}">
+      <button type="button" class="nb-check${task.done ? ' on' : ''}" data-nb-todo-check="${i}" data-nb-doc="${esc(note.id)}" aria-pressed="${task.done ? 'true' : 'false'}" aria-label="${task.done ? 'Mark as not done' : 'Mark as done'}" title="${task.done ? 'Mark as not done' : 'Mark as done'}">${task.done ? '✓' : ''}</button>
+      <input class="nb-input nb-todo-input" data-nb-todo="${i}" data-nb-doc="${esc(note.id)}" value="${esc(task.text || '')}" placeholder="To-do" aria-label="To-do" autocomplete="off" />
+      <button type="button" class="nb-x" data-nb-todo-del="${i}" data-nb-doc="${esc(note.id)}" title="Remove this to-do" aria-label="Remove this to-do">✕</button>
+    </div>`).join('');
+  return `<div class="nb-todos" aria-label="To-dos">${rows}</div>`;
+}
+
+function nbDocHtml(note) {
+  const lines = note.doc && Array.isArray(note.doc.sections) ? note.doc.sections : [];
+  let num = 0;
+  const rows = lines.map((sec) => {
+    const kind = sec.kind || 'p';
+    if (kind !== 'num') num = 0;
+    const mark = kind === 'bullet' ? '•' : kind === 'num' ? String(++num) + '.' : '';
+    const marker = kind === 'check'
+      ? `<button type="button" class="nb-check${sec.checked ? ' on' : ''}" data-nb-doc-check="${esc(sec.id)}" data-nb-doc="${esc(note.id)}" aria-pressed="${sec.checked ? 'true' : 'false'}" title="${sec.checked ? 'Mark as not done' : 'Mark as done'}">${sec.checked ? '✓' : ''}</button>`
+      : esc(mark);
+    const depth = Math.min(5, Math.max(0, Number(sec.depth) || 0));
+    return `<div class="nb-line nb-line-${esc(kind)}" data-nb-line-row="${esc(sec.id)}" data-depth="${depth}" style="--line-depth:${depth}">
+      <span class="nb-line-mark" aria-hidden="true">${marker}</span>
+      <span class="nb-line-text" contenteditable="true" spellcheck="true" role="textbox" data-nb-line="${esc(sec.id)}" data-nb-doc="${esc(note.id)}" data-empty="Write here…">${marksHtml(sec.text)}</span>
+      <select class="nb-line-kind" data-nb-line-kind="${esc(sec.id)}" data-nb-doc="${esc(note.id)}" aria-label="Line kind" title="Line kind">${DOC_KINDS.map((k) => `<option value="${k.v}"${k.v === kind ? ' selected' : ''}>${k.label}</option>`).join('')}</select>
+      <span class="nb-line-tools">
+        <button type="button" data-nb-line-add="${esc(sec.id)}" data-nb-doc="${esc(note.id)}" title="Add a line below" aria-label="Add a line below">+</button>
+        <button type="button" data-nb-line-del="${esc(sec.id)}" data-nb-doc="${esc(note.id)}" title="Delete this line" aria-label="Delete this line">✕</button>
+      </span>
+    </div>`;
+  }).join('');
+  return `<div class="nb-doc" data-nb-doc-body="${esc(note.id)}">${rows || '<p class="nb-empty-hint">No lines yet. Add one below.</p>'}</div>
+    <button type="button" class="nb-small" data-nb-doc-add="${esc(note.id)}" title="Add a line at the end of this document">+ Line</button>`;
+}
+
+function nbListHtml(note) {
+  const items = note.list && Array.isArray(note.list.items) ? note.list.items : [];
+  const rows = items.map((item) => `<li class="nb-list-row" data-nb-item-row="${esc(item.id)}">
+      <span class="nb-li-dot" aria-hidden="true">•</span>
+      <input class="nb-input nb-list-input" data-nb-list-item="${esc(item.id)}" data-nb-doc="${esc(note.id)}" value="${esc(item.text || '')}" placeholder="List item" aria-label="List item" autocomplete="off" />
+      <button type="button" class="nb-x" data-nb-list-del="${esc(item.id)}" data-nb-doc="${esc(note.id)}" title="Remove this item" aria-label="Remove this item">✕</button>
+    </li>`).join('');
+  return `<ul class="nb-list" aria-label="List items">${rows}</ul>
+    <button type="button" class="nb-small" data-nb-list-add="${esc(note.id)}" title="Add an item at the end of this list">+ Item</button>`;
+}
+
+function nbBlockHtml(row) {
+  const note = row.note;
+  const kind = row.kind;
+  const id = esc(note.id);
+  const depth = Math.min(6, Math.max(0, Number(row.depth) || 0));
+  const rawTitle = kind === 'list' ? String((note.list && note.list.title) || note.title || '') : String(note.title || '');
+  const title = `<input class="nb-block-title" data-nb-title-input="${id}" value="${esc(rawTitle)}" placeholder="${kind === 'group' ? 'Group name' : kind === 'doc' ? 'Document title' : kind === 'list' ? 'List title' : 'Title'}" aria-label="${blockLabel(kind)} title" autocomplete="off" />`;
+  let body = '';
+  if (kind === 'group') {
+    const count = activeNotes().filter((item) => item.parentId === note.id).length;
+    body = `<p class="nb-block-meta">${count} ${count === 1 ? 'card' : 'cards'} inside. Its cards show under this group.</p>`;
+  } else if (kind === 'doc') {
+    body = nbDocHtml(note);
+  } else if (kind === 'list') {
+    const rich = nbRichHtml(note);
+    body = `${rich ? `<div class="nb-text nb-list-text" contenteditable="true" spellcheck="true" role="textbox" aria-label="List note" data-nb-rich="${id}" data-empty="Write here…">${rich}</div>` : ''}
+      ${nbListHtml(note)}
+      ${nbTodosHtml(note)}
+      <div class="nb-block-foot">
+        <button type="button" class="nb-small" data-nb-todo-add="${id}" title="Add a to-do to this block">+ To-do</button>
+      </div>`;
+  } else {
+    const capture = note.capture || null;
+    const image = capture && capture.image ? `<img class="nb-img" src="${esc(capture.image)}" alt="${esc(capture.alt || capture.fileName || '')}" />` : '';
+    const rich = nbRichHtml(note);
+    body = `${image}
+      <div class="nb-text" contenteditable="true" spellcheck="true" role="textbox" aria-label="Block text" data-nb-rich="${id}" data-empty="Write here…">${rich}</div>
+      ${nbTodosHtml(note)}
+      <div class="nb-block-foot">
+        ${capture && capture.type ? `<span class="nb-block-meta">${esc(capture.type)}${capture.form ? ' · ' + esc(capture.form) : ''}</span>` : ''}
+        <button type="button" class="nb-small" data-nb-todo-add="${id}" title="Add a to-do to this block">+ To-do</button>
+        <button type="button" class="nb-small" data-nb-new-after="${id}" title="Add a new block under this one">+ Block</button>
+      </div>`;
+  }
+  return `<section class="nb-block nb-block-${kind}" data-nb-block="${id}" data-nb-kind="${kind}" style="--depth:${depth};--nb-c:${colorHex(note.color)}">
+    <div class="nb-gutter">
+      <span class="nb-badge" title="${esc(blockLabel(kind))} · ${esc(displayTitle(note) || 'Untitled')}" style="background:${colorHex(note.color)}"></span>
+      <button type="button" data-nb-up="${id}" title="Move this block up" aria-label="Move this block up">↑</button>
+      <button type="button" data-nb-down="${id}" title="Move this block down" aria-label="Move this block down">↓</button>
+      <button type="button" data-nb-del="${id}" title="Delete this block (also on the whiteboard)" aria-label="Delete this block">✕</button>
+    </div>
+    ${title}
+    ${body}
+  </section>`;
+}
+
+function renderNotebook() {
+  const el = document.getElementById('notebook-view');
+  if (!el) return;
+  if (wsMode !== 'notebook') {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  if (!nbHit()) nbEnsurePage();
+  const hit = nbHit();
+  if (!hit) {
+    el.dataset.pageId = '';
+    el.innerHTML = `<div class="nb-empty"><span class="nb-mark" aria-hidden="true">▤</span><h2>No page yet</h2><p>Add a notebook, a section and a page. The cards you write here show on the whiteboard too.</p><div class="nb-empty-acts"><button type="button" class="nb-btn primary" data-nb-new-notebook>+ Notebook</button><button type="button" class="nb-btn" data-ws="whiteboard">▦ Whiteboard</button></div></div>`;
+    return;
+  }
+  const { page, section, notebook } = hit;
+  nbLastPage.set(section.id, page.id);
+  const scroll = el.querySelector('.nb-scroll');
+  const topBefore = scroll ? scroll.scrollTop : 0;
+  const samePage = el.dataset.pageId === page.id;
+  const binder = notebook.binderId ? data.binders.find((b) => b.id === notebook.binderId) : null;
+  const bookOptions = data.notebooks.map((nb) => {
+    const b = nb.binderId ? data.binders.find((x) => x.id === nb.binderId) : null;
+    const label = (b ? b.name + ' / ' : '') + nb.name;
+    return `<option value="${esc(nb.id)}"${nb.id === notebook.id ? ' selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+  const tabs = (notebook.sections || []).map((sec) => {
+    const on = sec.id === section.id;
+    const count = (sec.pages || []).length;
+    return `<button type="button" role="tab" class="nb-tab${on ? ' on' : ''}" data-nb-section="${esc(sec.id)}" aria-selected="${on ? 'true' : 'false'}" title="${esc(sec.name)} · ${count} page${count === 1 ? '' : 's'}"><span>${esc(sec.name)}</span><i>${count}</i></button>`;
+  }).join('');
+  const pages = (section.pages || []).map((row) => {
+    const on = row.id === page.id;
+    return `<button type="button" class="nb-page-row${on ? ' on' : ''}" data-nb-page="${esc(row.id)}"${on ? ' aria-current="page"' : ''} title="${esc(row.name || 'Untitled page')}"><b>${esc(row.name || 'Untitled page')}</b><span>${esc(pageCountLabel(row))}</span></button>`;
+  }).join('');
+  const blocks = pageBlocks(page.notes || []);
+  const count = blocks.length;
+  const color = esc(notebook.color || '#6fb3ff');
+  el.dataset.pageId = page.id;
+  el.innerHTML = `<header class="nb-top">
+      <div class="nb-brand"><span class="nb-mark" style="background:${color}" aria-hidden="true">▤</span><div><b>Notebook</b><span>${esc((binder ? binder.name + ' / ' : '') + notebook.name)}</span></div></div>
+      <label class="nb-book"><span>Notebook</span><select id="nb-notebook" aria-label="Choose a notebook">${bookOptions}</select></label>
+      <div class="nb-top-tools">
+        <span class="nb-saved" id="nb-status" aria-live="polite">Saved</span>
+        <button type="button" class="nb-btn" data-ws="whiteboard" title="Open this page on the whiteboard">▦ Whiteboard</button>
+      </div>
+    </header>
+    <div class="nb-tabs" role="tablist" aria-label="Sections" style="--nb-book:${color}">${tabs}<button type="button" class="nb-tab nb-tab-add" data-nb-new-section title="Add a section to this notebook">+ Section</button></div>
+    <div class="nb-main">
+      <aside class="nb-pages" aria-label="Pages">
+        <div class="nb-pages-head"><span>Pages</span><button type="button" class="nb-small" data-nb-new-page title="Add a page to this section">+ Page</button></div>
+        <div class="nb-page-list">${pages}</div>
+        <button type="button" class="nb-small nb-new-book" data-nb-new-notebook title="Add a notebook">+ Notebook</button>
+      </aside>
+      <div class="nb-scroll">
+        <article class="nb-sheet" data-nb-sheet style="--nb-book:${color}">
+          <h1 class="nb-page-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Page title" data-nb-title="1" placeholder="Untitled page">${esc(page.name || '')}</h1>
+          <p class="nb-meta">${esc(notebook.name)} · ${esc(section.name)} · ${count} ${count === 1 ? 'block' : 'blocks'}</p>
+          <div class="nb-blocks" data-nb-blocks>${blocks.map(nbBlockHtml).join('') || '<p class="nb-empty-hint">This page is empty. Write a new block below.</p>'}</div>
+          <button type="button" class="nb-add" data-nb-add="note" title="Add a new block at the end of the page">+ Write a new block</button>
+        </article>
+      </div>
+    </div>`;
+  if (samePage) {
+    const next = el.querySelector('.nb-scroll');
+    if (next) next.scrollTop = topBefore;
+  }
+  enhanceFigures(el);
+}
+
+function nbAddBlock(afterId = '') {
+  const hit = nbHit();
+  if (!hit) return;
+  const notes = activeNotes();
+  const after = afterId ? findActiveNote(afterId) : null;
+  const parentId = after ? (after.class === 'index' ? after.id : after.parentId || null) : null;
+  const spot = newCardSpot(notes, parentId);
+  const w = 300;
+  const h = 140;
+  const p = freeSpot(spot.x + w / 2, spot.y + h / 2, w, h);
+  nbFlushSave();
+  mark('Add a block in Notebook');
+  const note = makeNote('', p.x - w / 2, p.y - h / 2, w, h, newColor, { parentId });
+  notes.push(note);
+  sel = note.id;
+  selected = new Set([note.id]);
+  persist();
+  nbEditState = null;
+  renderAll();
+  nbFocus(`[data-nb-block="${CSS.escape(note.id)}"] [data-nb-rich]`);
+  toast('New block. It is on the whiteboard too.');
+}
+
+function nbShiftBranch(note, dy) {
+  if (!dy) return;
+  for (const item of activeNotes()) {
+    if (item.parentId !== note.id) continue;
+    item.y = Math.round((Number(item.y) || 0) + dy);
+    if (item.class === 'index') nbShiftBranch(item, dy);
+  }
+}
+
+function nbMoveBlock(id, dir) {
+  const blocks = pageBlocks(activeNotes());
+  const sib = siblingBlocks(blocks, id);
+  const other = dir < 0 ? sib.prev : sib.next;
+  if (!other) {
+    toast(dir < 0 ? 'This block is already first.' : 'This block is already last.');
+    return;
+  }
+  const a = findActiveNote(id);
+  const b = other.note;
+  if (!a || !b) return;
+  nbFlushSave();
+  mark(dir < 0 ? 'Move a block up' : 'Move a block down');
+  const ay = Number(a.y) || 0;
+  const by = Number(b.y) || 0;
+  const dy = by - ay;
+  if (dy) {
+    a.y = by;
+    b.y = ay;
+    nbShiftBranch(a, dy);
+    nbShiftBranch(b, -dy);
+  } else {
+    const ax = Number(a.x) || 0;
+    a.x = Number(b.x) || 0;
+    b.x = ax;
+  }
+  persist();
+  nbEditState = null;
+  renderAll();
+}
+
+function nbDeleteBlock(id) {
+  const note = findActiveNote(id);
+  if (!note) return;
+  const notes = activeNotes();
+  nbFlushSave();
+  mark('Delete a block in Notebook');
+  for (const item of notes) {
+    if (item.parentId === id) item.parentId = note.parentId || null;
+  }
+  const at = notes.findIndex((item) => item.id === id);
+  if (at >= 0) notes.splice(at, 1);
+  if (sel === id) {
+    sel = null;
+    selected.delete(id);
+  }
+  persist();
+  nbEditState = null;
+  renderAll();
+  toast('Block removed from the page and the whiteboard. Undo brings it back.');
+}
+
+function nbDocLine(noteId, secId) {
+  const note = findActiveNote(noteId);
+  const sec = note && note.doc ? note.doc.sections.find((item) => item.id === secId) : null;
+  return { note, sec };
+}
+
+function nbToggleDocCheck(noteId, secId) {
+  const { sec } = nbDocLine(noteId, secId);
+  if (!sec) return;
+  nbFlushSave();
+  mark(sec.checked ? 'Clear a check line' : 'Check a line');
+  sec.checked = !sec.checked;
+  persist();
+  nbEditState = null;
+  renderAll();
+}
+
+function nbToggleTodo(noteId, index) {
+  const note = findActiveNote(noteId);
+  const task = note && Array.isArray(note.todos) ? note.todos[index] : null;
+  if (!task) return;
+  nbFlushSave();
+  mark(task.done ? 'Reopen a to-do' : 'Finish a to-do');
+  task.done = !task.done;
+  persist();
+  nbEditState = null;
+  renderAll();
+}
+
+function nbCaretAfter(el, text) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !el.contains(sel.focusNode)) return '';
+  const range = sel.getRangeAt(0);
+  const tail = range.cloneRange();
+  tail.selectNodeContents(el);
+  tail.setStart(range.endContainer, range.endOffset);
+  return String(tail.toString() || '').replace(/\u00a0/g, ' ');
+}
+
+function nbHasSelection() {
+  const sel = window.getSelection();
+  return !!(sel && !sel.isCollapsed && sel.rangeCount && String(sel.toString()).length);
+}
+
+function nbClick(event) {
+  const btn = event.target.closest('button, [data-ws]');
+  if (!btn || !nbViewEl.contains(btn)) return;
+  const data = btn.dataset;
+  const hit = nbHit();
+  if (data.ws) {
+    setWorkspace(data.ws);
+    return;
+  }
+  if (data.nbPage) {
+    selectPage(data.nbPage);
+    return;
+  }
+  if (data.nbSection) {
+    const sec = findSection(data.nbSection);
+    // A section opens on the page it showed last, like a tab in a real notebook.
+    const last = sec && nbLastPage.get(sec.id);
+    const page = sec && ((last && (sec.pages || []).find((row) => row.id === last)) || (sec.pages || [])[0]);
+    if (!page) {
+      toast('That section has no page yet. Press + Page to add one.');
+      return;
+    }
+    expanded.add('sec:' + sec.id);
+    selectPage(page.id);
+    return;
+  }
+  if (data.nbNewPage !== undefined) {
+    if (hit) addPage(hit.section.id);
+    return;
+  }
+  if (data.nbNewSection !== undefined) {
+    if (hit) addSection(hit.notebook.id, 'New section');
+    return;
+  }
+  if (data.nbNewNotebook !== undefined) {
+    addNotebook(null, 'New notebook');
+    return;
+  }
+  if (data.nbAdd !== undefined) {
+    nbAddBlock('');
+    return;
+  }
+  if (data.nbNewAfter) {
+    nbAddBlock(data.nbNewAfter);
+    return;
+  }
+  if (data.nbUp) {
+    nbMoveBlock(data.nbUp, -1);
+    return;
+  }
+  if (data.nbDown) {
+    nbMoveBlock(data.nbDown, 1);
+    return;
+  }
+  if (data.nbDel) {
+    nbDeleteBlock(data.nbDel);
+    return;
+  }
+  if (data.nbTodoCheck !== undefined) {
+    nbToggleTodo(data.nbDoc, Number(data.nbTodoCheck));
+    return;
+  }
+  if (data.nbTodoDel !== undefined) {
+    const note = findActiveNote(data.nbDoc);
+    const at = Number(data.nbTodoDel);
+    if (!note || !Array.isArray(note.todos) || !note.todos[at]) return;
+    nbFlushSave();
+    mark('Remove a to-do');
+    note.todos.splice(at, 1);
+    persist();
+    nbEditState = null;
+    renderAll();
+    return;
+  }
+  if (data.nbTodoAdd) {
+    const note = findActiveNote(data.nbTodoAdd);
+    if (!note) return;
+    if (!Array.isArray(note.todos)) note.todos = [];
+    if (note.todos.length >= TODOS_MAX) {
+      toast(`A card holds ${TODOS_MAX} to-dos.`);
+      return;
+    }
+    nbFlushSave();
+    mark('Add a to-do');
+    note.todos.push({ text: '', done: false });
+    persist();
+    nbEditState = null;
+    renderAll();
+    nbFocus(`[data-nb-todo="${note.todos.length - 1}"][data-nb-doc="${CSS.escape(note.id)}"]`);
+    return;
+  }
+  if (data.nbListAdd) {
+    const note = findActiveNote(data.nbListAdd);
+    if (!note || !note.list) return;
+    if (note.list.items.length >= LIST_ITEMS_MAX) {
+      toast(`A list holds ${LIST_ITEMS_MAX} items.`);
+      return;
+    }
+    nbFlushSave();
+    mark('Add a list item');
+    const item = { id: uid(), text: '' };
+    note.list.items.push(item);
+    persist();
+    nbEditState = null;
+    renderAll();
+    nbFocus(`[data-nb-list-item="${CSS.escape(item.id)}"]`);
+    return;
+  }
+  if (data.nbListDel) {
+    const note = findActiveNote(data.nbDoc);
+    const at = note && note.list ? note.list.items.findIndex((item) => item.id === data.nbListDel) : -1;
+    if (at < 0) return;
+    nbFlushSave();
+    mark('Remove a list item');
+    note.list.items.splice(at, 1);
+    persist();
+    nbEditState = null;
+    renderAll();
+    return;
+  }
+  if (data.nbDocCheck) {
+    nbToggleDocCheck(data.nbDoc, data.nbDocCheck);
+    return;
+  }
+  if (data.nbDocAdd) {
+    const note = findActiveNote(data.nbDocAdd);
+    if (!note || !note.doc) return;
+    const sections = note.doc.sections;
+    if (sections.length >= DOC_SECTIONS_MAX) {
+      toast(`A document holds ${DOC_SECTIONS_MAX} lines.`);
+      return;
+    }
+    nbFlushSave();
+    mark('Add a document line');
+    const added = insertDocLine(sections, sections.length - 1, 'p', '');
+    note.doc.sections = added.sections;
+    persist();
+    nbEditState = null;
+    renderAll();
+    nbFocus(`[data-nb-line="${CSS.escape(added.line.id)}"]`);
+    return;
+  }
+  if (data.nbLineAdd) {
+    const { note } = nbDocLine(data.nbDoc, data.nbLineAdd);
+    if (!note) return;
+    const sections = note.doc.sections;
+    if (sections.length >= DOC_SECTIONS_MAX) {
+      toast(`A document holds ${DOC_SECTIONS_MAX} lines.`);
+      return;
+    }
+    const at = sections.findIndex((sec) => sec.id === data.nbLineAdd);
+    if (at < 0) return;
+    nbFlushSave();
+    mark('Add a document line');
+    const added = insertDocLine(sections, at, lineKindAfter(sections[at].kind), '');
+    note.doc.sections = added.sections;
+    persist();
+    nbEditState = null;
+    renderAll();
+    nbFocus(`[data-nb-line="${CSS.escape(added.line.id)}"]`);
+    return;
+  }
+  if (data.nbLineDel) {
+    const { note, sec } = nbDocLine(data.nbDoc, data.nbLineDel);
+    if (!note || !sec) return;
+    const sections = note.doc.sections;
+    nbFlushSave();
+    if (sections.length <= 1) {
+      sec.text = '';
+      persist();
+      renderAll();
+      return;
+    }
+    mark('Delete a document line');
+    note.doc.sections = removeDocLine(sections, sections.indexOf(sec));
+    persist();
+    nbEditState = null;
+    renderAll();
+  }
+}
+
+function nbChange(event) {
+  const t = event.target;
+  if (!(t instanceof HTMLElement)) return;
+  if (t.id === 'nb-notebook') {
+    const notebook = data.notebooks.find((nb) => nb.id === t.value);
+    const pick = notebook ? allPages().find((row) => row.notebook.id === notebook.id) : null;
+    if (!notebook || !pick) {
+      toast('That notebook has no page yet.');
+      renderNotebook();
+      return;
+    }
+    expanded.add('nb:' + notebook.id);
+    selectPage(pick.page.id);
+    return;
+  }
+  if (t.matches('[data-nb-line-kind]')) {
+    const { note, sec } = nbDocLine(t.dataset.nbDoc, t.dataset.nbLineKind);
+    if (!note || !sec) return;
+    const next = t.value;
+    const prevKind = sec.kind;
+    nbFlushSave();
+    mark('Change a line kind');
+    sec.kind = next;
+    if (next === 'h1') sec.depth = 0;
+    else if (next === 'h2' && !sec.depth) sec.depth = 1;
+    else if (!['h2', 'bullet', 'num'].includes(next)) sec.depth = 0;
+    if (next === 'date' && !/^\d{4}-\d{2}-\d{2}/.test(String(sec.text || ''))) sec.text = new Date().toISOString().slice(0, 10);
+    if (next === 'table' && !String(sec.text || '').includes('|')) sec.text = 'Item | Owner; Plan | Me; Build | Me';
+    if (next === 'math' && prevKind !== 'math' && !/[\\^_]/.test(String(sec.text || ''))) sec.text = MATH_EXAMPLES[1].tex;
+    if (next === 'diagram' && prevKind !== 'diagram' && !/^(flowchart|graph|sequenceDiagram|pie|xychart-beta|mindmap|stateDiagram|classDiagram|erDiagram|gantt|quadrantChart)\b/i.test(String(sec.text || '').trim())) sec.text = DIAGRAM_EXAMPLES[0].source;
+    sec.text = String(sec.text || '').slice(0, docTextMax(next));
+    persist();
+    nbEditState = null;
+    renderAll();
+    toast('Line kind: ' + ((DOC_KINDS.find((item) => item.v === next) || {}).label || next) + '.');
+  }
+}
+
+const nbViewEl = document.getElementById('notebook-view');
+
+nbViewEl?.addEventListener('focusin', (event) => {
+  const t = event.target;
+  if (!(t instanceof HTMLElement)) return;
+  if (t.matches('[data-nb-line]')) {
+    const { sec } = nbDocLine(t.dataset.nbDoc, t.dataset.nbLine);
+    if (!sec) return;
+    nbBeginEdit('Edit a document line');
+    if (t.dataset.nbRaw !== '1') {
+      t.dataset.nbRaw = '1';
+      t.textContent = sec.text || '';
+      nbCaretEnd(t);
+    }
+    return;
+  }
+  if (t.matches('[data-nb-rich]')) {
+    nbBeginEdit('Edit a note');
+    return;
+  }
+  if (t.matches('[data-nb-title]')) {
+    nbBeginEdit('Rename the page');
+    return;
+  }
+  if (t.matches('[data-nb-title-input], .nb-input')) nbBeginEdit('Edit in Notebook');
+});
+
+nbViewEl?.addEventListener('input', (event) => {
+  const t = event.target;
+  if (!(t instanceof HTMLElement)) return;
+  if (t.matches('[data-nb-title]')) {
+    const hit = nbHit();
+    if (!hit) return;
+    nbTouch('Rename the page');
+    const name = truncateTitle(String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+/g, ' ').trim());
+    hit.page.name = name || 'Untitled page';
+    nbSaveSoon();
+    return;
+  }
+  if (t.matches('[data-nb-title-input]')) {
+    const note = findActiveNote(t.dataset.nbTitleInput);
+    if (!note) return;
+    nbTouch('Edit a block title');
+    const value = truncateTitle(String(t.value || '').trim());
+    if (note.class === 'index') note.title = value || 'Untitled group';
+    else if (note.kind === 'list' && note.list) {
+      note.title = value;
+      note.list.title = value;
+    } else note.title = value;
+    nbSaveSoon();
+    return;
+  }
+  if (t.matches('[data-nb-rich]')) {
+    const note = findActiveNote(t.dataset.nbRich);
+    if (!note) return;
+    nbTouch('Edit a note');
+    const text = String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trimEnd();
+    note.text = text.slice(0, NOTE_TEXT_MAX);
+    note.html = sanitizeRich(String(t.innerHTML || '')) || textToHtml(note.text);
+    nbSaveSoon();
+    return;
+  }
+  if (t.matches('[data-nb-line]')) {
+    const { note, sec } = nbDocLine(t.dataset.nbDoc, t.dataset.nbLine);
+    if (!sec) return;
+    nbTouch('Edit a document line');
+    const raw = String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+/g, ' ').trim();
+    sec.text = raw.slice(0, docTextMax(sec.kind));
+    if (note) {
+      activeNotes().forEach((item) => {
+        if (item.excerpt && (item.excerpt.docId || item.excerpt.cardId) === note.id && item.excerpt.sectionId === sec.id) {
+          item.title = truncateTitle(sec.text || 'Excerpt');
+        }
+      });
+    }
+    nbSaveSoon();
+    return;
+  }
+  if (t.matches('[data-nb-list-item]')) {
+    const note = findActiveNote(t.dataset.nbDoc);
+    const item = note && note.list ? note.list.items.find((row) => row.id === t.dataset.nbListItem) : null;
+    if (!item) return;
+    nbTouch('Edit a list item');
+    item.text = String(t.value || '').slice(0, 300);
+    nbSaveSoon();
+    return;
+  }
+  if (t.matches('[data-nb-todo]')) {
+    const note = findActiveNote(t.dataset.nbDoc);
+    const task = note && Array.isArray(note.todos) ? note.todos[Number(t.dataset.nbTodo)] : null;
+    if (!task) return;
+    nbTouch('Edit a to-do');
+    task.text = String(t.value || '').slice(0, TODO_TEXT_MAX);
+    nbSaveSoon();
+  }
+});
+
+nbViewEl?.addEventListener('focusout', (event) => {
+  const t = event.target;
+  if (!(t instanceof HTMLElement)) return;
+  if (t.matches('[data-nb-line]')) {
+    const { sec } = nbDocLine(t.dataset.nbDoc, t.dataset.nbLine);
+    if (sec && t.dataset.nbRaw === '1') {
+      t.dataset.nbRaw = '';
+      t.innerHTML = marksHtml(sec.text);
+    }
+  } else if (t.matches('[data-nb-title]')) {
+    const hit = nbHit();
+    if (hit) {
+      const name = truncateTitle(String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+/g, ' ').trim());
+      hit.page.name = name || 'Untitled page';
+      if (!name) t.textContent = hit.page.name;
+      const row = nbViewEl.querySelector('.nb-page-row.on b');
+      if (row) row.textContent = hit.page.name;
+    }
+  } else if (t.matches('[data-nb-rich]')) {
+    // A card with no title takes its title from the first line, like the board.
+    const note = findActiveNote(t.dataset.nbRich);
+    if (note && !String(note.title || '').trim()) {
+      note.title = truncateTitle(contentTitle(note));
+      const input = t.closest('.nb-block')?.querySelector('.nb-block-title');
+      if (input && note.title) input.value = note.title;
+    }
+  }
+  nbFlushSave();
+  setTimeout(() => {
+    if (wsMode !== 'notebook') return;
+    const now = document.activeElement;
+    if (now && now !== document.body && nbViewEl.contains(now)) return;
+    nbEndEdit();
+  }, 0);
+});
+
+nbViewEl?.addEventListener('keydown', (event) => {
+  const t = event.target;
+  if (!(t instanceof HTMLElement) || event.isComposing) return;
+  if (t.matches('[data-nb-line]')) {
+    const { note, sec } = nbDocLine(t.dataset.nbDoc, t.dataset.nbLine);
+    if (!note || !sec) return;
+    const sections = note.doc.sections;
+    const at = sections.indexOf(sec);
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      nbTouch('Add a document line');
+      const text = String(t.innerText || '').replace(/\u00a0/g, ' ');
+      const after = nbCaretAfter(t, text);
+      sec.text = text.slice(0, Math.max(0, text.length - after.length)).replace(/\n+/g, ' ').trim().slice(0, docTextMax(sec.kind));
+      const kind = lineKindAfter(sec.kind);
+      const added = insertDocLine(sections, at, kind, after.trim().slice(0, docTextMax(kind)));
+      note.doc.sections = added.sections;
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-line="${CSS.escape(added.line.id)}"]`);
+      return;
+    }
+    if (event.key === 'Backspace' && !nbHasSelection() && !String(sec.text || '').trim() && at > 0) {
+      event.preventDefault();
+      nbTouch('Remove a document line');
+      const prev = sections[at - 1];
+      note.doc.sections = removeDocLine(sections, at);
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-line="${CSS.escape(prev.id)}"]`);
+      return;
+    }
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      const rows = [...nbViewEl.querySelectorAll('.nb-line-text')];
+      const i = rows.indexOf(t);
+      const next = rows[i + (event.key === 'ArrowUp' ? -1 : 1)];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+        nbCaretEnd(next);
+      }
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      t.blur();
+    }
+    return;
+  }
+  if (t.matches('[data-nb-list-item]')) {
+    const note = findActiveNote(t.dataset.nbDoc);
+    const items = note && note.list ? note.list.items : null;
+    const item = items ? items.find((row) => row.id === t.dataset.nbListItem) : null;
+    if (!item) return;
+    const at = items.indexOf(item);
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      nbTouch('Add a list item');
+      const next = { id: uid(), text: '' };
+      items.splice(at + 1, 0, next);
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-list-item="${CSS.escape(next.id)}"]`);
+    } else if (event.key === 'Backspace' && !t.value && items.length > 1) {
+      event.preventDefault();
+      nbTouch('Remove a list item');
+      items.splice(at, 1);
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-list-item="${CSS.escape(items[Math.max(0, at - 1)].id)}"]`, true);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      t.blur();
+    }
+    return;
+  }
+  if (t.matches('[data-nb-todo]')) {
+    const note = findActiveNote(t.dataset.nbDoc);
+    const idx = Number(t.dataset.nbTodo);
+    if (!note || !Array.isArray(note.todos) || !note.todos[idx]) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (note.todos.length >= TODOS_MAX) {
+        toast(`A card holds ${TODOS_MAX} to-dos.`);
+        return;
+      }
+      nbTouch('Add a to-do');
+      note.todos.splice(idx + 1, 0, { text: '', done: false });
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-todo="${idx + 1}"][data-nb-doc="${CSS.escape(note.id)}"]`);
+    } else if (event.key === 'Backspace' && !t.value && note.todos.length > 1) {
+      event.preventDefault();
+      nbTouch('Remove a to-do');
+      note.todos.splice(idx, 1);
+      nbFlushSave();
+      persist();
+      nbEditState = null;
+      renderAll();
+      nbFocus(`[data-nb-todo="${Math.max(0, idx - 1)}"][data-nb-doc="${CSS.escape(note.id)}"]`, true);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      t.blur();
+    }
+    return;
+  }
+  if (t.matches('[data-nb-title], [data-nb-title-input]')) {
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault();
+      t.blur();
+    }
+    return;
+  }
+  if (t.matches('[data-nb-rich]') && event.key === 'Escape') {
+    event.preventDefault();
+    t.blur();
+  }
+});
+
+nbViewEl?.addEventListener('click', nbClick);
+nbViewEl?.addEventListener('change', nbChange);
+
+document.getElementById('ws-switch')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-ws]');
+  if (btn) setWorkspace(btn.dataset.ws);
+});
+
+applyWorkspace();
 
 renderAll();
 // The board comes back at the saved zoom, not at a new fit.
