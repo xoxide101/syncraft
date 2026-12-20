@@ -2,9 +2,9 @@
 // Pure data helpers only, so the tests can run them alone.
 
 import { addDays, dateKey, startOfWeek, formatDayLong, formatDayMonth, esc } from './logic.js';
-import { normalizeHealthTrackers, sleepFor, waterFor, waterTarget, moodFor, dailyFor, MOOD_PART_IDS } from './health-trackers.js?v=20261220a';
-import { normalizeGym, gymSessionsFor, gymWeekdayIndex, parseGymExercises } from './gym.js?v=20261220a';
-import { normalizeJournalEntries } from './journal.js?v=20261220a';
+import { normalizeHealthTrackers, sleepFor, waterFor, waterTarget, moodFor, dailyFor, MOOD_PART_IDS } from './health-trackers.js?v=20261220c';
+import { normalizeGym, gymSessionsFor, gymWeekdayIndex, parseGymExercises } from './gym.js?v=20261220c';
+import { normalizeJournalEntries } from './journal.js?v=20261220c';
 
 export const REMINDER_KINDS = ['journal', 'gym'];
 export const REMINDER_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;

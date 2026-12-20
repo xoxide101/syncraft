@@ -1,3 +1,5 @@
+Build 140 gives each Dayplanner Mini Map live tile three actions: tap opens its page, long press opens **Configure tile** for that tile (shows, label and colour), and Expand opens the tile's dashboard widget in the focused Tile zoom view. The **Open**, **Configure** and **Expand** buttons under the phone tiles do the same and show the focused tile. On a flip phone, arrow keys move between tiles and down to the action bar, Select (Enter or Space) opens the page, a held Select configures the tile, C configures and E expands. Tests: 202.
+
 Build 139 makes the Dayplanner Daily page path a working breadcrumb. The `Plan › Daily page` path above the date now has **Back**, which returns to the previous page (for example Weekly page, Dashboard or Planner index), and **Plan**, which opens the Planner index. When the Daily page is the first page, Back goes out to the Planner index. Tests: 202.
 
 Build 138 shows the name of each tile inside the tile on the Dayplanner Map front end. Before, the tile name showed only in the hover text. Tests: 202.

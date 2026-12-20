@@ -49,7 +49,10 @@ Then open `http://localhost:8000/`.
   **Front ends** block and a top bar switch, plus a **⇄** toggle that steps to
   the next front end. Every tile on the **Map** front end shows its name inside
   the tile. The Dayplanner Daily page shows a page path above its title:
-  **Back** returns to the previous page and **Plan** opens the Planner index. Each front end can match the others or use its own theme
+  **Back** returns to the previous page and **Plan** opens the Planner index.
+  Each Dayplanner Mini Map live tile has three actions: tap opens its page,
+  long press configures the tile, and Expand opens its widget in a focused
+  view. Arrow keys and Select do the same on a flip phone. Each front end can match the others or use its own theme
   and style (Classic, Flat, Bold) from the palette dialog. The Dayplanner dashboard
   pager shows numbered page buttons and left and right arrows at the top left.
   Dayplanner **Settings & backup** has an **Import spreadsheet** card that

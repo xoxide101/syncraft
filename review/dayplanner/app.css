@@ -6128,6 +6128,18 @@ span.mini-tile { cursor: default; }
 .pt-phone-screen .pt-bar small { color: rgba(255, 255, 255, .65); }
 .pt-phone-screen .mini-phone-foot { padding-top: 0; margin-top: 0; }
 .pt-phone-screen .mini-phone-foot .hint { color: rgba(255, 255, 255, .68); text-align: center; }
+/* Phone tile actions: Open page, Configure and Expand, also used by keys */
+.pt-foot { gap: 5px; }
+.pt-actions { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
+.pt-actions-row { display: flex; gap: 3px; justify-content: center; width: 100%; }
+.pt-act-btn { display: inline-flex; align-items: center; gap: 2px; padding: 4px 6px; border: 1px solid rgba(255, 255, 255, .38); border-radius: 3px; background: rgba(255, 255, 255, .12); color: #fff; font: 600 10px/1 "Segoe UI", "Segoe WP", Tahoma, Geneva, Verdana, sans-serif; cursor: pointer; white-space: nowrap; }
+.pt-act-btn:hover { background: rgba(255, 255, 255, .24); }
+.pt-act-btn:focus, .pt-act-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.pt-act-btn .ico { display: block; width: 11px; height: 11px; }
+.pt-actions-name { font-size: 9px; font-weight: 600; color: rgba(255, 255, 255, .82); text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+/* Configure tile dialog */
+.pt-tile-form { display: flex; flex-direction: column; gap: 10px; }
+.pt-tile-form-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .pt-screen {
   display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(7, 1fr); gap: 3px; padding: 4px;
   aspect-ratio: 332 / 577; background: #0e1822; color: #fff; overflow: hidden; container-type: inline-size; border-radius: 6px;
@@ -6141,7 +6153,8 @@ span.mini-tile { cursor: default; }
 }
 .pt-tile:hover { filter: brightness(1.09); }
 .pt-tile:active { transform: scale(.97); }
-.pt-tile:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.pt-screen .pt-tile { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pt-tile:focus, .pt-tile:focus-visible { outline: 2px solid #fff; outline-offset: -3px; z-index: 1; }
 .pt-head { display: flex; align-items: center; justify-content: space-between; gap: 1.2cqw; flex: none; }
 .pt-glyph { display: inline-flex; align-items: center; color: #fff; opacity: .95; }
 .pt-glyph .ico { display: block; width: 5.1cqw; height: 5.1cqw; }

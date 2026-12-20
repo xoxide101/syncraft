@@ -6,19 +6,19 @@
 // The templates gallery holds ready-made layouts, saved own templates (with
 // rename, overwrite, share, export and remove) and ways to import a shared one.
 
-import { icon } from './icons.js?v=20261220a';
-import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261220a';
-import { normalizeDashLayout } from './dashboard.js?v=20261220a';
-import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261220a';
-import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261220a';
-import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261220a';
-import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261220a';
-import { sortNotes } from './note-templates.js?v=20261220a';
-import { PAGE_REGISTRY } from './page-registry.js?v=20261220a';
+import { icon } from './icons.js?v=20261220c';
+import { esc, clamp, parseKey, monthGrid, weekDates, sortTasks, monthName, formatDayLong, dueCards } from './logic.js?v=20261220c';
+import { normalizeDashLayout } from './dashboard.js?v=20261220c';
+import { miniMapModel, miniTileStyle, miniScreenRatio } from './mini-map.js?v=20261220c';
+import { defaultPlannerTemplates, loadUserTemplates } from './planner-templates.js?v=20261220c';
+import { loadStartOnMinimap, PHONE_MAX_WIDTH } from './start-pref.js?v=20261220c';
+import { libraryTodoItems, libraryLooseNotes, libraryChecklists, librarySummary } from './library.js?v=20261220c';
+import { sortNotes } from './note-templates.js?v=20261220c';
+import { PAGE_REGISTRY } from './page-registry.js?v=20261220c';
 import {
   PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_COMPONENTS, phoneTileComponent, phoneTileToneColor,
   normalizePhoneTileConfig, phoneTilesConfigJson,
-} from './phone-tiles.js?v=20261220a';
+} from './phone-tiles.js?v=20261220c';
 
 function shortTitle(text, n = 18) {
   const s = String(text || '');
@@ -278,7 +278,10 @@ function ptTileBody(tile, comp, d) {
   }
 }
 
-// Windows 10 Mobile style tile screen in the phone frame.
+// Windows 10 Mobile style tile screen in the phone frame. Each tile has three
+// actions: tap opens its page, long press configures the tile, and Expand
+// opens the tile's widget in the focused view. The action bar under the tiles
+// gives the same actions as buttons, so arrow keys and Select can do them all.
 export function phoneTilesHtml(ctx, config) {
   const cfg = normalizePhoneTileConfig(config);
   const d = ptTileData(ctx);
@@ -286,8 +289,19 @@ export function phoneTilesHtml(ctx, config) {
     const comp = phoneTileComponent(tile.component) || phoneTileComponent('plan');
     const style = `grid-column:${tile.x} / span ${tile.w};grid-row:${tile.y} / span ${tile.h};--pt-tile:${phoneTileToneColor(tile.tone)}`;
     const cls = `pt-tile pt-tile-${tile.id} pt-kind-${comp.kind}${tile.w === 1 && tile.h === 1 ? ' pt-small' : ''}`;
-    return `<button type="button" class="${cls}" style="${style}" data-nav="${esc(comp.page)}" title="${esc(comp.title)}" aria-label="Open ${esc(comp.title)}">${ptTileBody(tile, comp, d)}</button>`;
+    const tip = `${comp.title} · Tap: open page · Long press: configure · Expand: focused widget`;
+    return `<button type="button" class="${cls}" style="${style}" data-tile-id="${esc(tile.id)}" data-nav="${esc(comp.page)}" data-comp="${esc(comp.id)}" data-comp-title="${esc(comp.title)}" data-gx="${tile.x}" data-gy="${tile.y}" data-gw="${tile.w}" data-gh="${tile.h}" title="${esc(tip)}" aria-label="Open ${esc(comp.title)}">${ptTileBody(tile, comp, d)}</button>`;
   }).join('');
+  const current = cfg.tiles.find((t) => t.id === (ctx && ctx.ui && ctx.ui.phoneTile)) || cfg.tiles[0];
+  const curComp = phoneTileComponent(current.component) || phoneTileComponent('plan');
+  const actions = `<div class="pt-actions" data-pt-actions data-tile="${esc(current.id)}" role="group" aria-label="Tile actions">
+        <div class="pt-actions-row">
+          <button type="button" class="pt-act-btn" data-act="phone-tile-open" data-tile="${esc(current.id)}" title="Open the page for this tile">${icon('right', 11)} Open</button>
+          <button type="button" class="pt-act-btn" data-act="phone-tile-config" data-tile="${esc(current.id)}" title="Configure this tile">${icon('edit', 11)} Configure</button>
+          <button type="button" class="pt-act-btn" data-act="phone-tile-expand" data-tile="${esc(current.id)}" title="Open this tile's widget in a focused view">${icon('expand', 11)} Expand</button>
+        </div>
+        <span class="pt-actions-name" data-pt-actions-name>Tile: ${esc(current.label)} · ${esc(curComp.title)}</span>
+      </div>`;
   const bar = cfg.header
     ? `<div class="mini-phone-bar pt-bar"><span>Dayplanner</span><small>${cfg.tiles.length} tiles · one screen</small></div>`
     : '';
@@ -296,7 +310,46 @@ export function phoneTilesHtml(ctx, config) {
       <div class="mini-phone-screen pt-phone-screen">
         ${bar}
         <div class="pt-screen" role="group" aria-label="Windows tile layout, ${PHONE_TILE_GRID.cols} by ${PHONE_TILE_GRID.rows} grid">${tiles}</div>
-        <div class="mini-phone-foot"><span class="hint">Tap a tile to open its page</span></div>
+        <div class="mini-phone-foot pt-foot">${actions}<span class="hint">Tap: open page · Long press: configure · Expand: widget view. Keys: arrows move, Select opens, hold Select configures.</span></div>
+      </div>
+    </div>`;
+}
+
+// Configure one phone tile: what it shows, its label on the tile and its
+// colour. Opened by a long press, the Configure button or the C key.
+export function phoneTileDialogHtml(ctx, tileId) {
+  const cfg = normalizePhoneTileConfig(ctx && ctx.ui && ctx.ui.phoneTiles);
+  const tile = cfg.tiles.find((t) => t.id === tileId) || cfg.tiles[0];
+  const comp = phoneTileComponent(tile.component) || phoneTileComponent('plan');
+  const page = PAGE_REGISTRY.find((p) => p.id === comp.page);
+  const pageTitle = page ? page.title : comp.page;
+  const expandText = comp.extra ? `Expand opens the ${pageTitle} page.` : `Expand opens the ${comp.title} widget in a focused view.`;
+  return `<div class="dialog-inner pt-tile-dialog">
+      <div class="dialog-head">
+        <div><h3>Configure tile · ${esc(tile.id)}</h3><p>Pick what this tile shows, the label on the tile and its colour.</p></div>
+        <button type="button" class="icon-btn" data-act="close-dialog" data-dialog="phone-tile-dialog" aria-label="Close">${icon('close', 16)}</button>
+      </div>
+      <div class="dialog-body">
+        <form class="pt-tile-form" data-form="phone-tile-config">
+          <input type="hidden" name="tile" value="${esc(tile.id)}" />
+          <div class="field">
+            <label for="pt-dlg-component">Shows</label>
+            <select class="input" id="pt-dlg-component" name="component">${ptComponentOptions(tile.component)}</select>
+            <span class="hint">Tap opens ${esc(pageTitle)}. ${esc(expandText)}</span>
+          </div>
+          <div class="field">
+            <label for="pt-dlg-label">Label on the tile</label>
+            <input class="input" id="pt-dlg-label" name="label" value="${esc(tile.label)}" maxlength="20" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="pt-dlg-tone">Colour</label>
+            <select class="input" id="pt-dlg-tone" name="tone">${ptToneOptions(tile.tone)}</select>
+          </div>
+          <div class="pt-tile-form-actions">
+            <button type="submit" class="btn primary">${icon('check', 14)} Save tile</button>
+            <button type="button" class="btn" data-act="close-dialog" data-dialog="phone-tile-dialog">Cancel</button>
+          </div>
+        </form>
       </div>
     </div>`;
 }

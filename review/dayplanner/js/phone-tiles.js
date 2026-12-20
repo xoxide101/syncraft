@@ -4,8 +4,8 @@
 // component, label, tone and tile geometry. It saves in localStorage under
 // PHONE_TILES_KEY. Pure data: no DOM here, so tests can check the layout.
 
-import { miniMapModel } from './mini-map.js?v=20261220a';
-import { WIDGET_REGISTRY } from './widget-registry.js?v=20261220a';
+import { miniMapModel } from './mini-map.js?v=20261220c';
+import { WIDGET_REGISTRY } from './widget-registry.js?v=20261220c';
 
 export const PHONE_TILES_KEY = 'studyplanner.mock.phonetiles.v1';
 export const PHONE_TILE_VERSION = 1;
@@ -222,6 +222,58 @@ export function phoneTilesFromLayout(layout, base) {
 
 // The settable configuration with the current dashboard layout and every
 // phone tile component as data. Read-only keys are ignored when applied.
+// How long a press on a tile, or a held Select key, must last to configure it.
+export const PHONE_TILE_HOLD_MS = 600;
+export const PHONE_TILE_DIRECTIONS = ['left', 'right', 'up', 'down'];
+
+// Which tile the directional keys move to on the 4 x 7 phone grid. Tiles are
+// blocks (x, y, w, h in grid cells). The nearest tile in that direction wins,
+// with a small cost for side-to-side offset. A tile that shares rows (for
+// left and right) or columns (for up and down) comes first, so focus moves
+// like the eye does.
+export function phoneTileNeighbor(tiles, fromId, dir) {
+  const list = Array.isArray(tiles) ? tiles.filter((t) => t && t.id) : [];
+  const from = list.find((t) => t.id === fromId);
+  if (!from || !PHONE_TILE_DIRECTIONS.includes(dir)) return null;
+  const box = (t) => {
+    const w = Number(t.w) || 1;
+    const h = Number(t.h) || 1;
+    const x = Number(t.x) || 0;
+    const y = Number(t.y) || 0;
+    return { x0: x, x1: x + w, y0: y, y1: y + h, cx: x + w / 2, cy: y + h / 2 };
+  };
+  const f = box(from);
+  const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 0;
+  const horizontal = dir === 'left' || dir === 'right';
+  let bestAligned = null;
+  let bestAlignedScore = Infinity;
+  let bestNear = null;
+  let bestNearScore = Infinity;
+  for (const t of list) {
+    if (t.id === from.id) continue;
+    const b = box(t);
+    const dx = b.cx - f.cx;
+    const dy = b.cy - f.cy;
+    let primary = 0;
+    let side = 0;
+    if (dir === 'right') { if (dx <= 0.01) continue; primary = dx; side = Math.abs(dy); }
+    else if (dir === 'left') { if (dx >= -0.01) continue; primary = -dx; side = Math.abs(dy); }
+    else if (dir === 'down') { if (dy <= 0.01) continue; primary = dy; side = Math.abs(dx); }
+    else { if (dy >= -0.01) continue; primary = -dy; side = Math.abs(dx); }
+    const aligned = horizontal ? overlap(f.y0, f.y1, b.y0, b.y1) : overlap(f.x0, f.x1, b.x0, b.x1);
+    const score = primary + side * 1.5;
+    if (aligned) {
+      if (score < bestAlignedScore) { bestAlignedScore = score; bestAligned = t.id; }
+      continue;
+    }
+    // No shared row or column: allow a small step only when the tile sits
+    // next to this one, so a key never jumps across the whole screen.
+    const reach = Math.max(1, (horizontal ? f.y1 - f.y0 : f.x1 - f.x0) - 1);
+    if (side <= reach + 0.01 && score < bestNearScore) { bestNearScore = score; bestNear = t.id; }
+  }
+  return bestAligned || bestNear;
+}
+
 export function phoneTilesConfigJson(config, layout) {
   const norm = normalizePhoneTileConfig(config);
   const screens = miniMapModel(layout || {});

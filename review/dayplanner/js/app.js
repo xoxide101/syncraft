@@ -1,42 +1,42 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261220a';
-import { loadState, saveState, resetState } from './store.js?v=20261220a';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261220c';
+import { loadState, saveState, resetState } from './store.js?v=20261220c';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
-  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261220a';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261220a';
-import { objectInfo } from './objects.js?v=20261220a';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261220a';
+  searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml, phoneTileDialogHtml,
+} from './views.js?v=20261220c';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261220c';
+import { objectInfo } from './objects.js?v=20261220c';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261220c';
 import {
   loadFrontEnds, saveFrontEnds, normalizeFrontEnd, normalizeFrontEndState, frontEndDef, frontStyleDef,
   frontEndForView, setFrontEndTheme, setFrontEndStyle, setFrontEndMatch, applyFrontEndLook,
-} from './front-ends.js?v=20261220a';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261220a';
+} from './front-ends.js?v=20261220c';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261220c';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261220a';
-import { icon } from './icons.js?v=20261220a';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261220a';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261220a';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261220a';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261220a';
+} from './dashboard.js?v=20261220c';
+import { icon } from './icons.js?v=20261220c';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261220c';
+import { viewToday, tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261220c';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261220c';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261220c';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261220a';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261220a';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261220a';
-import { startViewFor } from './start-pref.js?v=20261220a';
-import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261220a';
-import { decodeTemplateShare } from './planner-templates.js?v=20261220a';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261220a';
-import { dueReminders } from './reminders.js?v=20261220a';
-import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261220a';
-import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261220a';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261220a';
+} from './stat-links.js?v=20261220c';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261220c';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261220c';
+import { startViewFor } from './start-pref.js?v=20261220c';
+import { loadPhoneTileConfig, resetPhoneTileConfig, normalizePhoneTileConfig, phoneTileComponent, phoneTileNeighbor, PHONE_TILE_HOLD_MS } from './phone-tiles.js?v=20261220c';
+import { decodeTemplateShare } from './planner-templates.js?v=20261220c';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261220c';
+import { dueReminders } from './reminders.js?v=20261220c';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261220c';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261220c';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261220c';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -107,6 +107,7 @@ const ui = {
   ideaFocusId: null,
   dashLayout: bootDashLayout,
   phoneTiles: loadPhoneTileConfig(),
+  phoneTile: '',
   focusMode: false,
   expandedTile: null,
   focusPrevLayout: null,
@@ -493,13 +494,35 @@ function cleanTileZoomCard(card) {
   return clone;
 }
 
+// The card for one dashboard widget. On the dashboard it comes from the live
+// page. From another page (the Mini Map tiles) the dashboard is rendered fresh
+// so the focused view can open there too. Stack children (plan, due, clock,
+// timer) give their own card from the stack panes.
+function tileZoomCard(id) {
+  const live = document.querySelector(`.dash-page .dash-pane.on .dash-widget[data-widget="${id}"]`)
+    || document.querySelector(`.dash-page .tile-stack-pane[data-stack-pane="${id}"]`)
+    || document.querySelector(`.dash-page .dash-widget[data-widget="${id}"]`);
+  if (live) {
+    const liveCard = live.matches('.card') ? live : live.querySelector(':scope > .card');
+    if (liveCard) return liveCard;
+  }
+  if (ui.view === 'today') return null;
+  const box = document.createElement('div');
+  box.innerHTML = viewToday({ state, ui: { ...ui, view: 'today', dashEdit: false, tileSetup: null, tileZoom: null, expandedTile: null }, todayKey, timer, review: app.review });
+  const wrap = box.querySelector(`.dash-widget[data-widget="${id}"]`);
+  if (wrap) {
+    const card = wrap.querySelector(':scope > .card');
+    if (card) return card;
+  }
+  const pane = box.querySelector(`.tile-stack-pane[data-stack-pane="${id}"]`);
+  return pane ? pane.querySelector(':scope > .card') : null;
+}
+
 function renderTileZoom() {
   const dlg = document.getElementById('tile-zoom-dialog');
   if (!dlg || !ui.tileZoom) return;
   const id = ui.tileZoom;
-  const source = document.querySelector(`.dash-page .dash-pane.on .dash-widget[data-widget="${id}"]`)
-    || document.querySelector(`.dash-page .dash-widget[data-widget="${id}"]`);
-  const card = source && source.querySelector(':scope > .card');
+  const card = tileZoomCard(id);
   if (!card) {
     closeDialog('tile-zoom-dialog');
     ui.tileZoom = null;
@@ -508,27 +531,92 @@ function renderTileZoom() {
   const title = (widgetDef(id) || {}).title || 'Tile';
   const clone = cleanTileZoomCard(card);
   dlg.setAttribute('aria-label', `${title} zoom`);
+  const backHint = ui.view === 'today' ? 'your dashboard' : 'your tiles';
   dlg.innerHTML = `<div class="tile-zoom-shell today-page">
     <div class="tile-zoom-head">
       <div class="tile-zoom-heading"><span class="tile-zoom-kicker">Tile zoom</span><b>${esc(title)}</b></div>
       <button type="button" class="icon-btn" data-act="tile-zoom-close" aria-label="Close zoomed tile" title="Close">${icon('close', 16)}</button>
     </div>
     <div class="tile-zoom-stage">${clone.outerHTML}</div>
-    <div class="tile-zoom-foot hint">Tap outside or press Esc to go back to your dashboard.</div>
+    <div class="tile-zoom-foot hint">Tap outside or press Esc to go back to ${backHint}.</div>
   </div>`;
 }
 
 function openTileZoom(widgetId) {
   const id = String(widgetId || '');
-  if (!id || ui.view !== 'today' || ui.dashEdit) return;
-  if (id === 'calculator') { openCalculator(); return; }
+  if (!id || ui.dashEdit) return false;
+  if (id === 'calculator') { openCalculator(); return true; }
   const openDlg = document.querySelector('dialog[open]');
-  if (openDlg && openDlg.id !== 'tile-zoom-dialog') return;
+  if (openDlg && openDlg.id !== 'tile-zoom-dialog') return false;
   const dlg = document.getElementById('tile-zoom-dialog');
-  if (!dlg) return;
+  if (!dlg) return false;
+  if (!tileZoomCard(id)) {
+    toast('That widget is not on a dashboard screen.');
+    return false;
+  }
   ui.tileZoom = id;
   renderTileZoom();
   openDialog('tile-zoom-dialog');
+  return true;
+}
+
+/* ------------------------------------------------------------ phone tiles */
+
+function phoneTileConf(tileId) {
+  const cfg = normalizePhoneTileConfig(ui.phoneTiles);
+  const tile = cfg.tiles.find((t) => t.id === tileId);
+  if (!tile) return null;
+  return { tile, comp: phoneTileComponent(tile.component) || phoneTileComponent('plan') };
+}
+
+// Make the action bar under the phone tiles show the actions for one tile.
+function syncPhoneTileBar(tile) {
+  const bar = document.querySelector('[data-pt-actions]');
+  if (!bar || !tile) return;
+  const id = tile.dataset.tileId || '';
+  if (!id) return;
+  ui.phoneTile = id;
+  const nameEl = bar.querySelector('[data-pt-actions-name]');
+  const labelEl = tile.querySelector('.pt-label');
+  const label = labelEl ? labelEl.textContent : id;
+  const comp = tile.dataset.compTitle || '';
+  if (nameEl) nameEl.textContent = comp ? `Tile: ${label} · ${comp}` : `Tile: ${label}`;
+  bar.dataset.tile = id;
+  bar.querySelectorAll('[data-act^="phone-tile-"]').forEach((btn) => { btn.dataset.tile = id; });
+}
+
+// Configure one phone tile: opened by a long press, the Configure button or C.
+function openPhoneTileConfig(tileId) {
+  const info = phoneTileConf(tileId);
+  if (!info) return;
+  const dlg = document.getElementById('phone-tile-dialog');
+  if (!dlg) return;
+  const tileEl = document.querySelector(`.pt-screen .pt-tile[data-tile-id="${info.tile.id}"]`);
+  if (tileEl) syncPhoneTileBar(tileEl);
+  ui.phoneTile = info.tile.id;
+  dlg.innerHTML = phoneTileDialogHtml({ state, ui, todayKey, timer, review: app.review }, info.tile.id);
+  openDialog('phone-tile-dialog');
+}
+
+// Expand one phone tile: open its dashboard widget in the focused tile view.
+// Phone-only parts (habits, week strip, page map) open their full page instead.
+function expandPhoneTile(tileId) {
+  const info = phoneTileConf(tileId);
+  if (!info) return false;
+  const { comp } = info;
+  if (!comp.extra) {
+    if (openTileZoom(comp.id)) return true;
+    setView(comp.page);
+    return true;
+  }
+  if (comp.id === 'pageMap') {
+    ui.miniMode = 'map';
+    syncFrontEndLook();
+    render();
+    return true;
+  }
+  setView(comp.page);
+  return true;
 }
 
 function openCalculator() {
@@ -1292,6 +1380,7 @@ function locateWeather() {
 let dashSettleCancel = null;
 let dashSuppressClickUntil = 0;
 let tlSuppressClickUntil = 0;
+let phoneSuppressClickUntil = 0;
 let dashResizeObserver = null;
 const dashAutoScrollState = new WeakMap();
 let dashAutoScrollRaf = 0;
@@ -1740,6 +1829,7 @@ function resetDemo() {
     actor: SELF,
     dashLayout: defaultDashLayout(),
     phoneTiles: resetPhoneTileConfig(),
+    phoneTile: '',
     statLinks: defaultStatLinks(),
     statGroup: 'dash',
     dashSlide: 0,
@@ -1851,6 +1941,8 @@ const app = {
   findWeatherPlace,
   locateWeather,
   openTileZoom,
+  openPhoneTileConfig,
+  expandPhoneTile,
   openCalculator,
   openTileTemplates,
   renderTileTemplates,
@@ -1862,6 +1954,22 @@ const app = {
 /* ---------------------------------------------------------------- events */
 
 function bindEvents() {
+  // Phone tile presses: a long press configures the tile, a tap still opens
+  // its page. The same actions work from the keys (see the keydown handler).
+  let ptPress = null;
+  let ptKeyHold = null;
+  let ptKeyFired = null;
+  function cancelPhoneTilePress() {
+    if (!ptPress) return;
+    clearTimeout(ptPress.timer);
+    ptPress = null;
+  }
+  function cancelPhoneTileKeyHold() {
+    if (!ptKeyHold) return;
+    clearTimeout(ptKeyHold.timer);
+    ptKeyHold = null;
+  }
+
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t || !t.closest) return;
@@ -1966,8 +2074,47 @@ function bindEvents() {
       tlSuppressClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
+    } else if (performance.now() < phoneSuppressClickUntil) {
+      phoneSuppressClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
     }
   }, true);
+
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.view !== 'minimap') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const tile = e.target && e.target.closest ? e.target.closest('.pt-screen .pt-tile') : null;
+    if (!tile) return;
+    cancelPhoneTilePress();
+    syncPhoneTileBar(tile);
+    const tileId = tile.dataset.tileId || '';
+    if (!tileId) return;
+    const press = { tile, pointerId: e.pointerId, x: e.clientX, y: e.clientY, timer: 0 };
+    press.timer = setTimeout(() => {
+      if (ptPress !== press) return;
+      ptPress = null;
+      phoneSuppressClickUntil = performance.now() + 600;
+      syncPhoneTileBar(tile);
+      openPhoneTileConfig(tileId);
+    }, PHONE_TILE_HOLD_MS);
+    ptPress = press;
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!ptPress || e.pointerId !== ptPress.pointerId) return;
+    if (Math.abs(e.clientX - ptPress.x) > 10 || Math.abs(e.clientY - ptPress.y) > 10) cancelPhoneTilePress();
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (ptPress && e.pointerId === ptPress.pointerId) cancelPhoneTilePress();
+  });
+  document.addEventListener('pointercancel', cancelPhoneTilePress);
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.pt-screen .pt-tile')) e.preventDefault();
+  });
+  document.addEventListener('focusin', (e) => {
+    const tile = e.target && e.target.closest ? e.target.closest('.pt-screen .pt-tile') : null;
+    if (tile) syncPhoneTileBar(tile);
+  });
 
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
@@ -2003,6 +2150,80 @@ function bindEvents() {
     }
     const t = e.target;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+    // Phone tiles on a flip phone: arrow keys move between the tiles and down
+    // to the action bar. Select (Enter or Space) opens the page; a held Select
+    // configures the tile. C configures and E expands directly.
+    if (ui.view === 'minimap' && !typing && !e.altKey && !e.ctrlKey && !e.metaKey && t && t.closest) {
+      const ptTile = t.closest('.pt-screen .pt-tile');
+      const ptBtn = t.closest('.pt-actions .pt-act-btn');
+      if (ptTile || ptBtn) {
+        const isSelect = e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar';
+        if (ptTile && isSelect) {
+          e.preventDefault();
+          if (e.repeat) return;
+          cancelPhoneTileKeyHold();
+          ptKeyFired = null;
+          const hold = { tile: ptTile, timer: 0 };
+          hold.timer = setTimeout(() => {
+            if (ptKeyHold !== hold) return;
+            ptKeyHold = null;
+            ptKeyFired = ptTile;
+            phoneSuppressClickUntil = performance.now() + 600;
+            syncPhoneTileBar(ptTile);
+            openPhoneTileConfig(ptTile.dataset.tileId || '');
+          }, PHONE_TILE_HOLD_MS);
+          ptKeyHold = hold;
+          return;
+        }
+        if (ptTile && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+          e.preventDefault();
+          const dir = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : e.key === 'ArrowUp' ? 'up' : 'down';
+          const screen = ptTile.closest('.pt-screen');
+          const tiles = screen ? Array.from(screen.querySelectorAll('.pt-tile')).map((el) => ({ id: el.dataset.tileId, x: Number(el.dataset.gx), y: Number(el.dataset.gy), w: Number(el.dataset.gw), h: Number(el.dataset.gh) })) : [];
+          const nextId = phoneTileNeighbor(tiles, ptTile.dataset.tileId, dir);
+          const next = nextId && screen ? screen.querySelector(`.pt-tile[data-tile-id="${nextId}"]`) : null;
+          if (next) {
+            next.focus();
+          } else if (dir === 'down') {
+            const phone = ptTile.closest('.pt-phone');
+            const bar = phone ? phone.querySelector('[data-pt-actions]') : null;
+            const btn = bar ? bar.querySelector('.pt-act-btn') : null;
+            if (btn) {
+              syncPhoneTileBar(ptTile);
+              btn.focus();
+            }
+          }
+          return;
+        }
+        if (ptTile && (e.key === 'c' || e.key === 'C')) {
+          e.preventDefault();
+          syncPhoneTileBar(ptTile);
+          openPhoneTileConfig(ptTile.dataset.tileId || '');
+          return;
+        }
+        if (ptTile && (e.key === 'e' || e.key === 'E')) {
+          e.preventDefault();
+          expandPhoneTile(ptTile.dataset.tileId || '');
+          return;
+        }
+        if (ptBtn && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          const row = ptBtn.closest('.pt-actions-row');
+          const btns = row ? Array.from(row.querySelectorAll('.pt-act-btn')) : [];
+          const i = btns.indexOf(ptBtn);
+          if (e.key === 'ArrowUp') {
+            const bar = ptBtn.closest('[data-pt-actions]');
+            const id = (bar && bar.dataset.tile) || '';
+            const back = id ? document.querySelector(`.pt-screen .pt-tile[data-tile-id="${id}"]`) : null;
+            if (back) back.focus();
+          } else {
+            const nextBtn = btns[i + (e.key === 'ArrowRight' ? 1 : -1)];
+            if (nextBtn) nextBtn.focus();
+          }
+          return;
+        }
+      }
+    }
     if (ui.view === 'today' && !typing && !app.review && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       const slides = normalizeDashLayout(ui.dashLayout).slides;
       if (slides > 1) {
@@ -2050,6 +2271,24 @@ function bindEvents() {
         btn.click();
       }
     }
+  });
+
+  // Select on a phone tile: a short press opens the page, a held press was
+  // handled above (configure) and must not also open the page.
+  document.addEventListener('keyup', (e) => {
+    const t = e.target;
+    const ptTile = t && t.closest ? t.closest('.pt-screen .pt-tile') : null;
+    if (!ptTile) return;
+    if (!(e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) return;
+    e.preventDefault();
+    if (ptKeyFired === ptTile) {
+      ptKeyFired = null;
+      cancelPhoneTileKeyHold();
+      return;
+    }
+    const held = ptKeyHold && ptKeyHold.tile === ptTile;
+    cancelPhoneTileKeyHold();
+    if (held) ptTile.click();
   });
 
   // Dashboard: fluid swipe pager. The track follows the pointer, resists at
@@ -2863,7 +3102,7 @@ function bindEvents() {
     toast('Sticky note removed');
   });
 
-  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'record-edit-dialog', 'object-dialog', 'tile-zoom-dialog', 'calc-dialog', 'tile-templates-dialog', 'tile-builder-dialog']) {
+  for (const id of ['capture-dialog', 'quick-dialog', 'history-dialog', 'search-dialog', 'theme-dialog', 'stat-dialog', 'item-dialog', 'record-edit-dialog', 'object-dialog', 'tile-zoom-dialog', 'phone-tile-dialog', 'calc-dialog', 'tile-templates-dialog', 'tile-builder-dialog']) {
     const dlg = document.getElementById(id);
     if (!dlg) continue;
     dlg.addEventListener('click', (e) => {

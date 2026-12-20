@@ -85,7 +85,7 @@ import {
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything, searchResultsHtml, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml, themeDialogHtml, activeFrontEnd, frontEndBarHtml, dayViewToggleHtml } from '../js/views-core.js';
 import { viewToday, viewLibrary, viewCalendar, viewDaily } from '../js/views-plan.js';
-import { viewMinimap } from '../js/views-launcher.js';
+import { viewMinimap, phoneTilesHtml, phoneTileDialogHtml } from '../js/views-launcher.js';
 import {
   FRONT_ENDS, FRONT_STYLES, FRONT_IDS, FRONT_ENDS_KEY, frontEndDef, normalizeFrontEnd, normalizeFrontStyle, frontStyleDef, frontEndNext,
   frontEndForView, defaultFrontEndState, normalizeFrontEndState, loadFrontEnds, saveFrontEnds, frontEndTheme, frontEndStyle,
@@ -99,7 +99,7 @@ import { START_ON_MINIMAP_KEY, PHONE_MAX_WIDTH, loadStartOnMinimap, saveStartOnM
 import {
   PHONE_TILES_KEY, PHONE_TILE_VERSION, PHONE_TILE_GRID, PHONE_TILE_TONES, PHONE_TILE_SLOTS, PHONE_TILE_COMPONENTS,
   defaultPhoneTileConfig, normalizePhoneTileConfig, loadPhoneTileConfig, savePhoneTileConfig, resetPhoneTileConfig,
-  phoneTileComponent, phoneTileToneColor, phoneTilesFromLayout, phoneTilesConfigJson,
+  phoneTileComponent, phoneTileToneColor, phoneTilesFromLayout, phoneTilesConfigJson, PHONE_TILE_HOLD_MS, phoneTileNeighbor,
 } from '../js/phone-tiles.js';
 import { PAGE_REGISTRY, PAGE_GROUP_DEFS, PAGE_GROUP_ITEMS, pageEntry, pageGroupLabel, pageNavGroup } from '../js/page-registry.js';
 import { RECORD_TYPES, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, makeRecord, taskRecord, noteRecord, eventRecord, trackerRecords, gymRecord, stateRecords, summarizeRecords, filterRecords, updateRecord, recordsOn, findRecord, bookRecord, bucketRecord, billRecord, groceryRecord, projectRecord, meetingRecord, habitRecords, subjectRecord, bulkDoneEligible, normalizeRecordSelection, bulkSetRecordsDone, deleteRecord, bulkDeleteRecords, RECORD_FILTERS_KEY, RECORD_FILTER_LIMIT, normalizeRecordFilters, loadRecordFilters, saveRecordFilters, upsertRecordFilter, removeRecordFilter, recordRangeKeys } from '../js/record-model.js';
@@ -1783,6 +1783,56 @@ test('front ends: Mini Map, Map, Glance and Core can match or use their own them
   assert.ok(miniHtml.includes('Front end · Mini Map'));
   assert.ok(miniHtml.includes('Phone-size mini map'));
   assert.equal(miniHtml.includes('class="mini-map"'), false);
+});
+
+test('phone tiles: tap opens the page, long press configures, expand opens the widget, and keys match touch', () => {
+  const state = makeSeed(T);
+  const cfg = defaultPhoneTileConfig();
+  assert.equal(PHONE_TILE_HOLD_MS, 600);
+  // Arrow keys move focus between tiles on the 4 x 7 grid.
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'today', 'right'), 'tasks');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'today', 'down'), 'habits');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'tasks', 'down'), 'notes');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'habits', 'right'), 'notes');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'notes', 'left'), 'habits');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'week', 'right'), 'calendar');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'calendar', 'left'), 'week');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'ideas', 'right'), 'map');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'map', 'up'), 'week');
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'today', 'left'), null);
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'today', 'up'), null);
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'calendar', 'down'), null);
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'calendar', 'right'), null);
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'nope', 'down'), null);
+  assert.equal(phoneTileNeighbor(cfg.tiles, 'today', 'sideways'), null);
+
+  // Each tile keeps its page for tap and carries its id and grid place for keys.
+  const html = phoneTilesHtml({ state, ui: { phoneTiles: cfg, phoneTile: 'tasks' }, todayKey: T }, cfg);
+  const todayComp = phoneTileComponent('plan');
+  const tasksTile = cfg.tiles.find((t) => t.id === 'tasks');
+  const tasksComp = phoneTileComponent(tasksTile.component);
+  assert.ok(html.includes(`data-tile-id="today" data-nav="${todayComp.page}" data-comp="plan"`));
+  assert.equal((html.match(/class="pt-tile /g) || []).length, cfg.tiles.length);
+  assert.ok(html.includes('data-gx="1" data-gy="1" data-gw="2" data-gh="2"'));
+  // The action bar shows the three actions for the current tile (tap, long press, expand).
+  assert.ok(html.includes('data-pt-actions data-tile="tasks"'));
+  assert.ok(html.includes('data-act="phone-tile-open" data-tile="tasks"'));
+  assert.ok(html.includes('data-act="phone-tile-config" data-tile="tasks"'));
+  assert.ok(html.includes('data-act="phone-tile-expand" data-tile="tasks"'));
+  assert.ok(html.includes(`Tile: ${esc(tasksTile.label)} · ${esc(tasksComp.title)}`));
+
+  // Long press and the Configure button open one tile's settings.
+  const dlg = phoneTileDialogHtml({ state, ui: { phoneTiles: cfg }, todayKey: T }, 'tasks');
+  assert.ok(dlg.includes('Configure tile · tasks'));
+  assert.ok(dlg.includes('data-form="phone-tile-config"'));
+  assert.ok(dlg.includes('<input type="hidden" name="tile" value="tasks" />'));
+  assert.ok(dlg.includes('name="component"') && dlg.includes('name="label"') && dlg.includes('name="tone"'));
+  assert.ok(dlg.includes('Save tile'));
+
+  // Guests and read-only owners can open pages, expand widgets and open the dialog.
+  assert.equal(isReadOnlyAllowedAct('phone-tile-open'), true);
+  assert.equal(isReadOnlyAllowedAct('phone-tile-expand'), true);
+  assert.equal(isReadOnlyAllowedAct('phone-tile-config'), true);
 });
 
 test('daily page: the page-tree path goes back to the previous page and up to the Plan section', () => {
