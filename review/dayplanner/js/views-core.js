@@ -1,30 +1,30 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261219f';
+import { icon } from './icons.js?v=20261220a';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261219f';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261219f';
+} from './logic.js?v=20261220a';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261220a';
 import {
   FRONT_ENDS, FRONT_STYLES, frontEndDef, frontEndNext, frontEndForView, frontEndTheme, frontEndStyle,
   frontStyleDef, normalizeFrontEndState,
-} from './front-ends.js?v=20261219f';
-import { coverArtHtml, coverById } from './covers.js?v=20261219f';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261219f';
-import { libraryStructure } from './library.js?v=20261219f';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261219f';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261219f';
+} from './front-ends.js?v=20261220a';
+import { coverArtHtml, coverById } from './covers.js?v=20261220a';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261220a';
+import { libraryStructure } from './library.js?v=20261220a';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261220a';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261220a';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261219f';
+} from './permissions.js?v=20261220a';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261219f';
+} from './calendar.js?v=20261220a';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261219f';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261219f';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261220a';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261220a';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -176,6 +176,26 @@ function recordLinksHtml(state, type, id) {
     return `<div class="record-links"><span class="field-label">Linked task</span><button type="button" class="record-link-row" data-act="record-open-related" data-type="task" data-id="${esc(task.id)}">${icon('tasks', 12)}<span>${esc(cut(task.title, 100))}${task.done ? ' · Done' : ''}</span>${icon('right', 12)}</button></div>`;
   }
   return '';
+}
+
+// The page tree in a page head: where you are, one level up and one page back.
+// `group` is the parent crumb (for example Plan) and `opts.up` is the parent
+// page it opens (for example the Planner index). Back returns to the page you
+// came from; with no earlier page it goes up to the parent page.
+export function pageTreeHtml(ui, group, page, opts = {}) {
+  const upId = opts.up && VIEW_META[opts.up] ? opts.up : '';
+  const up = upId ? VIEW_META[upId] : null;
+  const trail = Array.isArray(ui && ui.pageTrail) ? ui.pageTrail : [];
+  const prevId = trail.length ? trail[trail.length - 1] : '';
+  const prev = prevId && prevId !== (ui && ui.view) && VIEW_META[prevId] ? VIEW_META[prevId] : null;
+  const backTo = prev || up;
+  const back = backTo
+    ? `<button type="button" class="eyebrow-back" ${prev ? 'data-act="nav-back"' : `data-nav="${esc(upId)}"`} title="${prev ? `Back to the previous page: ${esc(backTo.title)}` : `Back to ${esc(backTo.title)}`}" aria-label="Back to ${esc(backTo.title)}">${icon('left', 11)} Back<span class="eyebrow-back-to"> to ${esc(backTo.title)}</span></button>`
+    : '';
+  const crumb = up
+    ? `<button type="button" class="eyebrow-crumb" data-nav="${esc(upId)}" title="Go up to ${esc(up.title)} (${esc(group)} section)">${esc(group)}</button>`
+    : `<span class="eyebrow-crumb">${esc(group)}</span>`;
+  return `<nav class="eyebrow page-tree" aria-label="Page path">${back}${back ? '<span class="eyebrow-sep" aria-hidden="true">|</span>' : ''}${crumb}<span class="eyebrow-sep" aria-hidden="true">›</span><span class="eyebrow-now" aria-current="page">${esc(page)}</span></nav>`;
 }
 
 /* ------------------------------------------------------------- chrome */

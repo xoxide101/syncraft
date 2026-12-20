@@ -8,9 +8,9 @@
 // key is "<type>:<id>" so a record can be found from any list or search.
 // home is the page that owns the item for viewing and editing: { view, label }.
 
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261219f';
-import { libraryCards, updateLibraryCard, removeLibraryCard } from './library.js?v=20261219f';
-import { normalizeGym, updateGymSession, deleteGymSession, GYM_TYPE_LABELS, GYM_INTENSITY_LABELS } from './gym.js?v=20261219f';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261220a';
+import { libraryCards, updateLibraryCard, removeLibraryCard } from './library.js?v=20261220a';
+import { normalizeGym, updateGymSession, deleteGymSession, GYM_TYPE_LABELS, GYM_INTENSITY_LABELS } from './gym.js?v=20261220a';
 
 export const RECORD_TYPES = [
   'task', 'note', 'event', 'tracker', 'gym', 'idea', 'needed', 'card', 'video', 'module', 'goal', 'deadline',

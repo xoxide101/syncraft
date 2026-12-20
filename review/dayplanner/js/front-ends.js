@@ -3,7 +3,7 @@
 // can use the same theme and style as the others (match) or its own.
 // Saved in localStorage under FRONT_ENDS_KEY. Pure data: no DOM here.
 
-import { THEMES, normalizeTheme } from './theme.js?v=20261219f';
+import { THEMES, normalizeTheme } from './theme.js?v=20261220a';
 
 export const FRONT_ENDS_KEY = 'studyplanner.mock.frontends.v1';
 export const FRONT_ENDS_VERSION = 1;

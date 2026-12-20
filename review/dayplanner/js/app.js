@@ -1,42 +1,42 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261219f';
-import { loadState, saveState, resetState } from './store.js?v=20261219f';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261220a';
+import { loadState, saveState, resetState } from './store.js?v=20261220a';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml,
-} from './views.js?v=20261219f';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261219f';
-import { objectInfo } from './objects.js?v=20261219f';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261219f';
+} from './views.js?v=20261220a';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261220a';
+import { objectInfo } from './objects.js?v=20261220a';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261220a';
 import {
   loadFrontEnds, saveFrontEnds, normalizeFrontEnd, normalizeFrontEndState, frontEndDef, frontStyleDef,
   frontEndForView, setFrontEndTheme, setFrontEndStyle, setFrontEndMatch, applyFrontEndLook,
-} from './front-ends.js?v=20261219f';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261219f';
+} from './front-ends.js?v=20261220a';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261220a';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261219f';
-import { icon } from './icons.js?v=20261219f';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261219f';
-import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261219f';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261219f';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261219f';
+} from './dashboard.js?v=20261220a';
+import { icon } from './icons.js?v=20261220a';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261220a';
+import { tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261220a';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261220a';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261220a';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261219f';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261219f';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261219f';
-import { startViewFor } from './start-pref.js?v=20261219f';
-import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261219f';
-import { decodeTemplateShare } from './planner-templates.js?v=20261219f';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261219f';
-import { dueReminders } from './reminders.js?v=20261219f';
-import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261219f';
-import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261219f';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261219f';
+} from './stat-links.js?v=20261220a';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261220a';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261220a';
+import { startViewFor } from './start-pref.js?v=20261220a';
+import { loadPhoneTileConfig, resetPhoneTileConfig } from './phone-tiles.js?v=20261220a';
+import { decodeTemplateShare } from './planner-templates.js?v=20261220a';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261220a';
+import { dueReminders } from './reminders.js?v=20261220a';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261220a';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261220a';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261220a';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -80,6 +80,7 @@ const bootGuest = (() => {
 const ui = {
   theme: initialTheme,
   view: 'today',
+  pageTrail: [],
   miniMode: 'mini',
   frontEnd: 'glance',
   frontEnds: bootFrontEnds,
@@ -1003,13 +1004,23 @@ function viewFromHash() {
   return VIEW_META[h] ? h : null;
 }
 
-function go(view) {
+// Page trail for the Back crumb: the pages visited before the current one.
+function pushPageTrail(from) {
+  if (!VIEW_META[from]) return;
+  const trail = Array.isArray(ui.pageTrail) ? ui.pageTrail.slice() : [];
+  trail.push(from);
+  if (trail.length > 40) trail.splice(0, trail.length - 40);
+  ui.pageTrail = trail;
+}
+
+function go(view, opts = {}) {
   if (!VIEW_META[view]) view = 'today';
   if (view !== 'today' && ui.tileZoom) {
     closeDialog('tile-zoom-dialog');
     ui.tileZoom = null;
   }
   const changed = ui.view !== view;
+  if (changed && !opts.keepTrail) pushPageTrail(ui.view);
   ui.view = view;
   ui.navOpen = false;
   if (ui.navGroup !== 'all') {
@@ -1033,6 +1044,16 @@ function go(view) {
     const main = document.getElementById('main');
     if (main) main.scrollTop = 0;
   }
+}
+
+// Back one page: return to the page you came from. With no earlier page, go
+// up to the Planner index (the Plan section home).
+function goBack() {
+  const trail = Array.isArray(ui.pageTrail) ? ui.pageTrail.slice() : [];
+  while (trail.length && !VIEW_META[trail[trail.length - 1]]) trail.pop();
+  const prev = trail.pop();
+  ui.pageTrail = trail;
+  go(prev || 'index', { keepTrail: true });
 }
 
 function saveNavPrefs() {
@@ -1688,6 +1709,7 @@ function resetDemo() {
   saveState(state);
   Object.assign(ui, {
     view: 'today',
+    pageTrail: [],
     navOpen: false,
     calMonth: `${todayKey.slice(0, 7)}-01`,
     calSelected: todayKey,
@@ -1784,6 +1806,7 @@ const app = {
   },
   render,
   go,
+  goBack,
   setView,
   toast,
   openCapture,

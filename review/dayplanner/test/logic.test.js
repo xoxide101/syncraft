@@ -84,7 +84,7 @@ import {
 } from '../js/lifestyle.js';
 import { PROFILES_KEY, PROFILE_IDS, defaultProfiles, normalizeProfiles, loadProfiles, saveProfile, saveProfiles } from '../js/profiles.js';
 import { searchEverything, searchResultsHtml, recordEditDialogHtml, itemDialogHtml, VIEW_META, NAV_GROUPS, normalizeNavGroup, navGroupOf, sidebarHtml, topbarHtml, themeDialogHtml, activeFrontEnd, frontEndBarHtml, dayViewToggleHtml } from '../js/views-core.js';
-import { viewToday, viewLibrary, viewCalendar } from '../js/views-plan.js';
+import { viewToday, viewLibrary, viewCalendar, viewDaily } from '../js/views-plan.js';
 import { viewMinimap } from '../js/views-launcher.js';
 import {
   FRONT_ENDS, FRONT_STYLES, FRONT_IDS, FRONT_ENDS_KEY, frontEndDef, normalizeFrontEnd, normalizeFrontStyle, frontStyleDef, frontEndNext,
@@ -1783,6 +1783,29 @@ test('front ends: Mini Map, Map, Glance and Core can match or use their own them
   assert.ok(miniHtml.includes('Front end · Mini Map'));
   assert.ok(miniHtml.includes('Phone-size mini map'));
   assert.equal(miniHtml.includes('class="mini-map"'), false);
+});
+
+test('daily page: the page-tree path goes back to the previous page and up to the Plan section', () => {
+  const state = makeSeed(T);
+  const html = viewDaily({ state, ui: { view: 'daily', theme: 'light', daySelected: '2026-01-10', pageTrail: ['weekly'] }, todayKey: T });
+  assert.ok(html.includes('class="eyebrow page-tree"'));
+  assert.ok(html.includes('<h1 class="page-title">Saturday 10 January</h1>'));
+  // Back returns to the page you came from.
+  assert.ok(html.includes('class="eyebrow-back" data-act="nav-back" title="Back to the previous page: Weekly page"'));
+  assert.ok(html.includes('Back<span class="eyebrow-back-to"> to Weekly page</span>'));
+  // Plan is the parent crumb and opens the Planner index; Daily page is where you are.
+  assert.ok(html.includes('class="eyebrow-crumb" data-nav="index" title="Go up to Planner index (Plan section)">Plan</button>'));
+  assert.ok(html.includes('<span class="eyebrow-now" aria-current="page">Daily page</span>'));
+  assert.equal(html.includes('<div class="eyebrow">Plan · Daily page</div>'), false);
+
+  // No earlier page: Back leads out to the Plan hub, Planner index.
+  const fresh = viewDaily({ state, ui: { view: 'daily', theme: 'light', daySelected: '2026-01-10' }, todayKey: T });
+  assert.ok(fresh.includes('class="eyebrow-back" data-nav="index" title="Back to Planner index"'));
+  assert.ok(fresh.includes('Back<span class="eyebrow-back-to"> to Planner index</span>'));
+  assert.equal(fresh.includes('data-act="nav-back"'), false);
+
+  // A read-only or guest view can use Back.
+  assert.equal(isReadOnlyAllowedAct('nav-back'), true);
 });
 
 test('objects: registry resolves top-level and nested records with storage', () => {

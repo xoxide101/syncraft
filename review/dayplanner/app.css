@@ -467,6 +467,15 @@ textarea.input { resize: vertical; line-height: 1.5; }
   color: var(--ink-dim);
   font-weight: 700;
 }
+/* Page-tree breadcrumb: Back and the parent crumb are buttons */
+.page-tree { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+.page-tree button { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+.page-tree button:hover { color: var(--accent-deep); text-decoration: underline; text-underline-offset: 2px; }
+.page-tree button:focus-visible { outline: 2px solid var(--accent-deep); outline-offset: 2px; border-radius: 3px; }
+.page-tree .ico { flex: none; }
+.eyebrow-sep { opacity: .55; }
+.eyebrow-now { color: var(--ink-soft); }
+@media (max-width: 640px) { .eyebrow-back-to { display: none; } }
 .page-title { font-family: var(--hand); font-size: 30px; margin: 2px 0 0; line-height: 1.15; font-weight: 600; }
 .page-sub { color: var(--ink-soft); margin: 5px 0 0; font-size: 13.5px; }
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

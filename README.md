@@ -48,7 +48,8 @@ Then open `http://localhost:8000/`.
   ends in order — **Mini Map**, **Map**, **Glance** and **Core** — in a sidebar
   **Front ends** block and a top bar switch, plus a **⇄** toggle that steps to
   the next front end. Every tile on the **Map** front end shows its name inside
-  the tile. Each front end can match the others or use its own theme
+  the tile. The Dayplanner Daily page shows a page path above its title:
+  **Back** returns to the previous page and **Plan** opens the Planner index. Each front end can match the others or use its own theme
   and style (Classic, Flat, Bold) from the palette dialog. The Dayplanner dashboard
   pager shows numbered page buttons and left and right arrows at the top left.
   Dayplanner **Settings & backup** has an **Import spreadsheet** card that
