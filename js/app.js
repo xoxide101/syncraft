@@ -18,7 +18,7 @@ import { openSpace } from './space.js?v=16';
 import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } from './ai.js?v=2';
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
-import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel } from './notebook.js?v=1';
+import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=2';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';
@@ -4713,10 +4713,15 @@ function renderTree() {
   const binderVisible = (b) =>
     !q || match(b.name) || notebooksIn(b.id).some((nb) => notebookVisible(nb));
 
-  let html = renderOutlineHtml();
-  html += `<div class="row ${active.kind === 'inbox' ? 'active' : ''}" data-inbox="1" role="treeitem" title="Quick ideas with no page yet">
+  // In the Notebook the tree is the way to pages, so it shows the shelves,
+  // binders, folders and pages only. The board outline stays on the whiteboard.
+  const pagesOnly = wsMode === 'notebook';
+  let html = pagesOnly ? '' : renderOutlineHtml();
+  if (!pagesOnly) {
+    html += `<div class="row ${active.kind === 'inbox' ? 'active' : ''}" data-inbox="1" role="treeitem" title="Quick ideas with no page yet">
     <span class="ic">✉</span><span class="name">Inbox</span><span class="count">${data.inbox.notes.length}</span>
   </div>`;
+  }
 
   html += `<div class="group-head">Shelves<span class="line"></span><button data-act="add-binder" title="New shelf" aria-label="New shelf">+</button></div>`;
   if (!data.binders.length) html += `<p class="empty-hint">A shelf groups binders. Add one, or keep binders loose below.</p>`;
@@ -7664,6 +7669,8 @@ treeEl.addEventListener('click', (event) => {
   const page = event.target.closest('[data-page-id]');
   if (page) {
     selectPage(page.dataset.pageId);
+    // A folded tree sits over the page, so it steps aside once a page is picked.
+    if (wsMode === 'notebook' && sidebarIsFolded()) closeSidebar();
     return;
   }
   const row = event.target.closest('[data-toggle]');
@@ -22125,8 +22132,13 @@ function setWorkspace(mode, tell = true) {
     nbFlushSave();
     nbEnsurePage();
     sectionView = null;
+    // The library tree stays next to the notebook, so the page path is in view.
+    if (!sidebarIsFolded() && document.body.classList.contains('sidebar-closed')) {
+      document.body.classList.remove('sidebar-closed');
+    }
     applyWorkspace();
     persist();
+    renderTree();
     renderNotebook();
     if (tell && changed) toast('Notebook view. The same page, ready to write.');
     return;
@@ -22358,8 +22370,20 @@ function renderNotebook() {
   const blocks = pageBlocks(page.notes || []);
   const count = blocks.length;
   const color = esc(notebook.color || '#6fb3ff');
+  const crumbSep = '<span class="nb-crumb-sep" aria-hidden="true">›</span>';
+  const crumbHtml = notebookPath({ binder, notebook, section, page }).map((step) => {
+    if (step.kind === 'page') {
+      return `<span class="nb-crumb-here" aria-current="page"><span class="dot" style="background:${color}"></span><b id="nb-crumb-page">${esc(step.name)}</b></span>`;
+    }
+    if (step.kind === 'section') {
+      return `<span class="nb-crumb-part nb-crumb-label" title="Section: ${esc(step.name)}">${esc(step.name)}</span>`;
+    }
+    const label = step.kind === 'shelf' ? 'Shelf' : 'Notebook';
+    return `<button type="button" class="nb-crumb-part" data-nb-crumb="${step.kind}" data-nb-crumb-id="${esc(step.id)}" title="${label}: ${esc(step.name)}">${esc(step.name)}</button>`;
+  }).join(crumbSep);
   el.dataset.pageId = page.id;
-  el.innerHTML = `<header class="nb-top">
+  el.innerHTML = `<nav class="nb-crumb" aria-label="Where you are"><span class="nb-crumb-mark" style="background:${color}" aria-hidden="true">▤</span>${crumbHtml}</nav>
+    <header class="nb-top">
       <div class="nb-brand"><span class="nb-mark" style="background:${color}" aria-hidden="true">▤</span><div><b>Notebook</b><span>${esc((binder ? binder.name + ' / ' : '') + notebook.name)}</span></div></div>
       <label class="nb-book"><span>Notebook</span><select id="nb-notebook" aria-label="Choose a notebook">${bookOptions}</select></label>
       <div class="nb-top-tools">
@@ -22518,6 +22542,38 @@ function nbHasSelection() {
   return !!(sel && !sel.isCollapsed && sel.rangeCount && String(sel.toString()).length);
 }
 
+// A step in the Notebook header path: a shelf opens the tree at its row, a
+// notebook or section goes to its last page, and the page is where you are.
+function nbCrumbGo(kind, id) {
+  const hit = nbHit();
+  if (!hit) return;
+  nbFlushSave();
+  if (kind === 'shelf') {
+    expanded.add('binder:' + id);
+    expanded.add('nb:' + hit.notebook.id);
+    expanded.add('sec:' + hit.section.id);
+    persist();
+    renderTree();
+    if (sidebarIsFolded() || document.body.classList.contains('sidebar-closed')) openSidebar();
+    const row = treeEl.querySelector(`[data-toggle="binder:${CSS.escape(id)}"]`);
+    if (row) row.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const notebook = data.notebooks.find((nb) => nb.id === id);
+  if (!notebook) return;
+  const section = (notebook.sections || [])[0];
+  if (!section) return;
+  const last = nbLastPage.get(section.id);
+  const page = (last && (section.pages || []).find((row) => row.id === last)) || (section.pages || [])[0];
+  if (!page) {
+    toast('That notebook has no page yet.');
+    return;
+  }
+  expanded.add('nb:' + notebook.id);
+  expanded.add('sec:' + section.id);
+  selectPage(page.id);
+}
+
 function nbClick(event) {
   const btn = event.target.closest('button, [data-ws]');
   if (!btn || !nbViewEl.contains(btn)) return;
@@ -22525,6 +22581,10 @@ function nbClick(event) {
   const hit = nbHit();
   if (data.ws) {
     setWorkspace(data.ws);
+    return;
+  }
+  if (data.nbCrumb) {
+    nbCrumbGo(data.nbCrumb, data.nbCrumbId || '');
     return;
   }
   if (data.nbPage) {
@@ -22773,6 +22833,10 @@ nbViewEl?.addEventListener('input', (event) => {
     nbTouch('Rename the page');
     const name = truncateTitle(String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+/g, ' ').trim());
     hit.page.name = name || 'Untitled page';
+    const here = nbViewEl.querySelector('#nb-crumb-page');
+    if (here) here.textContent = hit.page.name;
+    const treeRow = treeEl.querySelector('.row[data-page-id].active .name');
+    if (treeRow) treeRow.textContent = hit.page.name;
     nbSaveSoon();
     return;
   }
@@ -22851,6 +22915,10 @@ nbViewEl?.addEventListener('focusout', (event) => {
       if (!name) t.textContent = hit.page.name;
       const row = nbViewEl.querySelector('.nb-page-row.on b');
       if (row) row.textContent = hit.page.name;
+      const here = nbViewEl.querySelector('#nb-crumb-page');
+      if (here) here.textContent = hit.page.name;
+      const treeRow = treeEl.querySelector('.row[data-page-id].active .name');
+      if (treeRow) treeRow.textContent = hit.page.name;
     }
   } else if (t.matches('[data-nb-rich]')) {
     // A card with no title takes its title from the first line, like the board.

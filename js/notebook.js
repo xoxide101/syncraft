@@ -142,6 +142,17 @@ export function pageLabel(page) {
   return truncateTitle(String(page && page.name ? page.name : '').trim()) || 'Untitled page';
 }
 
+// The steps from the shelf to the open page, for the Notebook header. Each
+// step has a kind, a name and the id to open. The page is the last step.
+export function notebookPath({ binder = null, notebook = null, section = null, page = null } = {}) {
+  const steps = [];
+  if (binder && binder.id) steps.push({ kind: 'shelf', id: binder.id, name: truncateTitle(String(binder.name || '').trim()) || 'Shelf' });
+  if (notebook && notebook.id) steps.push({ kind: 'book', id: notebook.id, name: truncateTitle(String(notebook.name || '').trim()) || 'Notebook' });
+  if (section && section.id) steps.push({ kind: 'section', id: section.id, name: truncateTitle(String(section.name || '').trim()) || 'Section' });
+  if (page && page.id) steps.push({ kind: 'page', id: page.id, name: pageLabel(page), current: true });
+  return steps;
+}
+
 // A short count line for a page in the Notebook page list.
 export function pageCountLabel(page) {
   const count = page && Array.isArray(page.notes)

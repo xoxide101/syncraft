@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   blockKind, blockLabel, readingOrder, pageBlocks, siblingBlocks,
   lineKindAfter, insertDocLine, removeDocLine, newCardSpot,
-  marksHtml, pageLabel, pageCountLabel,
+  marksHtml, pageLabel, pageCountLabel, notebookPath,
 } from '../js/notebook.js';
 
 const card = (id, x, y, extra = {}) => ({ id, class: 'note', x, y, w: 200, h: 120, ...extra });
@@ -130,4 +130,29 @@ test('a page shows its name and how many blocks it holds', () => {
   assert.equal(pageCountLabel({ notes: [card('a'), card('b'), { id: 'g', class: 'index' }] }), '2 blocks');
   assert.equal(pageCountLabel({ notes: [card('a')] }), '1 block');
   assert.equal(pageCountLabel({}), '0 blocks');
+});
+
+test('the Notebook path runs from the shelf to the open page', () => {
+  const steps = notebookPath({
+    binder: { id: 'b1', name: 'Studio' },
+    notebook: { id: 'n1', name: 'Field Notes' },
+    section: { id: 's1', name: 'Boards' },
+    page: { id: 'p1', name: 'Welcome' },
+  });
+  assert.deepEqual(steps.map((s) => s.kind), ['shelf', 'book', 'section', 'page']);
+  assert.deepEqual(steps.map((s) => s.name), ['Studio', 'Field Notes', 'Boards', 'Welcome']);
+  assert.equal(steps[3].current, true);
+  assert.equal(steps[0].current, undefined);
+});
+
+test('a loose notebook path starts at the notebook and names an empty page', () => {
+  const steps = notebookPath({
+    binder: null,
+    notebook: { id: 'n1', name: 'Loose binder' },
+    section: { id: 's1', name: 'Notes' },
+    page: { id: 'p1', name: '' },
+  });
+  assert.deepEqual(steps.map((s) => s.kind), ['book', 'section', 'page']);
+  assert.equal(steps[2].name, 'Untitled page');
+  assert.deepEqual(notebookPath(), []);
 });

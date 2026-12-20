@@ -18,7 +18,13 @@ Then open `http://localhost:8000/`.
 - **Whiteboard | Notebook view switch** in the menu bar: **▦ Whiteboard**
   shows the freeform board (the default) and **▤ Notebook** shows the same
   page as a OneNote-style notebook sheet. The View menu has the same two
-  items, and the chosen view stays after a reload. The notebook has a
+  items, and the chosen view stays after a reload. The library tree stays
+  beside the page in Notebook view: it lists shelves, binders, folders and
+  pages, marks the open page, and a click on a page opens it in the notebook.
+  A path header under the ribbon shows where you are: shelf › notebook ›
+  section › page. Click a shelf to show its row in the tree, or the notebook
+  name to open its first page. On a narrow screen the tree opens with ☰ and
+  folds away after you pick a page. The notebook has a
   notebook picker, section tabs (each section opens on its last page), a page
   list with block counts, and a page with an editable title and one block per
   card in reading order. Edit in place: a group shows its cards under it, a

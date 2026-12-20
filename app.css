@@ -7904,13 +7904,17 @@ body.wm .empty .card { color: #111; }
 body.notebooking .mode-switch { display: none; }
 body.notebooking .ws-switch { margin-left: auto; }
 
-/* The Notebook view takes the whole stage. The board stays underneath. */
-body.notebooking #sidebar,
-body.notebooking #sidebar-open,
+/* The Notebook view takes the whole stage. The board stays underneath. The
+   library tree stays beside the stage, so pages are one click away. */
 body.notebooking #rail,
 body.notebooking .tabs-bar,
 body.notebooking #wm-bar,
 body.notebooking #wm-today { display: none !important; }
+/* The sidebar keeps the search box and the tree; board tools step aside. */
+body.notebooking #view-panel,
+body.notebooking #tree-tools,
+body.notebooking #tag-panel,
+body.notebooking .sidebar-foot { display: none !important; }
 body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 .notebook-view {
@@ -7927,6 +7931,57 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 }
 
 .notebook-view[hidden] { display: none; }
+
+/* Where you are: the path from the shelf to the open page, under the ribbon. */
+.nb-crumb {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 16px;
+  background: #f4f6fa;
+  border-bottom: 1px solid #d9dde5;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.nb-crumb-mark {
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 11px;
+}
+.nb-crumb-part {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  color: #42506a;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font: 600 12px var(--ui);
+  cursor: pointer;
+}
+.nb-crumb-part:hover { color: #1c2430; background: #e1e8f2; }
+.nb-crumb-part:focus-visible { outline: 2px solid #2f6fc4; outline-offset: 1px; }
+.nb-crumb-label { cursor: default; }
+.nb-crumb-label:hover { color: #42506a; background: transparent; }
+.nb-crumb-sep { flex: 0 0 auto; color: #9aa3b2; font: 600 12px var(--ui); }
+.nb-crumb-here {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  color: #1c2430;
+  font: 700 12px var(--ui);
+}
+.nb-crumb-here .dot { width: 8px; height: 8px; border-radius: 50%; }
 
 .nb-top {
   flex: 0 0 auto;
@@ -8411,6 +8466,7 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 @media (max-width: 760px) {
   .ws-btn { padding: 5px 7px; font-size: 9px; letter-spacing: 0.03em; }
+  .nb-crumb { padding: 6px 10px; }
   .nb-top { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
   .nb-brand div span { display: none; }
   .nb-book { order: 3; flex: 1 1 100%; }
