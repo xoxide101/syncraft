@@ -1096,6 +1096,69 @@ export function cleanPageComponents(raw) {
   return out;
 }
 
+// Research records pulled from open sources (OpenAlex, Europe PMC and more).
+// A card keeps every record it holds, so the words and the details stay saved
+// with the card and travel with it in export and import.
+export function cleanResearch(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = (value, max) => String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+  const list = (value, max, len) => {
+    const out = [];
+    const seen = new Set();
+    for (const item of Array.isArray(value) ? value : []) {
+      const word = text(item, len);
+      const key = word.toLowerCase();
+      if (!word || seen.has(key)) continue;
+      seen.add(key);
+      out.push(word);
+      if (out.length >= max) break;
+    }
+    return out;
+  };
+  const link = (value) => {
+    const raw = String(value == null ? '' : value).trim();
+    return /^https?:\/\/[^\s"'<>]+$/i.test(raw) ? raw.slice(0, 1500) : '';
+  };
+  const records = [];
+  const seen = new Set();
+  for (const item of Array.isArray(raw.sources) ? raw.sources : []) {
+    if (!item || typeof item !== 'object') continue;
+    const doi = text(item.doi, 200).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
+    const record = {
+      source: text(item.source, 24),
+      sourceName: text(item.sourceName, 60),
+      id: text(item.id, 160),
+      title: text(item.title, 500),
+      authors: list(item.authors, 60, 160),
+      year: text(item.year, 12),
+      venue: text(item.venue, 240),
+      type: text(item.type, 100),
+      abstract: text(item.abstract, 4000),
+      subjects: list(item.subjects, 12, 90),
+      keywords: list(item.keywords, 14, 90),
+      doi: /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi : '',
+      url: link(item.url),
+      pdf: link(item.pdf),
+      citations: item.citations != null && Number.isFinite(Number(item.citations)) ? Math.max(0, Math.round(Number(item.citations))) : null,
+      openAccess: item.openAccess === 'yes' || item.openAccess === 'no' ? item.openAccess : '',
+      publisher: text(item.publisher, 160),
+      language: text(item.language, 24),
+      extra: (Array.isArray(item.extra) ? item.extra : [])
+        .filter((entry) => entry && typeof entry === 'object' && text(entry.label, 40) && text(entry.value, 300))
+        .slice(0, 10)
+        .map((entry) => ({ label: text(entry.label, 40), value: text(entry.value, 300) })),
+      fetchedAt: isoTime(item.fetchedAt, ''),
+    };
+    if (!record.title && !record.doi && !record.url) continue;
+    const key = record.doi ? 'doi:' + record.doi.toLowerCase() : record.source + ':' + (record.id || record.url || record.title).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    records.push(record);
+    if (records.length >= 40) break;
+  }
+  return records.length ? { sources: records } : null;
+}
+
 export function cleanNotes(list) {
   const notes = (Array.isArray(list) ? list : []).filter((n) => n && n.id)
     .map((n) => {
@@ -1141,6 +1204,7 @@ export function cleanNotes(list) {
       sized: n.sized === true ? true : undefined,
       color: isColor(n.color) ? n.color : 'yellow',
       capture: cleanCapture(n.capture),
+      research: cleanResearch(n.research),
       ink: cleanInk(n.ink),
       marks: cleanMarks(n.marks),
       attachments: cleanAttachments(n.attachments),

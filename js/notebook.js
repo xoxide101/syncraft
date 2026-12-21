@@ -4,7 +4,7 @@
 // whiteboard and the notebook read and write the same cards, so an edit in one
 // view shows in the other.
 
-import { esc, inlineParts, truncateTitle, uid } from './model.js?v=35';
+import { esc, inlineParts, truncateTitle, uid } from './model.js?v=36';
 
 export function blockKind(note) {
   if (!note) return 'note';

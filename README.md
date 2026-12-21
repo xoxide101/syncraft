@@ -117,6 +117,31 @@ Then open `http://localhost:8000/`.
   item in export and import. The default sub category is **General**.
 - A note takes up to 8 tags, separated by commas. The card shows the first three.
   Search finds a tag.
+- **Gather research**: **Insert → Research…**, the **Research** button in the View
+  panel, or **⋯ → Gather research…** opens one window. Pick a subject (All
+  subjects, Computing & AI, Physics, Medicine & biology, Earth & environment,
+  Education & social, Data & software, History & books) to narrow the sources,
+  pick a source and search. The sources are OpenAlex, arXiv, Crossref, Semantic
+  Scholar, Europe PMC (PubMed, PMC, bioRxiv, medRxiv, PLOS, eLife),
+  ClinicalTrials.gov, DOAJ, Zenodo, DataCite, HAL, INSPIRE-HEP, Hugging Face
+  Papers, Internet Archive, ERIC and USGS Publications (through OpenAlex). Each
+  result shows its title, authors, year, venue, citation count and subject
+  chips. **Details**
+  opens the full sections: Abstract, Authors, Subjects, Keywords, Details and
+  Links. **Save as card** makes a new card with the title, sub category,
+  information, up to 8 tags, the sections as text and the source record.
+  **Into** picks a new card, the picked card or any plain note card on the
+  board, and **Merge into card** adds the record's sections, joins its tags and
+  keeps every record on the card, so one card can collect several sources for
+  one subject. The same record is not added twice, and a full card says so. A
+  research card keeps its size and the words scroll inside it; resize it by
+  hand to see more.
+  Cards keep their records in `research`, also in export and import. A source
+  must let the browser read it: CORE and BASE need an API key, Google Scholar,
+  DBLP, OpenReview, NASA NTRS, OSTI and CERN CDS block browser reads, USGS
+  Publications does not send a browser read header (its works come through
+  OpenAlex), and ADS needs a token, so they are not in the list. Semantic
+  Scholar often limits requests; when it does, the window says so.
 - **List card**: right-click a card and pick **Add list to this card**. The card
   becomes a list with two items. Right-click it again for **Add item to the
   list**. Double-click an item to rename it, then press Enter.

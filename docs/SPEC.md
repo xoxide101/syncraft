@@ -393,7 +393,7 @@ how the app should behave while you do it.
 | 2 | Play | open | Sketch | Stay out of the way. No structure, no judging. | partly |
 | 3 | Name | close | Outline | Help name the parts. That is the first structure. | partly |
 | 4 | Sort | close | Group | Suggest what belongs together. | gap |
-| 5 | Gather | open | Folder | Pull in related pages, clips and sources. | gap |
+| 5 | Gather | open | Folder | Pull in related pages, clips and sources. | partly |
 | 6 | Rest | pause | any | Let it sit. Bring it back: "you have not looked at this in 2 weeks." | partly |
 | 7 | See | close | Binder | Show the whole thing at once, so the shape clicks. | partly |
 | 8 | Test | close | Shelf | Hold it next to the others: gaps, contradictions, weak spots. | gap |
@@ -423,14 +423,17 @@ A new Idea from Listen starts a new work. It is not the same work as the Product
 
 ### Status in the prototype
 
-- **Built:** Notice, and the board that Play needs.
+- **Built:** Notice, Gather sources (Insert → Research… pulls the words of
+  open research sources into cards, as new cards or merged into one card), and
+  the board that Play needs.
 - **Partly:** Name (an Idea or a Group can have a name; an Outline cannot), Rest
   (pause the work and resume it; no reminder yet), See (open a Group and fit it),
   Share (JSON export only).
-- **Gap:** Sort, Gather, Test, Link, Choose, Shape, Listen.
+- **Gap:** Sort, Test, Link, Choose, Shape, Listen.
 
 The prototype has no Sort view yet. It does not compare works, link works, cut a
-Collection or publish a Product.
+Collection or publish a Product. Gather pulls sources into cards; pulling in
+pages and clips is still the library and the capture tools.
 
 ## 15. Shape and size
 

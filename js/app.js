@@ -7,9 +7,9 @@ import { mapBook } from './core/book-map.js?v=16';
 import { readPdf } from './core/pdf-book.js?v=9';
 import { syncConfig, pullBoard, pushBoard } from './core/sync.js?v=1';
 import { boardTree as boardTreeOf, boardBranch, boardChildren, boardRows, fixBoardParents } from './boards.js?v=1';
-import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, cleanPageComponents, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=35';
+import { esc, STAGE_LABEL, normalize, truncateTitle, uid, number, isColor, contentTitle, firstLine, htmlText, cleanAnchor, cleanTags, cleanTodos, cleanStage, cleanTree, cleanLinks as cleanLinksOf, sectionsFromText, inlineParts, wordText, COLORS, NOTE_HEX, COLOR_HEX_RE, LINK_COLORS, LINK_WEIGHTS, LINK_PINS, normalizePin, INLINE_COLORS, CAPTURE_TYPES, CAPTURE_FORM, FORM_NAMES, CHART_TYPES, DOC_KINDS, docTextMax, TODOS_MAX, STAGES, LIST_ITEMS_MAX, DOC_SECTIONS_MAX, NOTE_TEXT_MAX, cleanAttachments, cleanPageComponents, isoTime, cleanHistory, HISTORY_MAX, HISTORY_SNAPSHOT_MAX, DELETED_MAX, ACTIVITY_MAX } from './model.js?v=36';
 import { LADDER, RUNGS, rungText, moveFolder, moveBinder, shiftShelf, setShelfColor, setBinderColor, setShelfNote, shelfRows, boardRestoreBranch, deletedBytes, formatBytes } from './library.js?v=2';
-import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=47';
+import { renderNote, chartSeries, chartSvg, shortCode, picturePlace } from './cards.js?v=48';
 import { texFigure, MATH_EXAMPLES, TEX_MAX } from './core/math.js?v=1';
 import { mermaidFigure, DIAGRAM_EXAMPLES, DIAGRAM_MAX } from './core/diagram.js?v=2';
 import { enhanceFigures, figureHtml } from './core/figures.js?v=2';
@@ -18,7 +18,8 @@ import { openSpace } from './space.js?v=16';
 import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } from './ai.js?v=2';
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
-import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=2';
+import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=3';
+import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=1';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';
@@ -9708,6 +9709,7 @@ function ribbonAction(act) {
   if (act === 'equation') { openInlineFigure('math'); return; }
   if (act === 'diagram') { openInlineFigure('diagram'); return; }
   if (act === 'link') { insertInlineLink().catch(() => toast('The link could not be inserted.')); return; }
+  if (act === 'research') { openResearch(); return; }
   if (act === 'pen-board') { setPen(!penOn); return; }
   if (act === 'erase-board') { $('ink-erase')?.click(); return; }
   if (act === 'undo-stroke') { $('ink-undo')?.click(); return; }
@@ -14762,6 +14764,360 @@ async function mindMapFromWeb() {
   toast('Mind map from the page: ' + made.cards + ' cards, ' + made.strings + ' strings.');
 }
 
+/* ------------------------------------------------------------ gather research */
+
+let researchDialog = null;
+let researchResults = [];
+let researchField = 'all';
+let researchBusy = false;
+let researchMadeNew = false;
+
+function researchStatus(text, tone) {
+  const el = researchDialog && researchDialog.querySelector('#res-status');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'res-status' + (tone ? ' ' + tone : '');
+}
+
+function paintResearchAbout() {
+  if (!researchDialog) return;
+  const meta = sourceById(researchDialog.querySelector('#res-source').value);
+  researchDialog.querySelector('#res-about').textContent = meta ? meta.about : '';
+}
+
+function fillResearchSources() {
+  if (!researchDialog) return;
+  const select = researchDialog.querySelector('#res-source');
+  const keep = select.value || 'openalex';
+  const list = sourcesForField(researchField);
+  select.innerHTML = list.map((source) => `<option value="${esc(source.id)}">${esc(source.name)}</option>`).join('');
+  if (list.some((source) => source.id === keep)) select.value = keep;
+  else if (list.length) select.value = list[0].id;
+  paintResearchAbout();
+}
+
+function researchCardNotes() {
+  return activeNotes().filter((note) => note && note.class === 'note' && (!note.kind || note.kind === 'note'));
+}
+
+// The card list: a new card, the picked card first, then every plain note card
+// on this board (or in the Inbox).
+function fillResearchTargets() {
+  if (!researchDialog) return;
+  const select = researchDialog.querySelector('#res-target');
+  const keep = select.value || 'new';
+  const notes = researchCardNotes();
+  const picked = sel ? notes.find((note) => note.id === sel) : null;
+  const options = [`<option value="new">${active.kind === 'inbox' ? 'New card in the Inbox' : 'New card on this board'}</option>`];
+  if (picked) options.push(`<option value="card:${esc(picked.id)}">Picked card #${esc(String(cardNumber(picked)))}: ${esc(truncateTitle(displayTitle(picked)))}</option>`);
+  for (const note of notes) {
+    if (picked && note.id === picked.id) continue;
+    const extra = note.research ? ' · research' : '';
+    options.push(`<option value="card:${esc(note.id)}">Card #${esc(String(cardNumber(note)))}: ${esc(truncateTitle(displayTitle(note)).slice(0, 60))}${extra}</option>`);
+  }
+  select.innerHTML = options.join('');
+  if ([...select.options].some((option) => option.value === keep)) select.value = keep;
+}
+
+function paintResearchSaveLabels() {
+  if (!researchDialog) return;
+  const merge = (researchDialog.querySelector('#res-target').value || 'new') !== 'new';
+  for (const btn of researchDialog.querySelectorAll('[data-res-save]')) {
+    btn.textContent = merge ? 'Merge into card' : 'Save as card';
+  }
+}
+
+function researchLineHtml(line) {
+  const text = String(line || '');
+  const match = text.match(/(https?:\/\/[^\s"'<>]+)$/i);
+  if (!match) return esc(text);
+  const href = safeUrl(match[1]);
+  if (!href) return esc(text);
+  return esc(text.slice(0, match.index)) + `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(match[1])}</a>`;
+}
+
+function renderResearchResults() {
+  if (!researchDialog) return;
+  const list = researchDialog.querySelector('#res-list');
+  if (!researchResults.length) {
+    list.innerHTML = '';
+    return;
+  }
+  list.innerHTML = researchResults.map((record, index) => {
+    const meta = [
+      authorsLine(record.authors, 3),
+      record.year,
+      record.venue,
+      record.citations != null ? record.citations + (record.citations === 1 ? ' citation' : ' citations') : '',
+    ].filter(Boolean).join(' · ');
+    const chips = record.subjects.slice(0, 4).map((subject) => `<span class="res-chip">${esc(subject)}</span>`).join('');
+    const abs = record.abstract ? `<p class="res-abs">${esc(snippet(record.abstract, 260))}</p>` : '';
+    const sections = recordSections(record).map((section) => `<div class="res-sec"><h4>${esc(section.heading)}</h4>${section.lines.map((line) => `<p>${researchLineHtml(line)}</p>`).join('')}</div>`).join('');
+    const href = safeUrl(record.url);
+    const open = href ? `<a class="btn small" href="${esc(href)}" target="_blank" rel="noopener">Open source</a>` : '';
+    return `<article class="res-item" data-res="${index}">
+      <button type="button" class="res-title" data-res-toggle="${index}" aria-expanded="false">${esc(record.title || 'Untitled')}</button>
+      ${meta ? `<p class="res-meta">${esc(meta)}</p>` : ''}
+      ${chips ? `<div class="res-chips">${chips}</div>` : ''}
+      ${abs}
+      <div class="res-detail" id="res-detail-${index}" hidden>${sections}</div>
+      <div class="res-acts">
+        <button type="button" class="btn small" data-res-toggle="${index}" aria-expanded="false">Details</button>
+        <button type="button" class="btn small primary" data-res-save="${index}">Save as card</button>
+        ${open}
+      </div>
+    </article>`;
+  }).join('');
+  paintResearchSaveLabels();
+}
+
+function expandResearchResult(wrap, toggle) {
+  const detail = wrap.querySelector('.res-detail');
+  if (!detail) return;
+  const show = detail.hidden;
+  detail.hidden = !show;
+  for (const btn of wrap.querySelectorAll('[data-res-toggle]')) {
+    btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+    if (!btn.classList.contains('res-title')) btn.textContent = show ? 'Hide details' : 'Details';
+  }
+  if (show && toggle && toggle.classList.contains('res-title')) detail.scrollIntoView({ block: 'nearest' });
+}
+
+function buildResearchDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dialog research-dialog';
+  dialog.id = 'research-dialog';
+  dialog.setAttribute('aria-label', 'Gather research');
+  dialog.innerHTML = `
+    <div class="research-form">
+      <div class="ai-head">
+        <b>Gather research</b>
+        <span class="research-count" id="res-count"></span>
+        <button type="button" class="btn" id="res-close">Close</button>
+      </div>
+      <p class="ai-note">Pull the words from open research sources into a card: abstract, authors, subjects, keywords and details. Save a record as a new card, or merge it into a card you are building to expand it.</p>
+      <div class="ai-row">
+        <span>Subject</span>
+        <div id="res-fields" class="ai-chips" role="group" aria-label="Subject"></div>
+      </div>
+      <div class="ai-row">
+        <span>Source</span>
+        <div class="res-source-box">
+          <select id="res-source" aria-label="Research source"></select>
+          <p id="res-about" class="ai-note"></p>
+        </div>
+      </div>
+      <div class="ai-row">
+        <span>Search</span>
+        <div class="res-search-box">
+          <input id="res-q" type="search" placeholder="A subject, title, author or words" autocomplete="off" aria-label="Search words" />
+          <button type="button" class="btn primary" id="res-go">Search</button>
+        </div>
+      </div>
+      <div class="ai-row">
+        <span>Into</span>
+        <select id="res-target" aria-label="Where the content goes"></select>
+      </div>
+      <div id="res-status" class="res-status" role="status" aria-live="polite"></div>
+      <div id="res-list" class="research-results"></div>
+      <div class="ai-actions">
+        <button type="button" class="btn" id="res-done">Done</button>
+      </div>
+    </div>
+  `;
+  document.body.append(dialog);
+  researchDialog = dialog;
+
+  const fields = dialog.querySelector('#res-fields');
+  fields.innerHTML = RESEARCH_FIELDS.map((field) => `<button type="button" class="ai-chip" data-res-field="${esc(field.id)}" aria-pressed="${field.id === researchField ? 'true' : 'false'}">${esc(field.name)}</button>`).join('');
+  fields.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-res-field]');
+    if (!chip) return;
+    researchField = chip.dataset.resField || 'all';
+    for (const one of fields.querySelectorAll('[data-res-field]')) one.setAttribute('aria-pressed', one === chip ? 'true' : 'false');
+    fillResearchSources();
+  });
+
+  const sourceEl = dialog.querySelector('#res-source');
+  sourceEl.addEventListener('change', paintResearchAbout);
+  dialog.querySelector('#res-q').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      runResearchSearch();
+    }
+  });
+  dialog.querySelector('#res-go').addEventListener('click', runResearchSearch);
+  dialog.querySelector('#res-target').addEventListener('change', paintResearchSaveLabels);
+  dialog.querySelector('#res-close').addEventListener('click', () => dialog.close());
+  dialog.querySelector('#res-done').addEventListener('click', () => dialog.close());
+
+  const list = dialog.querySelector('#res-list');
+  list.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-res-toggle]');
+    const wrap = event.target.closest('.res-item');
+    if (toggle && wrap) {
+      expandResearchResult(wrap, toggle);
+      return;
+    }
+    const save = event.target.closest('[data-res-save]');
+    if (save) saveResearchResult(Number(save.dataset.resSave));
+  });
+
+  dialog.addEventListener('close', () => {
+    if (researchMadeNew) {
+      researchMadeNew = false;
+      fitSoon();
+    }
+  });
+}
+
+async function runResearchSearch() {
+  if (!researchDialog || researchBusy) return;
+  const dialog = researchDialog;
+  const q = dialog.querySelector('#res-q');
+  const query = q.value.trim();
+  const meta = sourceById(dialog.querySelector('#res-source').value);
+  if (!meta) return;
+  if (!query) {
+    researchStatus('Type a subject or words to search.', 'warn');
+    q.focus();
+    return;
+  }
+  const go = dialog.querySelector('#res-go');
+  const count = dialog.querySelector('#res-count');
+  researchBusy = true;
+  go.disabled = true;
+  go.textContent = 'Searching…';
+  count.textContent = '';
+  researchStatus('Searching ' + meta.name + '…', '');
+  dialog.querySelector('#res-list').innerHTML = '';
+  researchResults = [];
+  try {
+    const found = await searchSource(meta.id, query, { limit: 10 });
+    if (researchDialog !== dialog) return;
+    researchResults = found;
+    renderResearchResults();
+    count.textContent = found.length ? String(found.length) : '';
+    researchStatus(found.length
+      ? found.length + (found.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + query + '”.'
+      : 'No results from ' + meta.name + ' for “' + query + '”. Try other words or another source.', found.length ? '' : 'warn');
+  } catch (error) {
+    if (researchDialog !== dialog) return;
+    researchResults = [];
+    renderResearchResults();
+    researchStatus(error && error.message ? error.message : 'The search did not work.', 'error');
+  } finally {
+    researchBusy = false;
+    if (researchDialog === dialog) {
+      go.disabled = false;
+      go.textContent = 'Search';
+    }
+  }
+}
+
+// Save one record as a new card on this board, or merge it into a plain note
+// card. A merge keeps every record on the card, so it can grow into a
+// collection of sources for one subject.
+function saveResearchResult(index) {
+  const record = researchResults[index];
+  if (!record || !researchDialog) return;
+  const target = researchDialog.querySelector('#res-target').value || 'new';
+  if (target === 'new') {
+    mark('Gather research');
+    const notes = activeNotes();
+    const center = boardCenter();
+    const width = 380;
+    const block = recordBlock(record);
+    const lines = block.split('\n').length;
+    const height = Math.min(420, Math.max(220, 110 + Math.round(lines * 15.5)));
+    const spot = freeSpot(center.x, center.y, width, height);
+    const note = makeNote(block, spot.x - width / 2, spot.y - height / 2, width, height, 'coral', {
+      parentId: viewParent || null,
+      title: truncateTitle(record.title) || 'Research record',
+      subcategory: truncateTitle(record.subjects[0] || record.sourceName || 'Research') || 'Research',
+      info: recordInfo(record),
+      tags: recordTags(record),
+      source: recordSource(record),
+      // The card keeps its size and the words scroll inside it, so a record
+      // never grows into a tall tower on the board.
+      sized: true,
+    });
+    note.research = { sources: [record] };
+    notes.push(note);
+    persist();
+    renderAll();
+    researchMadeNew = true;
+    fillResearchTargets();
+    paintResearchSaveLabels();
+    researchStatus('Saved card #' + cardNumber(note) + '. Close Gather research to see it on the board.', '');
+    toast('Saved research as card #' + cardNumber(note) + '.');
+    return;
+  }
+  if (!target.startsWith('card:')) return;
+  const id = target.slice(5);
+  const note = activeNotes().find((item) => item && item.id === id && item.class === 'note');
+  if (!note) {
+    fillResearchTargets();
+    researchStatus('That card is not on this board now. Pick another card.', 'warn');
+    return;
+  }
+  if (note.kind && note.kind !== 'note') {
+    researchStatus('That card is a ' + (note.kind === 'doc' ? 'document' : 'list') + ' card. Pick a plain note card, or save a new card.', 'warn');
+    return;
+  }
+  const old = note.research && Array.isArray(note.research.sources) ? note.research.sources : [];
+  if (old.some((item) => recordKey(item) === recordKey(record))) {
+    researchStatus('That record is already in card #' + cardNumber(note) + '.', 'warn');
+    return;
+  }
+  if (old.length >= 40) {
+    researchStatus('Card #' + cardNumber(note) + ' holds the most records it can (40). Save a new card instead.', 'warn');
+    return;
+  }
+  const block = recordBlock(record, { index: old.length + 1 });
+  const nextText = joinBlock(note.text, block, NOTE_TEXT_MAX);
+  if (!nextText) {
+    researchStatus('Card #' + cardNumber(note) + ' is full (' + NOTE_TEXT_MAX.toLocaleString('en-US') + ' characters). Save it as a new card instead.', 'warn');
+    return;
+  }
+  mark('Merge research');
+  note.text = nextText;
+  // Keep the card at its own size: the new words scroll inside it.
+  note.sized = true;
+  if (note.html) note.html = note.html + textToHtml(block);
+  const sources = [...old, record];
+  note.research = { sources };
+  note.tags = cleanTags([...(Array.isArray(note.tags) ? note.tags : []), ...recordTags(record)]);
+  if (!note.subcategory || note.subcategory === 'General') note.subcategory = truncateTitle(record.subjects[0] || record.sourceName || 'Research') || 'Research';
+  note.info = collectionInfo(sources);
+  if (!note.source || (!note.source.author && !note.source.title)) note.source = recordSource(record);
+  persist();
+  renderAll();
+  fillResearchTargets();
+  paintResearchSaveLabels();
+  researchStatus('Merged into card #' + cardNumber(note) + '. It now holds ' + sources.length + ' sources.', '');
+  toast('Merged into card #' + cardNumber(note) + ' (' + sources.length + ' sources).');
+}
+
+function openResearch() {
+  if (!researchDialog) buildResearchDialog();
+  fillResearchSources();
+  fillResearchTargets();
+  const dialog = researchDialog;
+  if (dialog.open) {
+    dialog.querySelector('#res-q').focus();
+    return;
+  }
+  dialog.showModal();
+  const q = dialog.querySelector('#res-q');
+  setTimeout(() => {
+    if (dialog.open) {
+      q.focus();
+      if (q.value) q.select();
+    }
+  }, 0);
+}
+
 // A 3D look at the board: the same cards and strings, with the depth of each
 // card taken from its place in the chains. The view reads only.
 function openSpaceView() {
@@ -16927,6 +17283,7 @@ const APP_MENUS = {
     { label: 'Map this board as a document', action: makeBoardMapDoc },
     { label: 'Map the API and the AI links', action: makeApiMapDoc },
     { label: 'Mind map from a web address…', action: mindMapFromWeb },
+    { label: 'Gather research…', hint: 'OpenAlex, arXiv, Europe PMC and more', action: openResearch },
     { label: 'AI insights…', action: openAiPanel },
     { label: 'Process the fleeting notes', action: processFleeting },
     { sep: true },
@@ -17071,6 +17428,7 @@ menuEl.addEventListener('click', (event) => {
   else if (action === 'api-doc') makeApiMapDoc();
   else if (action === 'space') openSpaceView();
   else if (action === 'map-web') mindMapFromWeb();
+  else if (action === 'research') openResearch();
   else if (action === 'ai') openAiPanel();
   else if (action === 'fleeting') processFleeting();
   else if (action === 'check-links') openLinkCheck();
@@ -22257,6 +22615,7 @@ function viewAction(act) {
   else if (act === 'cycle-theme') cyclePagePaper();
   else if (act === 'page-source') togglePageSource();
   else if (act === 'add-component') addPageComponent($('view-component-pick')?.value || '');
+  else if (act === 'research') openResearch();
 }
 
 function applyViewPanelClosed() {

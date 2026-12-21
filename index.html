@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=243" />
+    <link rel="stylesheet" href="./app.css?v=244" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -89,6 +89,7 @@
           <button type="button" class="ribbon-btn" data-ribbon-act="diagram" title="Put a diagram at the cursor">Diagram…</button>
           <button type="button" class="ribbon-btn" data-ribbon-act="drawing" title="Draw a sketch and put it at the cursor">Drawing…</button>
           <button type="button" class="ribbon-btn" data-ribbon-act="link" title="Put a link in the page">Link…</button>
+          <button type="button" class="ribbon-btn" data-ribbon-act="research" title="Pull content from open research sources into a card">Research…</button>
           <span class="ribbon-hint">These go in the open page at the cursor. With no page open, a new one opens.</span>
         </div>
         <div id="ribbon-draw" class="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-draw" hidden>
@@ -182,6 +183,7 @@
                 <button type="button" class="view-btn" data-view-act="new-idea" title="Add a new card to this board">+ Idea</button>
                 <button type="button" class="view-btn" data-view-act="quick-note" title="Write a quick note in the Inbox (Ctrl+Shift+M)">Quick note</button>
                 <button type="button" class="view-btn" data-view-act="new-page" title="Add a new page to this binder">+ Page</button>
+                <button type="button" class="view-btn" data-view-act="research" title="Gather content from open research sources into a card">Research</button>
               </div>
               <div class="view-tools">
                 <span class="view-label">Page window</span>
@@ -395,6 +397,7 @@
       <button data-menu="simple" role="menuitem">Simple view</button>
       <button data-menu="space" role="menuitem">3D map of this board…</button>
       <button data-menu="map-web" role="menuitem">Mind map from a web address…</button>
+      <button data-menu="research" role="menuitem">Gather research…</button>
       <button data-menu="ai" role="menuitem">AI insights…</button>
       <button data-menu="fleeting" role="menuitem">Process the fleeting notes</button>
       <button data-menu="check-links" role="menuitem">Check my links</button>
@@ -1013,6 +1016,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=370"></script>
+    <script type="module" src="./js/app.js?v=371"></script>
   </body>
 </html>
