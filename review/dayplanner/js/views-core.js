@@ -1,30 +1,30 @@
 // Shared view pieces for the Student planner mockup: navigation, topbar,
 // rows, dialog bodies and global search. No state changes happen here.
 
-import { icon } from './icons.js?v=20261221a';
+import { icon } from './icons.js?v=20261221b';
 import {
   esc, openTasks, dueCards as dueCardsOf, studyStreak, formatDayLong, formatDayMonth, formatTime,
   relativeDue, weekdayShort, parseKey, dateKey,
-} from './logic.js?v=20261221a';
-import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261221a';
+} from './logic.js?v=20261221b';
+import { THEMES, themeDef, normalizeTheme } from './theme.js?v=20261221b';
 import {
   FRONT_ENDS, FRONT_STYLES, frontEndDef, frontEndNext, frontEndForView, frontEndTheme, frontEndStyle,
   frontStyleDef, normalizeFrontEndState,
-} from './front-ends.js?v=20261221a';
-import { coverArtHtml, coverById } from './covers.js?v=20261221a';
-import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261221a';
-import { libraryStructure } from './library.js?v=20261221a';
-import { ideasForTask, taskForIdea } from './ideas.js?v=20261221a';
-import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261221a';
+} from './front-ends.js?v=20261221b';
+import { coverArtHtml, coverById } from './covers.js?v=20261221b';
+import { normalizeNeeded, neededKindLabel } from './needed.js?v=20261221b';
+import { libraryStructure } from './library.js?v=20261221b';
+import { ideasForTask, taskForIdea } from './ideas.js?v=20261221b';
+import { normalizePageOwners, ownerLabelFor, ownerLabelList } from './ownership.js?v=20261221b';
 import {
   GUEST, actorChoices, actorLabel, canEditPage, canViewPage, currentActor, isGuest, pageAccessInfo,
-} from './permissions.js?v=20261221a';
+} from './permissions.js?v=20261221b';
 import {
   CAL_CAT_KEYS, CAL_CATS, calCatLabel, calCatStyle, taskCategory, eventCategory, calendarItems,
-} from './calendar.js?v=20261221a';
+} from './calendar.js?v=20261221b';
 
-import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261221a';
-import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261221a';
+import { PAGE_REGISTRY, PAGE_GROUP_ITEMS, pageGroupLabel, pageNavGroup } from './page-registry.js?v=20261221b';
+import { stateRecords, RECORD_TYPE_LABELS, RECORD_EDIT_FIELDS, findRecord } from './record-model.js?v=20261221b';
 
 // VIEW_META and NAV_GROUPS both come from js/page-registry.js.
 export const VIEW_META = Object.fromEntries(PAGE_REGISTRY.map((p) => [p.id, { title: p.title, icon: p.icon, group: pageGroupLabel(p.group) }]));
@@ -312,7 +312,8 @@ export function frontEndBarHtml(arg = {}) {
 // and always shows the name of the front end you are in. A click opens the
 // list: Mini Map, Map, Glance and Core.
 export function frontEndSwitchHtml(arg = {}) {
-  const ui = typeof arg === 'string' ? { view: arg } : (arg || {});
+  const ui = typeof arg === 'string' ? { view: arg } : (arg && arg.ui ? arg.ui : (arg || {}));
+  const state = arg && arg.state ? arg.state : null;
   const active = activeFrontEnd(ui);
   const now = frontEndDef(active);
   const open = Boolean(ui.frontMenu);
@@ -320,9 +321,22 @@ export function frontEndSwitchHtml(arg = {}) {
     const on = f.id === active;
     return `<button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="fe-sw-item${on ? ' on' : ''}" data-act="front-pick" data-front="${esc(f.id)}" title="${esc(f.hint)}">${icon(f.icon, 14)}<span class="fe-sw-text"><b>${esc(f.name)}</b><small>${esc(f.hint)}</small></span>${on ? '<i class="fe-sw-check" aria-hidden="true">✓</i>' : ''}</button>`;
   }).join('');
+  // Every page, in the same groups the sidebar uses, so the corner switch
+  // moves to any section in one click.
+  const pageGroups = NAV_GROUPS.map((g) => {
+    const pages = g.items
+      .filter((id) => !state || canViewPage(state, ui, id))
+      .map((id) => {
+        const meta = VIEW_META[id] || { title: id, icon: 'doc' };
+        const on = ui.view === id;
+        return `<button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="fe-sw-item fe-sw-page${on ? ' on' : ''}" data-act="front-go" data-view="${esc(id)}" title="${esc(meta.title)}">${icon(meta.icon, 14)}<span class="fe-sw-text"><b>${esc(meta.title)}</b></span>${on ? '<i class="fe-sw-check" aria-hidden="true">✓</i>' : ''}</button>`;
+      }).join('');
+    if (!pages) return '';
+    return `<div class="fe-sw-group" role="group" aria-label="${esc(g.label)}"><div class="fe-sw-head" role="presentation">${esc(g.label)}</div>${pages}</div>`;
+  }).join('');
   return `<div class="fe-sw${open ? ' open' : ''}" role="group" aria-label="Sections">
       <button type="button" class="fe-sw-btn" id="fe-sw-btn" data-act="front-toggle" aria-haspopup="menu" aria-expanded="${open ? 'true' : 'false'}" aria-controls="fe-sw-menu" title="Section: ${esc(now.name)}. Click to change.">${icon(now.icon, 14)}<span class="fe-sw-name">${esc(now.name)}</span><i class="fe-sw-caret" aria-hidden="true">▾</i></button>
-      <div class="fe-sw-menu" id="fe-sw-menu" role="menu" aria-label="Sections"${open ? '' : ' hidden'}>${items}</div>
+      <div class="fe-sw-menu" id="fe-sw-menu" role="menu" aria-label="Sections"${open ? '' : ' hidden'}><div class="fe-sw-group" role="group" aria-label="Front ends"><div class="fe-sw-head" role="presentation">Front ends</div>${items}</div>${pageGroups}</div>
     </div>`;
 }
 
@@ -346,7 +360,7 @@ export function topbarHtml(ctx) {
       <button type="button" class="ag-cover-btn tb-cover-btn" data-nav="covers" title="Change planner cover: ${esc(cover.name)}"><span class="ag-cover-swatch" aria-hidden="true">${coverArtHtml(cover.id)}</span><span class="ag-cover-label tb-cover-label">${esc(cover.name)}</span></button>
       <button type="button" class="btn small" data-act="open-history" title="Full history">${icon('clock', 13)} <span class="tb-act-label">Full history</span></button>
     </div>` : '';
-  return `${frontEndSwitchHtml(ui)}
+  return `${frontEndSwitchHtml({ state, ui })}
     ${onDash ? '' : `<button type="button" class="tb-home-btn" data-nav="today" title="Go to Dashboard">${icon('glance', 14)} <span>Dashboard</span></button><span class="tb-home-sep" aria-hidden="true">/</span>`}
     <div class="tb-title-wrap">
       <span class="tb-title">${esc(titleText)}</span>

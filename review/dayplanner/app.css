@@ -6721,6 +6721,11 @@ span.mini-tile { cursor: default; }
 .fe-sw-item { display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
 .fe-sw-item:hover, .fe-sw-item:focus-visible { background: var(--chip-bg); outline: none; }
 .fe-sw-item.on { background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--card-line); }
+.fe-sw-group + .fe-sw-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--card-line); }
+.fe-sw-head { padding: 7px 9px 3px; color: var(--ink-dim); font: 800 9.5px var(--ui); letter-spacing: 0.12em; text-transform: uppercase; }
+.fe-sw-page { align-items: center; padding: 6px 9px; }
+.fe-sw-page .fe-sw-text { flex-direction: row; align-items: center; font-weight: 600; }
+.fe-sw-page .ico { margin-top: 0; }
 .fe-sw-item .ico { flex: 0 0 auto; margin-top: 2px; color: var(--ink-soft); }
 .fe-sw-item.on .ico { color: var(--accent-deep, var(--ink)); }
 .fe-sw-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; font-weight: 700; }

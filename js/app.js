@@ -16362,7 +16362,7 @@ function closeMenu() {
 // The floating menus scroll like Microsoft menus: no track or arrow buttons,
 // and a slim thumb that shows while the pointer is on the menu or its rows
 // scroll, then fades away.
-const MENU_SCROLL_SEL = '.menu, .app-menu, .board-menu, .context-menu, .group-menu';
+const MENU_SCROLL_SEL = '.menu, .app-menu, .section-menu, .board-menu, .context-menu, .group-menu';
 
 function menuThumb(el, keep = false) {
   if (!el) return;
@@ -22092,37 +22092,62 @@ function nbEnsurePage() {
 }
 
 // The one switch for moving between sections. It sits in the top bar corner
-// and always shows the name of the section you are in. A click opens the
-// list: Whiteboard, Notebook and Tiles. More sections go in this list.
-const SECTIONS = [
+// and always shows the name of the section you are in. A click opens every
+// section: the views, the lists and the forms.
+const SECTION_VIEWS = [
   { id: 'whiteboard', name: 'Whiteboard', ico: '▦', hint: 'The freeform board. Cards stay where you put them.' },
   { id: 'notebook', name: 'Notebook', ico: '▤', hint: 'The same page as a notebook. Write in place.' },
-  { id: 'tiles', name: 'Tiles', ico: '☰', hint: 'Lists of forms and what is filed in them.' },
 ];
+
+function sectionGroups() {
+  return [
+    { title: 'Views', items: SECTION_VIEWS },
+    { title: 'Lists', items: LADDER.map((lv) => ({ id: lv.key, name: lv.label, ico: '▤', color: lv.color, hint: lv.size[0].toUpperCase() + lv.size.slice(1) + '.' })) },
+    { title: 'Forms', items: FORMS.map((f) => ({ id: 'form-' + f.n, name: f.name, ico: '▣', color: f.color, hint: f.note })) },
+  ];
+}
 
 function activeSectionId() {
   if (wsMode === 'notebook') return 'notebook';
-  return sectionView ? 'tiles' : 'whiteboard';
+  return sectionView || 'whiteboard';
+}
+
+function activeSection() {
+  const id = activeSectionId();
+  for (const group of sectionGroups()) {
+    const hit = group.items.find((it) => it.id === id);
+    if (hit) return { ...hit, id };
+  }
+  // A saved list that is not in the menu still reads as its own name.
+  const form = formFor(id);
+  if (form) return { id, name: form.name, ico: '▣', color: form.color, hint: form.note };
+  return { id, name: 'Whiteboard', ico: '▦', hint: '' };
 }
 
 function renderSectionMenu() {
   const menu = $('section-menu');
   if (!menu) return;
   const here = activeSectionId();
-  menu.innerHTML = SECTIONS.map((s) => {
-    const on = s.id === here;
-    return `<button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="section-item${on ? ' on' : ''}" data-section-pick="${s.id}" title="${esc(s.hint)}">` +
-      `<span class="section-item-ico" aria-hidden="true">${s.ico}</span>` +
-      `<span class="section-item-text">${esc(s.name)}<small>${esc(s.hint)}</small></span>` +
-      (on ? '<span class="section-item-check" aria-hidden="true">✓</span>' : '') +
-      '</button>';
-  }).join('');
+  menu.innerHTML = sectionGroups().map((group) =>
+    `<div class="section-group" role="group" aria-label="${esc(group.title)}">` +
+      `<div class="section-heading" role="presentation">${esc(group.title)}</div>` +
+      group.items.map((s) => {
+        const on = s.id === here;
+        const style = s.color ? ` style="color:${s.color}"` : '';
+        return `<button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="section-item${on ? ' on' : ''}" data-section-pick="${esc(s.id)}" title="${esc(s.hint)}">` +
+          `<span class="section-item-ico"${style} aria-hidden="true">${s.ico}</span>` +
+          `<span class="section-item-text">${esc(s.name)}<small>${esc(s.hint)}</small></span>` +
+          (on ? '<span class="section-item-check" aria-hidden="true">✓</span>' : '') +
+          '</button>';
+      }).join('') +
+    '</div>',
+  ).join('');
 }
 
 function syncSectionSwitch() {
   const btn = $('section-btn');
   if (!btn) return;
-  const sec = SECTIONS.find((s) => s.id === activeSectionId()) || SECTIONS[0];
+  const sec = activeSection();
   const ico = $('section-ico');
   const name = $('section-name');
   if (ico) ico.textContent = sec.ico;
@@ -22154,9 +22179,10 @@ function openSectionMenu() {
   menu.hidden = false;
   const r = btn.getBoundingClientRect();
   const left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8));
-  const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - menu.offsetHeight - 8));
+  const top = Math.round(r.bottom + 6);
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
+  menu.style.maxHeight = Math.max(180, window.innerHeight - top - 10) + 'px';
   menu.querySelector('.section-item.on')?.focus({ preventScroll: true });
 }
 
@@ -22170,6 +22196,12 @@ function goSection(id) {
     if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
     if (lastSection) openSection(lastSection, null, sectionPath);
     else openSection('workbench', null, []);
+    return;
+  }
+  if (id !== 'whiteboard') {
+    // A list or a form opens as its own list, in the Whiteboard workspace.
+    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+    openSection(id, null, []);
     return;
   }
   // Whiteboard: show the board with no list in the way.

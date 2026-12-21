@@ -16,13 +16,15 @@ Then open `http://localhost:8000/`.
 - The Inbox holds quick ideas that have no page yet.
 - Every page is a board: sticky ideas, 16 basic colours plus a custom colour selector, drag, resize and zoom.
 - **Section switch** in the top bar corner: one pill that shows the name of the
-  section you are in and opens the list of sections. **▦ Whiteboard** shows
-  the freeform board (the default), **▤ Notebook** shows the same page as a
-  OneNote-style notebook sheet, and **☰ Tiles** opens the list you last
-  looked at. The pill sits beside the SYNCRAFT logo and the path to the open
-  page, so the way to move between sections and the name of the section share
-  one corner. The View menu has the same items, and the chosen view stays
-  after a reload. The same library sidebar
+  section you are in and opens the list of every section, in three groups.
+  **Views**: **▦ Whiteboard** shows the freeform board (the default) and
+  **▤ Notebook** shows the same page as a OneNote-style notebook sheet.
+  **Lists**: Workbench, Loose, Groups, Boards, Folders, Binders, Shelves and
+  Resting. **Forms**: Idea to Product. Pick a list or a form to open it in the
+  Whiteboard workspace; the pill then shows its name. The pill sits beside
+  the SYNCRAFT logo and the path to the open page, so the way to move between
+  sections and the name of the section share one corner. The View menu keeps
+  the three views, and the chosen view stays after a reload. The same library sidebar
   stays beside the page in Notebook view: the Sections tree, the tags, the
   search box and the View dock are all there. The tree lists shelves, binders,
   folders and pages, marks the open page, and a click on a page opens it in
@@ -76,7 +78,8 @@ Then open `http://localhost:8000/`.
   (Idea to Product) over the dark tab backgrounds. Dayplanner has four front
   ends in order — **Mini Map**, **Map**, **Glance** and **Core** — in a sidebar
   **Front ends** block and a **section switch** in the top bar corner (it
-  shows the active front end by name and opens the list of all four), plus a
+  shows the active front end by name and opens the list of all four front ends
+  and then every page, in the same groups as the sidebar), plus a
   **⇄** toggle that steps to the next front end. Every tile on the **Map** front end shows its name inside
   the tile. The Dayplanner Daily page shows a page path above its title:
   **Back** returns to the previous page and **Plan** opens the Planner index.
@@ -547,13 +550,16 @@ A list can hold cards from other boards. Such a card shows a small
 card. If a list holds cards from more than one board, **Whiteboard** opens the
 board that holds the most of them.
 
-The top bar corner has the **Section switch**. **Whiteboard** clears any list,
-group, tag or keyword and shows the full board. **Tiles** opens the last list
-you looked at, such as Loose ideas, or the Workbench when you have not opened
-a list yet. **Notebook** shows the page as a notebook. The corner button
-always shows the name of the section you are in. The switch stays in the same
-place in every view, so you never have to find the board in the tree again.
-The last list is saved with the work.
+The top bar corner has the **Section switch**. It lists every section in three
+groups: **Views** (Whiteboard, Notebook), **Lists** (Workbench, Loose, Groups,
+Boards, Folders, Binders, Shelves, Resting) and **Forms** (Idea to Product).
+**Whiteboard** clears any list, group, tag or keyword and shows the full
+board. **Notebook** shows the page as a notebook. Pick any list or form to
+open it: for example Loose ideas, or the Workbench (the whole library). The
+corner button always shows the name of the section you are in, such as
+Whiteboard, Notebook or Boards. The switch stays in the same place in every
+view, so you never have to find the board in the tree again. The last list is
+saved with the work.
 
 The tag panel also has a head row. A click on **Tags and keywords** closes the
 panel to one line. A click again opens it. The choice is saved. A OneNote
