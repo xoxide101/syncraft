@@ -19,6 +19,26 @@ const answer = (json, check) => async (url, init) => {
 };
 const gather = (source, name, limit = 5) => searchSource(source, 'transformer', { fetch: answer(fixture(name)), limit });
 
+test('tags sent as entities are cleaned in titles and sections, and math signs stay', async () => {
+  assert.equal(stripTags('RTS,S/AS01&lt;sub&gt;E&lt;/sub&gt; malaria vaccine'), 'RTS,S/AS01 E malaria vaccine');
+  assert.equal(stripTags('Effect of <i>A</i> &amp; <b>B</b> on cells'), 'Effect of A & B on cells');
+  assert.equal(stripTags('p &lt; 0.05 and q &gt; 1'), 'p < 0.05 and q > 1');
+  const json = {
+    resultList: {
+      result: [{
+        id: '1', source: 'MED', pmid: '1', pubYear: '2026',
+        title: 'Safety of RTS,S/AS01&lt;sub&gt;E&lt;/sub&gt; vaccine',
+        abstractText: 'In children &lt; 5 years, &lt;b&gt;risk&lt;/b&gt; fell (p &lt; 0.01).',
+        keywordList: { keyword: ['malaria &amp; vaccines', '<i>Plasmodium</i>'] },
+      }],
+    },
+  };
+  const [record] = await searchSource('epmc', 'malaria', { fetch: answer(json), limit: 5 });
+  assert.equal(record.title, 'Safety of RTS,S/AS01 E vaccine');
+  assert.equal(record.abstract, 'In children < 5 years, risk fell (p < 0.01).');
+  assert.deepEqual(record.keywords, ['malaria & vaccines', 'Plasmodium']);
+});
+
 test('the source list covers the subjects and every source is complete', () => {
   assert.ok(RESEARCH_SOURCES.length >= 15);
   const ids = RESEARCH_SOURCES.map((source) => source.id);

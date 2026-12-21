@@ -19,7 +19,7 @@ import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } f
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
 import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=3';
-import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=1';
+import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=2';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';

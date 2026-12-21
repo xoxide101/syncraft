@@ -123,7 +123,11 @@ function decodeEntities(text) {
 export function stripTags(value) {
   const text = decodeEntities(String(value == null ? '' : value)
     .replace(/<\s*(br|\/p|\/div|\/h[1-6]|\/li)\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, ' '));
+    .replace(/<[^>]*>/g, ' '))
+    // Some sources send tags as entities (RTS,S/AS01&lt;sub&gt;E&lt;/sub&gt;).
+    // Strip only real tags, so "p &lt; 0.05 and q &gt; 1" keeps its words.
+    .replace(/<\s*(br|\/p|\/div|\/h[1-6]|\/li)\s*\/?>/gi, ' ')
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9]*(\s[^<>]*)?\/?>/g, ' ');
   return text.replace(/\s+/g, ' ').trim();
 }
 
@@ -156,7 +160,7 @@ function cleanList(value, max = 12, len = 160) {
   const out = [];
   const seen = new Set();
   for (const item of list) {
-    const text = str(item, len);
+    const text = str(stripTags(item), len);
     const key = text.toLowerCase();
     if (!text || seen.has(key)) continue;
     seen.add(key);
@@ -171,8 +175,8 @@ function cleanExtra(list) {
   const seen = new Set();
   for (const item of Array.isArray(list) ? list : []) {
     if (!item) continue;
-    const label = str(item.label, 40);
-    const value = str(item.value, 300);
+    const label = str(stripTags(item.label), 40);
+    const value = str(stripTags(item.value), 300);
     const key = (label + ':' + value).toLowerCase();
     if (!label || !value || seen.has(key)) continue;
     seen.add(key);
@@ -200,10 +204,10 @@ function makeRecord(sourceId, fields) {
     source: meta.id,
     sourceName: meta.name,
     id: str(f.id, 160),
-    title: str(f.title, 500),
+    title: str(stripTags(f.title), 500),
     authors: cleanList(f.authors, 60, 160),
     year: str(f.year, 12),
-    venue: str(f.venue, 240),
+    venue: str(stripTags(f.venue), 240),
     type: str(f.type, 100),
     abstract: str(stripTags(f.abstract), 4000),
     subjects: cleanList(f.subjects, 12, 90),
@@ -213,7 +217,7 @@ function makeRecord(sourceId, fields) {
     pdf: safeUrl(f.pdf),
     citations,
     openAccess: openAccessWord(f.openAccess),
-    publisher: str(f.publisher, 160),
+    publisher: str(stripTags(f.publisher), 160),
     language: str(f.language, 24),
     extra: cleanExtra(f.extra),
     fetchedAt: new Date().toISOString(),
