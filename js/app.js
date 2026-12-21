@@ -352,7 +352,7 @@ let editorColor = 'yellow';
 let data;
 let expanded = new Set();
 let outlineCollapsed = new Set();
-let outlineSections = { sections: true, board: true, loose: true, resting: true };
+let outlineSections = { sections: true, layers: false, board: true, loose: true, resting: true };
 let ctxMenuItems = [];
 // How a section shows its work: cards on a board, a list, or a tree.
 let sectionMode = 'board';
@@ -1190,6 +1190,7 @@ function applySaved(saved) {
     if (sections && typeof sections === 'object') {
       outlineSections = {
         sections: sections.sections !== false,
+        layers: sections.layers === true,
         board: sections.board !== false,
         loose: sections.loose !== false,
         resting: sections.resting !== false,
@@ -2820,14 +2821,78 @@ function revealInTree(cat) {
   revealInTree.timer = setTimeout(() => el.classList.remove('tree-flash'), 1500);
 }
 
-// The rail shows the ladder. A click shows the work at that layer.
+// The rail and the Layers tree rows show the ladder. A click shows the work at
+// that layer, and a right-click gives the layer menu.
+function layerFor(name) {
+  return LAYERS.find((item) => item.toLowerCase() === String(name || '').toLowerCase()) || null;
+}
+
+function layerMenuItems(name) {
+  const layer = layerFor(name);
+  if (!layer) return [];
+  const form = FORMS.find((f) => f.name.toLowerCase() === layer.toLowerCase());
+  const items = [{ head: layer + (form ? ' · Form ' + form.n + ' of 11' : '') }];
+  items.push({ label: 'Open ' + layer, run: () => openLayer(layer) });
+  if (form && RAIL_VIEW[layer.toLowerCase()] !== 'form-' + form.n) {
+    items.push({ label: 'Open the Form ' + form.n + ' list', run: () => openNavSection('form-' + form.n) });
+  }
+  items.push({ sep: true });
+  items.push({ label: 'Show in the library tree', run: () => showLayerInTree(layer) });
+  return items;
+}
+
+function openLayerMenu(x, y, name) {
+  const items = layerMenuItems(name);
+  if (items.length) openCtxMenu(x, y, items);
+}
+
+// Open a section from the rail, the tabs or the ladder. Every list lives in the
+// whiteboard, so the Notebook view steps back to the whiteboard first.
+function openNavSection(key) {
+  if (!key) return;
+  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+  openSection(key);
+}
+
 function openLayer(name) {
-  const key = RAIL_VIEW[name.toLowerCase()];
+  const layer = layerFor(name) || name;
+  const form = FORMS.find((f) => f.name.toLowerCase() === String(layer || '').toLowerCase());
+  const key = RAIL_VIEW[String(layer || '').toLowerCase()] || (form ? 'form-' + form.n : '');
   if (!key) {
-    toast(`No list at the ${name} layer yet.`);
+    toast(`No list at the ${layer} layer yet.`);
     return;
   }
-  openSection(key);
+  openNavSection(key);
+}
+
+// Open the Layers group in the library tree, scroll to it and flash the row.
+function showLayerInTree(name) {
+  outlineSections.layers = true;
+  persist();
+  if (document.body.classList.contains('sidebar-closed')) openSidebar();
+  renderTree();
+  const target = name
+    ? treeEl.querySelector(`[data-layer-row="${CSS.escape(name)}"]`)
+    : treeEl.querySelector('[data-outline-section="layers"]');
+  if (!target) return;
+  const body = treeEl.parentElement || treeEl;
+  const box = body.getBoundingClientRect();
+  const row = target.getBoundingClientRect();
+  const top = body.scrollTop + (row.top - box.top) - body.clientHeight * 0.25;
+  body.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  target.classList.add('tree-flash');
+  clearTimeout(showLayerInTree.timer);
+  showLayerInTree.timer = setTimeout(() => target.classList.remove('tree-flash'), 1600);
+}
+
+function railMenuItems() {
+  return [
+    { head: 'Layers · Idea to Product' },
+    { label: 'Show Layers in the library tree', run: () => showLayerInTree('') },
+    { sep: true },
+    { label: 'Expand all in the library tree', run: expandAll },
+    { label: 'Collapse all in the library tree', run: collapseAll },
+  ];
 }
 
 // The bottom bar is the ladder, from one idea up to the whole library.
@@ -4698,8 +4763,9 @@ function renderTree() {
     return;
   }
   // One Explorer-style tree in both views. The Sections layer holds the
-  // library: Inbox, shelves, binders, folders and pages. On the whiteboard the
-  // board layers (Groups, Loose ideas, Resting) follow it.
+  // library: Inbox, shelves, binders, folders and pages. The Layers group lists
+  // the 11 layers from Idea to Product. On the whiteboard the board layers
+  // (Groups, Loose ideas, Resting) follow it.
   const pagesOnly = wsMode === 'notebook';
   const libOpen = outlineSections.sections !== false;
   let html = outlineSectionRow('sections', 'Sections', 'Library', 0);
@@ -4736,6 +4802,7 @@ function renderTree() {
     if (!loose.length) html += `<p class="empty-hint">Loose binders wait here.</p>`;
     for (const nb of loose) html += notebookRow(nb, q, 0);
   }
+  html += renderLayersHtml();
   if (!pagesOnly) html += renderOutlineHtml();
   treeEl.innerHTML = html;
 }
@@ -4821,6 +4888,27 @@ function outlineSectionRow(key, label, tag, count, extra = '') {
     <span class="out-caret${open ? ' open' : ''}" aria-hidden="true">▾</span>
     <span class="name">${esc(label)}</span>${countHtml}<span class="form-tag">${esc(tag)}</span>${extra}
   </div>`;
+}
+
+// The layer ladder as tree rows: the 11 forms from Idea to Product. The active
+// layer is lit. A click opens that layer; a right-click gives the layer menu.
+function renderLayersHtml() {
+  let html = outlineSectionRow('layers', 'Layers', 'Forms', LAYERS.length);
+  if (outlineSections.layers === false) return html;
+  const here = currentLayer();
+  html += LAYERS.map((name) => {
+    const on = name.toLowerCase() === here;
+    const form = FORMS.find((f) => f.name.toLowerCase() === name.toLowerCase());
+    const color = form ? form.color : '#ffd166';
+    const tag = form ? (form.status === 'built' ? 'Built' : form.status === 'partly' ? 'Partly' : 'Planned') : '';
+    const current = on ? ' aria-current="step"' : '';
+    return `<div class="row out layer-row${on ? ' on' : ''}" data-layer-row="${esc(name)}" role="treeitem"${current} title="${esc(form ? form.note : name)}">
+      <span class="dot" style="background:${esc(color)}" aria-hidden="true"></span>
+      <span class="name">${esc(name)}</span>
+      <span class="form-tag">${esc(tag)}</span>
+    </div>`;
+  }).join('');
+  return html;
 }
 
 function renderOutlineHtml() {
@@ -7536,6 +7624,11 @@ treeEl.addEventListener('click', (event) => {
   }
   if (event.target.closest('[data-lib-search-all]')) {
     openSearchWith(searchEl.value);
+    return;
+  }
+  const layerRow = event.target.closest('[data-layer-row]');
+  if (layerRow) {
+    openLayer(layerRow.dataset.layerRow);
     return;
   }
   const act = event.target.closest('[data-act]');
@@ -13432,7 +13525,7 @@ document.addEventListener('keydown', (event) => {
   }
 }, true);
 
-const OUTLINE_SECTION_NAMES = { sections: 'Sections', board: 'Groups', loose: 'Loose ideas', resting: 'Resting' };
+const OUTLINE_SECTION_NAMES = { sections: 'Sections', layers: 'Layers', board: 'Groups', loose: 'Loose ideas', resting: 'Resting' };
 
 function inboxMenuItems() {
   const items = [{ label: 'Open Inbox', run: () => { selectInbox(); if (sidebarIsFolded()) closeSidebar(); } }];
@@ -13493,6 +13586,12 @@ function libraryTreeMenu(event) {
   if (target.closest('[data-inbox]')) {
     event.preventDefault();
     openCtxMenu(x, y, inboxMenuItems());
+    return;
+  }
+  const layerRow = target.closest('[data-layer-row]');
+  if (layerRow) {
+    event.preventDefault();
+    openLayerMenu(x, y, layerRow.dataset.layerRow);
     return;
   }
   const outSec = target.closest('[data-outline-section]');
@@ -20422,6 +20521,21 @@ tabsEl.addEventListener('click', (event) => {
   openSection(tab.dataset.tab);
 });
 
+// The form tabs are navigation too: a right-click gives the form menu.
+tabsEl.addEventListener('contextmenu', (event) => {
+  const tab = event.target.closest('[data-tab]');
+  if (!tab) return;
+  const form = formFor(tab.dataset.tab);
+  if (!form) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openCtxMenu(event.clientX, event.clientY, [
+    { head: form.name + ' · Form ' + form.n + ' of 11 · ' + form.status },
+    { label: 'Open ' + form.name, run: () => openNavSection(tab.dataset.tab) },
+    { label: 'Show in the library tree', run: () => showLayerInTree(form.name) },
+  ]);
+});
+
 tabsEl.addEventListener('keydown', (event) => {
   if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
   const items = [...tabsEl.querySelectorAll('[data-tab]')];
@@ -20442,11 +20556,40 @@ railList?.addEventListener('click', (event) => {
   openLayer(layer.dataset.layer);
 });
 
+// The layer rail is navigation too: a right-click on a layer opens its menu.
+railList?.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const layer = event.target.closest('[data-layer]');
+  if (layer) openLayerMenu(event.clientX, event.clientY, layer.dataset.layer);
+  else openCtxMenu(event.clientX, event.clientY, railMenuItems());
+});
+railList?.parentElement?.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  openCtxMenu(event.clientX, event.clientY, railMenuItems());
+});
+
 catsEl.addEventListener('click', (event) => {
   const cat = event.target.closest('[data-cat]');
   if (!cat) return;
   openSection(cat.dataset.cat);
   requestAnimationFrame(() => revealInTree(cat.dataset.cat));
+});
+
+// The ladder steps are navigation too: a right-click gives the list menu.
+catsEl.addEventListener('contextmenu', (event) => {
+  const cat = event.target.closest('[data-cat]');
+  if (!cat) return;
+  const item = CATS.find((c) => c.key === cat.dataset.cat);
+  if (!item) return;
+  event.preventDefault();
+  event.stopPropagation();
+  openCtxMenu(event.clientX, event.clientY, [
+    { head: item.label + (item.rung ? ' · Rung ' + item.rung + ' of ' + RUNGS : '') },
+    { label: 'Open ' + item.label, run: () => openNavSection(item.key) },
+    { label: 'Show in the library tree', run: () => revealInTree(item.key) },
+  ]);
 });
 
 for (const id of ['tabs', 'cats']) {

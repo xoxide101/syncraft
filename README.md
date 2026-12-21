@@ -226,7 +226,9 @@ Then open `http://localhost:8000/`.
   list for **Edit**, **Copy** and, for a group, **Open group**. A card or row
   in a list, a form or the bookshelf opens the same menu as its **⋯** button.
   In Notebook view, right-click any shelf, binder, section, page or the bare
-  tree: a page or section menu also moves it up or down.
+  tree: a page or section menu also moves it up or down. The layer rail, the
+  form tabs and the ladder have the same right-click menus: open the layer or
+  list, open the form list, or show the item in the library tree.
 - Groups indent one step for each attachment. A Group can sit in another Group,
   or under a note. A note can sit under either one. The tree keeps the order.
 - The top of the library has **Library** and the small **‹** to close it. The
@@ -235,8 +237,12 @@ Then open `http://localhost:8000/`.
   **Add**, **Page window** and **Components**). The dock is the same in
   Whiteboard and Notebook view. The Sections layer stays as you left it after a
   reload.
-- The rail on the left edge shows the layer ladder from Idea to Product. The
-  current layer is lit. It is a guide, not a control.
+- The layer ladder from Idea to Product is navigation. It sits in the library
+  tree under **Layers** (open it with a click; the active layer is lit) and on
+  the left rail in Whiteboard view. A click opens that layer: its list or its
+  form. A right-click gives **Open**, the Form list and **Show in the library
+  tree**. The rail heading and empty rail have a menu for **Show Layers in the
+  library tree** and Expand all or Collapse all.
 - The 11 forms run across the top: Idea, Sketch, Outline, Group, Folder, Binder,
   Shelf, Library, Collection, Volume and Product. Each opens a list for that
   form. **Back to board** returns.

@@ -1903,6 +1903,20 @@ mark.attach-hit.now { background: #f5b942; }
 .section-row .out-caret { color: #8a8e96; }
 .section-row .form-tag { display: inline-block; }
 
+/* The layer ladder as tree rows, under Layers. */
+.row.out.layer-row { padding-left: 22px; }
+.row.out.layer-row .dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 0 2px;
+  border-radius: 50%;
+}
+.row.out.layer-row .name { color: #b4afa5; font: 600 12px var(--ui); }
+.row.out.layer-row .form-tag { display: inline-block; margin-left: auto; }
+.row.out.layer-row.on { background: #3a3323; box-shadow: inset 2px 0 0 var(--accent); }
+.row.out.layer-row.on .name { color: var(--accent); font-weight: 700; }
+
 .out-back {
   flex: 0 0 auto;
   margin-left: 2px;
