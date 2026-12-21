@@ -1212,6 +1212,21 @@ function applySaved(saved) {
     if (saved.ui.lastBoardId && typeof saved.ui.lastBoardId === 'string') lastBoardId = saved.ui.lastBoardId;
     if (saved.ui.active && (saved.ui.active.kind === 'inbox' || saved.ui.active.kind === 'page')) active = saved.ui.active;
     if (saved.ui.workspace === 'notebook') wsMode = 'notebook';
+    // An open notebook list comes back with the Notebook view.
+    if (wsMode === 'notebook' && saved.ui.nbList && typeof saved.ui.nbList === 'object') {
+      const key = typeof saved.ui.nbList.key === 'string' ? saved.ui.nbList.key.slice(0, 40) : '';
+      const knownKey = ['workbench', 'boards', 'loose', 'groups', 'folders', 'binders', 'shelves', 'resting'].includes(key) || /^form-\d{1,2}$/.test(key);
+      if (knownKey) {
+        const steps = (Array.isArray(saved.ui.nbList.path) ? saved.ui.nbList.path : [])
+          .filter((step) => step && typeof step.kind === 'string' && typeof step.id === 'string' && typeof step.name === 'string')
+          .map((step) => ({ kind: step.kind.slice(0, 16), id: step.id.slice(0, 80), name: step.name.slice(0, 200) }))
+          .filter((step) => (step.kind === 'shelf' && data.binders.some((b) => b.id === step.id))
+            || (step.kind === 'binder' && data.notebooks.some((nb) => nb.id === step.id))
+            || (step.kind === 'folder' && !!findSection(step.id)))
+          .slice(-3);
+        nbList = { key, path: steps };
+      }
+    }
     if (STRING_DEPTHS.includes(saved.ui.strings)) stringDepth = saved.ui.strings;
     pinsOn = saved.ui.pins !== false;
     dockTop = saved.ui.dock === 'top';
@@ -1377,6 +1392,7 @@ function persist() {
       outlineSections,
       sectionMode,
       workspace: wsMode,
+      nbList: nbList ? { key: nbList.key, path: nbList.path.map((step) => ({ kind: step.kind, id: step.id, name: step.name })) } : null,
       sheetSort,
       lastBoardId,
       active,
@@ -3212,6 +3228,7 @@ function backToBoard() {
   sectionFocus = '';
   indexStack = [];
   viewParent = null;
+  persist();
   renderAll();
   fitSoon();
 }
@@ -4856,11 +4873,26 @@ function openSearchHit(kind, id) {
     return;
   }
   if (kind === 'section') {
+    // In the Notebook view a section hit opens the section's last page.
+    if (wsMode === 'notebook') {
+      nbOpenSection(id);
+      return;
+    }
     openSection('folders', id);
     return;
   }
   const hit = findNoteEverywhere(id);
   if (!hit) return;
+  // In the Notebook view a card hit opens its page and pops to the block.
+  if (wsMode === 'notebook') {
+    if (!hit.page) {
+      toast('That card is in the Inbox. Open the whiteboard to see it.');
+      return;
+    }
+    selectPage(hit.page.id);
+    nbPopToBlock(id);
+    return;
+  }
   if (hit.page) selectPage(hit.page.id);
   else selectInbox();
   if (kind === 'group') openIndex(id);
@@ -4952,10 +4984,20 @@ function openLibraryHit(kind, id) {
       toast('That card is not in the library now.');
       return;
     }
-    if (hit.page) selectPage(hit.page.id);
-    else selectInbox();
-    if (kind === 'group') openIndex(id);
-    else openNoteCard(id);
+    // In the Notebook view a card hit opens its page and pops to the block.
+    if (wsMode === 'notebook') {
+      if (!hit.page) {
+        toast('That card is in the Inbox. Open the whiteboard to see it.');
+        return;
+      }
+      selectPage(hit.page.id);
+      nbPopToBlock(id);
+    } else {
+      if (hit.page) selectPage(hit.page.id);
+      else selectInbox();
+      if (kind === 'group') openIndex(id);
+      else openNoteCard(id);
+    }
   }
   searchEl.value = '';
   renderTree();
@@ -20258,7 +20300,14 @@ document.addEventListener('keydown', (event) => {
 
   if (wsMode === 'notebook') {
     const mod = event.ctrlKey || event.metaKey;
-    if (mod && event.key.toLowerCase() === 'k') {
+    if (event.key === 'Escape' && nbList) {
+      // Escape closes the open notebook list and shows the page again.
+      event.preventDefault();
+      nbList = null;
+      persist();
+      renderAll();
+      toast('Back to the page.');
+    } else if (mod && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       openSearch();
     } else if (mod && event.key.toLowerCase() === 'z') {
@@ -22824,6 +22873,7 @@ function goSection(id) {
     if (wsMode === 'notebook') {
       if (nbList) {
         nbList = null;
+        persist();
         renderAll();
         toast('Back to the page.');
       }
@@ -23807,6 +23857,7 @@ function openNotebookList(key, path = []) {
   const same = nbList && nbList.key === key && nbList.path.length === next.length && nbList.path.every((step, i) => step.id === next[i].id);
   if (same) {
     nbList = null;
+    persist();
     renderAll();
     toast(nbDirLabel(key) + ' list closed. Back to the page.');
     return;
@@ -23814,6 +23865,7 @@ function openNotebookList(key, path = []) {
   nbList = { key, path: next };
   nbFlushSave();
   nbEnsurePage();
+  persist();
   renderAll();
   const form = formFor(key);
   const noun = NB_DIR_NOUN[key] || (form ? 'card' : 'entry');
@@ -23873,6 +23925,7 @@ function nbClick(event) {
   }
   if (data.nbListClose !== undefined) {
     nbList = null;
+    persist();
     renderAll();
     return;
   }
