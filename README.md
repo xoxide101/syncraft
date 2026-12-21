@@ -265,6 +265,19 @@ Then open `http://localhost:8000/`.
   in the other view: a picked card on the whiteboard scrolls to its block in the
   Notebook and flashes it, and the block you wrote in last becomes the picked
   card on the whiteboard, centred in view.
+- **Notebook view sticks for all navigation.** Once Notebook view is on, the
+  bottom ladder, the Layers tree, the library tree and the list and form names
+  in the corner section switch stay in Notebook view. They open a **notebook
+  list** in the Notebook: the title, the count and the sections, pages or
+  blocks at that level. Workbench lists shelves and binders, Shelves the
+  shelves, Binders the binders, Folders the sections (with their pages), Boards
+  the pages (with sub-boards indented), Loose, Groups and Resting the blocks on
+  every page, and a form lists entries of that form. A row opens the page in
+  place, or scrolls to the block and flashes it; **← Back to the page**, a
+  click on the lit rung again, or **Notebook** in the section switch closes the
+  list. In Notebook view the lit rung stays on the ladder and the section pill
+  names it. **Whiteboard view** (the ✓ in the section switch, the **▦
+  Whiteboard** button, or the View menu) is the way out of Notebook view.
 - On a phone and on a tablet (up to 900 pixels wide) the whiteboard and the
   Notebook show the same tabs, ladder and section switch. The ☰ button opens
   the library as a drawer over the work, and a tap on the board, the drawer

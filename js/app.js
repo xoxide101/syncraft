@@ -155,6 +155,9 @@ let nbEditState = null;
 // The Notebook block the person worked in last. The Whiteboard view pops to
 // that card when the view switch is used.
 let nbLastNoteId = '';
+// The Notebook view list: a ladder rung, a layer or a list name that shows its
+// sections, pages and blocks inside the Notebook. Null shows the open page.
+let nbList = null;
 const nbLastPage = new Map();
 // The Notebook tree: open branches, and the section that had focus last. When
 // focus moves to another section, every branch folds to the focused path.
@@ -2783,6 +2786,8 @@ function layerOfSection(key) {
 // The list the rail, the tabs and the ladder mark as current. A layer the
 // camera zoomed to counts as current while its cards stay in view.
 function activeListKey() {
+  // In the Notebook view a notebook list lights the same rung or list name.
+  if (wsMode === 'notebook') return nbList ? nbList.key : '';
   if (sectionView) return sectionView;
   if (!sectionFocus) return '';
   return layerKeyFor(sectionFocus);
@@ -2895,6 +2900,11 @@ function openLayerMenu(x, y, name) {
 // whiteboard first, because a list sits on the board.
 function openNavSection(key, path = []) {
   if (!key) return;
+  // In the Notebook view a list opens as a notebook list, so the view sticks.
+  if (wsMode === 'notebook') {
+    openNotebookList(key, path);
+    return;
+  }
   if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
   openSection(key, null, path);
 }
@@ -2977,6 +2987,11 @@ function structuralViewFor(name) {
 // form) gives false, so its own list opens with the documents under it.
 function zoomToList(key, path = []) {
   if (!key) return false;
+  // In the Notebook view a layer, tab or ladder step opens its notebook list.
+  if (wsMode === 'notebook') {
+    openNotebookList(key, path);
+    return true;
+  }
   const cards = listCards(key);
   const target = bestBoard(cards);
   const hit = target ? findPage(target) : null;
@@ -3018,6 +3033,13 @@ function openLayer(name) {
   const key = layerKeyFor(layer);
   if (!key) {
     toast(`No list at the ${layer} layer yet.`);
+    return;
+  }
+  // In the Notebook view a layer opens its notebook list. A structural layer
+  // zooms to the part of the open page at that layer, as on the whiteboard.
+  if (wsMode === 'notebook') {
+    const view = structuralViewFor(layerName);
+    openNotebookList(view ? view.key : key, view ? view.path : []);
     return;
   }
   if (zoomToList(key)) return;
@@ -3112,7 +3134,7 @@ function renderCats() {
   if (!catsEl) return;
   const view = activeListKey();
   const items = CATS.map((cat) => {
-    const on = view === cat.key || (!view && cat.key === 'boards');
+    const on = view === cat.key || (!view && cat.key === 'boards' && wsMode !== 'notebook');
     const rung = cat.rung ? `<span class="cat-rung" aria-hidden="true">${cat.rung}</span>` : '';
     const title = cat.rung ? `Rung ${cat.rung} of ${RUNGS}: ${cat.size}` : cat.size;
     return `<button class="cat" data-cat="${cat.key}" aria-pressed="${on}" style="--c:${cat.color}" title="${esc(title)}"><span class="tdot" aria-hidden="true"></span>${rung}${cat.label}</button>`;
@@ -3164,6 +3186,11 @@ function settleBar(bar) {
 }
 
 function openSection(key, focusId = null, path = []) {
+  // In the Notebook view a list opens as a notebook list, so the view sticks.
+  if (wsMode === 'notebook') {
+    openNotebookList(key, path.length ? path : nbDirPathForFocus(key, focusId));
+    return;
+  }
   sectionView = key;
   lastSection = key;
   sectionFocus = '';
@@ -3180,6 +3207,7 @@ function openSection(key, focusId = null, path = []) {
 }
 
 function backToBoard() {
+  nbList = null;
   sectionView = null;
   sectionFocus = '';
   indexStack = [];
@@ -7791,6 +7819,8 @@ function selectInbox() {
 function selectPage(id) {
   const hit = findPage(id);
   if (!hit) return;
+  // Opening a page leaves a notebook list, so the page shows.
+  nbList = null;
   lastBoardId = id;
   sectionView = null;
   sectionFocus = '';
@@ -16734,8 +16764,8 @@ function appMenuItems(key) {
   return [
     ...base,
     { sep: true },
-    { label: 'Whiteboard view', hint: activeSectionId() === 'whiteboard' ? 'in use' : 'switch', action: () => goSection('whiteboard') },
-    { label: 'Notebook view', hint: activeSectionId() === 'notebook' ? 'in use' : 'switch', action: () => goSection('notebook') },
+    { label: 'Whiteboard view', hint: wsMode === 'whiteboard' ? 'in use' : 'switch', action: () => goSection('whiteboard') },
+    { label: 'Notebook view', hint: wsMode === 'notebook' ? 'in use' : 'switch', action: () => goSection('notebook') },
     { label: 'Tiles view', hint: activeSectionId() === 'tiles' ? 'in use' : 'switch', action: () => goSection('tiles') },
     { sep: true },
     { label: 'Open in page window', hint: 'full page', action: () => openPageWindow(sel || null, { mode: 'full' }) },
@@ -22707,7 +22737,7 @@ function sectionGroups() {
 }
 
 function activeSectionId() {
-  if (wsMode === 'notebook') return 'notebook';
+  if (wsMode === 'notebook') return nbList ? nbList.key : 'notebook';
   return activeListKey() || 'whiteboard';
 }
 
@@ -22789,6 +22819,16 @@ function openSectionMenu() {
 function goSection(id) {
   closeSectionMenu();
   if (id === 'notebook') {
+    // The Notebook view sticks until it is unchecked: picking it again closes
+    // a notebook list and shows the open page.
+    if (wsMode === 'notebook') {
+      if (nbList) {
+        nbList = null;
+        renderAll();
+        toast('Back to the page.');
+      }
+      return;
+    }
     setWorkspace('notebook');
     return;
   }
@@ -22799,6 +22839,11 @@ function goSection(id) {
     return;
   }
   if (id !== 'whiteboard') {
+    // In the Notebook view a list opens as a notebook list, so the view sticks.
+    if (wsMode === 'notebook') {
+      openNotebookList(id, []);
+      return;
+    }
     // A list or a form opens as its own list, in the Whiteboard workspace.
     if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
     openSection(id, null, []);
@@ -22905,6 +22950,7 @@ function setWorkspace(mode, tell = true, pop = true) {
     const picked = pop && sel ? findActiveNote(sel) : null;
     const wantId = pop ? (picked ? picked.id : (indexStack.length ? indexStack[indexStack.length - 1] : '')) : '';
     wsMode = 'notebook';
+    nbList = null;
     nbFlushSave();
     nbEnsurePage();
     nbTreeFocusId = '';
@@ -22916,7 +22962,9 @@ function setWorkspace(mode, tell = true, pop = true) {
     }
     applyWorkspace();
     persist();
-    renderTree();
+    paintNavMarks();
+    // A whiteboard list in sectionView steps back, so the Notebook shows alone.
+    renderSection();
     renderNotebook();
     const hit = wantId ? nbPopToBlock(wantId) : false;
     if (tell && changed) toast(hit ? 'Notebook view. The same card, in place.' : 'Notebook view. The same page, ready to write.');
@@ -22928,6 +22976,7 @@ function setWorkspace(mode, tell = true, pop = true) {
     nbEditState = null;
   }
   wsMode = 'whiteboard';
+  nbList = null;
   nbLastNoteId = '';
   applyWorkspace();
   persist();
@@ -23360,7 +23409,7 @@ function renderNotebook() {
   }
   const scroll = el.querySelector('.nb-scroll');
   const topBefore = scroll ? scroll.scrollTop : 0;
-  const samePage = el.dataset.pageId === page.id;
+  const samePage = el.dataset.pageId === page.id && el.dataset.nbList === (nbList ? nbList.key : '');
   const binder = notebook.binderId ? data.binders.find((b) => b.id === notebook.binderId) : null;
   const bookOptions = data.notebooks.map((nb) => {
     return `<option value="${esc(nb.id)}"${nb.id === notebook.id ? ' selected' : ''}>${esc(nb.name)}</option>`;
@@ -23385,6 +23434,7 @@ function renderNotebook() {
     return part + sep;
   }).join('');
   el.dataset.pageId = page.id;
+  el.dataset.nbList = nbList ? nbList.key : '';
   el.innerHTML = `<header class="nb-head">
       <nav class="nb-crumb" aria-label="Where you are"><span class="nb-crumb-mark" style="background:${color}" aria-hidden="true">▤</span>${crumbHtml}</nav>
       <div class="nb-head-tools">
@@ -23402,17 +23452,17 @@ function renderNotebook() {
         </div>
       </aside>
       <div class="nb-scroll">
-        <article class="nb-sheet" data-nb-sheet style="--nb-book:${color}">
+        ${nbList ? nbDirHtml(hit) : `<article class="nb-sheet" data-nb-sheet style="--nb-book:${color}">
           <h1 class="nb-page-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Page title" data-nb-title="1" placeholder="Untitled page">${esc(page.name || '')}</h1>
           <p class="nb-meta">${count} ${count === 1 ? 'block' : 'blocks'}</p>
           <div class="nb-blocks" data-nb-blocks>${blocks.map(nbBlockHtml).join('') || '<p class="nb-empty-hint">This page is empty. Write a new block below.</p>'}</div>
           <button type="button" class="nb-add" data-nb-add="note" title="Add a new block at the end of the page">+ Write a new block</button>
-        </article>
+        </article>`}
       </div>
     </div>`;
   if (samePage) {
     const next = el.querySelector('.nb-scroll');
-    if (next) next.scrollTop = topBefore;
+    if (next) next.scrollTop = nbList ? 0 : topBefore;
   }
   enhanceFigures(el);
 }
@@ -23577,6 +23627,239 @@ function nbCrumbGo(kind, id) {
   selectPage(page.id);
 }
 
+// ---- Notebook lists
+// The Notebook view has its own lists. A ladder rung, a layer, or a list or
+// form name from the section switch opens a list of the sections, pages and
+// blocks at that level. A row opens the page or block in place, so the
+// Notebook view stays until it is unchecked with Whiteboard view.
+const NB_DIR_NOUN = {
+  workbench: 'entry', shelves: 'shelf', binders: 'binder', folders: 'folder', boards: 'page',
+  loose: 'idea', groups: 'group', resting: 'card',
+};
+
+function nbDirLabel(key) {
+  const form = formFor(key);
+  if (form) return form.name;
+  const cat = CATS.find((c) => c.key === key);
+  return cat ? cat.label : 'Sections';
+}
+
+function nbDirCount(n, noun) {
+  return noun === 'entry' ? `${n} ${n === 1 ? 'entry' : 'entries'}` : plural(n, noun);
+}
+
+// The rows of a notebook list: the sections, pages and blocks at that level.
+function nbDirEntries(key, path = []) {
+  const scope = path.length ? path[path.length - 1] : null;
+  const out = [];
+  const shelfRow = (shelf) => {
+    const nbs = notebooksIn(shelf.id);
+    const pages = nbs.reduce((sum, nb) => sum + nb.sections.reduce((s, sec) => s + sec.pages.length, 0), 0);
+    const sections = nbs.flatMap((nb) => (nb.sections || []).map((sec) => sec.name));
+    out.push({ kind: 'shelf', id: shelf.id, title: shelf.name, where: 'Shelf', meta: `${plural(nbs.length, 'binder')} · ${plural(pages, 'page')}`, sections, color: shelf.color || '#ffd166' });
+  };
+  const binderRow = (nb) => {
+    const shelf = nb.binderId ? data.binders.find((b) => b.id === nb.binderId) : null;
+    const pages = nb.sections.reduce((sum, sec) => sum + sec.pages.length, 0);
+    out.push({ kind: 'binder', id: nb.id, title: nb.name, where: shelf ? `Shelf · ${shelf.name}` : 'Loose binder', meta: `${plural(nb.sections.length, 'folder')} · ${plural(pages, 'page')}`, sections: nb.sections.map((sec) => sec.name), color: '#ef6f6c' });
+  };
+  const folderRow = (nb, sec) => {
+    const shelf = nb.binderId ? data.binders.find((b) => b.id === nb.binderId) : null;
+    out.push({ kind: 'folder', id: sec.id, title: sec.name, where: `${shelf ? shelf.name + ' / ' : ''}${nb.name}`, meta: plural(sec.pages.length, 'page'), subs: sec.pages.map((page) => page.name || 'Untitled page'), color: '#6fb3ff' });
+  };
+  const cardRow = (note, page, where, color) => out.push({
+    kind: 'card', id: note.id, pageId: page.id,
+    title: displayTitle(note) || String(note.text || '').slice(0, 40) || 'Untitled',
+    where,
+    meta: [note.subcategory || 'General', (note.text || '').replace(/\s+/g, ' ').slice(0, 90) || truncateTitle(note.info) || ''].filter(Boolean).join(' · '),
+    color,
+  });
+  if (key === 'workbench') {
+    for (const shelf of data.binders) shelfRow(shelf);
+    for (const nb of data.notebooks) binderRow(nb);
+    return out;
+  }
+  if (key === 'shelves') {
+    for (const shelf of data.binders) shelfRow(shelf);
+    return out;
+  }
+  if (key === 'binders') {
+    for (const nb of data.notebooks) if (!scope || scope.kind !== 'shelf' || nb.binderId === scope.id) binderRow(nb);
+    return out;
+  }
+  if (key === 'folders') {
+    for (const nb of data.notebooks) {
+      if (scope && scope.kind === 'binder' && nb.id !== scope.id) continue;
+      for (const sec of nb.sections || []) {
+        if (scope && scope.kind === 'folder' && sec.id !== scope.id) continue;
+        folderRow(nb, sec);
+      }
+    }
+    return out;
+  }
+  if (key === 'boards') {
+    let rows = boardRows(allPages(), data.binders, boardClosed);
+    if (scope && scope.kind === 'folder') {
+      const rootIds = new Set(allPages().filter((entry) => entry.section.id === scope.id).map((entry) => entry.page.id));
+      rows = rows.filter((row) => {
+        let page = row.page;
+        const seen = new Set();
+        while (page) {
+          if (seen.has(page.id)) return false;
+          seen.add(page.id);
+          if (rootIds.has(page.id)) return true;
+          const parent = page.parentId ? findPage(page.parentId) : null;
+          page = parent ? parent.page : null;
+        }
+        return false;
+      });
+    }
+    rows.forEach((row) => {
+      const ideas = row.page.notes.filter((n) => n.class === 'note' && !n.restedAt).length;
+      const where = [row.binder && row.binder.name, row.notebook.name, row.section.name].filter(Boolean).join(' / ');
+      out.push({
+        kind: 'page', id: row.page.id, title: row.page.name || 'Untitled page', where,
+        meta: [plural(ideas, 'idea'), row.subs ? plural(row.subs, 'sub-board') : ''].filter(Boolean).join(' · ') || 'Empty page',
+        color: '#8ad07a', depth: row.depth || 0,
+      });
+    });
+    return out;
+  }
+  if (key === 'loose' || key === 'groups' || key === 'resting') {
+    for (const { page } of allPages()) {
+      for (const note of page.notes) {
+        if (key === 'loose' && !(note.class === 'note' && !note.parentId)) continue;
+        if (key === 'groups' && note.class !== 'index') continue;
+        if (key === 'resting' && !note.restedAt) continue;
+        const color = key === 'loose' ? (NOTE_HEX[note.color] || '#ffd166') : key === 'groups' ? '#f4a7b9' : '#9aa0aa';
+        cardRow(note, page, `${nbDirLabel(key).replace(/s$/, '')} · ${page.name || 'Untitled page'}`, color);
+      }
+    }
+    return out;
+  }
+  const form = formFor(key);
+  if (form) {
+    const mapped = { Idea: 'loose', Group: 'groups', Folder: 'folders', Binder: 'binders', Shelf: 'shelves', Library: 'workbench' }[form.name];
+    if (mapped) return nbDirEntries(mapped, path);
+    for (const { page } of allPages()) {
+      for (const note of page.notes) {
+        if (!note.capture || note.capture.form !== form.name) continue;
+        cardRow(note, page, `${form.name} · ${page.name || 'Untitled page'}`, form.color);
+      }
+    }
+    return out;
+  }
+  return out;
+}
+
+// A list name with a focused folder or board keeps that part in view.
+function nbDirPathForFocus(key, focusId) {
+  if (!focusId) return [];
+  if (key === 'folders') {
+    const sec = findSection(focusId);
+    return sec ? [{ kind: 'folder', id: sec.id, name: sec.name }] : [];
+  }
+  if (key === 'boards') {
+    const hit = findPage(focusId);
+    return hit ? [{ kind: 'folder', id: hit.section.id, name: hit.section.name }] : [];
+  }
+  return [];
+}
+
+function nbDirHtml(hit) {
+  const key = nbList.key;
+  const label = nbDirLabel(key);
+  const form = formFor(key);
+  const cat = CATS.find((c) => c.key === key);
+  const entries = nbDirEntries(key, nbList.path);
+  const noun = NB_DIR_NOUN[key] || (form ? 'card' : 'entry');
+  const rung = rungText(key);
+  const count = form ? `Form ${form.n} of 11 · ${nbDirCount(entries.length, noun)}` : rung ? `${rung} · ${nbDirCount(entries.length, noun)}` : nbDirCount(entries.length, noun);
+  const scope = nbList.path.length ? `Inside ${nbList.path.map((step) => step.name).join(' / ')}` : (cat ? cat.size : form ? form.note : '');
+  const rows = entries.map((row) => `<button type="button" class="nb-explore-row" role="listitem" data-nb-list-open="${esc(row.kind)}:${esc(row.id)}"${row.depth ? ` data-depth="${Math.min(3, row.depth)}"` : ''}>
+      <span class="nb-explore-dot" style="background:${esc(row.color || '#6fb3ff')}" aria-hidden="true"></span>
+      <span class="nb-explore-text">
+        <span class="nb-explore-name">${esc(row.title)}</span>
+        ${row.where ? `<span class="nb-explore-where">${esc(row.where)}</span>` : ''}
+        ${row.meta ? `<span class="nb-explore-meta">${esc(row.meta)}</span>` : ''}
+        ${row.sections && row.sections.length ? `<span class="nb-explore-subs"><b>Sections</b> ${esc(row.sections.join(' · '))}</span>` : ''}
+        ${row.subs && row.subs.length ? `<span class="nb-explore-subs"><b>Pages</b> ${esc(row.subs.join(' · '))}</span>` : ''}
+      </span>
+      <span class="nb-explore-go" aria-hidden="true">›</span>
+    </button>`).join('');
+  return `<div class="nb-explore" data-nb-explore="${esc(key)}">
+      <header class="nb-explore-head">
+        <div>
+          <p class="nb-explore-kicker">Notebook · ${esc(count)}</p>
+          <h2 class="nb-explore-title">${esc(label)}</h2>
+          ${scope ? `<p class="nb-explore-scope">${esc(scope)}</p>` : ''}
+        </div>
+        <button type="button" class="nb-btn" data-nb-list-close="1" title="Close this list and show the open page">← Back to the page</button>
+      </header>
+      ${rows ? `<div class="nb-explore-list" role="list" aria-label="${esc(label)} in the notebook">${rows}</div>` : '<p class="nb-explore-empty">Nothing in the notebook at this level yet.</p>'}
+    </div>`;
+}
+
+function openNotebookList(key, path = []) {
+  if (!key) return;
+  const next = Array.isArray(path) ? path.slice() : [];
+  // The list that is already open closes when it is picked again (unchecked).
+  const same = nbList && nbList.key === key && nbList.path.length === next.length && nbList.path.every((step, i) => step.id === next[i].id);
+  if (same) {
+    nbList = null;
+    renderAll();
+    toast(nbDirLabel(key) + ' list closed. Back to the page.');
+    return;
+  }
+  nbList = { key, path: next };
+  nbFlushSave();
+  nbEnsurePage();
+  renderAll();
+  const form = formFor(key);
+  const noun = NB_DIR_NOUN[key] || (form ? 'card' : 'entry');
+  const entries = nbDirEntries(key, nbList.path);
+  toast(`${nbDirLabel(key)} · ${nbDirCount(entries.length, noun)} in the notebook.`);
+}
+
+function openNbListEntry(token) {
+  const text = String(token || '');
+  const cut = text.indexOf(':');
+  const kind = text.slice(0, cut);
+  const id = text.slice(cut + 1);
+  if (kind === 'shelf') {
+    const nb = notebooksIn(id).find((book) => allPages().some((row) => row.notebook.id === book.id));
+    if (!nb) {
+      toast('That shelf has no page yet.');
+      return;
+    }
+    nbList = null;
+    nbOpenNotebook(nb.id);
+    return;
+  }
+  if (kind === 'binder') {
+    nbList = null;
+    nbOpenNotebook(id);
+    return;
+  }
+  if (kind === 'folder') {
+    nbList = null;
+    nbOpenSection(id);
+    return;
+  }
+  if (kind === 'page') {
+    selectPage(id);
+    return;
+  }
+  if (kind === 'card') {
+    for (const { page } of allPages()) {
+      if (!page.notes.some((note) => note.id === id)) continue;
+      selectPage(page.id);
+      nbPopToBlock(id);
+      return;
+    }
+  }
+}
+
 function nbClick(event) {
   const btn = event.target.closest('button, [data-ws]');
   if (!btn || !nbViewEl.contains(btn)) return;
@@ -23584,6 +23867,15 @@ function nbClick(event) {
   if (blockEl && blockEl.dataset.nbBlock) nbLastNoteId = blockEl.dataset.nbBlock;
   const data = btn.dataset;
   const hit = nbHit();
+  if (data.nbListOpen) {
+    openNbListEntry(data.nbListOpen);
+    return;
+  }
+  if (data.nbListClose !== undefined) {
+    nbList = null;
+    renderAll();
+    return;
+  }
   if (data.ws) {
     setWorkspace(data.ws);
     return;
