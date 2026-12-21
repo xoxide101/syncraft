@@ -4350,6 +4350,8 @@ function openNoteCard(id) {
     parent = holder ? holder.parentId || null : null;
   }
   sectionView = null;
+  sectionFocus = '';
+  sectionFocusList = '';
   indexStack = chain;
   viewParent = note.parentId || null;
   sel = note.id;
@@ -4377,6 +4379,8 @@ function openSizeForCard(id) {
     parent = holder ? holder.parentId || null : null;
   }
   sectionView = null;
+  sectionFocus = '';
+  sectionFocusList = '';
   indexStack = chain;
   viewParent = note.parentId || null;
   sel = note.id;
@@ -7774,6 +7778,8 @@ function selectNote(id, additive = false) {
     paintSwatches();
   }
   renderChrome();
+  // The phone card bar can cover the picked card; move the board up if it does.
+  keepPickAboveStrip();
 }
 
 function paintSelection() {
@@ -8575,6 +8581,7 @@ function centerViewOnNote(note) {
   view.x = rect.width / 2 - (note.x + note.w / 2) * view.z;
   view.y = rect.height / 2 - dockInset() - (note.y + note.h / 2) * view.z;
   applyView();
+  keepPickAboveStrip();
 }
 
 function toBoard(clientX, clientY) {
@@ -15879,6 +15886,8 @@ function restSelected() {
 function resumeRest(id) {
   const item = findActiveNote(id);
   if (!item) return;
+  sectionFocus = '';
+  sectionFocusList = '';
   setRest(item, null);
   const chain = [];
   let parent = item.parentId || null;
@@ -16679,14 +16688,36 @@ function frameNotes(notes, scale) {
   // The real gap from the bottom of the stage to the top of the dock, measured,
   // so the lowest card never sits behind the dock.
   const dockRect = toolDock ? toolDock.getBoundingClientRect() : null;
-  const inset = dockRect ? Math.max(0, Math.round(rect.bottom - dockRect.top) + 10) : dockInset();
-  // The free room above the dock. A small stage (a phone on its side) keeps a
-  // small margin, so the fit never shrinks the board to the 10% floor.
+  let inset = dockRect ? Math.max(0, Math.round(rect.bottom - dockRect.top) + 10) : dockInset();
   const freeW = Math.max(40, rect.width);
-  const freeH = Math.max(40, rect.height - inset);
-  const padX = Math.min(130, Math.max(16, Math.round(freeW * 0.12)));
-  const padY = Math.min(130, Math.max(12, Math.round(freeH * 0.18)));
-  const z = scale || Math.max(0.1, Math.min(1.1, Math.min((freeW - padX) / b.w, (freeH - padY) / b.h)));
+  // A small stage (a phone) keeps a small margin with no wide border, so the
+  // board fills the room it has.
+  const fitRoom = (pad) => {
+    const freeH = Math.max(40, rect.height - pad);
+    const small = freeW < 520 || freeH < 340;
+    const padX = small
+      ? Math.min(24, Math.max(8, Math.round(freeW * 0.05)))
+      : Math.min(130, Math.max(16, Math.round(freeW * 0.12)));
+    const padY = small
+      ? Math.min(24, Math.max(6, Math.round(freeH * 0.07)))
+      : Math.min(130, Math.max(12, Math.round(freeH * 0.18)));
+    return { freeH, z: Math.max(0.1, Math.min(1.1, Math.min((freeW - padX) / b.w, (freeH - padY) / b.h))) };
+  };
+  let room = fitRoom(inset);
+  // On a phone the card bar sits above the dock at the left. The board moves
+  // above the bar only when the board reaches it; a centred board on a wide
+  // stage stays beside the bar.
+  if (panelStrip && !panelStrip.hidden) {
+    const strip = panelStrip.getBoundingClientRect();
+    const z0 = scale || room.z;
+    const left = (rect.width - b.w * z0) / 2;
+    if (strip.height && strip.top > rect.top && left + b.w * z0 > strip.left && left < strip.right) {
+      inset = Math.max(inset, Math.round(rect.bottom - strip.top) + 8);
+      room = fitRoom(inset);
+    }
+  }
+  const { freeH } = room;
+  const z = scale || room.z;
   view.z = z;
   view.x = (rect.width - b.w * z) / 2 - b.x * z;
   // The room above the tool dock is the room the board may use, so the lowest
@@ -16701,6 +16732,30 @@ function fit() {
   frameBoard(0);
 }
 
+// On a phone the card bar (the picked card's name with Size and Strings) sits
+// above the tool dock. When one card is picked, the board moves up only as far
+// as it must, so the picked card stays above the bar. A big card can still
+// touch the bar at the top; it moves no higher than the top of the stage.
+function keepPickAboveStrip() {
+  if (!phoneLayout() || !panelStrip || panelStrip.hidden || sectionView) return;
+  if (selected.size !== 1) return;
+  const stripRect = panelStrip.getBoundingClientRect();
+  if (!stripRect.height) return;
+  const card = canvas.querySelector('.note.sel');
+  if (!card) return;
+  const cr = card.getBoundingClientRect();
+  // A card beside the bar is clear already.
+  if (cr.right <= stripRect.left || cr.left >= stripRect.right) return;
+  const overlap = Math.round(cr.bottom - stripRect.top) + 8;
+  if (overlap <= 0) return;
+  const sr = stage.getBoundingClientRect();
+  const room = Math.round(cr.top - sr.top) - 8;
+  const shift = Math.min(overlap, Math.max(0, room));
+  if (shift <= 0) return;
+  view.y -= shift;
+  applyView();
+}
+
 // A phone turned on its side changes the stage a lot. A fitted board fits
 // again, so no card hides behind the dock.
 let fitStageSize = '';
@@ -16709,7 +16764,13 @@ function noteStageSize() {
   fitStageSize = Math.round(rect.width) + 'x' + Math.round(rect.height);
 }
 window.addEventListener('resize', () => {
-  if (wsMode !== 'whiteboard' || sectionView || selected.size) return;
+  if (wsMode !== 'whiteboard' || sectionView) return;
+  // A picked card stays clear of the phone card bar after a turn.
+  if (selected.size === 1) {
+    keepPickAboveStrip();
+    return;
+  }
+  if (selected.size) return;
   const rect = stage.getBoundingClientRect();
   const now = Math.round(rect.width) + 'x' + Math.round(rect.height);
   if (!fitStageSize) {
@@ -23007,11 +23068,10 @@ function goSection(id) {
     return;
   }
   if (sectionView) showWhiteboard();
-  else {
-    sectionFocus = '';
-    sectionFocusList = '';
-    paintNavMarks();
-  }
+  // Already on the board: a list the camera zoomed to stays marked, because
+  // its cards stay picked and in view. The mark clears when the page or the
+  // card changes.
+  else paintNavMarks();
 }
 
 $('section-btn')?.addEventListener('click', (event) => {

@@ -8739,6 +8739,14 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   .nb-gutter { opacity: 1; }
 }
 
+/* A phone held upright: the ribbon and the form tabs take 90 px or more that
+   the board needs. The ribbon tools are in the menus and the forms are in the
+   section switch and the library tree. */
+@media (max-width: 760px) {
+  .ribbon,
+  .tabs-bar { display: none; }
+}
+
 /* A short window, such as a phone on its side: the ribbon, the form tabs and a
    wrapped tool bar would take most of the stage, so the ribbon and the form
    tabs fold away (the same tools are in the menus, the section switch and the
