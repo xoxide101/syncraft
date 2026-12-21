@@ -124,24 +124,40 @@ Then open `http://localhost:8000/`.
   pick a source and search. The sources are OpenAlex, arXiv, Crossref, Semantic
   Scholar, Europe PMC (PubMed, PMC, bioRxiv, medRxiv, PLOS, eLife),
   ClinicalTrials.gov, DOAJ, Zenodo, DataCite, HAL, INSPIRE-HEP, Hugging Face
-  Papers, Internet Archive, ERIC and USGS Publications (through OpenAlex). Each
-  result shows its title, authors, year, venue, citation count and subject
-  chips. **Details**
-  opens the full sections: Abstract, Authors, Subjects, Keywords, Details and
-  Links. **Save as card** makes a new card with the title, sub category,
-  information, up to 8 tags, the sections as text and the source record.
-  **Into** picks a new card, the picked card or any plain note card on the
-  board, and **Merge into card** adds the record's sections, joins its tags and
-  keeps every record on the card, so one card can collect several sources for
-  one subject. The same record is not added twice, and a full card says so. A
-  research card keeps its size and the words scroll inside it; resize it by
-  hand to see more.
-  Cards keep their records in `research`, also in export and import. A source
-  must let the browser read it: CORE and BASE need an API key, Google Scholar,
-  DBLP, OpenReview, NASA NTRS, OSTI and CERN CDS block browser reads, USGS
-  Publications does not send a browser read header (its works come through
-  OpenAlex), and ADS needs a token, so they are not in the list. Semantic
-  Scholar often limits requests; when it does, the window says so.
+  Papers, Internet Archive, ERIC, USGS Publications (through OpenAlex), PubMed,
+  Harvard Dataverse and NASA Images. **All sources** searches every source for
+  the subject at once and joins the answers; a source that does not answer is
+  named in the status line. Each result shows its title, authors, year, venue,
+  citation count and subject chips. **Details** opens the full sections:
+  Abstract, Authors, Subjects, Keywords, Details and Links.
+- **Subject search**: the **Subjects** row finds the subjects of the picked
+  source. OpenAlex topics come from the OpenAlex subject index, with a work
+  count and field; Europe PMC and PubMed use MeSH names from the U.S. National
+  Library of Medicine; ERIC, Internet Archive, Zenodo, DOAJ, HAL, INSPIRE-HEP,
+  DataCite and ClinicalTrials.gov filter works on their own subject or keyword
+  field; the other sources list the subjects and keywords found in the works.
+  Pick a subject chip to see its works, add words to search inside the subject,
+  and press **×** on the subject line to remove it.
+- **Filters**: **Open access only**, **With PDF link** and **Year from** narrow
+  the results of any search or subject. The status line says how many results
+  pass the filters.
+- **Save as card** makes a new card with the title, sub category, information,
+  up to 8 tags, the sections as text and the source record. **Into** picks a new
+  card, the picked card or any plain note card on the board, and **Merge into
+  card** adds the record's sections, joins its tags and keeps every record on
+  the card, so one card can collect several sources for one subject. The same
+  record is not added twice, and a full card says so. A research card keeps its
+  size and the words scroll inside it; resize it by hand to see more.
+- **Export research**: pick BibTeX, RIS, JSON, Markdown or CSV, then press
+  **Export results** to download the results on screen, or pick a research card
+  in **Into** and press **Export card** to download the records the card keeps.
+  Cards keep their records in `research`, also in export and import.
+- A source must let the browser read it: CORE and BASE need an API key, Google
+  Scholar, DBLP, OpenReview, NASA NTRS, OSTI and CERN CDS block browser reads,
+  USGS Publications does not send a browser read header (its works come through
+  OpenAlex), OpenAIRE, Dryad, GBIF, OSF and Open Library send no browser read
+  header, and ADS needs a token, so they are not in the list. Semantic Scholar
+  often limits requests; when it does, the window says so.
 - **List card**: right-click a card and pick **Add list to this card**. The card
   becomes a list with two items. Right-click it again for **Add item to the
   list**. Double-click an item to rename it, then press Enter.

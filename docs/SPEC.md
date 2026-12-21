@@ -424,8 +424,10 @@ A new Idea from Listen starts a new work. It is not the same work as the Product
 ### Status in the prototype
 
 - **Built:** Notice, Gather sources (Insert → Research… pulls the words of
-  open research sources into cards, as new cards or merged into one card), and
-  the board that Play needs.
+  18 open research sources into cards, as new cards or merged into one card,
+  searches their subjects, filters results by open access, PDF link and year,
+  and exports records as BibTeX, RIS, JSON, Markdown or CSV), and the board
+  that Play needs.
 - **Partly:** Name (an Idea or a Group can have a name; an Outline cannot), Rest
   (pause the work and resume it; no reminder yet), See (open a Group and fit it),
   Share (JSON export only).

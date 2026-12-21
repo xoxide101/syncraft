@@ -79,6 +79,18 @@ export const RESEARCH_SOURCES = [
     id: 'usgs', name: 'USGS Publications', fields: ['earth'],
     about: 'Geology, water, biology and environment reports: USGS works, read through OpenAlex.',
   },
+  {
+    id: 'pubmed', name: 'PubMed', fields: ['bio'],
+    about: 'Medicine and life sciences from the U.S. National Library of Medicine: abstracts, MeSH subjects and keywords.',
+  },
+  {
+    id: 'dataverse', name: 'Harvard Dataverse', fields: EVERY,
+    about: 'Research data: datasets with authors, subjects, keywords and files.',
+  },
+  {
+    id: 'nasa', name: 'NASA Images', fields: ['computing', 'physics', 'earth', 'history'],
+    about: 'Space and Earth images with their descriptions: missions, centers and keywords.',
+  },
 ];
 
 const SOURCE_BY_ID = Object.fromEntries(RESEARCH_SOURCES.map((source) => [source.id, source]));
@@ -696,6 +708,170 @@ function parseEric(json) {
     });
   });
 }
+/* ---------------------------------------------------- PubMed, Dataverse, NASA */
+
+// PubMed sends its records as XML (efetch). These small readers take the words
+// out of the tags; they need no browser DOM, so the tests can read them too.
+function xmlInner(block, tag) {
+  const match = new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'i').exec(String(block || ''));
+  return match ? match[1] : '';
+}
+
+function xmlAll(block, tag) {
+  const out = [];
+  const re = new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)<\\/' + tag + '>', 'gi');
+  const text = String(block || '');
+  let match;
+  while ((match = re.exec(text))) out.push(match[1]);
+  return out;
+}
+
+function xmlAttr(block, tag, attr, value) {
+  const re = new RegExp('<' + tag + '\\b[^>]*\\b' + attr + '="' + value + '"[^>]*>([\\s\\S]*?)<\\/' + tag + '>', 'i');
+  const match = re.exec(String(block || ''));
+  return match ? match[1] : '';
+}
+
+function pubmedAuthors(article) {
+  const list = xmlInner(article, 'AuthorList');
+  const out = [];
+  const re = /<Author\b[^>]*>([\s\S]*?)<\/Author>/gi;
+  let match;
+  while ((match = re.exec(list))) {
+    const one = match[1];
+    const collective = stripTags(xmlInner(one, 'CollectiveName'));
+    if (collective) { out.push(collective); continue; }
+    const last = stripTags(xmlInner(one, 'LastName'));
+    const fore = stripTags(xmlInner(one, 'ForeName'));
+    const initials = stripTags(xmlInner(one, 'Initials'));
+    const name = fore && last ? fore + ' ' + last : last ? (initials ? last + ' ' + initials : last) : '';
+    if (name) out.push(name);
+  }
+  return out;
+}
+
+export function parsePubmedXml(xml) {
+  const blocks = [];
+  const re = /<PubmedArticle\b[^>]*>([\s\S]*?)<\/PubmedArticle>/gi;
+  const text = String(xml || '');
+  let match;
+  while ((match = re.exec(text))) blocks.push(match[1]);
+  return blocks.map((block) => {
+    const citation = xmlInner(block, 'MedlineCitation');
+    const article = xmlInner(citation, 'Article');
+    const journal = xmlInner(article, 'Journal');
+    const issue = xmlInner(journal, 'JournalIssue');
+    const pubDate = xmlInner(issue, 'PubDate');
+    const pmid = stripTags(xmlInner(citation, 'PMID'));
+    const title = stripTags(xmlInner(article, 'ArticleTitle'));
+    const abstract = xmlAll(article, 'AbstractText').map((part) => stripTags(part)).filter(Boolean).join(' ');
+    const authors = pubmedAuthors(article);
+    const journalTitle = stripTags(xmlInner(journal, 'Title'));
+    const iso = stripTags(xmlInner(journal, 'ISOAbbreviation'));
+    const year = stripTags(xmlInner(pubDate, 'Year')).slice(0, 4)
+      || (stripTags(xmlInner(pubDate, 'MedlineDate')).match(/\d{4}/) || [''])[0];
+    const volume = stripTags(xmlInner(issue, 'Volume'));
+    const issueNo = stripTags(xmlInner(issue, 'Issue'));
+    const pages = stripTags(xmlInner(article, 'MedlinePgn'));
+    const ids = xmlInner(block, 'ArticleIdList');
+    const doi = cleanDoi(xmlAttr(article, 'ELocationID', 'EIdType', 'doi')) || cleanDoi(xmlAttr(ids, 'ArticleId', 'IdType', 'doi'));
+    const pmcid = stripTags(xmlAttr(ids, 'ArticleId', 'IdType', 'pmc'));
+    const subjects = xmlAll(xmlInner(citation, 'MeshHeadingList'), 'DescriptorName').map((name) => stripTags(name)).filter(Boolean);
+    const keywords = xmlAll(citation, 'Keyword').map((name) => stripTags(name)).filter(Boolean);
+    const types = xmlAll(article, 'PublicationType').map((name) => stripTags(name)).filter(Boolean);
+    const language = stripTags(xmlAll(article, 'Language')[0] || '');
+    const extra = [];
+    if (pmid) extra.push({ label: 'PMID', value: pmid });
+    if (pmcid) extra.push({ label: 'PMCID', value: pmcid });
+    if (iso && iso !== journalTitle) extra.push({ label: 'Journal short', value: iso });
+    if (volume) extra.push({ label: 'Volume', value: volume });
+    if (issueNo) extra.push({ label: 'Issue', value: issueNo });
+    if (pages) extra.push({ label: 'Pages', value: pages });
+    if (types.length) extra.push({ label: 'Publication type', value: types.join(', ') });
+    return makeRecord('pubmed', {
+      id: pmid,
+      title,
+      authors,
+      year,
+      venue: journalTitle,
+      type: types.find((one) => !/^Journal Article$/i.test(one)) || types[0] || 'Journal article',
+      abstract,
+      subjects,
+      keywords,
+      doi,
+      url: pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/' : '',
+      pdf: pmcid ? 'https://www.ncbi.nlm.nih.gov/pmc/articles/' + pmcid + '/' : '',
+      citations: null,
+      openAccess: pmcid ? 'yes' : '',
+      language,
+      extra,
+    });
+  });
+}
+
+function parseDataverse(json) {
+  const rows = json && json.data && Array.isArray(json.data.items) ? json.data.items : [];
+  return rows.map((r) => {
+    const extra = [];
+    if (r.name_of_dataverse) extra.push({ label: 'Dataverse', value: r.name_of_dataverse });
+    if (r.fileCount != null) extra.push({ label: 'Files', value: String(r.fileCount) });
+    if (r.versionState) {
+      const version = r.majorVersion != null ? 'V' + r.majorVersion + (r.minorVersion != null ? '.' + r.minorVersion : '') : '';
+      extra.push({ label: 'Version', value: [String(r.versionState).toLowerCase(), version].filter(Boolean).join(' ') });
+    }
+    const published = String(r.published_at || '');
+    const authors = (Array.isArray(r.authors) ? r.authors : []).map((a) => (typeof a === 'string' ? a : a && (a.name || [a.firstName, a.lastName].filter(Boolean).join(' '))));
+    const doi = cleanDoi(String(r.global_id || '').replace(/^doi:/i, '')) || cleanDoi(r.url || '');
+    return makeRecord('dataverse', {
+      id: r.global_id || r.url || r.name || '',
+      title: r.name || '',
+      authors,
+      year: published.slice(0, 4),
+      venue: r.name_of_dataverse || r.publisher || 'Harvard Dataverse',
+      type: r.type || 'dataset',
+      abstract: r.description || '',
+      subjects: Array.isArray(r.subjects) ? r.subjects : [],
+      keywords: Array.isArray(r.keywords) ? r.keywords : [],
+      doi,
+      url: r.url || doiUrl(doi),
+      citations: null,
+      openAccess: 'yes',
+      publisher: r.publisher || 'Harvard Dataverse',
+      extra,
+    });
+  });
+}
+
+function parseNasa(json) {
+  const rows = json && json.collection && Array.isArray(json.collection.items) ? json.collection.items : [];
+  return rows.map((item) => {
+    const d = Array.isArray(item && item.data) ? item.data[0] || {} : (item && item.data) || {};
+    const id = String(d.nasa_id || '');
+    const extra = [];
+    if (d.center) extra.push({ label: 'Center', value: d.center });
+    if (Array.isArray(d.album) && d.album.length) extra.push({ label: 'Album', value: d.album.join(', ') });
+    if (d.location) extra.push({ label: 'Location', value: d.location });
+    if (d.photographer) extra.push({ label: 'Photographer', value: d.photographer });
+    if (d.secondary_creator) extra.push({ label: 'Second creator', value: d.secondary_creator });
+    const links = Array.isArray(item && item.links) ? item.links : [];
+    const image = links.find((one) => one && typeof one.href === 'string');
+    if (image) extra.push({ label: 'Image', value: safeUrl(String(image.href).replace(/^http:/, 'https:')) || String(image.href) });
+    return makeRecord('nasa', {
+      id,
+      title: d.title || id,
+      authors: [d.photographer, d.secondary_creator].filter(Boolean),
+      year: String(d.date_created || '').slice(0, 4),
+      venue: d.center ? 'NASA · ' + d.center : 'NASA',
+      type: 'Image',
+      abstract: d.description || d.description_508 || '',
+      subjects: Array.isArray(d.keywords) ? d.keywords : [],
+      url: id ? 'https://images.nasa.gov/details/' + encodeURIComponent(id) : '',
+      openAccess: 'yes',
+      publisher: 'NASA',
+      extra,
+    });
+  });
+}
 
 const PARSERS = {
   openalex: (json) => parseOpenAlex(json, { source: 'openalex' }),
@@ -713,65 +889,147 @@ const PARSERS = {
   archive: parseArchive,
   eric: parseEric,
   usgs: (json) => parseOpenAlex(json, { source: 'usgs' }),
+  dataverse: parseDataverse,
+  nasa: parseNasa,
 };
 
 /* ------------------------------------------------------------------ search */
 
 const OPENALEX_SELECT = 'id,doi,title,display_name,publication_year,authorships,primary_location,abstract_inverted_index,topics,concepts,keywords,type,cited_by_count,open_access,best_oa_location,biblio,ids,language';
 
-export function searchUrl(sourceId, query, limit = 10) {
-  const q = encodeURIComponent(String(query == null ? '' : query).trim());
+// The subject filter each source knows: an OpenAlex topic, or the name of the
+// field the source itself filters on. Sources not in this map use plain words.
+const SUBJECT_NATIVE = {
+  openalex: 'topic', arxiv: 'topic', usgs: 'topic',
+  epmc: 'mesh', pubmed: 'pubmed', eric: 'subject', archive: 'subject',
+  zenodo: 'keywords', doaj: 'doajkeywords', hal: 'keyword_t', inspire: 'keyword',
+  datacite: 'datacite', ctgov: 'cond',
+};
+
+export function hasSubjectFilter(sourceId) {
+  return Boolean(SUBJECT_NATIVE[sourceId]);
+}
+
+function cleanText(value, max = 200) {
+  return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+// A term that goes inside quotes: no quote or backslash can break out of it.
+function quoteTerm(value) {
+  return String(value == null ? '' : value).replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+
+function normalizeSubject(raw) {
+  if (!raw) return null;
+  const item = typeof raw === 'string' ? { name: raw } : raw;
+  const name = cleanText(item.name, 160);
+  if (!name) return null;
+  const native = cleanText(item.native, 20).toLowerCase();
+  const id = /^[A-Za-z]\d{2,12}$/.test(String(item.id || '')) ? String(item.id) : '';
+  return { name, id: native === 'topic' ? id : '', native };
+}
+
+// The source's own subject filter for one name, such as MESH:"Malaria".
+function subjectExpr(native, name) {
+  const term = quoteTerm(name);
+  if (!term) return '';
+  switch (native) {
+    case 'mesh': return 'MESH:"' + term + '"';
+    case 'pubmed': return '"' + term + '"[MeSH]';
+    case 'subject': return 'subject:"' + term + '"';
+    case 'keywords': return 'keywords:"' + term + '"';
+    case 'doajkeywords': return 'bibjson.keywords:"' + term + '"';
+    case 'keyword_t': return 'keyword_t:"' + term + '"';
+    case 'keyword': return 'keyword:"' + term + '"';
+    case 'datacite': return 'subjects.subject:"' + term + '"';
+    default: return '';
+  }
+}
+
+function withWords(expr, words) {
+  if (!expr) return words;
+  return words ? expr + ' AND (' + words + ')' : expr;
+}
+
+function pubmedTerm(words, subject) {
+  if (!subject) return words;
+  const expr = subject.native === 'pubmed' ? subjectExpr('pubmed', subject.name) : '';
+  return expr ? withWords(expr, words) : [subject.name, words].filter(Boolean).join(' ');
+}
+
+export function searchUrl(sourceId, query, limit = 10, subject = null) {
+  const words = cleanText(query, 200);
+  const subj = normalizeSubject(subject);
   const n = Math.max(1, Math.min(25, Math.round(Number(limit) || 10)));
+  const q = encodeURIComponent(words);
+  const openalex = (fixed) => {
+    const filter = [fixed, subj && subj.id ? 'primary_topic.id:' + subj.id : ''].filter(Boolean).join(',');
+    const search = subj && !subj.id ? [subj.name, words].filter(Boolean).join(' ') : words;
+    return 'https://api.openalex.org/works?' + (filter ? 'filter=' + filter + '&' : '')
+      + (search ? 'search=' + encodeURIComponent(search) + '&' : '')
+      + 'per-page=' + n + '&select=' + OPENALEX_SELECT;
+  };
+  const native = subj ? (subj.native || SUBJECT_NATIVE[sourceId] || '') : '';
+  const expr = subj && native && native !== 'topic' && native !== 'cond' ? subjectExpr(native, subj.name) : '';
+  // A subject from a source with its own filter: the filter plus the words.
+  // A subject with no filter of its own: its name is searched as words.
+  const text = subj ? (expr ? withWords(expr, words) : [subj.name, words].filter(Boolean).join(' ')) : words;
+  const e = encodeURIComponent(text);
   switch (sourceId) {
     case 'openalex':
-      return 'https://api.openalex.org/works?search=' + q + '&per-page=' + n + '&select=' + OPENALEX_SELECT;
+      return openalex('');
     case 'arxiv':
-      return 'https://api.openalex.org/works?filter=primary_location.source.id:S4306400194&search=' + q + '&per-page=' + n + '&select=' + OPENALEX_SELECT;
+      return openalex('primary_location.source.id:S4306400194');
+    case 'usgs':
+      return openalex('primary_location.source.host_organization:P4310319934');
     case 'crossref':
-      return 'https://api.crossref.org/works?query=' + q + '&rows=' + n
+      return 'https://api.crossref.org/works?query=' + e + '&rows=' + n
         + '&select=DOI,title,author,abstract,subject,container-title,issued,type,URL,is-referenced-by-count,publisher,volume,issue,page,ISSN,license,link';
     case 's2':
-      return 'https://api.semanticscholar.org/graph/v1/paper/search?query=' + q + '&limit=' + n
+      return 'https://api.semanticscholar.org/graph/v1/paper/search?query=' + e + '&limit=' + n
         + '&fields=title,abstract,year,authors,venue,externalIds,fieldsOfStudy,citationCount,openAccessPdf,publicationTypes,url,publicationVenue,journal,s2FieldsOfStudy,paperId';
     case 'epmc':
-      return 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=' + q + '&format=json&pageSize=' + n + '&resultType=core';
+      return 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=' + e + '&format=json&pageSize=' + n + '&resultType=core';
     case 'ctgov':
-      return 'https://clinicaltrials.gov/api/v2/studies?query.term=' + q + '&pageSize=' + n;
+      return 'https://clinicaltrials.gov/api/v2/studies?' + (subj ? 'query.cond=' + encodeURIComponent(subj.name) + '&' : '')
+        + (words ? 'query.term=' + q + '&' : '') + 'pageSize=' + n;
     case 'doaj':
-      return 'https://doaj.org/api/search/articles/' + q + '?pageSize=' + n;
+      return 'https://doaj.org/api/search/articles/' + e + '?pageSize=' + n;
     case 'zenodo':
-      return 'https://zenodo.org/api/records?q=' + q + '&size=' + n + '&sort=bestmatch';
+      return 'https://zenodo.org/api/records?q=' + e + '&size=' + n + '&sort=bestmatch';
     case 'datacite':
-      return 'https://api.datacite.org/dois?query=' + q + '&page%5Bsize%5D=' + n;
+      return 'https://api.datacite.org/dois?query=' + e + '&page%5Bsize%5D=' + n;
     case 'hal':
-      return 'https://api.archives-ouvertes.fr/search/?q=' + q + '&wt=json&rows=' + n
+      return 'https://api.archives-ouvertes.fr/search/?q=' + e + '&wt=json&rows=' + n
         + '&fl=title_s,abstract_s,authFullName_s,producedDateY_i,docType_s,uri_s,keyword_s,domain_s,doiId_s,journalTitle_s,volume_s,issue_s,page_s,halId_s,licence_s,fileMain_s';
     case 'inspire':
-      return 'https://inspirehep.net/api/literature?q=' + q + '&size=' + n
+      return 'https://inspirehep.net/api/literature?q=' + e + '&size=' + n
         + '&fields=titles,authors,abstracts,earliest_date,arxiv_eprints,dois,publication_info,document_type,citation_count,keywords,urls,control_number';
     case 'hfpapers':
-      return 'https://huggingface.co/api/papers/search?q=' + q + '&limit=' + n;
+      return 'https://huggingface.co/api/papers/search?q=' + e + '&limit=' + n;
     case 'archive':
-      return 'https://archive.org/advancedsearch.php?q=' + q
+      return 'https://archive.org/advancedsearch.php?q=' + e
         + '&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=year&fl[]=date&fl[]=mediatype&fl[]=subject&fl[]=description&rows=' + n + '&page=1&output=json';
     case 'eric':
-      return 'https://api.ies.ed.gov/eric/?search=' + q + '&format=json&rows=' + n;
-    case 'usgs':
-      return 'https://api.openalex.org/works?filter=primary_location.source.host_organization:P4310319934&search=' + q + '&per-page=' + n + '&select=' + OPENALEX_SELECT;
+      return 'https://api.ies.ed.gov/eric/?search=' + e + '&format=json&rows=' + n;
+    case 'dataverse':
+      return 'https://dataverse.harvard.edu/api/search?q=' + e + '&type=dataset&per_page=' + n;
+    case 'nasa':
+      return 'https://images-api.nasa.gov/search?q=' + e + '&media_type=image&page_size=' + n;
+    case 'pubmed':
+      return 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=' + e + '&retmax=' + n + '&retmode=json&sort=relevance';
     default:
       return '';
   }
 }
 
-export async function searchSource(sourceId, query, opts = {}) {
-  const meta = SOURCE_BY_ID[sourceId];
-  if (!meta) throw new Error('That research source is not in this list.');
-  const words = String(query == null ? '' : query).replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!words) throw new Error('Type a subject or words to search.');
-  const limit = Math.max(1, Math.min(25, Math.round(Number(opts.limit) || 10)));
-  const doFetch = opts.fetch || (typeof fetch === 'function' ? fetch : null);
-  if (!doFetch) throw new Error('This browser cannot fetch the research source.');
-  const url = searchUrl(sourceId, words, limit);
+function researchError(meta, error) {
+  if (error && error.name === 'AbortError') return meta.name + ' took too long to answer. Try again.';
+  if (meta.id === 's2') return 'Semantic Scholar did not answer. It often limits requests: wait a minute, or pick another source.';
+  return 'Could not reach ' + meta.name + '. Check your connection, or pick another source.';
+}
+
+async function fetchResearch(url, meta, doFetch, init = {}) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 20000) : 0;
   let res;
@@ -780,11 +1038,10 @@ export async function searchSource(sourceId, query, opts = {}) {
       headers: { Accept: 'application/json' },
       credentials: 'omit',
       ...(controller ? { signal: controller.signal } : {}),
+      ...init,
     });
   } catch (error) {
-    if (error && error.name === 'AbortError') throw new Error(meta.name + ' took too long to answer. Try again.');
-    if (meta.id === 's2') throw new Error('Semantic Scholar did not answer. It often limits requests: wait a minute, or pick another source.');
-    throw new Error('Could not reach ' + meta.name + '. Check your connection, or pick another source.');
+    throw new Error(researchError(meta, error));
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -793,12 +1050,58 @@ export async function searchSource(sourceId, query, opts = {}) {
     if (status === 429) throw new Error(meta.name + ' is busy now (too many requests). Wait a minute, or pick another source.');
     throw new Error(meta.name + ' answered with an error' + (status ? ' (' + status + ')' : '') + '. Try again, or pick another source.');
   }
-  let json;
+  return res;
+}
+
+async function fetchResearchJson(url, meta, doFetch, init) {
+  const res = await fetchResearch(url, meta, doFetch, init);
   try {
-    json = await res.json();
+    return await res.json();
   } catch (error) {
     throw new Error(meta.name + ' did not send data that Syncraft can read.');
   }
+}
+
+async function fetchResearchText(url, meta, doFetch, init) {
+  const res = await fetchResearch(url, meta, doFetch, init);
+  try {
+    return await res.text();
+  } catch (error) {
+    throw new Error(meta.name + ' did not send data that Syncraft can read.');
+  }
+}
+
+// PubMed is two steps: find the ids, then read the records as XML.
+async function searchPubMed(words, limit, subject, doFetch, meta) {
+  const term = pubmedTerm(words, subject);
+  if (!term) throw new Error('Type a subject or words to search.');
+  const search = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=' + encodeURIComponent(term)
+    + '&retmax=' + limit + '&retmode=json&sort=relevance';
+  const json = await fetchResearchJson(search, meta, doFetch);
+  const ids = json && json.esearchresult && Array.isArray(json.esearchresult.idlist) ? json.esearchresult.idlist.slice(0, limit) : [];
+  if (!ids.length) return [];
+  const fetchUrl = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=' + encodeURIComponent(ids.join(','))
+    + '&rettype=abstract&retmode=xml';
+  const xml = await fetchResearchText(fetchUrl, meta, doFetch, { headers: { Accept: 'application/xml, text/xml' } });
+  try {
+    return parsePubmedXml(xml).slice(0, limit);
+  } catch (error) {
+    throw new Error(meta.name + ' sent data in a new shape. Syncraft could not read it.');
+  }
+}
+
+export async function searchSource(sourceId, query, opts = {}) {
+  const meta = SOURCE_BY_ID[sourceId];
+  if (!meta) throw new Error('That research source is not in this list.');
+  const words = cleanText(query, 200);
+  const subject = normalizeSubject(opts.subject);
+  if (!words && !subject) throw new Error('Type a subject or words to search.');
+  const limit = Math.max(1, Math.min(25, Math.round(Number(opts.limit) || 10)));
+  const doFetch = opts.fetch || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) throw new Error('This browser cannot fetch the research source.');
+  if (sourceId === 'pubmed') return searchPubMed(words, limit, subject, doFetch, meta);
+  const url = searchUrl(sourceId, words, limit, subject);
+  const json = await fetchResearchJson(url, meta, doFetch);
   let records;
   try {
     records = PARSERS[sourceId](json);
@@ -806,6 +1109,126 @@ export async function searchSource(sourceId, query, opts = {}) {
     throw new Error(meta.name + ' sent data in a new shape. Syncraft could not read it.');
   }
   return records.filter((record) => record && (record.title || record.doi)).slice(0, limit);
+}
+
+// Search several sources at once. One source that fails does not stop the
+// rest: the answer says how many worked and which did not.
+export async function searchAllSources(sourceIds, query, opts = {}) {
+  const ids = (Array.isArray(sourceIds) ? sourceIds : []).filter((id) => SOURCE_BY_ID[id]);
+  const limit = Math.max(1, Math.min(10, Math.round(Number(opts.limit) || 5)));
+  const settled = await Promise.allSettled(ids.map((id) => searchSource(id, query, { ...opts, limit })));
+  const lists = [];
+  const failed = [];
+  let answered = 0;
+  settled.forEach((result, i) => {
+    if (result.status === 'fulfilled') {
+      answered += 1;
+      lists.push(result.value);
+    } else {
+      const reason = result.reason;
+      failed.push({ id: ids[i], name: SOURCE_BY_ID[ids[i]].name, message: reason && reason.message ? reason.message : 'Did not answer.' });
+    }
+  });
+  // One round takes the best result of each source, so every source is seen
+  // near the top. A record that two sources both send is kept once.
+  const records = [];
+  const seen = new Set();
+  for (let round = 0; round < limit && records.length < 40; round += 1) {
+    for (const list of lists) {
+      const record = list[round];
+      if (!record) continue;
+      const key = recordKey(record);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      records.push(record);
+      if (records.length >= 40) break;
+    }
+  }
+  return { records, answered, failed, total: ids.length };
+}
+
+// The subjects and keywords that the records carry, most common first.
+export function subjectsFromRecords(records, max = 12) {
+  const counts = new Map();
+  const order = [];
+  for (const record of Array.isArray(records) ? records : []) {
+    if (!record) continue;
+    const seen = new Set();
+    for (const item of [...(record.subjects || []), ...(record.keywords || [])]) {
+      const name = str(item, 80);
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      if (!counts.has(key)) {
+        counts.set(key, { name, count: 0 });
+        order.push(key);
+      }
+      counts.get(key).count += 1;
+    }
+  }
+  return order.map((key) => counts.get(key)).sort((a, b) => b.count - a.count).slice(0, Math.max(1, max));
+}
+
+// Find the subjects of one source. OpenAlex topics give a list from the index
+// itself; other sources are asked for works in that subject and the subjects
+// in those works become the list. Sources with no subject field use words.
+export async function lookupSubjects(sourceId, text, opts = {}) {
+  const meta = SOURCE_BY_ID[sourceId];
+  if (!meta) throw new Error('That research source is not in this list.');
+  const words = cleanText(text, 200);
+  if (!words) throw new Error('Type a subject word to find subjects.');
+  const limit = Math.max(1, Math.min(25, Math.round(Number(opts.limit) || 10)));
+  const doFetch = opts.fetch || (typeof fetch === 'function' ? fetch : null);
+  if (!doFetch) throw new Error('This browser cannot fetch the research source.');
+  const native = SUBJECT_NATIVE[sourceId] || '';
+  if (native === 'topic') {
+    const url = 'https://api.openalex.org/topics?search=' + encodeURIComponent(words) + '&per-page=' + Math.min(10, limit)
+      + '&select=id,display_name,works_count,field,subfield,domain';
+    const json = await fetchResearchJson(url, meta, doFetch);
+    const rows = json && Array.isArray(json.results) ? json.results : [];
+    const subjects = [];
+    for (const row of rows) {
+      const id = String((row && row.id) || '').split('/').pop();
+      const name = cleanText(row && row.display_name, 160);
+      if (!/^[A-Za-z]\d{2,12}$/.test(id) || !name) continue;
+      const note = [row.domain && row.domain.display_name, row.field && row.field.display_name].filter(Boolean).join(' › ').slice(0, 110);
+      subjects.push({ id, name, native: 'topic', note, count: Math.max(0, Math.round(Number(row.works_count) || 0)) });
+    }
+    return { kind: 'topics', subjects: subjects.slice(0, 10), records: [], sourceName: meta.name };
+  }
+  // The medicine sources use MeSH subjects. The U.S. National Library of
+  // Medicine lists the matching descriptors, so the names are real MeSH terms.
+  if (sourceId === 'epmc' || sourceId === 'pubmed') {
+    const idNative = sourceId === 'pubmed' ? 'pubmed' : 'mesh';
+    let mesh = [];
+    try {
+      const url = 'https://id.nlm.nih.gov/mesh/lookup/descriptor?label=' + encodeURIComponent(words)
+        + '&match=contains&limit=' + Math.min(10, limit);
+      const json = await fetchResearchJson(url, meta, doFetch);
+      for (const row of Array.isArray(json) ? json : []) {
+        const name = cleanText(row && row.label, 160);
+        const id = String((row && row.resource) || '').split('/').pop();
+        if (!name || !/^[A-Za-z]\d+$/.test(id)) continue;
+        mesh.push({ id: '', name, native: idNative, note: 'MeSH subject', count: 0 });
+      }
+    } catch (error) {
+      mesh = [];
+    }
+    if (mesh.length) return { kind: 'mesh', subjects: mesh.slice(0, 10), records: [], sourceName: meta.name };
+    // No MeSH list now: read the subjects from works found with the words.
+    const works = await searchSource(sourceId, words, { ...opts, limit });
+    const found = subjectsFromRecords(works, 12).map((item) => ({ id: '', name: item.name, native: '', note: '', count: item.count }));
+    return { kind: 'words', subjects: found, records: works, sourceName: meta.name };
+  }
+  const records = await searchSource(sourceId, native ? '' : words, {
+    ...opts,
+    limit,
+    subject: native ? { name: words, native, id: '' } : null,
+  });
+  const subjects = subjectsFromRecords(records, 12).map((item) => ({
+    id: '', name: item.name, native, note: '', count: item.count,
+  }));
+  return { kind: native ? 'subjects' : 'words', subjects, records, sourceName: meta.name };
 }
 
 /* ------------------------------------------------------- cards and sections */
@@ -954,4 +1377,194 @@ export function joinBlock(base, block, max = 20000) {
   if (!add) return old;
   const next = old ? old + '\n\n' + add : add;
   return next.length <= max ? next : '';
+}
+
+/* ------------------------------------------------------ filters for results */
+
+export function cleanResearchFilters(raw) {
+  const f = raw && typeof raw === 'object' ? raw : {};
+  const year = Math.round(Number(f.yearFrom) || 0);
+  return { openAccess: !!f.openAccess, pdf: !!f.pdf, yearFrom: year > 1000 && year < 3000 ? year : 0 };
+}
+
+// Keep the records that pass the filters: open access only, a PDF link, or a
+// first year. A record with no year fails a year filter.
+export function filterRecords(records, filters) {
+  const f = cleanResearchFilters(filters);
+  return (Array.isArray(records) ? records : []).filter((record) => {
+    if (!record) return false;
+    if (f.openAccess && record.openAccess !== 'yes') return false;
+    if (f.pdf && !record.pdf) return false;
+    if (f.yearFrom) {
+      const year = Number(String(record.year || '').slice(0, 4));
+      if (!Number.isFinite(year) || year < f.yearFrom) return false;
+    }
+    return true;
+  });
+}
+
+/* ------------------------------------------------------- export of records */
+
+export const EXPORT_FORMATS = [
+  { id: 'bibtex', name: 'BibTeX (.bib)' },
+  { id: 'ris', name: 'RIS (.ris)' },
+  { id: 'json', name: 'JSON (.json)' },
+  { id: 'markdown', name: 'Markdown (.md)' },
+  { id: 'csv', name: 'CSV (.csv)' },
+];
+
+const EXPORT_META = {
+  bibtex: { ext: 'bib', mime: 'application/x-bibtex' },
+  ris: { ext: 'ris', mime: 'application/x-research-info-systems' },
+  json: { ext: 'json', mime: 'application/json' },
+  markdown: { ext: 'md', mime: 'text/markdown' },
+  csv: { ext: 'csv', mime: 'text/csv' },
+};
+
+function plainField(value, max = 400) {
+  return str(stripTags(value), max).replace(/[{}]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function firstWord(value) {
+  const word = String(value || '').replace(/^[^A-Za-z0-9]+/, '').match(/[A-Za-z0-9]+/);
+  return word ? word[0] : '';
+}
+
+function bibtexKey(record) {
+  const author = Array.isArray(record.authors) && record.authors[0] ? String(record.authors[0]).trim() : '';
+  const last = author ? author.split(/\s+/).pop() : '';
+  const raw = [last, String(record.year || '').slice(0, 4), firstWord(record.title || '')].filter(Boolean).join('');
+  const key = raw.replace(/[^A-Za-z0-9]/g, '') || 'record';
+  return /^[0-9]/.test(key) ? 'r' + key : key;
+}
+
+function bibtexType(record) {
+  const type = String(record.type || '').toLowerCase();
+  if (!type) return record.venue ? 'article' : 'misc';
+  if (/dataset|software|image|book|report|thesis|clinical|trial|video|audio|preprint/.test(type)) return 'misc';
+  return 'article';
+}
+
+function uniqueKeys(list) {
+  const used = new Map();
+  return list.map((record) => {
+    const base = bibtexKey(record);
+    const count = used.get(base) || 0;
+    used.set(base, count + 1);
+    return count ? base + String.fromCharCode(97 + ((count - 1) % 26)) : base;
+  });
+}
+
+export function toBibtex(records) {
+  const list = (Array.isArray(records) ? records : []).filter(Boolean);
+  if (!list.length) return '';
+  const keys = uniqueKeys(list);
+  return list.map((record, index) => {
+    const kind = bibtexType(record);
+    const fields = [];
+    const add = (name, value, max) => {
+      const text = plainField(value, max);
+      if (text) fields.push('  ' + name + ' = {' + text + '},');
+    };
+    add('title', record.title, 500);
+    const authors = (Array.isArray(record.authors) ? record.authors : []).map((name) => plainField(name, 160)).filter(Boolean);
+    if (authors.length) fields.push('  author = {' + authors.join(' and ') + '},');
+    add('year', record.year, 12);
+    if (kind === 'article') add('journal', record.venue, 240);
+    else add('howpublished', [record.sourceName, record.venue].filter(Boolean).join(' · '), 240);
+    add('publisher', record.publisher, 160);
+    add('doi', record.doi, 200);
+    if (record.url) {
+      const url = str(record.url, 800).replace(/[{}]/g, '');
+      if (url) fields.push('  url = {' + url + '},');
+    }
+    const keywords = [...new Set([...(record.subjects || []), ...(record.keywords || [])].map((word) => plainField(word, 90)).filter(Boolean))];
+    if (keywords.length) fields.push('  keywords = {' + keywords.join(', ') + '},');
+    if (record.abstract) add('abstract', record.abstract, 1200);
+    return '@' + kind + '{' + keys[index] + ',\n' + fields.join('\n') + '\n}';
+  }).join('\n\n') + '\n';
+}
+
+function risType(record) {
+  const type = String(record.type || '').toLowerCase();
+  if (/dataset|data/.test(type)) return 'DATA';
+  if (/book/.test(type)) return 'BOOK';
+  if (/report/.test(type)) return 'RPRT';
+  if (/thesis/.test(type)) return 'THES';
+  if (/image|photo|video|audio/.test(type)) return 'GEN';
+  if (/article|paper|journal|preprint|clinical|trial|study/.test(type)) return 'JOUR';
+  return 'GEN';
+}
+
+export function toRis(records) {
+  const list = (Array.isArray(records) ? records : []).filter(Boolean);
+  if (!list.length) return '';
+  return list.map((record) => {
+    const lines = ['TY  - ' + risType(record)];
+    const add = (tag, value, max = 2000) => {
+      const text = str(stripTags(value), max);
+      if (text) lines.push(tag + '  - ' + text);
+    };
+    add('TI', record.title, 500);
+    for (const author of Array.isArray(record.authors) ? record.authors : []) add('AU', author, 160);
+    add('PY', record.year, 12);
+    if (record.venue) add('JO', record.venue, 240);
+    add('PB', record.publisher, 160);
+    add('AB', record.abstract, 4000);
+    for (const word of [...new Set([...(record.subjects || []), ...(record.keywords || [])])]) add('KW', word, 90);
+    add('DO', record.doi, 200);
+    add('UR', record.url, 800);
+    add('L1', record.pdf, 800);
+    add('LA', record.language, 40);
+    lines.push('ER  - ');
+    return lines.join('\n');
+  }).join('\n\n') + '\n';
+}
+
+function csvCell(value) {
+  const text = String(value == null ? '' : value).replace(/\r?\n/g, ' ').trim();
+  return /[",]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+export function toCsv(records) {
+  const head = ['Title', 'Authors', 'Year', 'Venue', 'Type', 'Source', 'DOI', 'URL', 'PDF', 'Citations', 'Open access', 'Publisher', 'Language', 'Subjects', 'Keywords'];
+  const rows = (Array.isArray(records) ? records : []).filter(Boolean).map((record) => [
+    record.title, (record.authors || []).join('; '), record.year, record.venue, record.type, record.sourceName, record.doi, record.url, record.pdf,
+    record.citations == null ? '' : record.citations, record.openAccess, record.publisher, record.language,
+    (record.subjects || []).join('; '), (record.keywords || []).join('; '),
+  ].map(csvCell).join(','));
+  return '\uFEFF' + [head.join(','), ...rows].join('\r\n') + '\r\n';
+}
+
+export function toMarkdown(records) {
+  const list = (Array.isArray(records) ? records : []).filter(Boolean);
+  if (!list.length) return '';
+  return list.map((record) => {
+    const head = '## ' + (str(record.title, 500) || 'Untitled')
+      + (record.year ? ' (' + record.year + ')' : '')
+      + ' — ' + (record.sourceName || record.source || 'Source');
+    const parts = [head];
+    for (const section of recordSections(record)) {
+      parts.push('**' + section.heading + '**');
+      parts.push(section.lines.map((line) => line.replace(/\*\*/g, '')).join('\n\n'));
+    }
+    return parts.join('\n\n');
+  }).join('\n\n---\n\n') + '\n';
+}
+
+export function exportRecords(records, format) {
+  const list = (Array.isArray(records) ? records : []).filter(Boolean);
+  const id = EXPORT_META[format] ? format : 'bibtex';
+  if (id === 'ris') return toRis(list);
+  if (id === 'json') return JSON.stringify({ format: 'syncraft-research', version: 1, exportedAt: new Date().toISOString(), count: list.length, records: list }, null, 2) + '\n';
+  if (id === 'markdown') return toMarkdown(list);
+  if (id === 'csv') return toCsv(list);
+  return toBibtex(list);
+}
+
+export function exportFile(records, format) {
+  const id = EXPORT_META[format] ? format : 'bibtex';
+  const meta = EXPORT_META[id];
+  const stamp = new Date().toISOString().slice(0, 10);
+  return { name: 'syncraft-research-' + stamp + '.' + meta.ext, mime: meta.mime, text: exportRecords(records, id) };
 }

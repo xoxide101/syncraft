@@ -19,7 +19,7 @@ import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } f
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
 import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=3';
-import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=2';
+import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, searchAllSources, lookupSubjects, filterRecords, EXPORT_FORMATS, exportFile, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=3';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';
@@ -14768,7 +14768,12 @@ async function mindMapFromWeb() {
 
 let researchDialog = null;
 let researchResults = [];
+let researchAll = [];
+let researchBase = { text: '', tone: '' };
 let researchField = 'all';
+let researchSubject = null;
+let researchSubjects = [];
+let researchMulti = false;
 let researchBusy = false;
 let researchMadeNew = false;
 
@@ -14781,8 +14786,11 @@ function researchStatus(text, tone) {
 
 function paintResearchAbout() {
   if (!researchDialog) return;
-  const meta = sourceById(researchDialog.querySelector('#res-source').value);
-  researchDialog.querySelector('#res-about').textContent = meta ? meta.about : '';
+  const value = researchDialog.querySelector('#res-source').value;
+  const meta = sourceById(value);
+  researchDialog.querySelector('#res-about').textContent = value === 'all'
+    ? 'Search every source in this subject at once. A source that does not answer is named in the status line.'
+    : meta ? meta.about : '';
 }
 
 function fillResearchSources() {
@@ -14790,10 +14798,15 @@ function fillResearchSources() {
   const select = researchDialog.querySelector('#res-source');
   const keep = select.value || 'openalex';
   const list = sourcesForField(researchField);
-  select.innerHTML = list.map((source) => `<option value="${esc(source.id)}">${esc(source.name)}</option>`).join('');
-  if (list.some((source) => source.id === keep)) select.value = keep;
+  const options = [];
+  if (list.length > 1) options.push(`<option value="all">All sources (${list.length})</option>`);
+  for (const source of list) options.push(`<option value="${esc(source.id)}">${esc(source.name)}</option>`);
+  select.innerHTML = options.join('');
+  if (keep === 'all' && list.length > 1) select.value = 'all';
+  else if (list.some((source) => source.id === keep)) select.value = keep;
   else if (list.length) select.value = list[0].id;
   paintResearchAbout();
+  paintResearchSubject();
 }
 
 function researchCardNotes() {
@@ -14817,6 +14830,7 @@ function fillResearchTargets() {
   }
   select.innerHTML = options.join('');
   if ([...select.options].some((option) => option.value === keep)) select.value = keep;
+  paintResearchExport();
 }
 
 function paintResearchSaveLabels() {
@@ -14825,6 +14839,7 @@ function paintResearchSaveLabels() {
   for (const btn of researchDialog.querySelectorAll('[data-res-save]')) {
     btn.textContent = merge ? 'Merge into card' : 'Save as card';
   }
+  paintResearchExport();
 }
 
 function researchLineHtml(line) {
@@ -14845,6 +14860,7 @@ function renderResearchResults() {
   }
   list.innerHTML = researchResults.map((record, index) => {
     const meta = [
+      researchMulti ? record.sourceName : '',
       authorsLine(record.authors, 3),
       record.year,
       record.venue,
@@ -14895,7 +14911,7 @@ function buildResearchDialog() {
         <span class="research-count" id="res-count"></span>
         <button type="button" class="btn" id="res-close">Close</button>
       </div>
-      <p class="ai-note">Pull the words from open research sources into a card: abstract, authors, subjects, keywords and details. Save a record as a new card, or merge it into a card you are building to expand it.</p>
+      <p class="ai-note">Pull the words from open research sources into a card: abstract, authors, subjects, keywords and details. Save a record as a new card, merge it into a card you are building to expand it, or export records as a file.</p>
       <div class="ai-row">
         <span>Subject</span>
         <div id="res-fields" class="ai-chips" role="group" aria-label="Subject"></div>
@@ -14915,12 +14931,36 @@ function buildResearchDialog() {
         </div>
       </div>
       <div class="ai-row">
+        <span>Subjects</span>
+        <div class="res-subject-box">
+          <div class="res-search-box">
+            <input id="res-subq" type="search" placeholder="Find subjects in this source, e.g. quantum computing" autocomplete="off" aria-label="Find subjects" />
+            <button type="button" class="btn" id="res-subgo">Find subjects</button>
+          </div>
+          <div id="res-active" class="res-active" hidden></div>
+          <div id="res-subjects" class="res-subjects" role="group" aria-label="Subjects found"></div>
+        </div>
+      </div>
+      <div class="ai-row">
+        <span>Filters</span>
+        <div class="res-filters">
+          <label class="res-check"><input type="checkbox" id="res-f-oa" /> Open access only</label>
+          <label class="res-check"><input type="checkbox" id="res-f-pdf" /> With PDF link</label>
+          <label class="res-check res-year"><span>Year from</span><input id="res-f-year" type="number" min="1000" max="2100" step="1" placeholder="Any" inputmode="numeric" aria-label="Year from" /></label>
+        </div>
+      </div>
+      <div class="ai-row">
         <span>Into</span>
         <select id="res-target" aria-label="Where the content goes"></select>
       </div>
       <div id="res-status" class="res-status" role="status" aria-live="polite"></div>
       <div id="res-list" class="research-results"></div>
-      <div class="ai-actions">
+      <div class="ai-actions res-actions">
+        <div class="res-export-box">
+          <select id="res-export-format" aria-label="Export format"></select>
+          <button type="button" class="btn small" id="res-export-results" disabled>Export results</button>
+          <button type="button" class="btn small" id="res-export-card" disabled>Export card</button>
+        </div>
         <button type="button" class="btn" id="res-done">Done</button>
       </div>
     </div>
@@ -14934,12 +14974,23 @@ function buildResearchDialog() {
     const chip = event.target.closest('[data-res-field]');
     if (!chip) return;
     researchField = chip.dataset.resField || 'all';
+    researchSubject = null;
+    researchSubjects = [];
     for (const one of fields.querySelectorAll('[data-res-field]')) one.setAttribute('aria-pressed', one === chip ? 'true' : 'false');
     fillResearchSources();
   });
 
+  const formatEl = dialog.querySelector('#res-export-format');
+  formatEl.innerHTML = EXPORT_FORMATS.map((one) => `<option value="${esc(one.id)}">${esc(one.name)}</option>`).join('');
+  formatEl.value = 'bibtex';
+
   const sourceEl = dialog.querySelector('#res-source');
-  sourceEl.addEventListener('change', paintResearchAbout);
+  sourceEl.addEventListener('change', () => {
+    researchSubject = null;
+    researchSubjects = [];
+    paintResearchSubject();
+    paintResearchAbout();
+  });
   dialog.querySelector('#res-q').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -14947,7 +14998,32 @@ function buildResearchDialog() {
     }
   });
   dialog.querySelector('#res-go').addEventListener('click', runResearchSearch);
-  dialog.querySelector('#res-target').addEventListener('change', paintResearchSaveLabels);
+  dialog.querySelector('#res-subq').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      runResearchSubjectLookup();
+    }
+  });
+  dialog.querySelector('#res-subgo').addEventListener('click', runResearchSubjectLookup);
+  dialog.querySelector('.res-subject-box').addEventListener('click', (event) => {
+    if (event.target.closest('[data-res-subclear]')) {
+      researchSubject = null;
+      paintResearchSubject();
+      return;
+    }
+    const pick = event.target.closest('[data-res-sub]');
+    if (!pick) return;
+    const subject = researchSubjects[Number(pick.dataset.resSub)];
+    if (!subject) return;
+    researchSubject = { id: subject.id || '', name: subject.name, native: subject.native || '', note: subject.note || '', count: subject.count || 0 };
+    paintResearchSubject();
+    runResearchSearch();
+  });
+  for (const id of ['#res-f-oa', '#res-f-pdf']) dialog.querySelector(id).addEventListener('change', () => { if (researchBase.text) paintResearchResults(); });
+  dialog.querySelector('#res-f-year').addEventListener('input', () => { if (researchBase.text) paintResearchResults(); });
+  dialog.querySelector('#res-target').addEventListener('change', () => { paintResearchSaveLabels(); paintResearchExport(); });
+  dialog.querySelector('#res-export-results').addEventListener('click', exportResearchResults);
+  dialog.querySelector('#res-export-card').addEventListener('click', exportResearchCard);
   dialog.querySelector('#res-close').addEventListener('click', () => dialog.close());
   dialog.querySelector('#res-done').addEventListener('click', () => dialog.close());
 
@@ -14971,45 +15047,251 @@ function buildResearchDialog() {
   });
 }
 
+function paintResearchSubject() {
+  if (!researchDialog) return;
+  const activeEl = researchDialog.querySelector('#res-active');
+  const listEl = researchDialog.querySelector('#res-subjects');
+  if (!activeEl || !listEl) return;
+  if (researchSubject) {
+    activeEl.innerHTML = `<span class="res-active-chip"><span>Subject: ${esc(researchSubject.name)}</span><button type="button" data-res-subclear aria-label="Remove subject filter" title="Remove subject filter">×</button></span>`;
+    activeEl.hidden = false;
+  } else {
+    activeEl.innerHTML = '';
+    activeEl.hidden = true;
+  }
+  listEl.innerHTML = researchSubjects.map((subject, index) => {
+    const on = researchSubject && researchSubject.name === subject.name && (researchSubject.id || '') === (subject.id || '');
+    const count = subject.count ? `<small>${esc(String(subject.count))}</small>` : '';
+    const title = subject.note ? ` title="${esc(subject.note)}"` : '';
+    return `<button type="button" class="res-subject-chip" data-res-sub="${index}" aria-pressed="${on ? 'true' : 'false'}"${title}>${esc(subject.name)}${count}</button>`;
+  }).join('');
+}
+
+function readResearchFilters() {
+  if (!researchDialog) return { openAccess: false, pdf: false, yearFrom: 0 };
+  return {
+    openAccess: researchDialog.querySelector('#res-f-oa').checked,
+    pdf: researchDialog.querySelector('#res-f-pdf').checked,
+    yearFrom: Number(researchDialog.querySelector('#res-f-year').value) || 0,
+  };
+}
+
+function researchCardRecords() {
+  if (!researchDialog) return { note: null, records: [] };
+  const target = researchDialog.querySelector('#res-target').value || 'new';
+  if (!target.startsWith('card:')) return { note: null, records: [] };
+  const note = activeNotes().find((item) => item && item.id === target.slice(5) && item.class === 'note');
+  const records = note && note.research && Array.isArray(note.research.sources) ? note.research.sources : [];
+  return { note, records };
+}
+
+function paintResearchExport() {
+  if (!researchDialog) return;
+  const resultsBtn = researchDialog.querySelector('#res-export-results');
+  const cardBtn = researchDialog.querySelector('#res-export-card');
+  if (!resultsBtn || !cardBtn) return;
+  resultsBtn.disabled = !researchResults.length;
+  const { note, records } = researchCardRecords();
+  cardBtn.disabled = !records.length;
+  cardBtn.title = records.length
+    ? 'Export the ' + records.length + (records.length === 1 ? ' record' : ' records') + ' held by card #' + cardNumber(note) + '.'
+    : 'Pick a research card in Into to export the records it holds.';
+}
+
+function paintResearchResults() {
+  if (!researchDialog) return;
+  const shown = filterRecords(researchAll, readResearchFilters());
+  researchResults = shown;
+  renderResearchResults();
+  const count = researchDialog.querySelector('#res-count');
+  count.textContent = shown.length ? String(shown.length) : '';
+  const hidden = researchAll.length - shown.length;
+  let text = researchBase.text;
+  let tone = researchBase.tone;
+  if (researchAll.length && hidden > 0) {
+    text = text.replace(/\.$/, '') + ' · ' + shown.length + ' shown by filters.';
+  }
+  if (researchAll.length && !shown.length) {
+    text = researchBase.text.replace(/\.$/, '') + ', but none pass the filters. Clear a filter and try again.';
+    tone = 'warn';
+  }
+  researchStatus(text, tone);
+  paintResearchExport();
+}
+
+function downloadResearchRecords(records, format) {
+  const file = exportFile(records, format);
+  const blob = new Blob([file.text], { type: file.mime + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return file.name;
+}
+
+function exportResearchResults() {
+  if (!researchDialog || !researchResults.length) return;
+  const format = researchDialog.querySelector('#res-export-format').value || 'bibtex';
+  const name = downloadResearchRecords(researchResults, format);
+  const how = EXPORT_FORMATS.find((one) => one.id === format);
+  const recordLine = researchResults.length + (researchResults.length === 1 ? ' record' : ' records');
+  researchStatus('Exported ' + recordLine + ' as ' + name + '.', '');
+  toast('Exported ' + recordLine + ' as ' + (how ? how.name : name) + '.');
+}
+
+function exportResearchCard() {
+  if (!researchDialog) return;
+  const { note, records } = researchCardRecords();
+  if (!records.length) {
+    researchStatus('Pick a card that holds research records in Into first. Export card saves the records the card keeps.', 'warn');
+    return;
+  }
+  const format = researchDialog.querySelector('#res-export-format').value || 'bibtex';
+  const name = downloadResearchRecords(records, format);
+  const recordLine = records.length + (records.length === 1 ? ' record' : ' records');
+  const cardText = note ? 'card #' + cardNumber(note) : 'the card';
+  researchStatus('Exported ' + recordLine + ' from ' + cardText + ' as ' + name + '.', '');
+  toast('Exported ' + recordLine + ' from ' + cardText + '.');
+}
+
+async function runResearchSubjectLookup() {
+  if (!researchDialog || researchBusy) return;
+  const dialog = researchDialog;
+  const input = dialog.querySelector('#res-subq');
+  const text = input.value.trim();
+  if (!text) {
+    researchStatus('Type a subject word to find subjects.', 'warn');
+    input.focus();
+    return;
+  }
+  const sourceValue = dialog.querySelector('#res-source').value || 'openalex';
+  const lookupId = sourceValue === 'all' ? 'openalex' : sourceValue;
+  const meta = sourceById(lookupId);
+  if (!meta) return;
+  const btn = dialog.querySelector('#res-subgo');
+  researchBusy = true;
+  btn.disabled = true;
+  dialog.querySelector('#res-go').disabled = true;
+  btn.textContent = 'Finding…';
+  researchSubjects = [];
+  paintResearchSubject();
+  researchStatus(sourceValue === 'all'
+    ? 'Finding subjects in OpenAlex topics for “' + text + '”…'
+    : 'Finding subjects in ' + meta.name + ' for “' + text + '”…', '');
+  try {
+    const out = await lookupSubjects(lookupId, text, { limit: 10 });
+    if (researchDialog !== dialog) return;
+    researchSubjects = out.subjects || [];
+    paintResearchSubject();
+    if (out.records && out.records.length) {
+      researchMulti = false;
+      researchAll = out.records;
+      researchBase = {
+        text: out.records.length + (out.records.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + text + '”'
+          + (researchSubjects.length ? '. Pick a subject below to narrow them.' : '. No subjects were found in them.'),
+        tone: researchSubjects.length ? '' : 'warn',
+      };
+      paintResearchResults();
+    } else if (researchSubjects.length) {
+      researchStatus(researchSubjects.length + (researchSubjects.length === 1 ? ' subject' : ' subjects') + ' from ' + meta.name + ' for “' + text + '”. Pick one to see its works.', '');
+      paintResearchExport();
+    } else {
+      researchStatus('No subjects from ' + meta.name + ' for “' + text + '”. Try other words, or press Search to search words.', 'warn');
+      paintResearchExport();
+    }
+  } catch (error) {
+    if (researchDialog !== dialog) return;
+    researchSubjects = [];
+    paintResearchSubject();
+    researchStatus(error && error.message ? error.message : 'The subject search did not work.', 'error');
+  } finally {
+    researchBusy = false;
+    if (researchDialog === dialog) {
+      btn.disabled = false;
+      dialog.querySelector('#res-go').disabled = false;
+      btn.textContent = 'Find subjects';
+    }
+  }
+}
+
 async function runResearchSearch() {
   if (!researchDialog || researchBusy) return;
   const dialog = researchDialog;
   const q = dialog.querySelector('#res-q');
   const query = q.value.trim();
-  const meta = sourceById(dialog.querySelector('#res-source').value);
-  if (!meta) return;
-  if (!query) {
-    researchStatus('Type a subject or words to search.', 'warn');
+  const sourceValue = dialog.querySelector('#res-source').value || 'openalex';
+  const multi = sourceValue === 'all';
+  const meta = multi ? null : sourceById(sourceValue);
+  if (!multi && !meta) return;
+  if (!query && !researchSubject) {
+    researchStatus('Type words to search, or find and pick a subject first.', 'warn');
     q.focus();
     return;
   }
   const go = dialog.querySelector('#res-go');
   const count = dialog.querySelector('#res-count');
+  const label = query || researchSubject.name;
+  const subjectNote = researchSubject && query ? ' in ' + researchSubject.name : '';
   researchBusy = true;
   go.disabled = true;
+  dialog.querySelector('#res-subgo').disabled = true;
   go.textContent = 'Searching…';
   count.textContent = '';
-  researchStatus('Searching ' + meta.name + '…', '');
-  dialog.querySelector('#res-list').innerHTML = '';
+  researchAll = [];
+  researchBase = { text: '', tone: '' };
   researchResults = [];
+  researchStatus(multi ? 'Searching every source…' : 'Searching ' + meta.name + '…', '');
+  dialog.querySelector('#res-list').innerHTML = '';
+  paintResearchExport();
   try {
-    const found = await searchSource(meta.id, query, { limit: 10 });
-    if (researchDialog !== dialog) return;
-    researchResults = found;
-    renderResearchResults();
-    count.textContent = found.length ? String(found.length) : '';
-    researchStatus(found.length
-      ? found.length + (found.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + query + '”.'
-      : 'No results from ' + meta.name + ' for “' + query + '”. Try other words or another source.', found.length ? '' : 'warn');
+    if (multi) {
+      const ids = sourcesForField(researchField).map((source) => source.id);
+      const out = await searchAllSources(ids, query, { limit: 5, subject: researchSubject });
+      if (researchDialog !== dialog) return;
+      researchMulti = true;
+      researchAll = out.records;
+      if (!out.records.length && out.failed.length === out.total) {
+        throw new Error(out.failed[0] ? out.failed[0].message : 'No source answered. Try again.');
+      }
+      const who = out.failed.length
+        ? out.answered + ' of ' + out.total + ' sources answered; ' + out.failed.map((one) => one.name).join(', ') + ' did not answer'
+        : out.answered + ' of ' + out.total + ' sources';
+      researchBase = {
+        text: out.records.length
+          ? out.records.length + (out.records.length === 1 ? ' result' : ' results') + ' for “' + label + '”' + subjectNote + ' · ' + who + '.'
+          : 'No results for “' + label + '”' + subjectNote + '. Try other words or another subject.',
+        tone: out.failed.length || !out.records.length ? 'warn' : '',
+      };
+    } else {
+      const found = await searchSource(meta.id, query, { limit: 10, subject: researchSubject });
+      if (researchDialog !== dialog) return;
+      researchMulti = false;
+      researchAll = found;
+      researchBase = {
+        text: found.length
+          ? found.length + (found.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + label + '”' + subjectNote + '.'
+          : 'No results from ' + meta.name + ' for “' + label + '”' + subjectNote + '. Try other words or another source.',
+        tone: found.length ? '' : 'warn',
+      };
+    }
+    paintResearchResults();
   } catch (error) {
     if (researchDialog !== dialog) return;
+    researchAll = [];
     researchResults = [];
+    researchBase = { text: '', tone: '' };
     renderResearchResults();
     researchStatus(error && error.message ? error.message : 'The search did not work.', 'error');
+    paintResearchExport();
   } finally {
     researchBusy = false;
     if (researchDialog === dialog) {
       go.disabled = false;
+      dialog.querySelector('#res-subgo').disabled = false;
       go.textContent = 'Search';
     }
   }

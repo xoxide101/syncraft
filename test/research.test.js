@@ -7,8 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   RESEARCH_SOURCES, RESEARCH_FIELDS, sourceById, sourcesForField, searchUrl, searchSource,
-  recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource,
-  authorsLine, researchText, joinBlock, snippet, stripTags, safeUrl,
+  searchAllSources, lookupSubjects, subjectsFromRecords, hasSubjectFilter, filterRecords,
+  cleanResearchFilters, EXPORT_FORMATS, exportRecords, exportFile, toBibtex, toRis, toCsv,
+  toMarkdown, parsePubmedXml, recordKey, recordSections, recordBlock, recordTags, recordInfo,
+  collectionInfo, recordSource, authorsLine, researchText, joinBlock, snippet, stripTags, safeUrl,
 } from '../js/research.js';
 import { cleanResearch, cleanNotes } from '../js/model.js';
 
@@ -39,6 +41,68 @@ test('tags sent as entities are cleaned in titles and sections, and math signs s
   assert.deepEqual(record.keywords, ['malaria & vaccines', 'Plasmodium']);
 });
 
+test('PubMed reads search ids and XML records with MeSH subjects and keywords', async () => {
+  const xml = readFileSync(new URL('../testdata/research/pubmed.xml', import.meta.url), 'utf8');
+  const seen = [];
+  const fetchPubmed = async (url) => {
+    seen.push(url);
+    if (url.includes('esearch.fcgi')) return { ok: true, status: 200, json: async () => ({ esearchresult: { idlist: ['33499692', '14726170', '37086747'] } }) };
+    return { ok: true, status: 200, text: async () => xml };
+  };
+  const rows = await searchSource('pubmed', 'malaria vaccine', { limit: 2, fetch: fetchPubmed });
+  assert.match(seen[0], /esearch\.fcgi\?db=pubmed&term=malaria%20vaccine&retmax=2/);
+  assert.match(seen[1], /efetch\.fcgi\?db=pubmed&id=33499692%2C14726170&rettype=abstract&retmode=xml/);
+  assert.equal(rows.length, 2, 'the limit is kept');
+  const [record] = rows;
+  assert.equal(record.source, 'pubmed');
+  assert.equal(record.sourceName, 'PubMed');
+  assert.equal(record.title, 'Correlates of malaria vaccine efficacy.');
+  assert.equal(record.year, '2021');
+  assert.equal(record.venue, 'Expert review of vaccines');
+  assert.equal(record.type, 'Review');
+  assert.ok(record.authors.includes('Danielle I Stanisic'));
+  assert.ok(record.subjects.includes('Malaria Vaccines'));
+  assert.ok(record.keywords.includes('RTS,S'));
+  assert.match(record.abstract, /An effective vaccine against malaria/);
+  assert.equal(record.doi, '10.1080/14760584.2021.1882309');
+  assert.equal(record.url, 'https://pubmed.ncbi.nlm.nih.gov/33499692/');
+  assert.ok(record.extra.some((item) => item.label === 'PMID' && item.value === '33499692'));
+  assert.ok(record.extra.some((item) => item.label === 'Publication type' && /Review/.test(item.value)));
+  const headings = recordSections(record).map((section) => section.heading);
+  assert.deepEqual(headings, ['Abstract', 'Authors', 'Subjects', 'Keywords', 'Details', 'Links']);
+  const decoded = decodeURIComponent(searchUrl('pubmed', 'transformer', 5, { name: 'Diabetes Mellitus', native: 'pubmed' }));
+  assert.match(decoded, /term="Diabetes Mellitus"\[MeSH\] AND \(transformer\)&retmax=5/);
+  const meshRows = await searchSource('pubmed', '', { limit: 2, subject: { name: 'Malaria', native: 'pubmed' }, fetch: fetchPubmed });
+  assert.equal(meshRows.length, 2, 'a subject alone can be searched');
+  const empty = await searchSource('pubmed', 'nothing', { limit: 2, fetch: async () => ({ ok: true, status: 200, json: async () => ({ esearchresult: { idlist: [] } }) }) });
+  assert.deepEqual(empty, []);
+});
+
+test('Harvard Dataverse and NASA Images give their own details', async () => {
+  const [dv] = await gather('dataverse', 'dataverse');
+  assert.match(dv.title, /Climatic characterization/);
+  assert.equal(dv.year, '2025');
+  assert.equal(dv.type, 'dataset');
+  assert.ok(dv.authors.includes('Leandro Díaz'));
+  assert.ok(dv.doi.startsWith('10.7910/'));
+  assert.ok(dv.subjects.includes('Earth and Environmental Sciences'));
+  assert.ok(dv.keywords.includes('Argentina'));
+  assert.match(dv.url, /^https:\/\/doi\.org\/10\.7910\//);
+  assert.ok(dv.extra.some((item) => item.label === 'Files' && item.value === '1'));
+  const [na] = await gather('nasa', 'nasa');
+  assert.match(na.title, /APOLLO/);
+  assert.equal(na.type, 'Image');
+  assert.equal(na.year, '2018');
+  assert.ok(na.subjects.includes('Apollo'));
+  assert.match(na.url, /^https:\/\/images\.nasa\.gov\/details\//);
+  assert.ok(na.extra.some((item) => item.label === 'Center' && item.value === 'HQ'));
+  assert.ok(na.extra.some((item) => item.label === 'Image' && item.value.startsWith('https://')));
+  // These two have no subject field of their own; the rest do.
+  assert.equal(hasSubjectFilter('dataverse'), false);
+  assert.equal(hasSubjectFilter('nasa'), false);
+  assert.ok(hasSubjectFilter('pubmed') && hasSubjectFilter('epmc') && hasSubjectFilter('openalex') && hasSubjectFilter('eric'));
+});
+
 test('the source list covers the subjects and every source is complete', () => {
   assert.ok(RESEARCH_SOURCES.length >= 15);
   const ids = RESEARCH_SOURCES.map((source) => source.id);
@@ -63,7 +127,7 @@ test('every source fixture gives records with a title, source name and sections'
     ['openalex', 'openalex'], ['arxiv', 'openalex'], ['crossref', 'crossref'], ['epmc', 'epmc'],
     ['ctgov', 'ctgov'], ['doaj', 'doaj'], ['zenodo', 'zenodo'], ['datacite', 'datacite'],
     ['hal', 'hal'], ['inspire', 'inspire'], ['hfpapers', 'hfpapers'], ['archive', 'archive'],
-    ['eric', 'eric'], ['usgs', 'usgs'],
+    ['eric', 'eric'], ['usgs', 'usgs'], ['dataverse', 'dataverse'], ['nasa', 'nasa'],
   ];
   for (const [source, file] of cases) {
     const rows = await gather(source, file);
@@ -319,4 +383,190 @@ test('cleanResearch keeps safe records, drops bad links and repeats, and cleanNo
   assert.equal(note.research.sources[0].title, 'A paper');
   const [plain] = cleanNotes([{ id: 'n2', title: 'Plain card' }]);
   assert.equal(plain.research, null);
+});
+
+test('subject search lists OpenAlex topics and filters works by the topic', async () => {
+  const out = await lookupSubjects('openalex', 'quantum computing', { fetch: answer(fixture('openalex-topics')) });
+  assert.equal(out.kind, 'topics');
+  assert.equal(out.records.length, 0);
+  const [topic] = out.subjects;
+  assert.equal(topic.id, 'T10682');
+  assert.equal(topic.name, 'Quantum Computing Algorithms and Architecture');
+  assert.equal(topic.native, 'topic');
+  assert.equal(topic.count, 88767);
+  assert.match(topic.note, /Physical Sciences/);
+  const url = searchUrl('openalex', '', 5, topic);
+  assert.match(url, /filter=primary_topic\.id:T10682&per-page=5/);
+  assert.ok(!/search=/.test(url), 'no words means no search text');
+  const both = searchUrl('arxiv', 'transformer', 4, topic);
+  assert.match(both, /filter=primary_location\.source\.id:S4306400194,primary_topic\.id:T10682&search=transformer&per-page=4/);
+  const usgs = searchUrl('usgs', '', 3, topic);
+  assert.match(usgs, /filter=primary_location\.source\.host_organization:P4310319934,primary_topic\.id:T10682&per-page=3/);
+  // A topic picked under All sources becomes words on a source that has no topic ids.
+  const crossref = decodeURIComponent(searchUrl('crossref', 'graphene', 5, topic));
+  assert.match(crossref, /query=Quantum Computing Algorithms and Architecture graphene&rows=5/);
+  // A topic name without a valid id is searched as words too.
+  assert.match(searchUrl('openalex', 'x', 5, { name: 'Physics', native: 'topic', id: 'bad id' }), /search=Physics%20x&per-page=5/);
+});
+
+test('subject search uses each source\'s own subject field, and MeSH for medicine', async () => {
+  const epmc = decodeURIComponent(searchUrl('epmc', 'vaccine', 5, { name: 'Malaria', native: 'mesh' }));
+  assert.match(epmc, /query=MESH:"Malaria" AND \(vaccine\)&/);
+  const eric = decodeURIComponent(searchUrl('eric', 'math', 5, { name: 'Mathematics', native: 'subject' }));
+  assert.match(eric, /search=subject:"Mathematics" AND \(math\)&/);
+  const archive = decodeURIComponent(searchUrl('archive', '', 5, { name: 'Climate change', native: 'subject' }));
+  assert.match(archive, /q=subject:"Climate change"&/);
+  const zenodo = decodeURIComponent(searchUrl('zenodo', '', 5, { name: 'climate', native: 'keywords' }));
+  assert.match(zenodo, /q=keywords:"climate"&size=5/);
+  const doaj = decodeURIComponent(searchUrl('doaj', 'temperature', 5, { name: 'climate change', native: 'doajkeywords' }));
+  assert.match(doaj, /\/articles\/bibjson\.keywords:"climate change" AND \(temperature\)\?pageSize=5/);
+  const hal = decodeURIComponent(searchUrl('hal', '', 5, { name: 'climate', native: 'keyword_t' }));
+  assert.match(hal, /q=keyword_t:"climate"&/);
+  const inspire = decodeURIComponent(searchUrl('inspire', 'transformer', 5, { name: 'quantum computing', native: 'keyword' }));
+  assert.match(inspire, /q=keyword:"quantum computing" AND \(transformer\)&/);
+  const datacite = decodeURIComponent(searchUrl('datacite', '', 5, { name: 'Physics', native: 'datacite' }));
+  assert.match(datacite, /query=subjects\.subject:"Physics"&/);
+  assert.match(searchUrl('ctgov', 'vaccine', 5, { name: 'Diabetes', native: 'cond' }), /query\.cond=Diabetes&query\.term=vaccine&pageSize=5/);
+  assert.equal(searchUrl('ctgov', '', 5, { name: 'Diabetes', native: 'cond' }), 'https://clinicaltrials.gov/api/v2/studies?query.cond=Diabetes&pageSize=5');
+  // A quote or backslash inside a subject name cannot break out of the filter.
+  assert.match(decodeURIComponent(searchUrl('epmc', '', 5, { name: 'a"b\\c', native: 'mesh' })), /query=MESH:"a b c"&/);
+  await assert.rejects(() => searchSource('epmc', '', { fetch: answer({}) }), /Type a subject or words/);
+  assert.match(decodeURIComponent(searchUrl('crossref', '', 5, { name: 'Physics' })), /query=Physics&rows=5/);
+  assert.match(searchUrl('s2', '', 5, { name: 'Physics' }), /\?query=Physics&limit=5/);
+});
+
+test('lookupSubjects reads MeSH names for medicine and subjects in other works', async () => {
+  const fromMesh = async (url) => {
+    assert.match(url, /^https:\/\/id\.nlm\.nih\.gov\/mesh\/lookup\/descriptor\?label=/);
+    return { ok: true, status: 200, json: async () => [{ resource: 'http://id.nlm.nih.gov/mesh/D045663', label: 'Quantum Theory' }, { resource: 'http://id.nlm.nih.gov/mesh/D000099424', label: 'Quantum Computing' }, { resource: 'bad', label: 'No id' }] };
+  };
+  const mesh = await lookupSubjects('epmc', 'quantum', { fetch: fromMesh });
+  assert.equal(mesh.kind, 'mesh');
+  assert.deepEqual(mesh.subjects.map((s) => s.name), ['Quantum Theory', 'Quantum Computing']);
+  assert.equal(mesh.subjects[0].native, 'mesh');
+  assert.equal(mesh.subjects[0].note, 'MeSH subject');
+  const pub = await lookupSubjects('pubmed', 'diabetes', { fetch: async (url) => (url.includes('id.nlm.nih.gov') ? { ok: true, status: 200, json: async () => [{ resource: 'http://id.nlm.nih.gov/mesh/D003920', label: 'Diabetes Mellitus' }] } : { ok: false, status: 500 }) });
+  assert.equal(pub.subjects[0].name, 'Diabetes Mellitus');
+  assert.equal(pub.subjects[0].native, 'pubmed');
+  // When the MeSH list fails, PubMed reads subjects from works found with the words.
+  const xml = readFileSync(new URL('../testdata/research/pubmed.xml', import.meta.url), 'utf8');
+  const fallback = await lookupSubjects('pubmed', 'malaria', {
+    fetch: async (url) => {
+      if (url.includes('id.nlm.nih.gov')) return { ok: false, status: 500 };
+      if (url.includes('esearch')) return { ok: true, status: 200, json: async () => ({ esearchresult: { idlist: ['33499692'] } }) };
+      return { ok: true, status: 200, text: async () => xml };
+    },
+  });
+  assert.equal(fallback.kind, 'words');
+  assert.ok(fallback.records.length >= 1);
+  assert.ok(fallback.subjects.some((s) => s.name === 'Malaria Vaccines'));
+  assert.ok(fallback.subjects.every((s) => s.native === ''));
+  const eric = await lookupSubjects('eric', 'mathematics', { fetch: answer(fixture('eric')) });
+  assert.equal(eric.kind, 'subjects');
+  assert.ok(eric.records.length >= 1);
+  assert.ok(eric.subjects.some((s) => s.name === 'Electricity'));
+  assert.equal(eric.subjects[0].native, 'subject');
+  const crossref = await lookupSubjects('crossref', 'transformer', { fetch: answer(fixture('crossref')) });
+  assert.equal(crossref.kind, 'words');
+  assert.ok(crossref.records.length >= 1);
+  await assert.rejects(() => lookupSubjects('openalex', '  ', { fetch: answer({}) }), /Type a subject word/);
+  await assert.rejects(() => lookupSubjects('nope', 'x', { fetch: answer({}) }), /not in this list/);
+});
+
+test('subjectsFromRecords counts each subject once and sorts by count', () => {
+  const rows = subjectsFromRecords([
+    { subjects: ['Physics', 'Maths'], keywords: ['physics', 'Quantum'] },
+    { subjects: ['maths', 'Physics'], keywords: ['Optics'] },
+  ]);
+  assert.deepEqual(rows, [{ name: 'Physics', count: 2 }, { name: 'Maths', count: 2 }, { name: 'Quantum', count: 1 }, { name: 'Optics', count: 1 }]);
+  assert.equal(subjectsFromRecords(null).length, 0);
+  assert.equal(subjectsFromRecords([{ subjects: ['A', 'A', ''] }]).length, 1);
+});
+
+test('searchAllSources merges every source, skips repeats, and names failures', async () => {
+  const openalex = { results: [{ id: 'W1', title: 'Same paper', doi: '10.1234/same' }, { id: 'W2', title: 'Second paper' }] };
+  const fetchFor = async (url) => {
+    if (/doaj/.test(url)) return { ok: true, status: 200, json: async () => ({ results: [{ bibjson: { title: 'Same paper', identifier: [{ type: 'doi', id: '10.1234/same' }] } }] }) };
+    if (/semanticscholar/.test(url)) throw new TypeError('Failed to fetch');
+    return { ok: true, status: 200, json: async () => openalex };
+  };
+  const out = await searchAllSources(['openalex', 'doaj', 's2'], 'x', { limit: 2, fetch: fetchFor });
+  assert.equal(out.total, 3);
+  assert.equal(out.answered, 2);
+  assert.equal(out.failed.length, 1);
+  assert.equal(out.failed[0].id, 's2');
+  assert.match(out.failed[0].message, /Semantic Scholar did not answer/);
+  assert.equal(out.records.length, 2, 'the DOI that two sources send is kept once');
+  assert.deepEqual(out.records.map((r) => r.title), ['Same paper', 'Second paper']);
+  const none = await searchAllSources(['s2'], 'x', { fetch: async () => ({ ok: false, status: 429 }) });
+  assert.equal(none.records.length, 0);
+  assert.match(none.failed[0].message, /Semantic Scholar is busy/);
+  assert.equal((await searchAllSources(['nope'], 'x', { fetch: fetchFor })).total, 0);
+});
+
+test('filters keep open access, PDF links and newer years', () => {
+  const rows = [
+    { title: 'A', openAccess: 'yes', pdf: 'https://x/a.pdf', year: '2021' },
+    { title: 'B', openAccess: 'no', pdf: '', year: '2015' },
+    { title: 'C', openAccess: 'yes', pdf: '', year: '2024' },
+    { title: 'D', openAccess: '', pdf: 'https://x/d.pdf' },
+  ];
+  const titles = (filters) => filterRecords(rows, filters).map((r) => r.title);
+  assert.deepEqual(titles({}), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(titles(null), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(titles({ openAccess: true }), ['A', 'C']);
+  assert.deepEqual(titles({ pdf: true }), ['A', 'D']);
+  assert.deepEqual(titles({ yearFrom: 2020 }), ['A', 'C']);
+  assert.deepEqual(titles({ openAccess: true, pdf: true, yearFrom: '2020' }), ['A']);
+  assert.deepEqual(titles({ yearFrom: 'soon' }), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(cleanResearchFilters({ yearFrom: 1800, openAccess: 1 }), { openAccess: true, pdf: false, yearFrom: 1800 });
+  assert.deepEqual(filterRecords(null, {}), []);
+});
+
+test('exports make BibTeX, RIS, CSV, Markdown and JSON files', () => {
+  const one = {
+    source: 'openalex', sourceName: 'OpenAlex', id: 'W1', title: 'A paper, with "quotes"', year: '2024',
+    authors: ['Ada Lovelace', 'Alan Turing'], venue: 'Journal of Things', type: 'article',
+    abstract: 'The abstract words.', subjects: ['Physics'], keywords: ['things'], doi: '10.1234/things',
+    url: 'https://example.org/paper', pdf: 'https://example.org/paper.pdf', citations: 12, openAccess: 'yes',
+    publisher: 'Press', language: 'en', extra: [],
+  };
+  const data = { source: 'zenodo', sourceName: 'Zenodo', id: '9', title: 'A dataset', year: '2024', authors: ['Ada Lovelace'], type: 'dataset', doi: '10.1234/data', url: 'https://example.org/data' };
+  const bib = toBibtex([one, data]);
+  assert.match(bib, /^@article\{Lovelace2024A,/);
+  assert.match(bib, /title = \{A paper, with "quotes"\},/);
+  assert.match(bib, /author = \{Ada Lovelace and Alan Turing\},/);
+  assert.match(bib, /journal = \{Journal of Things\},/);
+  assert.match(bib, /doi = \{10\.1234\/things\},/);
+  assert.match(bib, /keywords = \{Physics, things\},/);
+  assert.match(bib, /@misc\{Lovelace2024Aa,/);
+  assert.match(bib, /howpublished = \{Zenodo\},/);
+  assert.equal(toBibtex([]), '');
+  const ris = toRis([one, data]);
+  assert.match(ris, /TY  - JOUR\nTI  - A paper, with "quotes"\nAU  - Ada Lovelace\nAU  - Alan Turing\nPY  - 2024\nJO  - Journal of Things/);
+  assert.match(ris, /KW  - Physics\nKW  - things\nDO  - 10\.1234\/things\nUR  - https:\/\/example\.org\/paper\nL1  - https:\/\/example\.org\/paper\.pdf/);
+  assert.match(ris, /ER  - \n\nTY  - DATA\nTI  - A dataset/);
+  assert.equal(toRis([]), '');
+  const csv = toCsv([one]);
+  assert.ok(csv.startsWith('\uFEFFTitle,Authors,Year,Venue'));
+  assert.match(csv, /\r\n"A paper, with ""quotes""",Ada Lovelace; Alan Turing,2024,Journal of Things,article,OpenAlex,/);
+  assert.match(csv, /OpenAlex,10\.1234\/things,https:\/\/example\.org\/paper,https:\/\/example\.org\/paper\.pdf,12,yes,Press,en,Physics,things\r\n$/);
+  const md = toMarkdown([one, data]);
+  assert.match(md, /^## A paper, with "quotes" \(2024\) — OpenAlex\n/);
+  assert.match(md, /\*\*Abstract\*\*\n\nThe abstract words\./);
+  assert.match(md, /\n---\n\n## A dataset \(2024\) — Zenodo/);
+  assert.equal(toMarkdown([]), '');
+  const json = JSON.parse(exportRecords([one, data], 'json'));
+  assert.equal(json.format, 'syncraft-research');
+  assert.equal(json.count, 2);
+  assert.equal(json.records[1].title, 'A dataset');
+  assert.equal(exportRecords([one], 'nope'), toBibtex([one]), 'an unknown format falls back to BibTeX');
+  assert.equal(exportRecords([one], 'ris'), toRis([one]));
+  const file = exportFile([one], 'csv');
+  assert.match(file.name, /^syncraft-research-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(file.mime, 'text/csv');
+  assert.equal(file.text, toCsv([one]));
+  assert.match(exportFile([one], 'markdown').name, /\.md$/);
+  assert.match(exportFile([one], 'bibtex').name, /\.bib$/);
+  assert.equal(EXPORT_FORMATS.length, 5);
 });
