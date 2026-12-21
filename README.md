@@ -21,7 +21,9 @@ Then open `http://localhost:8000/`.
   **▤ Notebook** shows the same page as a OneNote-style notebook sheet.
   **Lists**: Workbench, Loose, Groups, Boards, Folders, Binders, Shelves and
   Resting. **Forms**: Idea to Product. Pick a list or a form to open it in the
-  Whiteboard workspace; the pill then shows its name. The pill sits beside
+  Whiteboard workspace; the pill then shows its name. Back on the whiteboard,
+  the pill keeps the name of the list whose cards are in view: Boards stays
+  Boards, not Folders. The pill sits beside
   the SYNCRAFT logo and the path to the open page, so the way to move between
   sections and the name of the section share one corner. The View menu keeps
   the three views, and the chosen view stays after a reload. The same library sidebar
@@ -289,7 +291,16 @@ Then open `http://localhost:8000/`.
   tree in the Notebook view closes the drawer, and the notebook's own tree sits
   above the sheet on a phone and beside it on a tablet. Picking pages in the
   Notebook does not change the whiteboard size; the view switch into Whiteboard
-  keeps the board scale and centres the picked card.
+  keeps the board scale and centres the picked card. On a phone, a picked card
+  shows a small bar above the tool bar with its name and two buttons, **Size**
+  and **Strings**. The Size and Connections panels open only when their button
+  is pressed, one at a time, so the card stays in view. On a short window, such
+  as a phone on its side, the ribbon and the form tabs fold away (the same
+  tools are in the menus, the section switch and the library tree), the board
+  bar stays in one row, and the card bar shows too. The board fit uses a small
+  margin on a small stage, so the board fills the stage instead of shrinking to
+  10%. When the window changes size by a lot, a fitted board fits again, so a
+  turned phone keeps every card in view.
 - The menu bar has Home, File, Edit, View, Insert, Format and Help. File and View
   hold the usual commands: open, export, undo, copy, Workbench, zoom and fit.
 - The **⋯** menu and the menu bar lists fit the window and scroll inside it.

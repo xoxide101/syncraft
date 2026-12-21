@@ -158,6 +158,14 @@ let nbLastNoteId = '';
 // The Notebook view list: a ladder rung, a layer or a list name that shows its
 // sections, pages and blocks inside the Notebook. Null shows the open page.
 let nbList = null;
+// On a narrow screen the Size and Strings panels start closed behind two
+// small buttons, so a picked card stays in view. smallPanel is the open one.
+let smallPanel = '';
+let stripFor = '';
+const phoneMq = window.matchMedia('(max-width: 760px), (max-height: 520px)');
+function phoneLayout() {
+  return phoneMq.matches;
+}
 const nbLastPage = new Map();
 // The Notebook tree: open branches, and the section that had focus last. When
 // focus moves to another section, every branch folds to the focused path.
@@ -282,6 +290,7 @@ const menubarEl = $('menubar');
 const appMenuEl = $('app-menu');
 const toastEl = $('toast');
 const sizePanel = $('size-panel');
+const panelStrip = $('panel-strip');
 const sizeW = $('size-w');
 const sizeH = $('size-h');
 const nameDialog = $('name-dialog');
@@ -387,6 +396,9 @@ let lastSection = null;
 // Layers tree. The rail, tab and ladder keep it lit while the board shows its
 // cards, until another part is picked.
 let sectionFocus = '';
+// The list key the whiteboard keeps lit after a list or layer zoom. Boards
+// lives in the Folder layer, so the layer name alone would light Folders.
+let sectionFocusList = '';
 let newColor = 'yellow';
 let view = { x: 70, y: 70, z: 1 };
 let penOn = false;
@@ -2208,6 +2220,7 @@ function showWhiteboard() {
   else backToBoard();
   // The rail, tab or ladder step keeps its light while its cards are in view.
   sectionFocus = key ? layerOfSection(key) : '';
+  sectionFocusList = key || '';
   paintNavMarks();
   // The cards of the list that live on this board come up picked, so the eye
   // finds them on the whiteboard at once.
@@ -2492,12 +2505,58 @@ function renderChrome() {
   renderSizePanel();
 }
 
+// The phone bar above the dock: the picked card's name and two buttons that
+// open the Size panel or the Strings panel, one at a time.
+function renderPanelStrip(note) {
+  if (!panelStrip) return;
+  const picked = note || (!sectionView && !selLink && selected.size === 1 ? findActiveNote(sel) : null);
+  if (!picked || sectionView) {
+    stripFor = '';
+    panelStrip.hidden = true;
+    panelStrip.replaceChildren();
+    return;
+  }
+  if (stripFor !== picked.id) {
+    stripFor = picked.id;
+    smallPanel = '';
+  }
+  if (!phoneLayout()) {
+    panelStrip.hidden = true;
+    panelStrip.replaceChildren();
+    return;
+  }
+  const on = (key) => smallPanel === key;
+  panelStrip.hidden = false;
+  panelStrip.innerHTML =
+    `<span class="panel-strip-name">${esc(numberLabel(picked.id))} ${esc(truncateTitle(displayTitle(picked)) || 'Card')}</span>` +
+    `<button type="button" class="panel-strip-btn${on('size') ? ' on' : ''}" data-panel-pick="size" aria-pressed="${on('size')}">Size</button>` +
+    `<button type="button" class="panel-strip-btn${on('strings') ? ' on' : ''}" data-panel-pick="strings" aria-pressed="${on('strings')}">Strings</button>`;
+}
+
 function renderSizePanel() {
   const note = !sectionView && selected.size === 1 ? findActiveNote(sel) : null;
-  sizePanel.hidden = !note;
+  renderPanelStrip(note);
+  sizePanel.hidden = !note || (phoneLayout() && smallPanel !== 'size');
   if (!note) return;
   sizeW.value = note.w;
   sizeH.value = note.h;
+}
+
+panelStrip?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-panel-pick]');
+  if (!btn) return;
+  const pick = btn.dataset.panelPick;
+  smallPanel = smallPanel === pick ? '' : pick;
+  renderSizePanel();
+  renderLinkPanel();
+});
+
+if (phoneMq.addEventListener) {
+  phoneMq.addEventListener('change', () => {
+    smallPanel = '';
+    renderSizePanel();
+    renderLinkPanel();
+  });
 }
 
 const NOTE_MIN_W = 130;
@@ -2805,6 +2864,7 @@ function activeListKey() {
   // In the Notebook view a notebook list lights the same rung or list name.
   if (wsMode === 'notebook') return nbList ? nbList.key : '';
   if (sectionView) return sectionView;
+  if (sectionFocusList) return sectionFocusList;
   if (!sectionFocus) return '';
   return layerKeyFor(sectionFocus);
 }
@@ -3023,6 +3083,7 @@ function zoomToList(key, path = []) {
   sectionPath = Array.isArray(path) ? path.slice() : [];
   if (active.kind !== 'page' || active.pageId !== target) selectPage(target);
   sectionFocus = layerOfSection(key);
+  sectionFocusList = key;
   selected = new Set(pick);
   sel = pick[0];
   persist();
@@ -3070,6 +3131,7 @@ function openLayer(name) {
   if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
   openSection(view.key, null, view.path);
   sectionFocus = layerName;
+  sectionFocusList = view.key;
   paintNavMarks();
   revealPartInTree(view.path);
   const cards = listCards(view.key);
@@ -3210,6 +3272,7 @@ function openSection(key, focusId = null, path = []) {
   sectionView = key;
   lastSection = key;
   sectionFocus = '';
+  sectionFocusList = '';
   sectionPath = Array.isArray(path) ? path.slice() : [];
   // The bookshelf view belongs to the Shelves step. Other steps use the grid.
   if (key !== 'shelves' && sectionMode === 'bookshelf') sectionMode = 'board';
@@ -3226,6 +3289,7 @@ function backToBoard() {
   nbList = null;
   sectionView = null;
   sectionFocus = '';
+  sectionFocusList = '';
   indexStack = [];
   viewParent = null;
   persist();
@@ -4320,6 +4384,7 @@ function openSizeForCard(id) {
   renderAll();
   selectNote(note.id);
   centerViewOnNote(note);
+  smallPanel = 'size';
   renderSizePanel();
   requestAnimationFrame(() => {
     if (sizeW && !sizePanel.hidden) {
@@ -6892,6 +6957,7 @@ function renderLinkPanel() {
   if (sectionView) {
     linkPanel.hidden = true;
     linkThreadEl.replaceChildren();
+    renderPanelStrip(null);
     return;
   }
   const links = activeLinks();
@@ -6900,10 +6966,12 @@ function renderLinkPanel() {
   if (!link && !note) {
     linkPanel.hidden = true;
     linkThreadEl.replaceChildren();
+    renderPanelStrip(null);
     return;
   }
+  renderPanelStrip(link ? null : note);
   renderThreadBlock(link ? findActiveNote(link.from) || findActiveNote(link.to) : note);
-  linkPanel.hidden = false;
+  linkPanel.hidden = !link && phoneLayout() && smallPanel !== 'strings';
   linkStyleBox.hidden = !link;
   linkConnsEl.hidden = !!link;
   if (link) {
@@ -7848,6 +7916,7 @@ function selectInbox() {
   if (active.kind === 'page') lastBoardId = active.pageId;
   sectionView = null;
   sectionFocus = '';
+  sectionFocusList = '';
   active = { kind: 'inbox' };
   sel = null;
   selected.clear();
@@ -7866,6 +7935,7 @@ function selectPage(id) {
   lastBoardId = id;
   sectionView = null;
   sectionFocus = '';
+  sectionFocusList = '';
   expanded.add('nb:' + hit.notebook.id);
   expanded.add('sec:' + hit.section.id);
   if (hit.notebook.binderId) expanded.add('binder:' + hit.notebook.binderId);
@@ -15748,6 +15818,7 @@ function openIndex(id) {
   chain.push(id);
   indexStack = chain;
   sectionFocus = '';
+  sectionFocusList = '';
   viewParent = id;
   sel = null;
   selected.clear();
@@ -16609,12 +16680,19 @@ function frameNotes(notes, scale) {
   // so the lowest card never sits behind the dock.
   const dockRect = toolDock ? toolDock.getBoundingClientRect() : null;
   const inset = dockRect ? Math.max(0, Math.round(rect.bottom - dockRect.top) + 10) : dockInset();
-  const z = scale || Math.max(0.1, Math.min(1.1, Math.min((rect.width - 130) / b.w, (rect.height - inset - 130) / b.h)));
+  // The free room above the dock. A small stage (a phone on its side) keeps a
+  // small margin, so the fit never shrinks the board to the 10% floor.
+  const freeW = Math.max(40, rect.width);
+  const freeH = Math.max(40, rect.height - inset);
+  const padX = Math.min(130, Math.max(16, Math.round(freeW * 0.12)));
+  const padY = Math.min(130, Math.max(12, Math.round(freeH * 0.18)));
+  const z = scale || Math.max(0.1, Math.min(1.1, Math.min((freeW - padX) / b.w, (freeH - padY) / b.h)));
   view.z = z;
   view.x = (rect.width - b.w * z) / 2 - b.x * z;
   // The room above the tool dock is the room the board may use, so the lowest
   // card stays clear of the dock.
-  view.y = Math.max(12, (rect.height - inset - b.h * z) / 2) - b.y * z;
+  view.y = Math.max(12, (freeH - b.h * z) / 2) - b.y * z;
+  noteStageSize();
   applyView();
   persistZoomSoon();
 }
@@ -16622,6 +16700,29 @@ function frameNotes(notes, scale) {
 function fit() {
   frameBoard(0);
 }
+
+// A phone turned on its side changes the stage a lot. A fitted board fits
+// again, so no card hides behind the dock.
+let fitStageSize = '';
+function noteStageSize() {
+  const rect = stage.getBoundingClientRect();
+  fitStageSize = Math.round(rect.width) + 'x' + Math.round(rect.height);
+}
+window.addEventListener('resize', () => {
+  if (wsMode !== 'whiteboard' || sectionView || selected.size) return;
+  const rect = stage.getBoundingClientRect();
+  const now = Math.round(rect.width) + 'x' + Math.round(rect.height);
+  if (!fitStageSize) {
+    fitStageSize = now;
+    return;
+  }
+  if (now === fitStageSize) return;
+  const [ow, oh] = fitStageSize.split('x').map(Number);
+  if (Math.abs(rect.width - ow) > ow * 0.3 || Math.abs(rect.height - oh) > oh * 0.3) {
+    fitStageSize = now;
+    fitSoon();
+  }
+});
 
 const zoomMenu = $('zoom-menu');
 
@@ -22908,6 +23009,7 @@ function goSection(id) {
   if (sectionView) showWhiteboard();
   else {
     sectionFocus = '';
+    sectionFocusList = '';
     paintNavMarks();
   }
 }
@@ -23006,6 +23108,7 @@ function setWorkspace(mode, tell = true, pop = true) {
     nbTreeFocusId = '';
     sectionView = null;
     sectionFocus = '';
+    sectionFocusList = '';
     // The library tree stays next to the notebook, so the page path is in view.
     if (!sidebarIsFolded() && document.body.classList.contains('sidebar-closed')) {
       document.body.classList.remove('sidebar-closed');

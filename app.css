@@ -2758,6 +2758,26 @@ body.simple #rail { display: none; }
 .size-panel input { width: 58px; height: 28px; padding: 0 6px; font-size: 12px; color: var(--ink); background: #191b20; border: 1px solid #3a3f48; border-radius: 5px; }
 .size-panel .btn { height: 28px; padding: 0 10px; }
 
+/* On a phone the panels start closed behind two small buttons, so a picked
+   card stays in view. */
+.panel-strip { display: none; }
+@media (max-width: 760px), (max-height: 520px) {
+  .panel-strip:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 4px 5px 4px 12px;
+    background: var(--chrome-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  }
+  .panel-strip-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px var(--ui); color: var(--ink); }
+  .panel-strip-btn { flex: 0 0 auto; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 11px var(--ui); cursor: pointer; }
+  .panel-strip-btn.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+}
+
 .flow-layer {
   position: absolute;
   inset: 0;
@@ -8717,4 +8737,19 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   .nb-line-kind { display: none; }
   .nb-line-tools { opacity: 1; }
   .nb-gutter { opacity: 1; }
+}
+
+/* A short window, such as a phone on its side: the ribbon, the form tabs and a
+   wrapped tool bar would take most of the stage, so the ribbon and the form
+   tabs fold away (the same tools are in the menus, the section switch and the
+   library tree) and the board bar stays in one row that scrolls. */
+@media (max-height: 520px) {
+  .ribbon { display: none; }
+  .tabs-bar { display: none; }
+  .ui-toggle-next { display: none; }
+  .ui-chooser { top: 6px; right: 6px; }
+  .tool-dock { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tool-dock::-webkit-scrollbar { height: 0; }
+  .tool-dock .object-bar { flex-wrap: nowrap; }
+  .panel-stack { max-height: calc(100% - 74px); }
 }
