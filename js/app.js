@@ -4992,6 +4992,7 @@ function outlineGroupIds() {
 function closeSidebar() {
   sidebarEl.classList.remove('open');
   document.body.classList.add('sidebar-closed');
+  syncNavToggle();
   if (window.matchMedia('(min-width: 901px)').matches) {
     $('sidebar-open').focus({ preventScroll: true });
   } else {
@@ -5002,7 +5003,19 @@ function closeSidebar() {
 function openSidebar() {
   document.body.classList.remove('sidebar-closed');
   sidebarEl.classList.add('open');
+  syncNavToggle();
   $('sidebar-close').focus({ preventScroll: true });
+}
+
+// The hamburger shows the state of the library drawer to screen readers and
+// on hover: Show the library when it is away, Hide the library when it is out.
+function syncNavToggle() {
+  const toggle = $('nav-toggle');
+  if (!toggle) return;
+  const open = sidebarEl.classList.contains('open');
+  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  toggle.setAttribute('aria-label', open ? 'Hide the library' : 'Show the library');
+  toggle.title = open ? 'Hide the library' : 'Show the library';
 }
 
 function toggleSidebar() {
@@ -5032,6 +5045,7 @@ addEventListener('resize', () => {
   if (now && sidebarEl.classList.contains('open')) {
     sidebarEl.classList.remove('open');
     document.body.classList.add('sidebar-closed');
+    syncNavToggle();
   }
 });
 
@@ -16508,6 +16522,10 @@ function frameBoard(scale) {
 
 // The same frame, for any set of cards. A picked list frames its own cards.
 function frameNotes(notes, scale) {
+  // The Notebook view covers the board. A page pick there must not move the
+  // whiteboard camera (the hidden dock would give a 10% board). The fit runs
+  // again when the board shows.
+  if (wsMode !== 'whiteboard') return;
   const rect = stage.getBoundingClientRect();
   if (!notes.length) {
     view = { x: 70, y: 70, z: scale || 1 };

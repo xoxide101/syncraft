@@ -265,6 +265,15 @@ Then open `http://localhost:8000/`.
   in the other view: a picked card on the whiteboard scrolls to its block in the
   Notebook and flashes it, and the block you wrote in last becomes the picked
   card on the whiteboard, centred in view.
+- On a phone and on a tablet (up to 900 pixels wide) the whiteboard and the
+  Notebook show the same tabs, ladder and section switch. The ☰ button opens
+  the library as a drawer over the work, and a tap on the board, the drawer
+  chevron or ☰ closes it. The layer rail is hidden at this width, so the
+  Layers tree in the drawer has the layers. A page picked from the library
+  tree in the Notebook view closes the drawer, and the notebook's own tree sits
+  above the sheet on a phone and beside it on a tablet. Picking pages in the
+  Notebook does not change the whiteboard size; the view switch into Whiteboard
+  keeps the board scale and centres the picked card.
 - The menu bar has Home, File, Edit, View, Insert, Format and Help. File and View
   hold the usual commands: open, export, undo, copy, Workbench, zoom and fit.
 - The **⋯** menu and the menu bar lists fit the window and scroll inside it.
