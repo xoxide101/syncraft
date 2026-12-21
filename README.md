@@ -18,9 +18,11 @@ Then open `http://localhost:8000/`.
 - **Whiteboard | Notebook view switch** in the menu bar: **▦ Whiteboard**
   shows the freeform board (the default) and **▤ Notebook** shows the same
   page as a OneNote-style notebook sheet. The View menu has the same two
-  items, and the chosen view stays after a reload. The library tree stays
-  beside the page in Notebook view: it lists shelves, binders, folders and
-  pages, marks the open page, and a click on a page opens it in the notebook.
+  items, and the chosen view stays after a reload. The same library sidebar
+  stays beside the page in Notebook view: the Sections tree, the tags, the
+  search box and the View dock are all there. The tree lists shelves, binders,
+  folders and pages, marks the open page, and a click on a page opens it in
+  the notebook.
   The Notebook view is one surface. One header under the ribbon shows where
   you are (shelf › notebook picker › section › page), with the save state and
   the Whiteboard button. Click a shelf to show its row in the tree, or pick
@@ -49,8 +51,9 @@ Then open `http://localhost:8000/`.
 - Double-click an idea to open the full rich editor. It has headings, fonts,
   bold, lists, links, pictures, tables, colours and its own undo. Save keeps the
   note on the card with its formatting.
-- **View panel** (top of the library): finds pages and cards, adds an idea,
-  a quick note (Inbox) or a page, and holds the View tools: Full page, New
+- **View panel** (in the dock at the bottom of the library, under the search
+  box): finds pages and cards, adds an idea, a quick note (Inbox) or a page,
+  and holds the View tools: Full page, New
   window (Ctrl+M), Dock, text zoom, rule lines, paper colour and page source.
   The View menu holds the same tools and the interface choices.
 - **Page window**: full in-screen window, or docked at the right. It shows a
@@ -192,24 +195,29 @@ Then open `http://localhost:8000/`.
   the card, the sub category dot and the information edge.
 - Every card shows its form: **Idea** or **Group**. Captured items show their
   type and form.
-- The left panel shows the whole page: Groups, the Ideas inside them, and loose
-  Ideas. Opening a Group lights its row; the rest stays. Use the small arrow to
-  collapse a Group.
-- **On this board**, **Loose ideas** and **Resting** are tree sections with a tag
-  on the right. Click the title to hide or show its items. A count shows how
-  many items are inside.
-- When the Inbox is open, **Back** in the **On this board** row returns to the
-  last page. The page tree stays under Shelves while the Inbox is open.
-- Hover an idea or group in **On this board** or **Loose ideas** to show the
-  small **✎ Edit** and **⧉ Copy** flags. Copy puts the idea or group on the box
-  clipboard; **Ctrl/Cmd+V** pastes it. A copied group includes its ideas.
+- The left panel is one Explorer-style tree. The **Sections** layer holds the
+  library: Inbox, shelves, binders, folders and pages. On the whiteboard the
+  **Groups**, **Loose ideas** and **Resting** layers follow it. Each layer shows
+  a tag and, where it helps, a count.
+- Click a layer name to open or close its rows, like a folder in an explorer
+  window. Click a group name to open or close the ideas inside it; the **↗**
+  flag on a group opens it on the board. A shelf, binder or folder name opens
+  its rows too. Opening a group lights its row; the rest stays.
+- When the Inbox is open, **Back** in the **Groups** row returns to the last
+  page. The page tree stays under Sections while the Inbox is open.
+- Hover an idea or group to show the small **↗ Open group**, **✎ Edit** and
+  **⧉ Copy** flags. Copy puts the idea or group on the box clipboard;
+  **Ctrl/Cmd+V** pastes it. A copied group includes its ideas.
 - Right-click an idea or group in the left list for **Edit**, **Copy** and, for a
   group, **Open group**.
 - Groups indent one step for each attachment. A Group can sit in another Group,
   or under a note. A note can sit under either one. The tree keeps the order.
-- Use the small **‹** at the search to close the library. The **›** at the left
-  edge opens it again. **Sections** has its own **Collapse all** and **Expand
-  all**. **Groups** has a second pair. The buttons hide while you search.
+- The top of the library has **Library** and the small **‹** to close it. The
+  **›** at the left edge opens it again. The tree and the tags scroll above a
+  dock at the bottom: **Search the library** and the **View** panel (**Find**,
+  **Add**, **Page window** and **Components**). The dock is the same in
+  Whiteboard and Notebook view. The Sections layer stays as you left it after a
+  reload.
 - The rail on the left edge shows the layer ladder from Idea to Product. The
   current layer is lit. It is a guide, not a control.
 - The 11 forms run across the top: Idea, Sketch, Outline, Group, Folder, Binder,

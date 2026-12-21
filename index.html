@@ -7,7 +7,7 @@
     <meta name="description" content="Syncraft keeps a library of shelves, binders, folders and pages, and gives every page a freeform board for ideas." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c21" />
-    <link rel="stylesheet" href="./app.css?v=231" />
+    <link rel="stylesheet" href="./app.css?v=232" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c21'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body>
@@ -142,73 +142,68 @@
     <div class="shell">
       <button id="sidebar-open" class="sidebar-open" aria-label="Open the library" title="Open the library">›</button>
       <aside id="sidebar" class="sidebar" aria-label="Library">
-        <div class="search">
-          <input id="search" type="search" placeholder="Search the library…" autocomplete="off" aria-label="Search the library" />
+        <div class="sidebar-head">
+          <span class="sidebar-title">Library</span>
           <button id="sidebar-close" class="sidebar-close" aria-label="Close the library" title="Close the library">‹</button>
         </div>
-        <section id="view-panel" class="view-panel" aria-label="View tools">
-          <button id="view-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="view-panel-body">
-            <span>View</span><span class="tag-caret" aria-hidden="true">▾</span>
-          </button>
-          <div id="view-panel-body" class="tag-panel-body view-panel-body">
-            <div class="view-find">
-              <input id="view-find" type="search" placeholder="Find a page or card…" aria-label="Find a page or card" autocomplete="off" />
-              <div id="view-find-results" class="view-find-results" hidden></div>
-            </div>
-            <div class="view-add">
-              <span class="view-label">Add</span>
-              <button type="button" class="view-btn" data-view-act="new-idea" title="Add a new card to this board">+ Idea</button>
-              <button type="button" class="view-btn" data-view-act="quick-note" title="Write a quick note in the Inbox (Ctrl+Shift+M)">Quick note</button>
-              <button type="button" class="view-btn" data-view-act="new-page" title="Add a new page to this binder">+ Page</button>
-            </div>
-            <div class="view-tools">
-              <span class="view-label">Page window</span>
-              <button type="button" class="view-btn" data-view-act="full-page" title="Open the picked card, or this page, in a large page window">Full page</button>
-              <button type="button" class="view-btn" data-view-act="new-window" title="Open this page in a new browser window (Ctrl+M)">New window</button>
-              <button type="button" class="view-btn" data-view-act="dock-window" title="Open a docked page window at the right">Dock</button>
-              <span class="view-row">
-                <button type="button" class="view-btn" data-view-act="zoom-out" title="Smaller page text">A−</button>
-                <span id="view-zoom-label" class="view-read">100%</span>
-                <button type="button" class="view-btn" data-view-act="zoom-in" title="Larger page text">A+</button>
-              </span>
-              <span class="view-row">
-                <button type="button" class="view-btn" data-view-act="rule-lines" aria-pressed="false" title="Show rule lines like note paper">Rules</button>
-                <button type="button" class="view-btn" data-view-act="cycle-theme" title="Change the paper colour">Paper: White</button>
-                <button type="button" class="view-btn" data-view-act="page-source" aria-pressed="false" title="Show the page source">Source</button>
-              </span>
-            </div>
-            <div class="view-components">
-              <span class="view-label">Components</span>
-              <select id="view-component-pick" aria-label="Component to add"></select>
-              <button type="button" class="view-btn" data-view-act="add-component" title="Add the chosen movable component to the page window">+ Add</button>
-            </div>
-          </div>
-        </section>
-        <div id="tree-tools" class="tree-tools" hidden>
-          <div class="tree-tool-row">
-            <span class="tree-tool-label">Sections</span>
-            <button id="collapse-sections" class="tree-tool" title="Close every shelf, binder and folder">Collapse all</button>
-            <button id="expand-sections" class="tree-tool" title="Open every shelf, binder and folder">Expand all</button>
-          </div>
-          <div class="tree-tool-row">
-            <span class="tree-tool-label">Groups</span>
-            <button id="collapse-groups" class="tree-tool" title="Close every group in this tree">Collapse all</button>
-            <button id="expand-groups" class="tree-tool" title="Open every group in this tree">Expand all</button>
-          </div>
+        <div class="sidebar-body">
+          <div id="tree" class="tree" role="tree" aria-label="Shelves, binders, folders and pages"></div>
+          <section id="deleted-panel" class="tag-panel deleted-panel" aria-label="Deleted items" hidden>
+            <button id="deleted-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="deleted-panel-body">
+              <span class="tag-caret" aria-hidden="true">▾</span><span id="deleted-toggle-label">Deleted</span>
+            </button>
+            <div id="deleted-panel-body" class="tag-panel-body"></div>
+          </section>
+          <section id="tag-panel" class="tag-panel" aria-label="Tags and keywords">
+            <button id="tag-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="tag-panel-body">
+              <span class="tag-caret" aria-hidden="true">▾</span><span>Tags and keywords</span>
+            </button>
+            <div id="tag-panel-body" class="tag-panel-body"></div>
+          </section>
         </div>
-        <div id="tree" class="tree" role="tree" aria-label="Shelves, binders, folders and pages"></div>
-        <section id="deleted-panel" class="tag-panel deleted-panel" aria-label="Deleted items" hidden>
-          <button id="deleted-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="deleted-panel-body">
-            <span id="deleted-toggle-label">Deleted</span><span class="tag-caret" aria-hidden="true">▾</span>
-          </button>
-          <div id="deleted-panel-body" class="tag-panel-body"></div>
-        </section>
-        <section id="tag-panel" class="tag-panel" aria-label="Tags and keywords">
-          <button id="tag-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="tag-panel-body">
-            <span>Tags and keywords</span><span class="tag-caret" aria-hidden="true">▾</span>
-          </button>
-          <div id="tag-panel-body" class="tag-panel-body"></div>
-        </section>
+        <div class="sidebar-dock">
+          <div class="search">
+            <input id="search" type="search" placeholder="Search the library…" autocomplete="off" aria-label="Search the library" />
+          </div>
+          <section id="view-panel" class="view-panel" aria-label="View tools">
+            <button id="view-toggle" class="tag-panel-toggle" type="button" aria-expanded="true" aria-controls="view-panel-body">
+              <span class="tag-caret" aria-hidden="true">▾</span><span>View</span>
+            </button>
+            <div id="view-panel-body" class="tag-panel-body view-panel-body">
+              <div class="view-find">
+                <input id="view-find" type="search" placeholder="Find a page or card…" aria-label="Find a page or card" autocomplete="off" />
+                <div id="view-find-results" class="view-find-results" hidden></div>
+              </div>
+              <div class="view-add">
+                <span class="view-label">Add</span>
+                <button type="button" class="view-btn" data-view-act="new-idea" title="Add a new card to this board">+ Idea</button>
+                <button type="button" class="view-btn" data-view-act="quick-note" title="Write a quick note in the Inbox (Ctrl+Shift+M)">Quick note</button>
+                <button type="button" class="view-btn" data-view-act="new-page" title="Add a new page to this binder">+ Page</button>
+              </div>
+              <div class="view-tools">
+                <span class="view-label">Page window</span>
+                <button type="button" class="view-btn" data-view-act="full-page" title="Open the picked card, or this page, in a large page window">Full page</button>
+                <button type="button" class="view-btn" data-view-act="new-window" title="Open this page in a new browser window (Ctrl+M)">New window</button>
+                <button type="button" class="view-btn" data-view-act="dock-window" title="Open a docked page window at the right">Dock</button>
+                <span class="view-row">
+                  <button type="button" class="view-btn" data-view-act="zoom-out" title="Smaller page text">A−</button>
+                  <span id="view-zoom-label" class="view-read">100%</span>
+                  <button type="button" class="view-btn" data-view-act="zoom-in" title="Larger page text">A+</button>
+                </span>
+                <span class="view-row">
+                  <button type="button" class="view-btn" data-view-act="rule-lines" aria-pressed="false" title="Show rule lines like note paper">Rules</button>
+                  <button type="button" class="view-btn" data-view-act="cycle-theme" title="Change the paper colour">Paper: White</button>
+                  <button type="button" class="view-btn" data-view-act="page-source" aria-pressed="false" title="Show the page source">Source</button>
+                </span>
+              </div>
+              <div class="view-components">
+                <span class="view-label">Components</span>
+                <select id="view-component-pick" aria-label="Component to add"></select>
+                <button type="button" class="view-btn" data-view-act="add-component" title="Add the chosen movable component to the page window">+ Add</button>
+              </div>
+            </div>
+          </section>
+        </div>
         <p class="sidebar-foot">Saved in this browser. Export to keep a copy.</p>
       </aside>
 
@@ -932,8 +927,8 @@
               <li>The idea menu files an idea to another page.</li>
               <li>Paste something, drop a file, or use <b>⋯ → Add from clipboard</b>. Say what it is, choose its form, and link it to work that already exists.</li>
               <li>Paste a web link. The app reads the address and builds a title, sub category and information. X, LinkedIn, Indeed, GitHub, YouTube and Reddit get special handling. You can change the title before you add it.</li>
-              <li><b>On this board</b>, <b>Loose ideas</b> and <b>Resting</b> are tree sections. Click a title to hide or show its items. When the Inbox is open, use <b>Back</b> in the On this board row to return to the last page.</li>
-              <li>Hover an idea or group in the left tree for the <b>✎ Edit</b> and <b>⧉ Copy</b> flags. Right-click for the same actions. A copied group includes its ideas; paste with <b>Ctrl/Cmd+V</b>.</li>
+              <li><b>Sections</b>, <b>Groups</b>, <b>Loose ideas</b> and <b>Resting</b> are tree layers. Click a name to open or close it, like a folder in an explorer window. A group name opens or closes the group in the tree; <b>↗</b> opens it on the board. When the Inbox is open, use <b>Back</b> in the Groups row to return to the last page.</li>
+              <li>Hover an idea or group in the left tree for the <b>↗ Open group</b>, <b>✎ Edit</b> and <b>⧉ Copy</b> flags. Right-click for the same actions. A copied group includes its ideas; paste with <b>Ctrl/Cmd+V</b>.</li>
               <li><b>Insert → Link analyser rules…</b> or the link under the capture results opens the rules. Match by URL, host or regex. The first matching rule wins. A rule can set the title, type, form, sub category, colour and information. Add a script for more control, then test a URL before you save. Default rules cover X, Twitter, LinkedIn, GitHub, YouTube, Reddit and Indeed.</li>
               <li><b>Insert → Input plugins…</b> opens the plugins for files and clipboard input. Default plugins cover Markdown, JSON, HTML, CSV, text, images, PDFs and clipboard text or HTML. Match a file extension, a MIME type or a clipboard kind. A plugin can set the note fields. Add a script for more control, then test a file name and sample text.</li>
             </ul>
@@ -1014,6 +1009,6 @@
     <script src="./js/vendor/craftworks-import.js?v=1"></script>
     <!-- SQLite in the page: the work sits in a small SQL database (sql.js, MIT). -->
     <script src="./js/vendor/sql-wasm.js?v=1"></script>
-    <script type="module" src="./js/app.js?v=355"></script>
+    <script type="module" src="./js/app.js?v=356"></script>
   </body>
 </html>

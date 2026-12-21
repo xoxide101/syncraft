@@ -347,7 +347,7 @@ let editorColor = 'yellow';
 let data;
 let expanded = new Set();
 let outlineCollapsed = new Set();
-let outlineSections = { board: true, loose: true, resting: true };
+let outlineSections = { sections: true, board: true, loose: true, resting: true };
 // How a section shows its work: cards on a board, a list, or a tree.
 let sectionMode = 'board';
 // How the sheet view sorts its rows. Kept with the other view settings.
@@ -1183,6 +1183,7 @@ function applySaved(saved) {
     const sections = saved.ui.outlineSections;
     if (sections && typeof sections === 'object') {
       outlineSections = {
+        sections: sections.sections !== false,
         board: sections.board !== false,
         loose: sections.loose !== false,
         resting: sections.resting !== false,
@@ -2807,7 +2808,7 @@ function treeSpotFor(cat) {
     return tree.querySelector('[data-page-id].active') || tree.querySelector('[data-page-id]');
   }
   if (cat === 'groups') {
-    return byText('[data-outline-section]', 'On this board') || tree.querySelector('[data-outline-section]');
+    return byText('[data-outline-section]', 'Groups') || tree.querySelector('[data-outline-section]');
   }
   if (cat === 'loose') return byText('[data-outline-section]', 'Loose ideas');
   if (cat === 'rest' || cat === 'resting') return byText('[data-outline-section]', 'Resting');
@@ -2820,10 +2821,12 @@ function revealInTree(cat) {
   if (cat === 'boards' || cat === 'folders' || cat === 'groups' || cat === 'loose') openPathToActive();
   const el = treeSpotFor(cat);
   if (!el) return;
-  const box = treeEl.getBoundingClientRect();
+  // The whole sidebar body scrolls now: the tree, then tags under it.
+  const body = treeEl.parentElement || treeEl;
+  const box = body.getBoundingClientRect();
   const row = el.getBoundingClientRect();
-  const top = treeEl.scrollTop + (row.top - box.top) - treeEl.clientHeight * 0.25;
-  treeEl.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  const top = body.scrollTop + (row.top - box.top) - body.clientHeight * 0.25;
+  body.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   el.classList.add('tree-flash');
   clearTimeout(revealInTree.timer);
   revealInTree.timer = setTimeout(() => el.classList.remove('tree-flash'), 1500);
@@ -4704,93 +4707,53 @@ function renderTree() {
   const q = searchEl.value.trim().toLowerCase();
   if (q) {
     treeEl.innerHTML = librarySearchHtml(q);
-    updateTreeTools();
     return;
   }
-  const match = (s) => !q || String(s).toLowerCase().includes(q);
-  const notebookVisible = (nb) =>
-    !q || match(nb.name) || nb.sections.some((s) => match(s.name) || s.pages.some((p) => match(p.name)));
-  const binderVisible = (b) =>
-    !q || match(b.name) || notebooksIn(b.id).some((nb) => notebookVisible(nb));
-
-  // In the Notebook the tree is the way to pages, so it shows the shelves,
-  // binders, folders and pages only. The board outline stays on the whiteboard.
+  // One Explorer-style tree in both views. The Sections layer holds the
+  // library: Inbox, shelves, binders, folders and pages. On the whiteboard the
+  // board layers (Groups, Loose ideas, Resting) follow it.
   const pagesOnly = wsMode === 'notebook';
-  let html = pagesOnly ? '' : renderOutlineHtml();
-  if (!pagesOnly) {
-    html += `<div class="row ${active.kind === 'inbox' ? 'active' : ''}" data-inbox="1" role="treeitem" title="Quick ideas with no page yet">
-    <span class="ic">✉</span><span class="name">Inbox</span><span class="count">${data.inbox.notes.length}</span>
-  </div>`;
-  }
+  const libOpen = outlineSections.sections !== false;
+  let html = outlineSectionRow('sections', 'Sections', 'Library', 0);
+  if (libOpen) {
+    if (!pagesOnly) {
+      html += `<div class="row ${active.kind === 'inbox' ? 'active' : ''}" data-inbox="1" role="treeitem" title="Quick ideas with no page yet">
+        <span class="ic">✉</span><span class="name">Inbox</span><span class="count">${data.inbox.notes.length}</span>
+      </div>`;
+    }
 
-  html += `<div class="group-head">Shelves<span class="line"></span><button data-act="add-binder" title="New shelf" aria-label="New shelf">+</button></div>`;
-  if (!data.binders.length) html += `<p class="empty-hint">A shelf groups binders. Add one, or keep binders loose below.</p>`;
-  for (const binder of data.binders) {
-    if (!binderVisible(binder)) continue;
-    const open = q ? true : expanded.has('binder:' + binder.id);
-    html += `<div class="row ${open ? 'open' : ''}" data-toggle="binder:${esc(binder.id)}" role="treeitem">
-      <span class="caret ${open ? 'open' : ''}">▶</span>
-      <span class="ic">▣</span>
-      <span class="name">${esc(binder.name)}</span>
-      <span class="form-tag">Shelf</span>
-      <span class="acts">
-        <button data-act="add-notebook" data-id="${esc(binder.id)}" title="New binder in this shelf" aria-label="New binder">+</button>
-        <button data-act="props-binder" data-id="${esc(binder.id)}" title="Shelf properties" aria-label="Shelf properties">ⓘ</button>
-        <button data-act="rename-binder" data-id="${esc(binder.id)}" title="Rename shelf" aria-label="Rename shelf">✎</button>
-        <button class="danger" data-act="del-binder" data-id="${esc(binder.id)}" title="Delete shelf" aria-label="Delete shelf">×</button>
-      </span>
-    </div>`;
-    if (open) {
-      for (const nb of notebooksIn(binder.id)) {
-        if (!notebookVisible(nb)) continue;
-        html += notebookRow(nb, q, 1);
+    html += `<div class="group-head">Shelves<span class="line"></span><button data-act="add-binder" title="New shelf" aria-label="New shelf">+</button></div>`;
+    if (!data.binders.length) html += `<p class="empty-hint">A shelf groups binders. Add one, or keep binders loose below.</p>`;
+    for (const binder of data.binders) {
+      const open = expanded.has('binder:' + binder.id);
+      html += `<div class="row ${open ? 'open' : ''}" data-toggle="binder:${esc(binder.id)}" role="treeitem">
+        <span class="caret ${open ? 'open' : ''}">▾</span>
+        <span class="ic">▣</span>
+        <span class="name">${esc(binder.name)}</span>
+        <span class="form-tag">Shelf</span>
+        <span class="acts">
+          <button data-act="add-notebook" data-id="${esc(binder.id)}" title="New binder in this shelf" aria-label="New binder">+</button>
+          <button data-act="props-binder" data-id="${esc(binder.id)}" title="Shelf properties" aria-label="Shelf properties">ⓘ</button>
+          <button data-act="rename-binder" data-id="${esc(binder.id)}" title="Rename shelf" aria-label="Rename shelf">✎</button>
+          <button class="danger" data-act="del-binder" data-id="${esc(binder.id)}" title="Delete shelf" aria-label="Delete shelf">×</button>
+        </span>
+      </div>`;
+      if (open) {
+        for (const nb of notebooksIn(binder.id)) html += notebookRow(nb, q, 1);
       }
     }
-  }
 
-  html += `<div class="group-head">Binders<span class="line"></span><button data-act="add-notebook" title="New binder" aria-label="New binder">+</button></div>`;
-  const loose = data.notebooks.filter((nb) => !nb.binderId);
-  if (!loose.length) html += `<p class="empty-hint">Loose binders wait here.</p>`;
-  for (const nb of loose) {
-    if (!notebookVisible(nb)) continue;
-    html += notebookRow(nb, q, 0);
+    html += `<div class="group-head">Binders<span class="line"></span><button data-act="add-notebook" title="New binder" aria-label="New binder">+</button></div>`;
+    const loose = data.notebooks.filter((nb) => !nb.binderId);
+    if (!loose.length) html += `<p class="empty-hint">Loose binders wait here.</p>`;
+    for (const nb of loose) html += notebookRow(nb, q, 0);
   }
-
-  if (!html.trim()) html = '';
+  if (!pagesOnly) html += renderOutlineHtml();
   treeEl.innerHTML = html;
-  if (q && !treeEl.querySelector('.row[data-page-id], .row[data-inbox]')) {
-    treeEl.innerHTML += `<p class="empty-hint">Nothing matches “${esc(searchEl.value.trim())}”.</p>`;
-  }
-  updateTreeTools();
-}
-
-function treeKeys() {
-  const keys = [];
-  for (const binder of data.binders) keys.push('binder:' + binder.id);
-  for (const nb of data.notebooks) {
-    keys.push('nb:' + nb.id);
-    for (const section of nb.sections) keys.push('sec:' + section.id);
-  }
-  return keys;
 }
 
 function outlineGroupIds() {
   return activeNotes().filter((n) => n.class === 'index').map((n) => n.id);
-}
-
-function updateTreeTools() {
-  const tools = $('tree-tools');
-  if (!tools) return;
-  const keys = treeKeys();
-  const groups = outlineGroupIds();
-  tools.hidden = !!searchEl.value.trim() || (!keys.length && !groups.length);
-  if (tools.hidden) return;
-  const treeOpen = keys.filter((key) => expanded.has(key)).length;
-  const groupsOpen = groups.filter((id) => !outlineCollapsed.has(id)).length;
-  $('collapse-sections').disabled = treeOpen === 0;
-  $('expand-sections').disabled = treeOpen === keys.length;
-  $('collapse-groups').disabled = groupsOpen === 0;
-  $('expand-groups').disabled = groupsOpen === groups.length;
 }
 
 function closeSidebar() {
@@ -4846,32 +4809,18 @@ function collapseAll() {
   renderTree();
 }
 
+function treeKeys() {
+  const keys = [];
+  for (const binder of data.binders) keys.push('binder:' + binder.id);
+  for (const nb of data.notebooks) {
+    keys.push('nb:' + nb.id);
+    for (const section of nb.sections) keys.push('sec:' + section.id);
+  }
+  return keys;
+}
+
 function expandAll() {
   for (const key of treeKeys()) expanded.add(key);
-  outlineCollapsed.clear();
-  persist();
-  renderTree();
-}
-
-function collapseSections() {
-  expanded.clear();
-  persist();
-  renderTree();
-}
-
-function expandSections() {
-  for (const key of treeKeys()) expanded.add(key);
-  persist();
-  renderTree();
-}
-
-function collapseGroups() {
-  outlineCollapsed = new Set(outlineGroupIds());
-  persist();
-  renderTree();
-}
-
-function expandGroups() {
   outlineCollapsed.clear();
   persist();
   renderTree();
@@ -4881,7 +4830,7 @@ function outlineSectionRow(key, label, tag, count, extra = '') {
   const open = outlineSections[key] !== false;
   const countHtml = count ? `<span class="count">${count}</span>` : '';
   return `<div class="row out section-row${open ? ' open' : ''}" data-outline-section="${key}" role="treeitem" aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} ${esc(label)}">
-    <span class="out-caret${open ? ' open' : ''}" aria-hidden="true">▶</span>
+    <span class="out-caret${open ? ' open' : ''}" aria-hidden="true">▾</span>
     <span class="name">${esc(label)}</span>${countHtml}<span class="form-tag">${esc(tag)}</span>${extra}
   </div>`;
 }
@@ -4895,7 +4844,7 @@ function renderOutlineHtml() {
   const backButton = back
     ? `<button type="button" class="out-back" data-back-board="${esc(lastBoardId)}" title="Back to ${esc(back.page.name)}">Back</button>`
     : '';
-  let html = outlineSectionRow('board', 'On this board', active.kind === 'inbox' ? 'Inbox' : 'Board', groups.length, backButton);
+  let html = outlineSectionRow('board', 'Groups', active.kind === 'inbox' ? 'Inbox' : 'Board', groups.length, backButton);
   if (!all.length) {
     if (outlineSections.board !== false) html += `<p class="empty-hint">No works yet. Add an idea, or wrap ideas into a group.</p>`;
     return html;
@@ -4942,10 +4891,11 @@ function outlineGroupRow(group, depth, seen) {
   const collapsed = outlineCollapsed.has(group.id);
   const here = viewParent === group.id;
   const kids = activeNotes().filter((n) => n.parentId === group.id);
-  let html = `<div class="row out${here ? ' active' : ''}${group.restedAt ? ' rested' : ''}" data-outline-index="${esc(group.id)}" style="--depth:${depth}" title="Open this group">
-    <button class="out-caret ${collapsed ? '' : 'open'}" data-outline-toggle="${esc(group.id)}" aria-label="${collapsed ? 'Show' : 'Hide'} the ideas in this group" title="${collapsed ? 'Show' : 'Hide'} the ideas">▶</button>
+  let html = `<div class="row out${here ? ' active' : ''}${group.restedAt ? ' rested' : ''}" data-outline-index="${esc(group.id)}" style="--depth:${depth}" title="Open or close this group in the tree">
+    <button class="out-caret ${collapsed ? '' : 'open'}" data-outline-toggle="${esc(group.id)}" aria-label="${collapsed ? 'Show' : 'Hide'} the ideas in this group" title="${collapsed ? 'Show' : 'Hide'} the ideas">▾</button>
     <span class="ic">▤</span><span class="name">${esc(displayTitle(group))}</span><span class="row-code">${shortCode(group.id)}</span><span class="form-tag">Group</span>
     <span class="acts out-acts">
+      <button type="button" data-outline-open="${esc(group.id)}" title="Open this group on the board" aria-label="Open group">↗</button>
       <button type="button" data-outline-edit="${esc(group.id)}" title="Edit group" aria-label="Edit group">✎</button>
       <button type="button" data-outline-copy="${esc(group.id)}" title="Copy group. Paste with Ctrl+V." aria-label="Copy group">⧉</button>
     </span>
@@ -4997,7 +4947,7 @@ function notebooksIn(binderId) {
 function notebookRow(nb, q, depth) {
   const open = q ? true : expanded.has('nb:' + nb.id);
   let html = `<div class="row d${depth} ${open ? 'open' : ''}" data-toggle="nb:${esc(nb.id)}" role="treeitem">
-    <span class="caret ${open ? 'open' : ''}">▶</span>
+    <span class="caret ${open ? 'open' : ''}">▾</span>
     <span class="dot" style="background:${nb.color}"></span>
     <span class="name">${esc(nb.name)}</span>
     <span class="form-tag">Binder</span>
@@ -5021,7 +4971,7 @@ function sectionRow(nb, section, q, depth) {
   if (q && !match(nb.name) && !match(section.name) && !section.pages.some((p) => match(p.name))) return '';
   const open = q ? true : expanded.has('sec:' + section.id);
   let html = `<div class="row d${depth} ${open ? 'open' : ''}" data-toggle="sec:${esc(section.id)}" role="treeitem">
-    <span class="caret ${open ? 'open' : ''}">▶</span>
+    <span class="caret ${open ? 'open' : ''}">▾</span>
     <span class="ic">▤</span>
     <span class="name">${esc(section.name)}</span>
     <span class="form-tag">Folder</span>
@@ -7626,6 +7576,12 @@ treeEl.addEventListener('click', (event) => {
     copyTreeItem(copyFlag.dataset.outlineCopy);
     return;
   }
+  const openGroup = event.target.closest('[data-outline-open]');
+  if (openGroup) {
+    event.stopPropagation();
+    openIndex(openGroup.dataset.outlineOpen);
+    return;
+  }
   const outlineToggle = event.target.closest('[data-outline-toggle]');
   if (outlineToggle) {
     event.stopPropagation();
@@ -7643,7 +7599,12 @@ treeEl.addEventListener('click', (event) => {
   }
   const outlineGroup = event.target.closest('[data-outline-index]');
   if (outlineGroup) {
-    openIndex(outlineGroup.dataset.outlineIndex);
+    // Explorer style: a click on the group name opens or closes its layer.
+    const id = outlineGroup.dataset.outlineIndex;
+    if (outlineCollapsed.has(id)) outlineCollapsed.delete(id);
+    else outlineCollapsed.add(id);
+    persist();
+    renderTree();
     return;
   }
   const outlineIdea = event.target.closest('[data-outline-note]');
@@ -7687,7 +7648,7 @@ treeEl.addEventListener('contextmenu', (event) => {
   openTreeMenu(event.clientX, event.clientY, id);
 });
 
-treeEl.addEventListener('scroll', closeTreeMenu, { passive: true });
+treeEl.parentElement?.addEventListener('scroll', closeTreeMenu, { passive: true });
 
 treeEl.addEventListener('dblclick', (event) => {
   const page = event.target.closest('[data-page-id]');
@@ -11493,7 +11454,7 @@ function captureTargets() {
     out.push({ id: String(id), label: clean, kind, context });
   };
   for (const n of activeNotes()) {
-    add(n.id, displayTitle(n), n.class === 'index' ? 'Group' : 'Idea', 'On this board');
+    add(n.id, displayTitle(n), n.class === 'index' ? 'Group' : 'Idea', 'Groups on this board');
   }
   for (const { page, section, notebook } of allPages()) {
     add(page.id, page.name, 'Board', `${notebook.name} / ${section.name}`);
@@ -20251,11 +20212,6 @@ $('nav-toggle').addEventListener('click', (event) => {
 
 $('sidebar-close').addEventListener('click', closeSidebar);
 $('sidebar-open').addEventListener('click', openSidebar);
-
-$('collapse-sections').addEventListener('click', collapseSections);
-$('expand-sections').addEventListener('click', expandSections);
-$('collapse-groups').addEventListener('click', collapseGroups);
-$('expand-groups').addEventListener('click', expandGroups);
 
 searchEl.addEventListener('input', renderTree);
 

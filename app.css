@@ -1567,11 +1567,46 @@ mark.attach-hit.now { background: #f5b942; }
   z-index: 20;
 }
 
+/* One Explorer-style sidebar in both views: the tree and tags scroll on top,
+   and the search box and View tools sit in a dock at the bottom. */
+.sidebar-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sidebar-title {
+  padding-left: 2px;
+  color: #9aa0aa;
+  font: 600 9px var(--ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sidebar-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar-dock {
+  flex: 0 0 auto;
+  background: var(--chrome-2);
+  border-top: 1px solid var(--line);
+}
+
 .search {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 9px 5px;
+  padding: 8px 9px 5px;
 }
 
 .search input {
@@ -1592,7 +1627,7 @@ mark.attach-hit.now { background: #f5b942; }
 .sidebar-close {
   flex: 0 0 auto;
   width: 26px;
-  height: 32px;
+  height: 26px;
   padding: 0;
   color: var(--dim);
   background: var(--chrome-3);
@@ -1627,57 +1662,17 @@ mark.attach-hit.now { background: #f5b942; }
 
 .sidebar-open:hover { color: var(--ink); background: #363b45; }
 
-.tree-tools {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 0 9px 6px;
-}
-
-.tree-tools[hidden] { display: none; }
-
-.tree-tool-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tree-tool-label {
-  flex: 0 0 48px;
-  color: var(--dim);
-  font: 600 8px var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.tree-tool {
-  flex: 1 1 0;
-  min-height: 23px;
-  padding: 0 6px;
-  color: var(--dim);
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  font: 600 8px var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.tree-tool:hover { color: var(--ink); background: #2a2e35; }
-.tree-tool:disabled { opacity: 0.4; cursor: default; }
-
 @media (min-width: 721px) {
   body.sidebar-closed .sidebar { display: none; }
   body.sidebar-closed .sidebar-open { display: inline-flex; }
 }
 
 .tree {
-  flex: 1 1 auto;
-  overflow: auto;
-  padding: 2px 6px 16px;
-  scrollbar-width: thin;
+  flex: 0 0 auto;
+  padding: 6px 6px 8px;
 }
+
+.tree > .section-row:first-child { margin-top: 2px; }
 
 .row {
   display: flex;
@@ -1706,9 +1701,10 @@ mark.attach-hit.now { background: #f5b942; }
   font-size: 9px;
   color: #8a8e96;
   text-align: center;
+  transform: rotate(-90deg);
   transition: transform 0.12s ease;
 }
-.row .caret.open { transform: rotate(90deg); }
+.row .caret.open { transform: none; }
 
 .row .ic {
   width: 15px;
@@ -1764,17 +1760,22 @@ mark.attach-hit.now { background: #f5b942; }
 .out.rested .ic { opacity: 0.5; }
 .out-caret {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 12px;
   height: 18px;
   padding: 0;
   border: 0;
   background: none;
   color: #7f858e;
-  font-size: 7px;
+  font-size: 9px;
+  line-height: 1;
   cursor: pointer;
+  transform: rotate(-90deg);
   transition: transform 0.15s;
 }
-.out-caret.open { transform: rotate(90deg); }
+.out-caret.open { transform: none; }
 .out-caret:hover { color: #c4bfb5; }
 .out-empty { padding-left: 28px; }
 .group-head.sub { margin-top: 8px; }
@@ -1866,6 +1867,7 @@ mark.attach-hit.now { background: #f5b942; }
 .group-head button:hover { background: #3a3f48; color: #fff; }
 
 .sidebar-foot {
+  flex: 0 0 auto;
   margin: 0;
   padding: 9px 12px;
   font-size: 10.5px;
@@ -2301,7 +2303,7 @@ body.sectioning .board-scroll { display: none; }
   background: rgba(40, 32, 16, 0.22);
 }
 
-/* The tag panel under the library tree. */
+/* The tag panel under the library tree. It scrolls with the tree. */
 .tag-panel {
   flex: 0 0 auto;
   max-height: 60vh;
@@ -2312,10 +2314,16 @@ body.sectioning .board-scroll { display: none; }
   color: rgba(238, 232, 220, 0.82);
 }
 
+.sidebar-body .tag-panel {
+  max-height: none;
+  overflow: visible;
+}
+
 .tag-panel-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 5px;
   width: 100%;
   padding: 0 0 4px;
   border: 0;
@@ -2330,7 +2338,10 @@ body.sectioning .board-scroll { display: none; }
 .tag-panel-toggle:hover { color: rgba(238, 232, 220, 0.9); }
 
 .tag-caret {
-  font-size: 11px;
+  flex: 0 0 12px;
+  width: 12px;
+  font-size: 9px;
+  text-align: center;
   transition: transform 0.15s;
 }
 
@@ -2345,6 +2356,7 @@ body.sectioning .board-scroll { display: none; }
 
 /* Deleted shelves, binders, folders and boards under the tree. */
 .deleted-panel { max-height: 40vh; }
+.sidebar-body .deleted-panel { max-height: none; }
 .deleted-panel[hidden] { display: none; }
 .deleted-clear-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .deleted-size { color: rgba(238, 232, 220, 0.55); font: 10px var(--ui); }
@@ -7372,16 +7384,17 @@ body.space3d-on {
   gap: 8px;
 }
 
-/* ------------------------------------------- View panel in the left library */
+/* ------------------------------------------- View panel in the library dock */
 .view-panel {
   flex: 0 0 auto;
-  max-height: 52vh;
+  max-height: 42vh;
   overflow-y: auto;
-  margin: 0 8px 6px;
-  padding: 6px 8px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #1e2127;
+  margin: 0;
+  padding: 6px 10px 9px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: transparent;
   font: 11px var(--ui);
 }
 .view-panel.closed { max-height: none; }
@@ -7845,15 +7858,17 @@ body.wm .tab[aria-selected="true"] { color: #ffffff; }
 body.wm .cat:hover { background: #cfe3fa; color: #111; }
 body.wm .shell { background: #d6d3ce; }
 body.wm .sidebar { background: #ece9e3; color: #111; border-right: 1px solid #8e8a83; }
+body.wm .sidebar-head, body.wm .sidebar-dock { border-color: #b9b5ae; }
+body.wm .sidebar-title, body.wm .sidebar .section-row .name, body.wm .sidebar .group-head { color: #333; }
 body.wm .sidebar .row { color: #111; }
 body.wm .sidebar .row:hover { background: #dbe8f7; }
 body.wm .sidebar .row.active { background: #316ac5; color: #fff; box-shadow: none; }
 body.wm .sidebar .row.active .name, body.wm .sidebar .row.active .ic { color: #fff; }
 body.wm .sidebar .search input, body.wm .view-find input { color: #111; background: #fff; border: 1px solid #7f9db9; border-radius: 2px; }
 body.wm .sidebar .search input::placeholder, body.wm .view-find input::placeholder { color: #777; }
-body.wm .sidebar-close, body.wm .sidebar-open, body.wm .tree-tool, body.wm .tag-panel-toggle { color: #222; background: #e2dfd9; border-color: #8e8a83; }
+body.wm .sidebar-close, body.wm .sidebar-open, body.wm .tag-panel-toggle { color: #222; background: #e2dfd9; border-color: #8e8a83; }
 body.wm .sidebar-foot { color: #444; border-top-color: #b9b5ae; }
-body.wm .view-panel { background: #f4f3f0; border-color: #9a968f; color: #111; }
+body.wm .view-panel { background: transparent; border-color: #b9b5ae; color: #111; }
 body.wm .view-label { color: #444; }
 body.wm .view-btn { color: #111; background: linear-gradient(#ffffff, #e2dfd9); border-color: #8e8a83; }
 body.wm .view-btn[aria-pressed="true"] { background: #cfe3fa; border-color: #1f5a9c; color: #111; }
@@ -7910,11 +7925,7 @@ body.notebooking #rail,
 body.notebooking .tabs-bar,
 body.notebooking #wm-bar,
 body.notebooking #wm-today { display: none !important; }
-/* The sidebar keeps the search box and the tree; board tools step aside. */
-body.notebooking #view-panel,
-body.notebooking #tree-tools,
-body.notebooking #tag-panel,
-body.notebooking .sidebar-foot { display: none !important; }
+/* The library sidebar keeps the same tree, tags, search and View dock. */
 body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 .notebook-view {
