@@ -152,6 +152,9 @@ let interfaceChoice = 'classic';
 // The main view: the whiteboard, or the Notebook view of the same boards.
 let wsMode = 'whiteboard';
 let nbEditState = null;
+// The Notebook block the person worked in last. The Whiteboard view pops to
+// that card when the view switch is used.
+let nbLastNoteId = '';
 const nbLastPage = new Map();
 // The Notebook tree: open branches, and the section that had focus last. When
 // focus moves to another section, every branch folds to the focused path.
@@ -2756,10 +2759,10 @@ const SECTION_LAYER = {
 function currentLayer() {
   const form = formFor(sectionView);
   if (form) return form.name.toLowerCase();
+  if (sectionFocus) return sectionFocus;
   if (sectionView && SECTION_LAYER[sectionView]) return SECTION_LAYER[sectionView];
   if (active.kind === 'inbox') return 'idea';
   if (indexStack.length) return 'group';
-  if (sectionFocus) return sectionFocus;
   return 'folder';
 }
 
@@ -2892,8 +2895,79 @@ function openLayerMenu(x, y, name) {
 // whiteboard first, because a list sits on the board.
 function openNavSection(key, path = []) {
   if (!key) return;
-  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
   openSection(key, null, path);
+}
+
+// The tree keys a structural part holds: the part and every binder, folder and
+// page under it. A click on the part opens the whole branch in the tree.
+function partBranchKeys(kind, id) {
+  const keys = [];
+  if (kind === 'shelf') {
+    keys.push('binder:' + id);
+    for (const nb of notebooksIn(id)) {
+      keys.push('nb:' + nb.id);
+      for (const sec of nb.sections || []) keys.push('sec:' + sec.id);
+    }
+    return keys;
+  }
+  if (kind === 'binder') {
+    keys.push('nb:' + id);
+    const nb = data.notebooks.find((item) => item.id === id);
+    for (const sec of (nb && nb.sections) || []) keys.push('sec:' + sec.id);
+    return keys;
+  }
+  if (kind === 'folder') keys.push('sec:' + id);
+  return keys;
+}
+
+function partRowSelector(step) {
+  if (!step) return '';
+  const id = CSS.escape(step.id);
+  if (step.kind === 'shelf') return `[data-toggle="binder:${id}"]`;
+  if (step.kind === 'binder') return `[data-toggle="nb:${id}"]`;
+  if (step.kind === 'folder') return `[data-toggle="sec:${id}"]`;
+  return '';
+}
+
+// Zoom the library tree to a part: open the whole branch so every folder and
+// board under it shows, open the sidebar, scroll to the row and flash it.
+function revealPartInTree(path) {
+  if (!treeEl || !Array.isArray(path) || !path.length) return;
+  for (const step of path) for (const key of partBranchKeys(step.kind, step.id)) expanded.add(key);
+  outlineSections.sections = true;
+  persist();
+  if (!sidebarIsFolded() && document.body.classList.contains('sidebar-closed')) openSidebar();
+  renderTree();
+  const target = treeEl.querySelector(partRowSelector(path[path.length - 1]));
+  if (!target) return;
+  const body = treeEl.parentElement || treeEl;
+  const box = body.getBoundingClientRect();
+  const row = target.getBoundingClientRect();
+  body.scrollTo({ top: Math.max(0, body.scrollTop + (row.top - box.top) - body.clientHeight * 0.25), behavior: 'smooth' });
+  target.classList.add('tree-flash');
+  clearTimeout(revealPartInTree.timer);
+  revealPartInTree.timer = setTimeout(() => target.classList.remove('tree-flash'), 1600);
+}
+
+// The part of the current work at a structural layer. The layer click zooms to
+// it and shows the documents under it: Folder to its boards, Binder to its
+// folders, Shelf to its binders.
+function structuralViewFor(name) {
+  const layer = String(name || '').toLowerCase();
+  if (layer !== 'folder' && layer !== 'binder' && layer !== 'shelf') return null;
+  const hit = active.kind === 'page' ? findPage(active.pageId) : null;
+  if (!hit) return null;
+  const { section, notebook } = hit;
+  const shelf = notebook.binderId ? data.binders.find((b) => b.id === notebook.binderId) : null;
+  const path = [];
+  if (shelf) path.push({ kind: 'shelf', id: shelf.id, name: shelf.name });
+  if (layer === 'shelf') return shelf ? { key: 'binders', path } : null;
+  path.push({ kind: 'binder', id: notebook.id, name: notebook.name });
+  if (layer === 'binder') return { key: 'folders', path };
+  if (!section) return null;
+  path.push({ kind: 'folder', id: section.id, name: section.name });
+  return { key: 'boards', path };
 }
 
 // Select any part of the library and the camera zooms to its work: the cards
@@ -2910,7 +2984,7 @@ function zoomToList(key, path = []) {
   const ids = new Set(hit.page.notes.map((note) => note.id));
   const pick = cards.filter((card) => card.pageId === target && ids.has(card.id)).map((card) => card.id);
   if (!pick.length) return false;
-  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
   tagFilter = '';
   wordFilter = '';
   sectionView = null;
@@ -2940,12 +3014,29 @@ function goToList(key, path = []) {
 
 function openLayer(name) {
   const layer = layerFor(name) || name;
+  const layerName = String(layer || '').toLowerCase();
   const key = layerKeyFor(layer);
   if (!key) {
     toast(`No list at the ${layer} layer yet.`);
     return;
   }
-  goToList(key);
+  if (zoomToList(key)) return;
+  // Structural layers zoom to the part of the current work at that layer and
+  // show the documents under it. Library has no part above it, so it opens the
+  // Workbench. With no open board, the layer opens its own list.
+  const view = structuralViewFor(layerName);
+  if (!view) {
+    goToList(key);
+    return;
+  }
+  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
+  openSection(view.key, null, view.path);
+  sectionFocus = layerName;
+  paintNavMarks();
+  revealPartInTree(view.path);
+  const cards = listCards(view.key);
+  const what = view.key === 'boards' ? 'board' : view.key === 'folders' ? 'folder' : 'binder';
+  toast(`${layer} · ${plural(cards.length, what)} in view.`);
 }
 
 // Open the Layers group in the library tree, scroll to it and flash the row.
@@ -7817,9 +7908,18 @@ treeEl.addEventListener('click', (event) => {
     const cut = key.indexOf(':');
     const kind = key.slice(0, cut);
     if (kind === 'binder' || kind === 'nb' || kind === 'sec') {
-      expanded.add(key);
+      const part = kind === 'binder' ? 'shelf' : kind === 'nb' ? 'binder' : 'folder';
+      const id = key.slice(cut + 1);
+      // The whole branch opens, so every folder and board under the part shows.
+      for (const k of partBranchKeys(part, id)) expanded.add(k);
       persist();
-      openInside(kind === 'binder' ? 'shelf' : kind === 'nb' ? 'binder' : 'folder', key.slice(cut + 1));
+      openInside(part, id);
+      const target = treeEl.querySelector(partRowSelector({ kind: part, id }));
+      if (target) {
+        target.classList.add('tree-flash');
+        clearTimeout(revealPartInTree.timer);
+        revealPartInTree.timer = setTimeout(() => target.classList.remove('tree-flash'), 1600);
+      }
       return;
     }
     toggle(key);
@@ -16542,6 +16642,9 @@ const APP_MENUS = {
   ],
   view: [
     { label: 'Search all work…', hint: 'Ctrl+K', action: openSearch },
+    { label: 'Whiteboard view', action: () => setWorkspace('whiteboard') },
+    { label: 'Notebook view', action: () => setWorkspace('notebook') },
+    { sep: true },
     { label: 'Workbench', action: () => openSection('workbench') },
     { label: 'Board', action: backToBoard },
     { sep: true },
@@ -22672,14 +22775,14 @@ function goSection(id) {
     return;
   }
   if (id === 'tiles') {
-    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
     if (lastSection) openSection(lastSection, null, sectionPath);
     else openSection('workbench', null, []);
     return;
   }
   if (id !== 'whiteboard') {
     // A list or a form opens as its own list, in the Whiteboard workspace.
-    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false, false);
     openSection(id, null, []);
     return;
   }
@@ -22741,10 +22844,48 @@ function applyWorkspace() {
   syncSectionSwitch();
 }
 
-function setWorkspace(mode, tell = true) {
+// The block whose field has the focus, or the block worked in last.
+function nbFocusedNoteId() {
+  const active = document.activeElement;
+  const el = active && active.closest ? active.closest('#notebook-view .nb-block') : null;
+  if (el && el.dataset.nbBlock) return el.dataset.nbBlock;
+  return nbLastNoteId;
+}
+
+// Scroll the Notebook to one block and flash it. The picked card on the
+// whiteboard is the block the view switch pops to.
+function nbPopToBlock(id) {
+  if (!id) return false;
+  const el = document.getElementById('notebook-view');
+  const block = el && el.querySelector(`.nb-block[data-nb-block="${CSS.escape(id)}"]`);
+  if (!block) return false;
+  const scroller = el.querySelector('.nb-scroll');
+  nbLastNoteId = id;
+  requestAnimationFrame(() => {
+    if (scroller) {
+      const sr = scroller.getBoundingClientRect();
+      const br = block.getBoundingClientRect();
+      const top = scroller.scrollTop + (br.top - sr.top) - scroller.clientHeight / 2 + br.height / 2;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+    block.classList.add('nb-pop');
+    clearTimeout(nbPopToBlock.timer);
+    nbPopToBlock.timer = setTimeout(() => block.classList.remove('nb-pop'), 2200);
+  });
+  return true;
+}
+
+// Switch between the whiteboard and the notebook. The view switch pops to the
+// same element in the other view: a picked card on the whiteboard becomes its
+// block in the notebook, and the block worked in last becomes the picked card.
+// A programmatic switch (pop = false) leaves the camera alone.
+function setWorkspace(mode, tell = true, pop = true) {
   const next = mode === 'notebook' ? 'notebook' : 'whiteboard';
   const changed = wsMode !== next;
   if (next === 'notebook') {
+    // A picked card on the whiteboard, or an open group, is the block to pop to.
+    const picked = pop && sel ? findActiveNote(sel) : null;
+    const wantId = pop ? (picked ? picked.id : (indexStack.length ? indexStack[indexStack.length - 1] : '')) : '';
     wsMode = 'notebook';
     nbFlushSave();
     nbEnsurePage();
@@ -22759,17 +22900,28 @@ function setWorkspace(mode, tell = true) {
     persist();
     renderTree();
     renderNotebook();
-    if (tell && changed) toast('Notebook view. The same page, ready to write.');
+    const hit = wantId ? nbPopToBlock(wantId) : false;
+    if (tell && changed) toast(hit ? 'Notebook view. The same card, in place.' : 'Notebook view. The same page, ready to write.');
     return;
   }
+  const popId = pop ? nbFocusedNoteId() : '';
   if (wsMode !== 'whiteboard') {
     nbFlushSave();
     nbEditState = null;
   }
   wsMode = 'whiteboard';
+  nbLastNoteId = '';
   applyWorkspace();
   persist();
   renderAll();
+  const note = popId && active.kind === 'page' ? findActiveNote(popId) : null;
+  // The view switch pops to the card that was open in the Notebook.
+  if (note) {
+    selectNote(note.id);
+    centerViewOnNote(note);
+    toast('Whiteboard view. ' + (truncateTitle(displayTitle(note)) || 'The card') + ' is picked.');
+    return;
+  }
   fitSoon();
   if (tell && changed) toast('Whiteboard view. The same cards, on the board.');
 }
@@ -23410,6 +23562,8 @@ function nbCrumbGo(kind, id) {
 function nbClick(event) {
   const btn = event.target.closest('button, [data-ws]');
   if (!btn || !nbViewEl.contains(btn)) return;
+  const blockEl = btn.closest('.nb-block');
+  if (blockEl && blockEl.dataset.nbBlock) nbLastNoteId = blockEl.dataset.nbBlock;
   const data = btn.dataset;
   const hit = nbHit();
   if (data.ws) {
@@ -23913,6 +24067,11 @@ nbViewEl?.addEventListener('keydown', (event) => {
   }
 });
 
+// Remember the block the person types in, so the Whiteboard view opens on it.
+nbViewEl?.addEventListener('focusin', (event) => {
+  const block = event.target.closest && event.target.closest('.nb-block');
+  if (block && block.dataset.nbBlock) nbLastNoteId = block.dataset.nbBlock;
+});
 nbViewEl?.addEventListener('click', nbClick);
 nbViewEl?.addEventListener('change', nbChange);
 

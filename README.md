@@ -241,8 +241,11 @@ Then open `http://localhost:8000/`.
   tree under **Layers** (open it with a click; the active layer is lit) and on
   the left rail in Whiteboard view. A click selects that layer: the whiteboard
   zooms to the cards under it and picks them. The layer stays lit in the rail,
-  the layer row, the form tab, the ladder and the section pill. A layer with no
-  cards on a board (Folder, Binder, Shelf, Library) opens its list. A right-click
+  the layer row, the form tab, the ladder and the section pill. A structural
+  layer zooms to the part of the open board at that layer and shows the
+  documents under it: Folder opens the boards in its folder, Binder the folders
+  in its binder, Shelf the binders on its shelf. Library opens the Workbench. The
+  library tree opens that whole branch and flashes the row. A right-click
   gives **Open**, the Form list and **Show in the library tree**. The rail
   heading and empty rail have a menu for **Show Layers in the library tree** and
   Expand all or Collapse all.
@@ -250,12 +253,18 @@ Then open `http://localhost:8000/`.
   Shelf, Library, Collection, Volume and Product. A click zooms the whiteboard to
   the cards under that form and picks them. **Back to board** returns.
 - Every part of the navigation selects its work. A click on a shelf, binder or
-  folder row in the library tree opens its branch and shows the documents under
-  it (binders, folders or boards) in the list; its caret still opens or closes
-  one step. A click on a list or form in the corner section switch opens the list
-  page with its Board, List, Explorer, Sheet, Tree, Pie and Calendar views. In
-  the Notebook document tree a click on a shelf or binder name opens its whole
-  branch (all sections and pages), or closes it when it is already open.
+  folder row in the library tree opens its whole branch (every folder and board
+  under it) and shows the documents under it (binders, folders or boards) in
+  the list; its caret still opens or closes one step. A click on a list or form
+  in the corner section switch opens the list page with its Board, List,
+  Explorer, Sheet, Tree, Pie and Calendar views. In the Notebook document tree
+  a click on a shelf or binder name opens its whole branch (all sections and
+  pages), or closes it when it is already open.
+- The View menu has **Whiteboard view** and **Notebook view**, and the corner
+  section switch has the same two views. A view switch pops to the same element
+  in the other view: a picked card on the whiteboard scrolls to its block in the
+  Notebook and flashes it, and the block you wrote in last becomes the picked
+  card on the whiteboard, centred in view.
 - The menu bar has Home, File, Edit, View, Insert, Format and Help. File and View
   hold the usual commands: open, export, undo, copy, Workbench, zoom and fit.
 - The **⋯** menu and the menu bar lists fit the window and scroll inside it.

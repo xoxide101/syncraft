@@ -8373,6 +8373,12 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 }
 .nb-block:hover,
 .nb-block:focus-within { background: #f7f9fd; border-color: #e3e8f1; }
+/* The block the view switch popped to from a picked card on the whiteboard. */
+.nb-block.nb-pop {
+  background: #fff7dc;
+  border-color: #f0c94a;
+  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.4);
+}
 
 .nb-gutter {
   position: absolute;
