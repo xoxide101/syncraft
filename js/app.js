@@ -153,6 +153,10 @@ let interfaceChoice = 'classic';
 let wsMode = 'whiteboard';
 let nbEditState = null;
 const nbLastPage = new Map();
+// The Notebook tree: open branches, and the section that had focus last. When
+// focus moves to another section, every branch folds to the focused path.
+const nbTreeOpen = new Set();
+let nbTreeFocusId = '';
 let nbSaveTimer = 0;
 let pageWindowPrefs = { zoom: 1, rules: false, paper: 'white' };
 let viewPanelClosed = false;
@@ -299,6 +303,7 @@ const groupColorsEl = $('group-colors');
 const groupMenuEl = $('group-menu');
 const boardMenuEl = $('board-menu');
 const treeMenuEl = $('tree-menu');
+const ctxMenuEl = $('ctx-menu');
 const linkRulesDialog = $('link-rules-dialog');
 const linkRuleListEl = $('link-rule-list');
 const linkRulesScriptEl = $('link-rules-script');
@@ -348,6 +353,7 @@ let data;
 let expanded = new Set();
 let outlineCollapsed = new Set();
 let outlineSections = { sections: true, board: true, loose: true, resting: true };
+let ctxMenuItems = [];
 // How a section shows its work: cards on a board, a list, or a tree.
 let sectionMode = 'board';
 // How the sheet view sorts its rows. Kept with the other view settings.
@@ -7620,17 +7626,25 @@ treeEl.addEventListener('click', (event) => {
   if (row) toggle(row.dataset.toggle);
 });
 
-treeEl.addEventListener('contextmenu', (event) => {
-  const row = event.target.closest('[data-outline-index], [data-outline-note], [data-rest]');
-  if (!row) return;
-  const id = row.dataset.outlineIndex || row.dataset.outlineNote || row.dataset.rest;
-  if (!id || !findActiveNote(id)) return;
-  event.preventDefault();
-  selectNote(id);
-  openTreeMenu(event.clientX, event.clientY, id);
-});
+treeEl.addEventListener('contextmenu', libraryTreeMenu);
 
 treeEl.parentElement?.addEventListener('scroll', closeTreeMenu, { passive: true });
+treeEl.parentElement?.addEventListener('scroll', closeCtxMenu, { passive: true });
+
+// A right-click on a deleted row offers the same two steps as its buttons.
+$('deleted-panel')?.addEventListener('contextmenu', (event) => {
+  const row = event.target.closest('.deleted-row');
+  if (!row) return;
+  const put = row.querySelector('[data-org-undelete]');
+  const view = row.querySelector('[data-org-deleted-view]');
+  if (!put && !view) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const items = [];
+  if (put) items.push({ label: 'Put back', run: () => put.click() });
+  if (view) items.push({ label: view.textContent.trim() + '…', run: () => view.click() });
+  openCtxMenu(event.clientX, event.clientY, items);
+});
 
 treeEl.addEventListener('dblclick', (event) => {
   const page = event.target.closest('[data-page-id]');
@@ -13372,6 +13386,161 @@ function layOutGroupOrder() {
   toast('Cards laid out in this order. Undo puts them back.');
 }
 
+/* ------------------------------------------------------------ context menu */
+// One small menu for rows that have no menu of their own. Each entry has a
+// label and a run function. A head is a small title and a sep is a line.
+function closeCtxMenu() {
+  if (!ctxMenuEl || ctxMenuEl.hidden) return;
+  ctxMenuEl.hidden = true;
+  ctxMenuItems = [];
+}
+
+function openCtxMenu(x, y, items) {
+  if (!ctxMenuEl || !Array.isArray(items) || !items.length) return;
+  if (!treeMenuEl.hidden) closeTreeMenu();
+  if (!groupMenuEl.hidden) closeGroupMenu();
+  if (!boardMenuEl.hidden) closeBoardMenu();
+  closeSectionMenu();
+  ctxMenuItems = items;
+  ctxMenuEl.innerHTML = items.map((item, i) => {
+    if (item.sep) return '<hr>';
+    if (item.head) return `<p class="menu-head">${esc(item.head)}</p>`;
+    const cls = item.danger ? ' class="menu-danger"' : '';
+    const off = item.disabled ? ' disabled' : '';
+    return `<button type="button" role="menuitem" data-ctx-i="${i}"${cls}${off}>${esc(item.label)}</button>`;
+  }).join('');
+  ctxMenuEl.hidden = false;
+  const left = Math.max(8, Math.min(x, window.innerWidth - ctxMenuEl.offsetWidth - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - ctxMenuEl.offsetHeight - 8));
+  ctxMenuEl.style.left = left + 'px';
+  ctxMenuEl.style.top = top + 'px';
+}
+
+ctxMenuEl?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-ctx-i]');
+  if (!btn || btn.disabled) return;
+  const item = ctxMenuItems[Number(btn.dataset.ctxI)];
+  closeCtxMenu();
+  if (item && typeof item.run === 'function') item.run();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && ctxMenuEl && !ctxMenuEl.hidden) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeCtxMenu();
+  }
+}, true);
+
+const OUTLINE_SECTION_NAMES = { sections: 'Sections', board: 'Groups', loose: 'Loose ideas', resting: 'Resting' };
+
+function inboxMenuItems() {
+  const items = [{ label: 'Open Inbox', run: () => { selectInbox(); if (sidebarIsFolded()) closeSidebar(); } }];
+  const back = lastBoardId ? findPage(lastBoardId) : null;
+  if (back) items.push({ label: 'Back to ' + truncateTitle(back.page.name), run: () => { selectPage(lastBoardId); if (sidebarIsFolded()) closeSidebar(); } });
+  items.push({ sep: true });
+  items.push({ label: 'Quick note…', run: () => openQuickNote() });
+  return items;
+}
+
+// A right-click on any row of the library tree: Inbox, a shelf, a binder, a
+// folder, a page, a layer head or an idea.
+function libraryTreeMenu(event) {
+  const x = event.clientX;
+  const y = event.clientY;
+  const target = event.target;
+  const hit = target.closest('[data-lib-hit]');
+  if (hit) {
+    event.preventDefault();
+    const kind = hit.dataset.libHit;
+    const id = hit.dataset.libId;
+    if (kind === 'board' && findPage(id)) openBoardMenu(x, y, id);
+    else openCtxMenu(x, y, [{ label: 'Open', run: () => openLibraryHit(kind, id) }]);
+    return;
+  }
+  const toggleRow = target.closest('[data-toggle]');
+  if (toggleRow) {
+    const raw = toggleRow.dataset.toggle || '';
+    const cut = raw.indexOf(':');
+    const kind = cut > 0 ? raw.slice(0, cut) : raw;
+    const id = cut > 0 ? raw.slice(cut + 1) : '';
+    if (kind === 'binder' && data.binders.some((b) => b.id === id)) {
+      event.preventDefault();
+      openOrgMenu(x, y, 'shelf', id);
+      return;
+    }
+    if (kind === 'nb' && data.notebooks.some((n) => n.id === id)) {
+      event.preventDefault();
+      openOrgMenu(x, y, 'binder', id);
+      return;
+    }
+    if (kind === 'sec' && findSection(id)) {
+      event.preventDefault();
+      openOrgMenu(x, y, 'folder', id);
+      return;
+    }
+  }
+  const pageRow = target.closest('[data-page-id]');
+  if (pageRow) {
+    const id = pageRow.dataset.pageId;
+    if (findPage(id)) {
+      event.preventDefault();
+      if (!(active.kind === 'page' && active.pageId === id)) selectPage(id);
+      openBoardMenu(x, y, id);
+      return;
+    }
+  }
+  if (target.closest('[data-inbox]')) {
+    event.preventDefault();
+    openCtxMenu(x, y, inboxMenuItems());
+    return;
+  }
+  const outSec = target.closest('[data-outline-section]');
+  if (outSec) {
+    event.preventDefault();
+    const key = outSec.dataset.outlineSection;
+    const label = OUTLINE_SECTION_NAMES[key] || key;
+    const open = outlineSections[key] !== false;
+    openCtxMenu(x, y, [
+      { label: (open ? 'Minimize ' : 'Show ') + label, run: () => toggleOutlineSection(key) },
+      { sep: true },
+      { label: 'Expand all', run: expandAll },
+      { label: 'Collapse all', run: collapseAll },
+    ]);
+    return;
+  }
+  const head = target.closest('.group-head');
+  if (head) {
+    event.preventDefault();
+    const shelves = /^Shelves/i.test((head.textContent || '').trim());
+    openCtxMenu(x, y, [
+      shelves ? { label: 'New shelf', run: () => addBinder() } : { label: 'New binder', run: () => addNotebook(null) },
+      { sep: true },
+      { label: 'Expand all', run: expandAll },
+      { label: 'Collapse all', run: collapseAll },
+    ]);
+    return;
+  }
+  const row = target.closest('[data-outline-index], [data-outline-note], [data-rest]');
+  if (row) {
+    const id = row.dataset.outlineIndex || row.dataset.outlineNote || row.dataset.rest;
+    if (!id || !findActiveNote(id)) return;
+    event.preventDefault();
+    selectNote(id);
+    openTreeMenu(x, y, id);
+    return;
+  }
+  // Any empty spot in the tree still has the library actions.
+  event.preventDefault();
+  openCtxMenu(x, y, [
+    { label: 'New shelf', run: () => addBinder() },
+    { label: 'New binder', run: () => addNotebook(null) },
+    { sep: true },
+    { label: 'Expand all', run: expandAll },
+    { label: 'Collapse all', run: collapseAll },
+  ]);
+}
+
 function editTreeItem(id) {
   const item = findActiveNote(id);
   if (!item) return;
@@ -13389,6 +13558,7 @@ function copyTreeItem(id) {
 function openTreeMenu(x, y, id) {
   const item = findActiveNote(id);
   if (!item) return;
+  closeCtxMenu();
   if (!groupMenuEl.hidden) closeGroupMenu();
   treeMenuId = id;
   const isGroup = item.class === 'index';
@@ -13411,6 +13581,7 @@ function closeTreeMenu() {
 }
 
 function openGroupMenu(x, y, id) {
+  closeCtxMenu();
   if (!appMenuEl.hidden) closeAppMenu();
   if (!treeMenuEl.hidden) closeTreeMenu();
   groupMenuId = id;
@@ -13479,6 +13650,7 @@ function placeBoardMenu(x, y) {
 function openBoardMenu(x, y, id) {
   const hit = findPage(id);
   if (!hit) return;
+  closeCtxMenu();
   if (!groupMenuEl.hidden) closeGroupMenu();
   if (!treeMenuEl.hidden) closeTreeMenu();
   boardMenuId = id;
@@ -13505,6 +13677,7 @@ function openBoardMenu(x, y, id) {
 function openBoardBulkMenu(x, y) {
   const ids = [...boardSel].filter((id) => findPage(id));
   if (!ids.length) return;
+  closeCtxMenu();
   if (!groupMenuEl.hidden) closeGroupMenu();
   if (!treeMenuEl.hidden) closeTreeMenu();
   const banned = new Set();
@@ -13542,6 +13715,7 @@ function orgEntity(kind, id) {
 function openOrgMenu(x, y, kind, id) {
   const item = orgEntity(kind, id);
   if (!item) return;
+  closeCtxMenu();
   if (!groupMenuEl.hidden) closeGroupMenu();
   if (!treeMenuEl.hidden) closeTreeMenu();
   boardMenuId = null;
@@ -20442,17 +20616,20 @@ boardMenuEl.addEventListener('click', (event) => {
 document.addEventListener('click', (event) => {
   if (!groupMenuEl.hidden && !event.target.closest('#group-menu')) closeGroupMenu();
   if (!treeMenuEl.hidden && !event.target.closest('#tree-menu')) closeTreeMenu();
+  if (!ctxMenuEl?.hidden && !event.target.closest('#ctx-menu')) closeCtxMenu();
   if (!boardMenuEl.hidden && !event.target.closest('#board-menu') && !event.target.closest('[data-board-menu]') && !event.target.closest('[data-org-menu]') && !event.target.closest('[data-board-pick-move]')) closeBoardMenu();
 });
 
 // A press outside the menu closes it before a drag or a click starts.
 document.addEventListener('pointerdown', (event) => {
+  if (!ctxMenuEl?.hidden && !event.target.closest('#ctx-menu')) closeCtxMenu();
   if (!boardMenuEl.hidden && !event.target.closest('#board-menu') && !event.target.closest('[data-board-menu]') && !event.target.closest('[data-org-menu]') && !event.target.closest('[data-board-pick-move]')) closeBoardMenu();
 });
 
 window.addEventListener('resize', closeGroupMenu);
 window.addEventListener('resize', closeTreeMenu);
 window.addEventListener('resize', closeBoardMenu);
+window.addEventListener('resize', closeCtxMenu);
 
 sectionViewEl.addEventListener('click', (event) => {
   const sizeBtn = event.target.closest('[data-open-size]');
@@ -20663,6 +20840,55 @@ sectionViewEl.addEventListener('click', (event) => {
     return;
   }
   openCard(card.dataset.cardKind, card.dataset.cardId);
+});
+
+// A right-click in a list or a form does the same as the ⋯ on a card.
+sectionViewEl.addEventListener('contextmenu', (event) => {
+  const x = event.clientX;
+  const y = event.clientY;
+  const shelfRow = event.target.closest('[data-shelf-row]');
+  if (shelfRow && data.binders.some((b) => b.id === shelfRow.dataset.shelfRow)) {
+    event.preventDefault();
+    event.stopPropagation();
+    openOrgMenu(x, y, 'shelf', shelfRow.dataset.shelfRow);
+    return;
+  }
+  const card = event.target.closest('[data-card-kind][data-card-id]');
+  if (!card) return;
+  const kind = card.dataset.cardKind;
+  const id = card.dataset.cardId;
+  if (kind === 'board' && findPage(id)) {
+    event.preventDefault();
+    event.stopPropagation();
+    openBoardMenu(x, y, id);
+    return;
+  }
+  if ((kind === 'shelf' || kind === 'binder' || kind === 'folder') && orgEntity(kind, id)) {
+    event.preventDefault();
+    event.stopPropagation();
+    openOrgMenu(x, y, kind, id);
+    return;
+  }
+  if (kind === 'idea' || kind === 'group' || kind === 'loose' || kind === 'resting' || kind === 'note' || kind === 'capture') {
+    const hitNote = findNoteEverywhere(id);
+    if (!hitNote) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (findActiveNote(id)) {
+      selectNote(id);
+      openTreeMenu(x, y, id);
+      return;
+    }
+    const showIt = () => {
+      if (hitNote.page && !(active.kind === 'page' && active.pageId === hitNote.page.id)) selectPage(hitNote.page.id);
+      else if (!hitNote.page && active.kind !== 'inbox') selectInbox();
+    };
+    const isGroup = hitNote.note.class === 'index';
+    openCtxMenu(x, y, [
+      { label: 'Open', run: () => { if (kind === 'capture') { openCaptureCard(id); return; } showIt(); if (kind === 'group' || isGroup) openIndex(id); else if (kind === 'resting') resumeRest(id); else selectNote(id); } },
+      { label: isGroup ? 'Edit group' : 'Edit idea', run: () => { showIt(); editTreeItem(id); } },
+    ]);
+  }
 });
 
 // Drag one card onto another to organize in one step: a board under a board,
@@ -22173,6 +22399,7 @@ function openSectionMenu() {
   const btn = $('section-btn');
   const menu = $('section-menu');
   if (!wrap || !btn || !menu) return;
+  closeCtxMenu();
   renderSectionMenu();
   wrap.classList.add('open');
   btn.setAttribute('aria-expanded', 'true');
@@ -22266,6 +22493,7 @@ function setWorkspace(mode, tell = true) {
     wsMode = 'notebook';
     nbFlushSave();
     nbEnsurePage();
+    nbTreeFocusId = '';
     sectionView = null;
     // The library tree stays next to the notebook, so the page path is in view.
     if (!sidebarIsFolded() && document.body.classList.contains('sidebar-closed')) {
@@ -22467,6 +22695,199 @@ function nbBlockHtml(row) {
   </section>`;
 }
 
+// The tree in the Notebook: shelves, binders, sections and pages, like the
+// library tree and a document tree in Trilium or OneNote. The branch that
+// holds the open page stays open; the rest stay small until you open them or
+// press Expand all.
+function nbTreeHeadHtml() {
+  return `<div class="nb-nav-head nb-tree-head">
+    <span class="nb-nav-label">Sections</span>
+    <span class="nb-tree-tools">
+      <button type="button" class="nb-link" data-nb-tree-expand title="Expand every shelf, binder and section">Expand all</button>
+      <button type="button" class="nb-link" data-nb-tree-collapse title="Minimize every branch but the open section">Collapse</button>
+    </span>
+  </div>`;
+}
+
+function nbTreeHtml(hit) {
+  const curPage = hit.page.id;
+  const curNb = hit.notebook.id;
+  const curSec = hit.section.id;
+  const isOpen = (key) => nbTreeOpen.has(key);
+  const caret = (key, label) => `<button type="button" class="nb-tw${isOpen(key) ? ' open' : ''}" data-nb-tree-toggle="${esc(key)}" aria-label="${isOpen(key) ? 'Minimize' : 'Expand'} ${esc(label)}" title="${isOpen(key) ? 'Minimize' : 'Expand'} ${esc(label)}">▾</button>`;
+  const rows = [];
+  const addSec = (sec, depth) => {
+    const key = 'sec:' + sec.id;
+    const on = sec.id === curSec;
+    const count = (sec.pages || []).length;
+    rows.push(`<div class="nb-tr sec${on ? ' on' : ''}" style="--depth:${depth}" role="treeitem" aria-expanded="${isOpen(key) ? 'true' : 'false'}" data-nb-tree-row="${esc(key)}">${caret(key, sec.name)}<button type="button" class="nb-tg" data-nb-section="${esc(sec.id)}" title="${esc(sec.name)} · ${plural(count, 'page')}"><span class="nb-ti" aria-hidden="true">▤</span><span class="nb-tn">${esc(sec.name)}</span><span class="nb-tc">${count}</span></button></div>`);
+    if (!isOpen(key)) return;
+    for (const page of sec.pages || []) {
+      const onPage = page.id === curPage;
+      rows.push(`<div class="nb-tr page${onPage ? ' on' : ''}" style="--depth:${depth + 1}" role="treeitem"${onPage ? ' aria-current="page"' : ''} data-nb-tree-row="page:${esc(page.id)}"><button type="button" class="nb-tg" data-nb-page="${esc(page.id)}" title="${esc(page.name || 'Untitled page')}"><span class="nb-ti" aria-hidden="true">▤</span><span class="nb-tn">${esc(page.name || 'Untitled page')}</span><span class="nb-tc">${esc(pageCountLabel(page))}</span></button></div>`);
+    }
+  };
+  const addBook = (nb, depth) => {
+    const key = 'book:' + nb.id;
+    const dot = `<span class="nb-ti nb-dot" style="background:${esc(nb.color || '#6fb3ff')}" aria-hidden="true"></span>`;
+    rows.push(`<div class="nb-tr book${nb.id === curNb ? ' here' : ''}" style="--depth:${depth}" role="treeitem" aria-expanded="${isOpen(key) ? 'true' : 'false'}" data-nb-tree-row="${esc(key)}">${caret(key, nb.name)}<button type="button" class="nb-tg" data-nb-tree-toggle="${esc(key)}" title="${isOpen(key) ? 'Minimize' : 'Expand'} ${esc(nb.name)}">${dot}<span class="nb-tn">${esc(nb.name)}</span><span class="nb-tc">${(nb.sections || []).length}</span></button></div>`);
+    if (!isOpen(key)) return;
+    for (const sec of nb.sections || []) addSec(sec, depth + 1);
+  };
+  for (const shelf of data.binders) {
+    const key = 'shelf:' + shelf.id;
+    const books = data.notebooks.filter((nb) => nb.binderId === shelf.id);
+    const mark = `<span class="nb-ti nb-shelf" style="color:${esc(shelf.color || '#ffd166')}" aria-hidden="true">▣</span>`;
+    rows.push(`<div class="nb-tr shelf" role="treeitem" aria-expanded="${isOpen(key) ? 'true' : 'false'}" data-nb-tree-row="${esc(key)}">${caret(key, shelf.name)}<button type="button" class="nb-tg" data-nb-tree-toggle="${esc(key)}" title="${isOpen(key) ? 'Minimize' : 'Expand'} ${esc(shelf.name)}">${mark}<span class="nb-tn">${esc(shelf.name)}</span><span class="nb-tc">${books.length}</span></button></div>`);
+    if (!isOpen(key)) continue;
+    for (const nb of books) addBook(nb, 1);
+  }
+  for (const nb of data.notebooks.filter((n) => !n.binderId)) addBook(nb, 0);
+  if (!rows.length) return '<p class="nb-tree-empty">No binders yet. Press + Notebook to add one.</p>';
+  return `<div class="nb-tree" role="tree" aria-label="Shelves, binders, sections and pages">${rows.join('')}</div>`;
+}
+
+function renderNbTree() {
+  const wrap = document.getElementById('nb-tree-wrap');
+  const hit = nbHit();
+  if (!wrap || !hit) return;
+  wrap.innerHTML = nbTreeHeadHtml() + nbTreeHtml(hit);
+}
+
+function nbTreeExpandAll() {
+  for (const nb of data.notebooks) {
+    if (nb.binderId) nbTreeOpen.add('shelf:' + nb.binderId);
+    nbTreeOpen.add('book:' + nb.id);
+    for (const sec of nb.sections || []) nbTreeOpen.add('sec:' + sec.id);
+  }
+  renderNbTree();
+}
+
+function nbTreeCollapseAll() {
+  const hit = nbHit();
+  nbTreeOpen.clear();
+  if (!hit) return;
+  if (hit.notebook.binderId) nbTreeOpen.add('shelf:' + hit.notebook.binderId);
+  nbTreeOpen.add('book:' + hit.notebook.id);
+  nbTreeOpen.add('sec:' + hit.section.id);
+  renderNbTree();
+}
+
+function nbOpenSection(id) {
+  const sec = findSection(id);
+  if (!sec) return;
+  // A section opens on the page it showed last, like a tab in a real notebook.
+  const last = nbLastPage.get(sec.id);
+  const page = (last && (sec.pages || []).find((row) => row.id === last)) || (sec.pages || [])[0];
+  if (!page) {
+    toast('That section has no page yet. Press + Page to add one.');
+    return;
+  }
+  expanded.add('sec:' + sec.id);
+  selectPage(page.id);
+}
+
+function nbOpenNotebook(id) {
+  const nb = data.notebooks.find((n) => n.id === id);
+  if (!nb) return;
+  const pick = allPages().find((row) => row.notebook.id === nb.id);
+  if (!pick) {
+    toast('That binder has no page yet.');
+    return;
+  }
+  expanded.add('nb:' + nb.id);
+  selectPage(pick.page.id);
+}
+
+function nbMoveInList(list, at, dir, kind) {
+  const to = at + (dir < 0 ? -1 : 1);
+  if (at < 0 || to < 0 || to >= list.length) return;
+  const label = { shelf: 'Move shelf', binder: 'Move binder', section: 'Move section', page: 'Move page' }[kind] || 'Move';
+  nbFlushSave();
+  mark(label);
+  const [item] = list.splice(at, 1);
+  list.splice(to, 0, item);
+  persist();
+  renderAll();
+  toast('Moved ' + (dir < 0 ? 'up' : 'down') + '.');
+}
+
+function openNbTreeMenu(x, y, kind, id) {
+  nbFlushSave();
+  if (kind === 'shelf') {
+    const at = data.binders.findIndex((b) => b.id === id);
+    if (at < 0) return;
+    openCtxMenu(x, y, [
+      { head: truncateTitle(data.binders[at].name) },
+      { label: 'New binder in this shelf', run: () => addNotebook(id) },
+      { label: 'Rename shelf…', run: () => renameOrg('shelf', id) },
+      { label: 'Shelf properties…', run: () => openProperties({ kind: 'shelf', id }) },
+      { sep: true },
+      { label: 'Move up', disabled: at <= 0, run: () => nbMoveInList(data.binders, at, -1, 'shelf') },
+      { label: 'Move down', disabled: at >= data.binders.length - 1, run: () => nbMoveInList(data.binders, at, 1, 'shelf') },
+      { sep: true },
+      { label: 'Delete shelf…', danger: true, run: () => deleteBinder(id) },
+    ]);
+    return;
+  }
+  if (kind === 'book') {
+    const nb = data.notebooks.find((n) => n.id === id);
+    const at = data.notebooks.findIndex((n) => n.id === id);
+    if (!nb) return;
+    openCtxMenu(x, y, [
+      { head: truncateTitle(nb.name) },
+      { label: 'Open binder', run: () => nbOpenNotebook(id) },
+      { label: 'New section', run: () => addSection(id, 'New section') },
+      { label: 'Rename binder…', run: () => renameOrg('binder', id) },
+      { label: 'Binder properties…', run: () => openProperties({ kind: 'binder', id }) },
+      { sep: true },
+      { label: 'Move up', disabled: at <= 0, run: () => nbMoveInList(data.notebooks, at, -1, 'binder') },
+      { label: 'Move down', disabled: at >= data.notebooks.length - 1, run: () => nbMoveInList(data.notebooks, at, 1, 'binder') },
+      { sep: true },
+      { label: 'Delete binder…', danger: true, run: () => deleteNotebook(id) },
+    ]);
+    return;
+  }
+  if (kind === 'sec') {
+    const sec = findSection(id);
+    const owner = data.notebooks.find((n) => (n.sections || []).some((s) => s.id === id));
+    if (!sec || !owner) return;
+    const list = owner.sections || [];
+    const at = list.findIndex((s) => s.id === id);
+    openCtxMenu(x, y, [
+      { head: truncateTitle(sec.name) },
+      { label: 'Open section', run: () => nbOpenSection(id) },
+      { label: 'New page', run: () => addPage(id) },
+      { label: 'Rename section…', run: () => renameOrg('folder', id) },
+      { label: 'Section properties…', run: () => openProperties({ kind: 'folder', id }) },
+      { sep: true },
+      { label: 'Move up', disabled: at <= 0, run: () => nbMoveInList(list, at, -1, 'section') },
+      { label: 'Move down', disabled: at >= list.length - 1, run: () => nbMoveInList(list, at, 1, 'section') },
+      { sep: true },
+      { label: 'Delete section…', danger: true, run: () => deleteSection(id) },
+    ]);
+    return;
+  }
+  if (kind === 'page') {
+    const hit = findPage(id);
+    if (!hit) return;
+    const list = hit.section.pages || [];
+    const at = list.findIndex((p) => p.id === id);
+    openCtxMenu(x, y, [
+      { head: truncateTitle(hit.page.name) },
+      { label: 'Open page', run: () => selectPage(id) },
+      { label: 'New sub-board', run: () => addSubBoard(id) },
+      { label: 'Rename page…', run: () => renameInTree('page', id) },
+      { label: 'Page properties…', run: () => openProperties({ kind: 'board', id }) },
+      { sep: true },
+      { label: 'Move up', disabled: at <= 0, run: () => nbMoveInList(list, at, -1, 'page') },
+      { label: 'Move down', disabled: at >= list.length - 1, run: () => nbMoveInList(list, at, 1, 'page') },
+      { sep: true },
+      { label: 'Delete page…', danger: true, run: () => deleteBoards([id]) },
+    ]);
+  }
+}
+
 function renderNotebook() {
   const el = document.getElementById('notebook-view');
   if (!el) return;
@@ -22484,21 +22905,19 @@ function renderNotebook() {
   }
   const { page, section, notebook } = hit;
   nbLastPage.set(section.id, page.id);
+  if (nbTreeFocusId !== section.id) {
+    nbTreeFocusId = section.id;
+    nbTreeOpen.clear();
+    if (notebook.binderId) nbTreeOpen.add('shelf:' + notebook.binderId);
+    nbTreeOpen.add('book:' + notebook.id);
+    nbTreeOpen.add('sec:' + section.id);
+  }
   const scroll = el.querySelector('.nb-scroll');
   const topBefore = scroll ? scroll.scrollTop : 0;
   const samePage = el.dataset.pageId === page.id;
   const binder = notebook.binderId ? data.binders.find((b) => b.id === notebook.binderId) : null;
   const bookOptions = data.notebooks.map((nb) => {
     return `<option value="${esc(nb.id)}"${nb.id === notebook.id ? ' selected' : ''}>${esc(nb.name)}</option>`;
-  }).join('');
-  const tabs = (notebook.sections || []).map((sec) => {
-    const on = sec.id === section.id;
-    const count = (sec.pages || []).length;
-    return `<button type="button" role="tab" class="nb-tab${on ? ' on' : ''}" data-nb-section="${esc(sec.id)}" aria-selected="${on ? 'true' : 'false'}" title="${esc(sec.name)} · ${count} page${count === 1 ? '' : 's'}"><span>${esc(sec.name)}</span><i>${count}</i></button>`;
-  }).join('');
-  const pages = (section.pages || []).map((row) => {
-    const on = row.id === page.id;
-    return `<button type="button" class="nb-page-row${on ? ' on' : ''}" data-nb-page="${esc(row.id)}"${on ? ' aria-current="page"' : ''} title="${esc(row.name || 'Untitled page')}"><b>${esc(row.name || 'Untitled page')}</b><span>${esc(pageCountLabel(row))}</span></button>`;
   }).join('');
   const blocks = pageBlocks(page.notes || []);
   const count = blocks.length;
@@ -22529,15 +22948,12 @@ function renderNotebook() {
     </header>
     <div class="nb-main">
       <aside class="nb-nav" aria-label="Sections and pages" style="--nb-book:${color}">
-        <div class="nb-nav-block">
-          <div class="nb-nav-head"><span class="nb-nav-label">Sections</span><button type="button" class="nb-small" data-nb-new-section title="Add a section to this notebook">+ Section</button></div>
-          <div class="nb-sections" role="tablist" aria-label="Sections">${tabs}</div>
+        <div id="nb-tree-wrap" class="nb-tree-wrap">${nbTreeHeadHtml()}${nbTreeHtml(hit)}</div>
+        <div class="nb-nav-foot">
+          <button type="button" class="nb-small" data-nb-new-section title="Add a section to this notebook">+ Section</button>
+          <button type="button" class="nb-small" data-nb-new-page title="Add a page to this section">+ Page</button>
+          <button type="button" class="nb-small nb-new-book" data-nb-new-notebook title="Add a notebook">+ Notebook</button>
         </div>
-        <div class="nb-nav-block">
-          <div class="nb-nav-head"><span class="nb-nav-label">Pages</span><button type="button" class="nb-small" data-nb-new-page title="Add a page to this section">+ Page</button></div>
-          <div class="nb-page-list">${pages}</div>
-        </div>
-        <button type="button" class="nb-small nb-new-book" data-nb-new-notebook title="Add a notebook">+ Notebook</button>
       </aside>
       <div class="nb-scroll">
         <article class="nb-sheet" data-nb-sheet style="--nb-book:${color}">
@@ -22724,6 +23140,21 @@ function nbClick(event) {
     setWorkspace(data.ws);
     return;
   }
+  if (data.nbTreeToggle) {
+    const key = data.nbTreeToggle;
+    if (nbTreeOpen.has(key)) nbTreeOpen.delete(key);
+    else nbTreeOpen.add(key);
+    renderNbTree();
+    return;
+  }
+  if (data.nbTreeExpand !== undefined) {
+    nbTreeExpandAll();
+    return;
+  }
+  if (data.nbTreeCollapse !== undefined) {
+    nbTreeCollapseAll();
+    return;
+  }
   if (data.nbCrumb) {
     nbCrumbGo(data.nbCrumb, data.nbCrumbId || '');
     return;
@@ -22733,16 +23164,7 @@ function nbClick(event) {
     return;
   }
   if (data.nbSection) {
-    const sec = findSection(data.nbSection);
-    // A section opens on the page it showed last, like a tab in a real notebook.
-    const last = sec && nbLastPage.get(sec.id);
-    const page = sec && ((last && (sec.pages || []).find((row) => row.id === last)) || (sec.pages || [])[0]);
-    if (!page) {
-      toast('That section has no page yet. Press + Page to add one.');
-      return;
-    }
-    expanded.add('sec:' + sec.id);
-    selectPage(page.id);
+    nbOpenSection(data.nbSection);
     return;
   }
   if (data.nbNewPage !== undefined) {
@@ -23054,7 +23476,7 @@ nbViewEl?.addEventListener('focusout', (event) => {
       const name = truncateTitle(String(t.innerText || '').replace(/\u00a0/g, ' ').replace(/\n+/g, ' ').trim());
       hit.page.name = name || 'Untitled page';
       if (!name) t.textContent = hit.page.name;
-      const row = nbViewEl.querySelector('.nb-page-row.on b');
+      const row = nbViewEl.querySelector('.nb-tr.page.on .nb-tn');
       if (row) row.textContent = hit.page.name;
       const here = nbViewEl.querySelector('#nb-crumb-page');
       if (here) here.textContent = hit.page.name;
@@ -23210,6 +23632,40 @@ nbViewEl?.addEventListener('keydown', (event) => {
 
 nbViewEl?.addEventListener('click', nbClick);
 nbViewEl?.addEventListener('change', nbChange);
+
+// A right-click in the Notebook tree opens the menu for that shelf, binder,
+// section or page. A right-click on the bare tree gives the tree actions.
+nbViewEl?.addEventListener('contextmenu', (event) => {
+  if (wsMode !== 'notebook') return;
+  const crumb = event.target.closest('[data-nb-crumb]');
+  if (crumb) {
+    event.preventDefault();
+    event.stopPropagation();
+    openNbTreeMenu(event.clientX, event.clientY, crumb.dataset.nbCrumb, crumb.dataset.nbCrumbId || '');
+    return;
+  }
+  if (!event.target.closest('.nb-nav')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const row = event.target.closest('[data-nb-tree-row]');
+  if (!row) {
+    const hit = nbHit();
+    openCtxMenu(event.clientX, event.clientY, [
+      { label: 'Expand all', run: nbTreeExpandAll },
+      { label: 'Collapse all but the open section', run: nbTreeCollapseAll },
+      { sep: true },
+      { label: 'New section', run: () => { if (hit) addSection(hit.notebook.id, 'New section'); } },
+      { label: 'New page', run: () => { if (hit) addPage(hit.section.id); } },
+      { label: 'New notebook', run: () => addNotebook(null, 'New notebook') },
+    ]);
+    return;
+  }
+  const raw = row.dataset.nbTreeRow || '';
+  const cut = raw.indexOf(':');
+  const kind = cut > 0 ? raw.slice(0, cut) : raw;
+  const id = cut > 0 ? raw.slice(cut + 1) : '';
+  openNbTreeMenu(event.clientX, event.clientY, kind, id);
+});
 
 applyWorkspace();
 

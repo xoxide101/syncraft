@@ -32,11 +32,14 @@ Then open `http://localhost:8000/`.
   The Notebook view is one surface. One header under the ribbon shows where
   you are (shelf › notebook picker › section › page), with the save state and
   the Whiteboard button. Click a shelf to show its row in the tree, or pick
-  another notebook in the header. One column beside the sheet holds the
-  section tabs on top (each section opens on its last page) and the page list
-  with block counts under them. On a narrow screen the tree opens with ☰ and
-  folds away after you pick a page; sections and pages sit in two short rows
-  above the sheet. Each page has an editable title and one block per card in
+  another notebook in the header. One column beside the sheet holds a document
+  tree: shelves › binders › sections › pages, like Trilium Notes and OneNote.
+  The branch that holds the open page stays open and the other branches stay
+  small until you open them; **Expand all** and **Collapse** sit at the top.
+  A click on a section opens its last page, the caret opens or closes its
+  pages, and **+ Section**, **+ Page** and **+ Notebook** sit at the foot. On a
+  narrow screen the tree opens with ☰ and folds away after you pick a page; the
+  tree sits above the sheet. Each page has an editable title and one block per card in
   reading order. Edit in place: a group shows its cards under it, a
   document card has editable lines (kind menu, check boxes, Enter splits a
   line, Backspace on an empty line removes it), a list card has editable
@@ -216,8 +219,14 @@ Then open `http://localhost:8000/`.
 - Hover an idea or group to show the small **↗ Open group**, **✎ Edit** and
   **⧉ Copy** flags. Copy puts the idea or group on the box clipboard;
   **Ctrl/Cmd+V** pastes it. A copied group includes its ideas.
-- Right-click an idea or group in the left list for **Edit**, **Copy** and, for a
-  group, **Open group**.
+- Every row has a right-click menu. In the library tree, right-click Inbox, a
+  shelf, a binder, a folder, a page, a layer head or the empty tree: each opens
+  its menu (properties, rename, colour and note, move, new page, **Expand
+  all**, **Collapse all**, delete). Right-click an idea or group in the left
+  list for **Edit**, **Copy** and, for a group, **Open group**. A card or row
+  in a list, a form or the bookshelf opens the same menu as its **⋯** button.
+  In Notebook view, right-click any shelf, binder, section, page or the bare
+  tree: a page or section menu also moves it up or down.
 - Groups indent one step for each attachment. A Group can sit in another Group,
   or under a note. A note can sit under either one. The tree keeps the order.
 - The top of the library has **Library** and the small **‹** to close it. The

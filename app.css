@@ -372,6 +372,29 @@ button, input, select { font-family: var(--ui); }
 
 .group-menu button:hover { background: #343840; }
 .group-menu button[hidden] { display: none; }
+.group-menu button:disabled { opacity: 0.4; cursor: default; }
+.group-menu button:disabled:hover { background: transparent; }
+
+.ctx-menu {
+  min-width: 190px;
+  max-height: min(76vh, 620px);
+  overflow-y: auto;
+}
+.ctx-menu .menu-head {
+  margin: 4px 10px 5px;
+  overflow: hidden;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #9aa0aa;
+}
+.ctx-menu hr {
+  margin: 5px 4px;
+  border: 0;
+  border-top: 1px solid #3a3f48;
+}
 
 /* --------------------------------------------------------------- link rules */
 
@@ -8169,17 +8192,25 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 /* Sections on top, pages under them: one navigation column beside the sheet. */
 .nb-nav {
-  flex: 0 0 224px;
+  flex: 0 0 248px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 10px 14px;
-  overflow-y: auto;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 8px 10px;
+  overflow: hidden;
   background: #f7f8fb;
   border-right: 1px solid #d9dde5;
 }
-.nb-nav-block { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.nb-nav-block + .nb-nav-block { padding-top: 11px; border-top: 1px solid #e3e7ee; }
+.nb-tree-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
 .nb-nav-head {
   display: flex;
   align-items: center;
@@ -8191,66 +8222,95 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   text-transform: uppercase;
   color: #7d8697;
 }
-
-.nb-sections { display: flex; flex-wrap: wrap; gap: 4px; }
-
-.nb-tab {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  color: #4d586b;
+.nb-tree-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 2px 4px 5px;
+  background: #f7f8fb;
+}
+.nb-tree-tools { display: inline-flex; gap: 2px; }
+.nb-link {
+  padding: 2px 5px;
+  color: #48608a;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  font: 600 12px var(--ui);
+  border: 0;
+  border-radius: 5px;
+  font: 600 10px var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
   cursor: pointer;
 }
-.nb-tab i {
-  min-width: 16px;
-  padding: 1px 5px;
-  color: #6b7688;
-  background: rgba(40, 55, 80, 0.08);
-  border-radius: 999px;
-  font: 600 10px var(--ui);
-  font-style: normal;
-  text-align: center;
-}
-.nb-tab:hover { color: #1c2430; background: #e9edf4; }
-.nb-tab.on {
-  color: #1c2430;
-  background: #fff;
-  border-color: #cfd5df;
-  box-shadow: inset 0 3px 0 var(--nb-book, #6fb3ff);
-}
-
-.nb-page-list { display: flex; flex-direction: column; gap: 3px; }
-
-.nb-page-row {
+.nb-link:hover { color: #1c2430; background: #e6ecf5; }
+.nb-tree { display: flex; flex-direction: column; gap: 1px; }
+.nb-tree-empty { margin: 4px 5px; color: #7d8697; font: italic 12px var(--ui); }
+.nb-tr {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 1px;
-  width: 100%;
-  padding: 7px 9px;
+  min-width: 0;
+  padding-left: calc(var(--depth, 0) * 13px);
+  border-radius: 6px;
+}
+.nb-tr:hover { background: #eaeef5; }
+.nb-tw {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  color: #8791a3;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transform: rotate(-90deg);
+  transition: transform 0.1s;
+}
+.nb-tw.open { transform: none; }
+.nb-tw:hover { color: #1c2430; background: #dde5f0; }
+.nb-tg {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 5px 5px 2px;
   color: #2b3240;
   text-align: left;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 0;
+  border-radius: 6px;
+  font: 600 12px var(--ui);
   cursor: pointer;
 }
-.nb-page-row b { overflow: hidden; font: 600 12.5px var(--ui); text-overflow: ellipsis; white-space: nowrap; }
-.nb-page-row span { font: 10.5px var(--ui); color: #7d8697; }
-.nb-page-row:hover { background: #eaeef5; }
-.nb-page-row.on {
+.nb-tg:hover { color: #14233d; }
+.nb-ti { flex: 0 0 auto; color: #6b7688; font-size: 11px; }
+.nb-ti.nb-dot { width: 8px; height: 8px; border-radius: 50%; }
+.nb-tn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-tc { flex: 0 0 auto; color: #8590a3; font: 600 10px var(--ui); }
+.nb-tr.book.here > .nb-tg .nb-tn,
+.nb-tr.sec.on > .nb-tg .nb-tn { font-weight: 700; color: #14233d; }
+.nb-tr.page > .nb-tg { padding: 4px 5px 4px 2px; font-weight: 500; }
+.nb-tr.page.on > .nb-tg {
+  color: #14233d;
   background: #fff;
-  border-color: #cfd5df;
-  box-shadow: inset 3px 0 0 var(--nb-book, #6fb3ff);
+  box-shadow: inset 2px 0 0 var(--nb-book, #6fb3ff);
+  font-weight: 700;
 }
-.nb-new-book { align-self: flex-start; }
-.nb-tab:focus-visible,
-.nb-page-row:focus-visible { outline: 2px solid #2f6fc4; outline-offset: 1px; }
+.nb-nav-foot {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 4px 0;
+  border-top: 1px solid #e3e7ee;
+}
+.nb-new-book { align-self: auto; }
+.nb-tw:focus-visible,
+.nb-tg:focus-visible,
+.nb-link:focus-visible { outline: 2px solid #2f6fc4; outline-offset: 1px; }
 
 .nb-scroll {
   flex: 1 1 auto;
@@ -8595,20 +8655,15 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   .nb-main { flex-direction: column; }
   .nb-nav {
     flex: 0 0 auto;
+    max-height: 42vh;
     gap: 6px;
     padding: 7px 10px 8px;
-    overflow: visible;
+    overflow: hidden;
     border-right: 0;
     border-bottom: 1px solid #d9dde5;
   }
-  .nb-nav-block { flex-direction: row; align-items: center; gap: 6px; }
-  .nb-nav-block + .nb-nav-block { padding-top: 0; border-top: 0; }
-  .nb-nav-label { display: none; }
-  .nb-nav-head { order: 2; flex: 0 0 auto; padding: 0; }
-  .nb-sections { order: 1; flex: 1 1 auto; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; }
-  .nb-page-list { order: 1; flex: 1 1 auto; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  .nb-page-row { flex: 0 0 auto; width: auto; min-width: 112px; max-width: 170px; padding: 5px 8px; }
-  .nb-new-book { display: none; }
+  .nb-tree-wrap { overflow-y: auto; }
+  .nb-nav-foot { padding-top: 6px; }
   .nb-scroll { padding: 12px 8px 40px; }
   .nb-sheet { padding: 20px 16px 40px; }
   .nb-page-title { font-size: 24px; }
