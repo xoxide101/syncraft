@@ -22354,9 +22354,7 @@ function renderNotebook() {
   const samePage = el.dataset.pageId === page.id;
   const binder = notebook.binderId ? data.binders.find((b) => b.id === notebook.binderId) : null;
   const bookOptions = data.notebooks.map((nb) => {
-    const b = nb.binderId ? data.binders.find((x) => x.id === nb.binderId) : null;
-    const label = (b ? b.name + ' / ' : '') + nb.name;
-    return `<option value="${esc(nb.id)}"${nb.id === notebook.id ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<option value="${esc(nb.id)}"${nb.id === notebook.id ? ' selected' : ''}>${esc(nb.name)}</option>`;
   }).join('');
   const tabs = (notebook.sections || []).map((sec) => {
     const on = sec.id === section.id;
@@ -22370,38 +22368,46 @@ function renderNotebook() {
   const blocks = pageBlocks(page.notes || []);
   const count = blocks.length;
   const color = esc(notebook.color || '#6fb3ff');
-  const crumbSep = '<span class="nb-crumb-sep" aria-hidden="true">›</span>';
-  const crumbHtml = notebookPath({ binder, notebook, section, page }).map((step) => {
+  const steps = notebookPath({ binder, notebook, section, page });
+  const crumbHtml = steps.map((step, i) => {
+    let part;
     if (step.kind === 'page') {
-      return `<span class="nb-crumb-here" aria-current="page"><span class="dot" style="background:${color}"></span><b id="nb-crumb-page">${esc(step.name)}</b></span>`;
+      part = `<span class="nb-crumb-here" aria-current="page"><span class="dot" style="background:${color}"></span><b id="nb-crumb-page">${esc(step.name)}</b></span>`;
+    } else if (step.kind === 'section') {
+      part = `<span class="nb-crumb-part nb-crumb-label" title="Section: ${esc(step.name)}">${esc(step.name)}</span>`;
+    } else if (step.kind === 'book') {
+      const bookTitle = (binder ? binder.name + ' / ' : '') + notebook.name;
+      part = `<label class="nb-book" title="Notebook: ${esc(bookTitle)}"><select id="nb-notebook" aria-label="Choose a notebook">${bookOptions}</select></label>`;
+    } else {
+      part = `<button type="button" class="nb-crumb-part" data-nb-crumb="shelf" data-nb-crumb-id="${esc(step.id)}" title="Shelf: ${esc(step.name)}">${esc(step.name)}</button>`;
     }
-    if (step.kind === 'section') {
-      return `<span class="nb-crumb-part nb-crumb-label" title="Section: ${esc(step.name)}">${esc(step.name)}</span>`;
-    }
-    const label = step.kind === 'shelf' ? 'Shelf' : 'Notebook';
-    return `<button type="button" class="nb-crumb-part" data-nb-crumb="${step.kind}" data-nb-crumb-id="${esc(step.id)}" title="${label}: ${esc(step.name)}">${esc(step.name)}</button>`;
-  }).join(crumbSep);
+    const sep = i < steps.length - 1 ? `<span class="nb-crumb-sep" data-after="${step.kind}" aria-hidden="true">›</span>` : '';
+    return part + sep;
+  }).join('');
   el.dataset.pageId = page.id;
-  el.innerHTML = `<nav class="nb-crumb" aria-label="Where you are"><span class="nb-crumb-mark" style="background:${color}" aria-hidden="true">▤</span>${crumbHtml}</nav>
-    <header class="nb-top">
-      <div class="nb-brand"><span class="nb-mark" style="background:${color}" aria-hidden="true">▤</span><div><b>Notebook</b><span>${esc((binder ? binder.name + ' / ' : '') + notebook.name)}</span></div></div>
-      <label class="nb-book"><span>Notebook</span><select id="nb-notebook" aria-label="Choose a notebook">${bookOptions}</select></label>
-      <div class="nb-top-tools">
+  el.innerHTML = `<header class="nb-head">
+      <nav class="nb-crumb" aria-label="Where you are"><span class="nb-crumb-mark" style="background:${color}" aria-hidden="true">▤</span>${crumbHtml}</nav>
+      <div class="nb-head-tools">
         <span class="nb-saved" id="nb-status" aria-live="polite">Saved</span>
         <button type="button" class="nb-btn" data-ws="whiteboard" title="Open this page on the whiteboard">▦ Whiteboard</button>
       </div>
     </header>
-    <div class="nb-tabs" role="tablist" aria-label="Sections" style="--nb-book:${color}">${tabs}<button type="button" class="nb-tab nb-tab-add" data-nb-new-section title="Add a section to this notebook">+ Section</button></div>
     <div class="nb-main">
-      <aside class="nb-pages" aria-label="Pages">
-        <div class="nb-pages-head"><span>Pages</span><button type="button" class="nb-small" data-nb-new-page title="Add a page to this section">+ Page</button></div>
-        <div class="nb-page-list">${pages}</div>
+      <aside class="nb-nav" aria-label="Sections and pages" style="--nb-book:${color}">
+        <div class="nb-nav-block">
+          <div class="nb-nav-head"><span class="nb-nav-label">Sections</span><button type="button" class="nb-small" data-nb-new-section title="Add a section to this notebook">+ Section</button></div>
+          <div class="nb-sections" role="tablist" aria-label="Sections">${tabs}</div>
+        </div>
+        <div class="nb-nav-block">
+          <div class="nb-nav-head"><span class="nb-nav-label">Pages</span><button type="button" class="nb-small" data-nb-new-page title="Add a page to this section">+ Page</button></div>
+          <div class="nb-page-list">${pages}</div>
+        </div>
         <button type="button" class="nb-small nb-new-book" data-nb-new-notebook title="Add a notebook">+ Notebook</button>
       </aside>
       <div class="nb-scroll">
         <article class="nb-sheet" data-nb-sheet style="--nb-book:${color}">
           <h1 class="nb-page-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Page title" data-nb-title="1" placeholder="Untitled page">${esc(page.name || '')}</h1>
-          <p class="nb-meta">${esc(notebook.name)} · ${esc(section.name)} · ${count} ${count === 1 ? 'block' : 'blocks'}</p>
+          <p class="nb-meta">${count} ${count === 1 ? 'block' : 'blocks'}</p>
           <div class="nb-blocks" data-nb-blocks>${blocks.map(nbBlockHtml).join('') || '<p class="nb-empty-hint">This page is empty. Write a new block below.</p>'}</div>
           <button type="button" class="nb-add" data-nb-add="note" title="Add a new block at the end of the page">+ Write a new block</button>
         </article>

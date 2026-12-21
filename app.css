@@ -7932,15 +7932,23 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 .notebook-view[hidden] { display: none; }
 
-/* Where you are: the path from the shelf to the open page, under the ribbon. */
-.nb-crumb {
+/* One header under the ribbon: where you are, the notebook picker, the save
+   state and the Whiteboard button sit on one line. */
+.nb-head {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 16px;
-  background: #f4f6fa;
+  gap: 12px;
+  padding: 7px 16px;
+  background: #fff;
   border-bottom: 1px solid #d9dde5;
+}
+.nb-crumb {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: thin;
@@ -7983,17 +7991,6 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 }
 .nb-crumb-here .dot { width: 8px; height: 8px; border-radius: 50%; }
 
-.nb-top {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 9px 16px;
-  background: #fff;
-  border-bottom: 1px solid #d9dde5;
-}
-
-.nb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .nb-mark {
   display: inline-flex;
   align-items: center;
@@ -8006,24 +8003,24 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   background: #6fb3ff;
   font-size: 16px;
 }
-.nb-brand div { display: flex; flex-direction: column; min-width: 0; }
-.nb-brand b { font-size: 14px; line-height: 1.2; color: #1c2430; }
-.nb-brand span { overflow: hidden; font-size: 11px; color: #7d8697; text-overflow: ellipsis; white-space: nowrap; }
 
-.nb-book { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.nb-book > span { font: 600 9.5px var(--ui); letter-spacing: 0.08em; text-transform: uppercase; color: #7d8697; }
+/* The notebook picker sits in the path, where the notebook step belongs. */
+.nb-book { flex: 0 0 auto; display: inline-flex; align-items: center; min-width: 0; }
 .nb-book select {
-  height: 30px;
-  max-width: 260px;
-  padding: 0 8px;
-  color: #252a33;
-  background: #f7f8fb;
+  height: 26px;
+  max-width: 220px;
+  padding: 0 6px;
+  color: #1c2430;
+  background: #fff;
   border: 1px solid #cfd5df;
-  border-radius: 7px;
-  font: 600 12px var(--ui);
+  border-radius: 6px;
+  font: 700 12px var(--ui);
+  cursor: pointer;
 }
+.nb-book select:hover { background: #eef3fa; }
+.nb-book select:focus-visible { outline: 2px solid #2f6fc4; outline-offset: 1px; }
 
-.nb-top-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.nb-head-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
 .nb-saved { font-size: 11px; color: #7d8697; white-space: nowrap; }
 
 .nb-btn {
@@ -8041,34 +8038,50 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 .nb-btn[aria-pressed="true"],
 .nb-btn.on { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
 
-.nb-tabs {
-  flex: 0 0 auto;
+.nb-main { flex: 1 1 auto; display: flex; min-height: 0; }
+
+/* Sections on top, pages under them: one navigation column beside the sheet. */
+.nb-nav {
+  flex: 0 0 224px;
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  padding: 7px 14px 0;
-  overflow-x: auto;
-  background: #e4e8ef;
-  border-bottom: 1px solid #cfd5df;
-  scrollbar-width: thin;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 10px 14px;
+  overflow-y: auto;
+  background: #f7f8fb;
+  border-right: 1px solid #d9dde5;
 }
+.nb-nav-block { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.nb-nav-block + .nb-nav-block { padding-top: 11px; border-top: 1px solid #e3e7ee; }
+.nb-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 3px;
+  font: 600 9.5px var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7d8697;
+}
+
+.nb-sections { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .nb-tab {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 13px 8px;
-  color: #556070;
+  gap: 5px;
+  padding: 5px 9px;
+  color: #4d586b;
   background: transparent;
   border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-  font: 600 12.5px var(--ui);
+  border-radius: 7px;
+  font: 600 12px var(--ui);
   cursor: pointer;
 }
 .nb-tab i {
-  min-width: 18px;
+  min-width: 16px;
   padding: 1px 5px;
   color: #6b7688;
   background: rgba(40, 55, 80, 0.08);
@@ -8077,38 +8090,12 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   font-style: normal;
   text-align: center;
 }
-.nb-tab:hover { color: #1c2430; background: rgba(255, 255, 255, 0.55); }
+.nb-tab:hover { color: #1c2430; background: #e9edf4; }
 .nb-tab.on {
   color: #1c2430;
   background: #fff;
   border-color: #cfd5df;
-  margin-bottom: -1px;
   box-shadow: inset 0 3px 0 var(--nb-book, #6fb3ff);
-}
-.nb-tab-add { color: #2f6fc4; }
-
-.nb-main { flex: 1 1 auto; display: flex; min-height: 0; }
-
-.nb-pages {
-  flex: 0 0 212px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 9px 14px;
-  overflow-y: auto;
-  background: #f7f8fb;
-  border-right: 1px solid #d9dde5;
-}
-
-.nb-pages-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 5px 4px;
-  font: 600 9.5px var(--ui);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #7d8697;
 }
 
 .nb-page-list { display: flex; flex-direction: column; gap: 3px; }
@@ -8134,7 +8121,9 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
   border-color: #cfd5df;
   box-shadow: inset 3px 0 0 var(--nb-book, #6fb3ff);
 }
-.nb-new-book { margin-top: 8px; align-self: flex-start; }
+.nb-new-book { align-self: flex-start; }
+.nb-tab:focus-visible,
+.nb-page-row:focus-visible { outline: 2px solid #2f6fc4; outline-offset: 1px; }
 
 .nb-scroll {
   flex: 1 1 auto;
@@ -8466,28 +8455,32 @@ body.notebooking #stage > :not(.notebook-view) { display: none !important; }
 
 @media (max-width: 760px) {
   .ws-btn { padding: 5px 7px; font-size: 9px; letter-spacing: 0.03em; }
-  .nb-crumb { padding: 6px 10px; }
-  .nb-top { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
-  .nb-brand div span { display: none; }
-  .nb-book { order: 3; flex: 1 1 100%; }
-  .nb-book select { max-width: none; flex: 1 1 auto; width: 100%; }
-  .nb-top-tools { gap: 6px; }
-  .nb-tab { padding: 7px 10px 8px; font-size: 12px; }
+  .nb-head { gap: 8px; padding: 6px 10px; }
+  .nb-crumb { gap: 2px; padding: 0 2px; }
+  .nb-head-tools .nb-btn { padding: 5px 8px; font-size: 11px; }
+  .nb-book select { max-width: 140px; }
+  /* A small screen keeps the notebook picker and the page name in the path. */
+  .nb-crumb-part[data-nb-crumb="shelf"],
+  .nb-crumb-label,
+  .nb-crumb-sep[data-after="shelf"],
+  .nb-crumb-sep[data-after="section"] { display: none; }
+  .nb-saved { display: none; }
   .nb-main { flex-direction: column; }
-  .nb-pages {
+  .nb-nav {
     flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
     gap: 6px;
-    padding: 6px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
+    padding: 7px 10px 8px;
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid #d9dde5;
   }
-  .nb-pages-head { display: none; }
-  .nb-page-list { flex-direction: row; gap: 6px; }
-  .nb-page-row { width: auto; min-width: 112px; max-width: 170px; padding: 5px 8px; }
+  .nb-nav-block { flex-direction: row; align-items: center; gap: 6px; }
+  .nb-nav-block + .nb-nav-block { padding-top: 0; border-top: 0; }
+  .nb-nav-label { display: none; }
+  .nb-nav-head { order: 2; flex: 0 0 auto; padding: 0; }
+  .nb-sections { order: 1; flex: 1 1 auto; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .nb-page-list { order: 1; flex: 1 1 auto; flex-direction: row; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .nb-page-row { flex: 0 0 auto; width: auto; min-width: 112px; max-width: 170px; padding: 5px 8px; }
   .nb-new-book { display: none; }
   .nb-scroll { padding: 12px 8px 40px; }
   .nb-sheet { padding: 20px 16px 40px; }

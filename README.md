@@ -21,13 +21,15 @@ Then open `http://localhost:8000/`.
   items, and the chosen view stays after a reload. The library tree stays
   beside the page in Notebook view: it lists shelves, binders, folders and
   pages, marks the open page, and a click on a page opens it in the notebook.
-  A path header under the ribbon shows where you are: shelf › notebook ›
-  section › page. Click a shelf to show its row in the tree, or the notebook
-  name to open its first page. On a narrow screen the tree opens with ☰ and
-  folds away after you pick a page. The notebook has a
-  notebook picker, section tabs (each section opens on its last page), a page
-  list with block counts, and a page with an editable title and one block per
-  card in reading order. Edit in place: a group shows its cards under it, a
+  The Notebook view is one surface. One header under the ribbon shows where
+  you are (shelf › notebook picker › section › page), with the save state and
+  the Whiteboard button. Click a shelf to show its row in the tree, or pick
+  another notebook in the header. One column beside the sheet holds the
+  section tabs on top (each section opens on its last page) and the page list
+  with block counts under them. On a narrow screen the tree opens with ☰ and
+  folds away after you pick a page; sections and pages sit in two short rows
+  above the sheet. Each page has an editable title and one block per card in
+  reading order. Edit in place: a group shows its cards under it, a
   document card has editable lines (kind menu, check boxes, Enter splits a
   line, Backspace on an empty line removes it), a list card has editable
   items, a note card has an editable title and body, and To-do adds and
