@@ -377,6 +377,10 @@ let sectionPath = [];
 // The last list the person opened. The Tiles button goes back to it, so the
 // list and the whiteboard are one click apart from anywhere.
 let lastSection = null;
+// The layer the camera zoomed to from the rail, a tab, the ladder or the
+// Layers tree. The rail, tab and ladder keep it lit while the board shows its
+// cards, until another part is picked.
+let sectionFocus = '';
 let newColor = 'yellow';
 let view = { x: 70, y: 70, z: 1 };
 let penOn = false;
@@ -2150,15 +2154,17 @@ function renderDeletedPanel() {
 
 // The board that most of the open list lives on. A list in a form holds cards
 // from many boards, so Whiteboard goes to the board that holds the most of them.
-function sectionBoard() {
-  if (!sectionView) return null;
-  const form = formFor(sectionView);
-  const cards = form ? formCards(form) : sectionCards(sectionView);
+function bestBoard(cards) {
   const score = new Map();
   for (const card of cards) if (card.pageId) score.set(card.pageId, (score.get(card.pageId) || 0) + 1);
   let best = null;
   for (const [id, count] of score) if (!best || count > best.count) best = { id, count };
   return best ? best.id : null;
+}
+
+function sectionBoard() {
+  if (!sectionView) return null;
+  return bestBoard(listCards(sectionView));
 }
 
 function listCards(key) {
@@ -2168,8 +2174,9 @@ function listCards(key) {
 }
 
 function showWhiteboard() {
-  const cards = sectionView ? listCards(sectionView) : [];
-  const target = sectionView ? sectionBoard() : null;
+  const key = sectionView;
+  const cards = key ? listCards(key) : [];
+  const target = key ? sectionBoard() : null;
   tagFilter = '';
   wordFilter = '';
   sectionView = null;
@@ -2177,6 +2184,9 @@ function showWhiteboard() {
   const hit = target ? findPage(target) : null;
   if (hit && (!active.pageId || active.pageId !== target)) selectPage(target);
   else backToBoard();
+  // The rail, tab or ladder step keeps its light while its cards are in view.
+  sectionFocus = key ? layerOfSection(key) : '';
+  paintNavMarks();
   // The cards of the list that live on this board come up picked, so the eye
   // finds them on the whiteboard at once.
   const here = active.kind === 'page' ? active.pageId : null;
@@ -2749,7 +2759,39 @@ function currentLayer() {
   if (sectionView && SECTION_LAYER[sectionView]) return SECTION_LAYER[sectionView];
   if (active.kind === 'inbox') return 'idea';
   if (indexStack.length) return 'group';
+  if (sectionFocus) return sectionFocus;
   return 'folder';
+}
+
+// The list a layer points at, and the layer a list belongs to.
+function layerKeyFor(name) {
+  const layer = layerFor(name) || name;
+  const form = FORMS.find((f) => f.name.toLowerCase() === String(layer || '').toLowerCase());
+  return RAIL_VIEW[String(layer || '').toLowerCase()] || (form ? 'form-' + form.n : '');
+}
+
+function layerOfSection(key) {
+  if (!key) return '';
+  const form = formFor(key);
+  if (form) return form.name.toLowerCase();
+  return SECTION_LAYER[key] || '';
+}
+
+// The list the rail, the tabs and the ladder mark as current. A layer the
+// camera zoomed to counts as current while its cards stay in view.
+function activeListKey() {
+  if (sectionView) return sectionView;
+  if (!sectionFocus) return '';
+  return layerKeyFor(sectionFocus);
+}
+
+// Redraw the marks that show which part of the navigation is picked.
+function paintNavMarks() {
+  renderRail();
+  renderTabs();
+  renderCats();
+  renderTree();
+  syncSectionSwitch();
 }
 
 function renderRail() {
@@ -2846,23 +2888,64 @@ function openLayerMenu(x, y, name) {
   if (items.length) openCtxMenu(x, y, items);
 }
 
-// Open a section from the rail, the tabs or the ladder. Every list lives in the
-// whiteboard, so the Notebook view steps back to the whiteboard first.
-function openNavSection(key) {
+// Open a section list on the whiteboard. The Notebook view steps back to the
+// whiteboard first, because a list sits on the board.
+function openNavSection(key, path = []) {
   if (!key) return;
   if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
-  openSection(key);
+  openSection(key, null, path);
+}
+
+// Select any part of the library and the camera zooms to its work: the cards
+// under that layer or list, on the board that holds the most of them, come up
+// framed and picked, and the rail, tab or ladder step stays lit. A part that
+// has no cards on a board (a shelf, binder, folder or board list, or an empty
+// form) gives false, so its own list opens with the documents under it.
+function zoomToList(key, path = []) {
+  if (!key) return false;
+  const cards = listCards(key);
+  const target = bestBoard(cards);
+  const hit = target ? findPage(target) : null;
+  if (!hit) return false;
+  const ids = new Set(hit.page.notes.map((note) => note.id));
+  const pick = cards.filter((card) => card.pageId === target && ids.has(card.id)).map((card) => card.id);
+  if (!pick.length) return false;
+  if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+  tagFilter = '';
+  wordFilter = '';
+  sectionView = null;
+  lastSection = key;
+  sectionPath = Array.isArray(path) ? path.slice() : [];
+  if (active.kind !== 'page' || active.pageId !== target) selectPage(target);
+  sectionFocus = layerOfSection(key);
+  selected = new Set(pick);
+  sel = pick[0];
+  persist();
+  renderAll();
+  // The page fit runs on the next frame, so this frame comes after it.
+  const picked = activeNotes().filter((note) => selected.has(note.id));
+  requestAnimationFrame(() => requestAnimationFrame(() => frameNotes(picked, 0)));
+  const form = formFor(key);
+  const label = form ? form.name : (CATS.find((cat) => cat.key === key) || {}).label || 'Section';
+  toast(`${label} · ${plural(pick.length, 'card')} in view.`);
+  return true;
+}
+
+// A click from the navigation: zoom the whiteboard to the part, or open its
+// list page when it has no cards on a board.
+function goToList(key, path = []) {
+  if (zoomToList(key, path)) return;
+  openNavSection(key, path);
 }
 
 function openLayer(name) {
   const layer = layerFor(name) || name;
-  const form = FORMS.find((f) => f.name.toLowerCase() === String(layer || '').toLowerCase());
-  const key = RAIL_VIEW[String(layer || '').toLowerCase()] || (form ? 'form-' + form.n : '');
+  const key = layerKeyFor(layer);
   if (!key) {
     toast(`No list at the ${layer} layer yet.`);
     return;
   }
-  openNavSection(key);
+  goToList(key);
 }
 
 // Open the Layers group in the library tree, scroll to it and flash the row.
@@ -2925,9 +3008,10 @@ function formFor(key) {
 
 function renderTabs() {
   if (!tabsEl) return;
-  const anyOn = FORM_TABS.some((tab) => tab.key === sectionView);
+  const view = activeListKey();
+  const anyOn = FORM_TABS.some((tab) => tab.key === view);
   tabsEl.innerHTML = FORM_TABS.map((tab, i) => {
-    const on = tab.key === sectionView;
+    const on = tab.key === view;
     return `<button class="tab" role="tab" data-tab="${tab.key}" aria-selected="${on}" aria-controls="section-view" tabindex="${on || (!anyOn && i === 0) ? 0 : -1}" style="--c:${tab.color}" title="Form ${tab.form.n}: ${tab.form.name}"><span class="tdot" aria-hidden="true"></span>${tab.label}</button>`;
   }).join('');
   settleBar(tabsEl);
@@ -2935,8 +3019,9 @@ function renderTabs() {
 
 function renderCats() {
   if (!catsEl) return;
+  const view = activeListKey();
   const items = CATS.map((cat) => {
-    const on = sectionView === cat.key || (!sectionView && cat.key === 'boards');
+    const on = view === cat.key || (!view && cat.key === 'boards');
     const rung = cat.rung ? `<span class="cat-rung" aria-hidden="true">${cat.rung}</span>` : '';
     const title = cat.rung ? `Rung ${cat.rung} of ${RUNGS}: ${cat.size}` : cat.size;
     return `<button class="cat" data-cat="${cat.key}" aria-pressed="${on}" style="--c:${cat.color}" title="${esc(title)}"><span class="tdot" aria-hidden="true"></span>${rung}${cat.label}</button>`;
@@ -2990,6 +3075,7 @@ function settleBar(bar) {
 function openSection(key, focusId = null, path = []) {
   sectionView = key;
   lastSection = key;
+  sectionFocus = '';
   sectionPath = Array.isArray(path) ? path.slice() : [];
   // The bookshelf view belongs to the Shelves step. Other steps use the grid.
   if (key !== 'shelves' && sectionMode === 'bookshelf') sectionMode = 'board';
@@ -3004,6 +3090,7 @@ function openSection(key, focusId = null, path = []) {
 
 function backToBoard() {
   sectionView = null;
+  sectionFocus = '';
   indexStack = [];
   viewParent = null;
   renderAll();
@@ -4027,7 +4114,7 @@ function openInside(kind, id) {
     toast(`This ${kind} is gone.`);
     return;
   }
-  openSection(next.key, null, next.path);
+  openNavSection(next.key, next.path);
 }
 
 function findNoteEverywhere(id) {
@@ -7585,6 +7672,7 @@ function toggleOutlineSection(key) {
 function selectInbox() {
   if (active.kind === 'page') lastBoardId = active.pageId;
   sectionView = null;
+  sectionFocus = '';
   active = { kind: 'inbox' };
   sel = null;
   selected.clear();
@@ -7600,6 +7688,7 @@ function selectPage(id) {
   if (!hit) return;
   lastBoardId = id;
   sectionView = null;
+  sectionFocus = '';
   expanded.add('nb:' + hit.notebook.id);
   expanded.add('sec:' + hit.section.id);
   if (hit.notebook.binderId) expanded.add('binder:' + hit.notebook.binderId);
@@ -7716,7 +7805,25 @@ treeEl.addEventListener('click', (event) => {
     return;
   }
   const row = event.target.closest('[data-toggle]');
-  if (row) toggle(row.dataset.toggle);
+  if (row) {
+    const key = row.dataset.toggle;
+    // The caret opens or closes one step. A click on the shelf, binder or
+    // folder itself selects it: the tree opens the branch and the list shows
+    // the documents under it.
+    if (event.target.closest('.caret')) {
+      toggle(key);
+      return;
+    }
+    const cut = key.indexOf(':');
+    const kind = key.slice(0, cut);
+    if (kind === 'binder' || kind === 'nb' || kind === 'sec') {
+      expanded.add(key);
+      persist();
+      openInside(kind === 'binder' ? 'shelf' : kind === 'nb' ? 'binder' : 'folder', key.slice(cut + 1));
+      return;
+    }
+    toggle(key);
+  }
 });
 
 treeEl.addEventListener('contextmenu', libraryTreeMenu);
@@ -15454,6 +15561,7 @@ function openIndex(id) {
   }
   chain.push(id);
   indexStack = chain;
+  sectionFocus = '';
   viewParent = id;
   sel = null;
   selected.clear();
@@ -20518,7 +20626,7 @@ searchEl.addEventListener('input', renderTree);
 tabsEl.addEventListener('click', (event) => {
   const tab = event.target.closest('[data-tab]');
   if (!tab) return;
-  openSection(tab.dataset.tab);
+  goToList(tab.dataset.tab);
 });
 
 // The form tabs are navigation too: a right-click gives the form menu.
@@ -20531,7 +20639,7 @@ tabsEl.addEventListener('contextmenu', (event) => {
   event.stopPropagation();
   openCtxMenu(event.clientX, event.clientY, [
     { head: form.name + ' · Form ' + form.n + ' of 11 · ' + form.status },
-    { label: 'Open ' + form.name, run: () => openNavSection(tab.dataset.tab) },
+    { label: 'Open ' + form.name, run: () => goToList(tab.dataset.tab) },
     { label: 'Show in the library tree', run: () => showLayerInTree(form.name) },
   ]);
 });
@@ -20573,7 +20681,8 @@ railList?.parentElement?.addEventListener('contextmenu', (event) => {
 catsEl.addEventListener('click', (event) => {
   const cat = event.target.closest('[data-cat]');
   if (!cat) return;
-  openSection(cat.dataset.cat);
+  if (zoomToList(cat.dataset.cat)) return;
+  openNavSection(cat.dataset.cat);
   requestAnimationFrame(() => revealInTree(cat.dataset.cat));
 });
 
@@ -20587,7 +20696,7 @@ catsEl.addEventListener('contextmenu', (event) => {
   event.stopPropagation();
   openCtxMenu(event.clientX, event.clientY, [
     { head: item.label + (item.rung ? ' · Rung ' + item.rung + ' of ' + RUNGS : '') },
-    { label: 'Open ' + item.label, run: () => openNavSection(item.key) },
+    { label: 'Open ' + item.label, run: () => goToList(item.key) },
     { label: 'Show in the library tree', run: () => revealInTree(item.key) },
   ]);
 });
@@ -22478,7 +22587,7 @@ function sectionGroups() {
 
 function activeSectionId() {
   if (wsMode === 'notebook') return 'notebook';
-  return sectionView || 'whiteboard';
+  return activeListKey() || 'whiteboard';
 }
 
 function activeSection() {
@@ -22581,7 +22690,10 @@ function goSection(id) {
     return;
   }
   if (sectionView) showWhiteboard();
-  else syncSectionSwitch();
+  else {
+    sectionFocus = '';
+    paintNavMarks();
+  }
 }
 
 $('section-btn')?.addEventListener('click', (event) => {
@@ -22638,6 +22750,7 @@ function setWorkspace(mode, tell = true) {
     nbEnsurePage();
     nbTreeFocusId = '';
     sectionView = null;
+    sectionFocus = '';
     // The library tree stays next to the notebook, so the page path is in view.
     if (!sidebarIsFolded() && document.body.classList.contains('sidebar-closed')) {
       document.body.classList.remove('sidebar-closed');
@@ -22895,6 +23008,26 @@ function renderNbTree() {
   const hit = nbHit();
   if (!wrap || !hit) return;
   wrap.innerHTML = nbTreeHeadHtml() + nbTreeHtml(hit);
+}
+
+// The tree keys a shelf or binder holds: itself, its binders or sections, and
+// the sections.
+function nbTreeBranchKeys(key) {
+  const cut = key.indexOf(':');
+  const kind = key.slice(0, cut);
+  const id = key.slice(cut + 1);
+  const keys = [key];
+  if (kind === 'shelf') {
+    for (const nb of data.notebooks) {
+      if (nb.binderId !== id) continue;
+      keys.push('book:' + nb.id);
+      for (const sec of nb.sections || []) keys.push('sec:' + sec.id);
+    }
+  } else if (kind === 'book') {
+    const nb = data.notebooks.find((n) => n.id === id);
+    for (const sec of (nb && nb.sections) || []) keys.push('sec:' + sec.id);
+  }
+  return keys;
 }
 
 function nbTreeExpandAll() {
@@ -23285,8 +23418,15 @@ function nbClick(event) {
   }
   if (data.nbTreeToggle) {
     const key = data.nbTreeToggle;
-    if (nbTreeOpen.has(key)) nbTreeOpen.delete(key);
-    else nbTreeOpen.add(key);
+    // The caret opens or closes one step. A click on a shelf or binder name
+    // opens its whole branch, so every section and page under it shows, or
+    // closes the branch when it is already open.
+    const branch = btn.classList.contains('nb-tw') ? [key] : nbTreeBranchKeys(key);
+    const allOpen = branch.every((k) => nbTreeOpen.has(k));
+    for (const k of branch) {
+      if (allOpen) nbTreeOpen.delete(k);
+      else nbTreeOpen.add(k);
+    }
     renderNbTree();
     return;
   }
