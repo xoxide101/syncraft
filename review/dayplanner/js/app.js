@@ -1,42 +1,42 @@
 // Dayplanner mockup boot: state, render loop, dialogs, timer and routing.
 
-import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261220e';
-import { loadState, saveState, resetState } from './store.js?v=20261220e';
+import { dateKey, clamp, uid, startOfWeek, esc } from './logic.js?v=20261221a';
+import { loadState, saveState, resetState } from './store.js?v=20261221a';
 import {
   VIEW_META, renderView, sidebarHtml, topbarHtml, captureDialogHtml, quickCaptureDialogHtml, historyDialogHtml, searchDialogHtml,
   searchResultsHtml, formatClock, subjectOf, themeDialogHtml, itemDialogHtml, objectDialogHtml, recordEditDialogHtml, phoneTileDialogHtml,
-} from './views.js?v=20261220e';
-import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261220e';
-import { objectInfo } from './objects.js?v=20261220e';
-import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261220e';
+} from './views.js?v=20261221a';
+import { normalizeNavGroup, navGroupOf } from './views-core.js?v=20261221a';
+import { objectInfo } from './objects.js?v=20261221a';
+import { loadTheme, saveTheme, applyTheme, normalizeTheme, themeDef } from './theme.js?v=20261221a';
 import {
   loadFrontEnds, saveFrontEnds, normalizeFrontEnd, normalizeFrontEndState, frontEndDef, frontStyleDef,
   frontEndForView, setFrontEndTheme, setFrontEndStyle, setFrontEndMatch, applyFrontEndLook,
-} from './front-ends.js?v=20261220e';
-import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261220e';
+} from './front-ends.js?v=20261221a';
+import { handleClick, handleSubmit, handleInput, handleChange, handleCmd, handleDrop, applyTimelineEdit, recordBuilderUndo } from './actions.js?v=20261221a';
 import {
   loadDashLayout, saveDashLayout, defaultDashLayout, normalizeDashLayout, pagerTarget, HEIGHT_STEP_PX, HEIGHT_MIN, HEIGHT_MAX, TILE_MIN_H,
   DASH_COLUMNS, setWidgetSize, setWidgetColumn, widgetMinW, placeWidget, packGrid, setDashWeatherPlace, widgetDef, tidyScreenSizes,
   screenEmptyRatio, DASH_KEY, DASH_VERSION, focusDashLayout, sortPageByPriority, saveTidySnapshot, tileAutoScrollStep,
-} from './dashboard.js?v=20261220e';
-import { icon } from './icons.js?v=20261220e';
-import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261220e';
-import { viewToday, tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261220e';
-import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261220e';
-import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261220e';
+} from './dashboard.js?v=20261221a';
+import { icon } from './icons.js?v=20261221a';
+import { fetchLiveWeather, searchWeatherPlace, normalizeWeather } from './weather.js?v=20261221a';
+import { viewToday, tileSetupHtml, calculatorDialogHtml, tileTemplatesDialogHtml, tileBuilderDialogHtml } from './views-plan.js?v=20261221a';
+import { getBuilderTile, builtinTileSpec, defaultBuilderTile, normalizeBuilderTile } from './tile-builder.js?v=20261221a';
+import { calcInitial, calcPress, normalizeCalcState, calcKeyFromKeyboard } from './calculator.js?v=20261221a';
 import {
   loadStatLinks, saveStatLinks, defaultStatLinks, normalizeStatLinks, statDialogHtml, statTarget,
-} from './stat-links.js?v=20261220e';
-import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261220e';
-import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261220e';
-import { startViewFor } from './start-pref.js?v=20261220e';
-import { loadPhoneTileConfig, resetPhoneTileConfig, normalizePhoneTileConfig, phoneTileComponent, phoneTileNeighbor, PHONE_TILE_HOLD_MS } from './phone-tiles.js?v=20261220e';
-import { decodeTemplateShare } from './planner-templates.js?v=20261220e';
-import { loadNeededUi, loadNeededViews } from './needed.js?v=20261220e';
-import { dueReminders } from './reminders.js?v=20261220e';
-import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261220e';
-import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261220e';
-import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261220e';
+} from './stat-links.js?v=20261221a';
+import { clockTimeParts, formatClockDate, clockAngles, clockWeek } from './clocktile.js?v=20261221a';
+import { resetTileTemplates, resolveTileTemplate } from './tile-templates.js?v=20261221a';
+import { startViewFor } from './start-pref.js?v=20261221a';
+import { loadPhoneTileConfig, resetPhoneTileConfig, normalizePhoneTileConfig, phoneTileComponent, phoneTileNeighbor, PHONE_TILE_HOLD_MS } from './phone-tiles.js?v=20261221a';
+import { decodeTemplateShare } from './planner-templates.js?v=20261221a';
+import { loadNeededUi, loadNeededViews } from './needed.js?v=20261221a';
+import { dueReminders } from './reminders.js?v=20261221a';
+import { loadRecordFilters, saveRecordFilters } from './record-model.js?v=20261221a';
+import { GUEST, SELF, canEditRoom } from './permissions.js?v=20261221a';
+import { installPhonePreviewDrag, installBuilderBlockDrag } from './drag-handlers.js?v=20261221a';
 
 const TIMER_RING_C = 2 * Math.PI * 110;
 
@@ -84,6 +84,7 @@ const ui = {
   miniMode: 'mini',
   frontEnd: 'glance',
   frontEnds: bootFrontEnds,
+  frontMenu: false,
   navOpen: false,
   navCollapsed: bootNav.collapsed,
   navGroup: bootNav.group,
@@ -999,6 +1000,33 @@ function setFrontEnd(id) {
   toast(`Front end · ${frontEndDef(want).name}`);
 }
 
+// The corner section switch: open or close the list of front ends, and pick
+// one from the list.
+function toggleFrontMenu() {
+  ui.frontMenu = !ui.frontMenu;
+  render();
+  if (ui.frontMenu) {
+    const item = document.querySelector('#fe-sw-menu .fe-sw-item.on');
+    if (item) item.focus({ preventScroll: true });
+  }
+}
+
+function pickFrontEnd(id) {
+  ui.frontMenu = false;
+  setFrontEnd(id || 'glance');
+}
+
+function closeFrontMenu() {
+  if (!ui.frontMenu) return;
+  ui.frontMenu = false;
+  const wrap = document.querySelector('.fe-sw');
+  if (wrap) wrap.classList.remove('open');
+  const btn = document.getElementById('fe-sw-btn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  const menu = document.getElementById('fe-sw-menu');
+  if (menu) menu.hidden = true;
+}
+
 function openHistory() {
   const dlg = document.getElementById('history-dialog');
   if (!dlg) return;
@@ -1910,6 +1938,9 @@ const app = {
   setFrontStyle,
   setFrontMatch,
   setFrontEnd,
+  toggleFrontMenu,
+  pickFrontEnd,
+  closeFrontMenu,
   openItem,
   openNewItem,
   openRecordEdit,
@@ -1986,6 +2017,7 @@ function bindEvents() {
         return;
       }
     }
+    if (ui.frontMenu && !t.closest('.fe-sw')) closeFrontMenu();
     const nav = t.closest('[data-nav]');
     if (nav) {
       e.preventDefault();
@@ -2142,6 +2174,21 @@ function bindEvents() {
           return;
         }
       }
+    }
+    if (ui.frontMenu && e.key === 'Escape') {
+      e.preventDefault();
+      closeFrontMenu();
+      const swBtn = document.getElementById('fe-sw-btn');
+      if (swBtn) swBtn.focus();
+      return;
+    }
+    if (ui.frontMenu && e.target && e.target.closest && e.target.closest('.fe-sw-menu') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const swItems = [...document.querySelectorAll('#fe-sw-menu .fe-sw-item')];
+      const swAt = swItems.indexOf(document.activeElement);
+      const swNext = e.key === 'ArrowDown' ? (swAt + 1) % swItems.length : (swAt - 1 + swItems.length) % swItems.length;
+      if (swItems[swNext]) swItems[swNext].focus();
+      return;
     }
     if (document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape' && ui.navOpen && window.innerWidth <= 1040) {

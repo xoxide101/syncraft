@@ -38,7 +38,7 @@ button, input, select { font-family: var(--ui); }
 
 .topbar {
   position: relative;
-  z-index: 40;
+  z-index: 46;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -103,6 +103,85 @@ button, input, select { font-family: var(--ui); }
 /* A step above the list: a shelf, a binder or a folder. A click goes back. */
 .crumb-up { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .crumb-up:hover { color: var(--ink); text-decoration: underline; }
+
+/* The one place to move between sections: Whiteboard, Notebook and Tiles.
+   It sits in the top bar corner and always shows the name of the section you
+   are in. A click opens the list of every section. */
+.section-switch { flex: 0 0 auto; }
+.section-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px 0 10px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  font: 600 12px var(--ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.section-btn:hover,
+.section-switch.open .section-btn { background: #363b45; border-color: rgba(255, 255, 255, 0.3); }
+.section-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-ico { color: var(--accent); font-size: 14px; line-height: 1; }
+.section-name { letter-spacing: 0.03em; }
+.section-caret { color: var(--dim); font-size: 10px; line-height: 1; transition: transform 0.12s; }
+.section-switch.open .section-caret { transform: rotate(180deg); }
+.section-menu {
+  position: fixed;
+  z-index: 95;
+  min-width: 268px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  background: #23262d;
+  border: 1px solid #3a3f48;
+  border-radius: 10px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+.section-menu[hidden] { display: none; }
+.section-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  color: #e6e8ec;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+.section-item:hover,
+.section-item:focus-visible { background: #343840; outline: none; }
+.section-item.on { background: rgba(255, 209, 102, 0.14); }
+.section-item-ico {
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1;
+}
+.section-item-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 600 12.5px var(--ui);
+}
+.section-item-text small { color: var(--dim); font-size: 11px; font-weight: 400; line-height: 1.35; white-space: normal; }
+.section-item-check { flex: 0 0 auto; margin-top: 2px; color: var(--accent); font-size: 12px; font-weight: 700; }
 
 .actions {
   display: flex;
@@ -3547,32 +3626,6 @@ body.sectioning .stage .object-bar { display: none; }
 
 /* ----------------------------------------------------------------- dialogs */
 
-/* One switch between the whiteboard and the last list. It sits at the right of
-   the menu bar, so it is in the same place in every view. */
-.mode-switch {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 4px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #dfe3e8;
-  font: 600 10px var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.mode-switch:hover { background: rgba(255, 255, 255, 0.1); }
-
-.mode-switch.on {
-  border-color: rgba(255, 209, 102, 0.7);
-  color: #ffd166;
-}
-
-.mode-switch:disabled { opacity: 0.4; cursor: default; }
-
 .dialog {
   width: min(92vw, 380px);
   max-height: 96vh;
@@ -6098,6 +6151,19 @@ colour, so any colour works. */
 
 /* A crowded screen: the library folds away, the colours go off the top bar, and
    the window keeps the space for the work. */
+/* Below a wide window the brand keeps only its mark, so the section switch,
+   the path and the actions stay in one row with no sideways scroll. */
+@media (max-width: 1100px) {
+  .brand-text { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .build-link #build-name, .build-link #build-rev { display: none; }
+  /* A crowded top bar scrolls sideways instead of widening the page. */
+  .topbar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .topbar::-webkit-scrollbar { height: 0; }
+}
+
 @media (max-width: 900px) {
   #nav-toggle { display: inline-flex; }
   .topbar .colors { display: none; }
@@ -6135,6 +6201,8 @@ colour, so any colour works. */
   .cats-label { display: none; }
 
   .crumbs { font-size: 12px; }
+  .section-btn { min-height: 32px; padding: 0 9px; }
+  .section-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
   .actions #fit { display: none; }
 
   .dialog.rules-dialog { width: 100vw; max-height: 100vh; border-radius: 0; }
@@ -7912,8 +7980,12 @@ body.wm .brand-text p { color: #d7e6fa; }
 body.wm .topbar .btn, body.wm .topbar select, body.wm .zoom-num { color: #111; background: linear-gradient(#ffffff, #dcd9d3); border: 1px solid #7e7a73; border-radius: 3px; }
 body.wm .topbar .btn.primary { background: linear-gradient(#ffe08a, #f2b73d); border-color: #9c7a1e; color: #2a1d00; }
 body.wm .menubar { background: linear-gradient(#f4f3f0, #d7d4ce); border-bottom: 1px solid #8e8a83; }
-body.wm .menu-root, body.wm .mode-switch { color: #111; }
-body.wm .menu-root:hover, body.wm .menu-root[aria-expanded="true"], body.wm .mode-switch:hover { background: #cfe3fa; color: #111; }
+body.wm .menu-root { color: #111; }
+body.wm .menu-root:hover, body.wm .menu-root[aria-expanded="true"] { background: #cfe3fa; color: #111; }
+body.wm .section-btn { color: #111; background: linear-gradient(#ffffff, #dcd9d3); border-color: #7e7a73; border-radius: 999px; }
+body.wm .section-btn:hover, body.wm .section-switch.open .section-btn { background: #cfe3fa; }
+body.wm .section-ico { color: #174a86; }
+body.wm .section-caret { color: #444; }
 body.wm .ribbon { background: linear-gradient(#f4f3f0, #e2dfd9); border-bottom: 1px solid #8e8a83; color: #111; }
 body.wm .ribbon-tabs { background: #d7d4ce; }
 body.wm .ribbon-tab { color: #222; }
@@ -7958,38 +8030,8 @@ body.wm .store-text { color: #111; }
 body.wm .empty .card { color: #111; }
 
 /* ----------------------------------------------------------------- notebook */
-/* The main view switch: Whiteboard or Notebook. The same page, two views. */
-
-.ws-switch {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  margin-left: 8px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-}
-
-.ws-btn {
-  padding: 5px 10px;
-  color: #cfd2d8;
-  background: transparent;
-  border: 0;
-  font: 600 10px var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.ws-btn + .ws-btn { border-left: 1px solid rgba(255, 255, 255, 0.14); }
-.ws-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
-.ws-btn.on { color: var(--accent-ink); background: var(--accent); }
-.ws-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-body.notebooking .mode-switch { display: none; }
-body.notebooking .ws-switch { margin-left: auto; }
+/* The main view switch (Whiteboard, Notebook, Tiles) now lives in the top bar
+   corner, covered by the .section-switch rules near the top of this file. */
 
 /* The Notebook view takes the whole stage. The board stays underneath. The
    library tree stays beside the stage, so pages are one click away. */

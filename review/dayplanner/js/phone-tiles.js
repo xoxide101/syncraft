@@ -4,8 +4,8 @@
 // component, label, tone and tile geometry. It saves in localStorage under
 // PHONE_TILES_KEY. Pure data: no DOM here, so tests can check the layout.
 
-import { miniMapModel } from './mini-map.js?v=20261220e';
-import { WIDGET_REGISTRY } from './widget-registry.js?v=20261220e';
+import { miniMapModel } from './mini-map.js?v=20261221a';
+import { WIDGET_REGISTRY } from './widget-registry.js?v=20261221a';
 
 export const PHONE_TILES_KEY = 'studyplanner.mock.phonetiles.v1';
 export const PHONE_TILE_VERSION = 1;

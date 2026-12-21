@@ -2199,11 +2199,6 @@ function showTiles() {
   openSection(lastSection, null, sectionPath);
 }
 
-$('mode-switch')?.addEventListener('click', () => {
-  if (sectionView) showWhiteboard();
-  else showTiles();
-});
-
 function renderTagFilter(count) {
   const el = $('tag-filter');
   if (!el) return;
@@ -2387,6 +2382,7 @@ function renderAll() {
   renderCats();
   renderSection();
   renderNotebook();
+  syncSectionSwitch();
   renderTopColors();
   paintSwatches();
   saveOpenView();
@@ -2454,20 +2450,6 @@ function renderChrome() {
     putIn.textContent = count > 1 ? `Put ${count} in…` : 'Put in…';
   }
   $('back').hidden = indexStack.length === 0;
-  // One switch in the top bar. On a list it reads Whiteboard. On the board it
-  // reads Tiles and brings the last list back.
-  const mode = $('mode-switch');
-  if (mode) {
-    const canvasMode = !sectionView;
-    mode.textContent = canvasMode ? '☰ Tiles' : '▦ Whiteboard';
-    mode.title = canvasMode
-      ? (lastSection ? 'Back to the last list' : 'Open a list first')
-      : 'Show the whiteboard';
-    mode.disabled = canvasMode && !lastSection;
-    mode.classList.toggle('on', !canvasMode);
-    mode.setAttribute('aria-pressed', canvasMode ? 'false' : 'true');
-    mode.setAttribute('aria-label', canvasMode ? 'Show the last list' : 'Show the whiteboard');
-  }
   renderSizePanel();
 }
 
@@ -16250,8 +16232,9 @@ function appMenuItems(key) {
   return [
     ...base,
     { sep: true },
-    { label: 'Whiteboard view', hint: wsMode === 'whiteboard' ? 'in use' : 'switch', action: () => setWorkspace('whiteboard') },
-    { label: 'Notebook view', hint: wsMode === 'notebook' ? 'in use' : 'switch', action: () => setWorkspace('notebook') },
+    { label: 'Whiteboard view', hint: activeSectionId() === 'whiteboard' ? 'in use' : 'switch', action: () => goSection('whiteboard') },
+    { label: 'Notebook view', hint: activeSectionId() === 'notebook' ? 'in use' : 'switch', action: () => goSection('notebook') },
+    { label: 'Tiles view', hint: activeSectionId() === 'tiles' ? 'in use' : 'switch', action: () => goSection('tiles') },
     { sep: true },
     { label: 'Open in page window', hint: 'full page', action: () => openPageWindow(sel || null, { mode: 'full' }) },
     { label: 'New window', hint: 'Ctrl+M', action: openNewWindow },
@@ -22108,20 +22091,140 @@ function nbEnsurePage() {
   if (pick.notebook.binderId) expanded.add('binder:' + pick.notebook.binderId);
 }
 
-function wsButtons() {
-  for (const btn of document.querySelectorAll('[data-ws]')) {
-    const on = btn.dataset.ws === wsMode;
-    btn.classList.toggle('on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
+// The one switch for moving between sections. It sits in the top bar corner
+// and always shows the name of the section you are in. A click opens the
+// list: Whiteboard, Notebook and Tiles. More sections go in this list.
+const SECTIONS = [
+  { id: 'whiteboard', name: 'Whiteboard', ico: '▦', hint: 'The freeform board. Cards stay where you put them.' },
+  { id: 'notebook', name: 'Notebook', ico: '▤', hint: 'The same page as a notebook. Write in place.' },
+  { id: 'tiles', name: 'Tiles', ico: '☰', hint: 'Lists of forms and what is filed in them.' },
+];
+
+function activeSectionId() {
+  if (wsMode === 'notebook') return 'notebook';
+  return sectionView ? 'tiles' : 'whiteboard';
 }
+
+function renderSectionMenu() {
+  const menu = $('section-menu');
+  if (!menu) return;
+  const here = activeSectionId();
+  menu.innerHTML = SECTIONS.map((s) => {
+    const on = s.id === here;
+    return `<button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="section-item${on ? ' on' : ''}" data-section-pick="${s.id}" title="${esc(s.hint)}">` +
+      `<span class="section-item-ico" aria-hidden="true">${s.ico}</span>` +
+      `<span class="section-item-text">${esc(s.name)}<small>${esc(s.hint)}</small></span>` +
+      (on ? '<span class="section-item-check" aria-hidden="true">✓</span>' : '') +
+      '</button>';
+  }).join('');
+}
+
+function syncSectionSwitch() {
+  const btn = $('section-btn');
+  if (!btn) return;
+  const sec = SECTIONS.find((s) => s.id === activeSectionId()) || SECTIONS[0];
+  const ico = $('section-ico');
+  const name = $('section-name');
+  if (ico) ico.textContent = sec.ico;
+  if (name) name.textContent = sec.name;
+  btn.title = `Section: ${sec.name}. Click to change.`;
+  btn.setAttribute('aria-label', btn.title);
+  renderSectionMenu();
+}
+
+function closeSectionMenu(returnFocus = false) {
+  const wrap = $('section-switch');
+  const btn = $('section-btn');
+  const menu = $('section-menu');
+  if (!wrap || !menu || menu.hidden) return;
+  menu.hidden = true;
+  wrap.classList.remove('open');
+  btn?.setAttribute('aria-expanded', 'false');
+  if (returnFocus) btn?.focus();
+}
+
+function openSectionMenu() {
+  const wrap = $('section-switch');
+  const btn = $('section-btn');
+  const menu = $('section-menu');
+  if (!wrap || !btn || !menu) return;
+  renderSectionMenu();
+  wrap.classList.add('open');
+  btn.setAttribute('aria-expanded', 'true');
+  menu.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8));
+  const top = Math.min(r.bottom + 6, Math.max(8, window.innerHeight - menu.offsetHeight - 8));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  menu.querySelector('.section-item.on')?.focus({ preventScroll: true });
+}
+
+function goSection(id) {
+  closeSectionMenu();
+  if (id === 'notebook') {
+    setWorkspace('notebook');
+    return;
+  }
+  if (id === 'tiles') {
+    if (wsMode !== 'whiteboard') setWorkspace('whiteboard', false);
+    if (lastSection) openSection(lastSection, null, sectionPath);
+    else openSection('workbench', null, []);
+    return;
+  }
+  // Whiteboard: show the board with no list in the way.
+  if (wsMode !== 'whiteboard') {
+    sectionView = null;
+    setWorkspace('whiteboard', false);
+    return;
+  }
+  if (sectionView) showWhiteboard();
+  else syncSectionSwitch();
+}
+
+$('section-btn')?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const menu = $('section-menu');
+  if (menu && !menu.hidden) closeSectionMenu();
+  else openSectionMenu();
+});
+
+$('section-menu')?.addEventListener('click', (event) => {
+  const pick = event.target.closest('[data-section-pick]');
+  if (pick) goSection(pick.dataset.sectionPick);
+});
+
+$('section-switch')?.addEventListener('keydown', (event) => {
+  const menu = $('section-menu');
+  if (!menu) return;
+  if (menu.hidden) {
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && event.target.id === 'section-btn') {
+      event.preventDefault();
+      openSectionMenu();
+    }
+    return;
+  }
+  const items = [...menu.querySelectorAll('.section-item')];
+  const at = items.indexOf(document.activeElement);
+  if (event.key === 'Escape') { event.preventDefault(); closeSectionMenu(true); }
+  else if (event.key === 'ArrowDown') { event.preventDefault(); items[(at + 1 + items.length) % items.length]?.focus(); }
+  else if (event.key === 'ArrowUp') { event.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+  else if (event.key === 'Home') { event.preventDefault(); items[0]?.focus(); }
+  else if (event.key === 'End') { event.preventDefault(); items[items.length - 1]?.focus(); }
+  else if (event.key === 'Tab') closeSectionMenu();
+});
+
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#section-switch')) closeSectionMenu();
+});
+window.addEventListener('resize', () => closeSectionMenu());
 
 function applyWorkspace() {
   const on = wsMode === 'notebook';
   document.body.classList.toggle('notebooking', on);
   const el = document.getElementById('notebook-view');
   if (el && !on) el.hidden = true;
-  wsButtons();
+  syncSectionSwitch();
 }
 
 function setWorkspace(mode, tell = true) {
@@ -23075,11 +23178,6 @@ nbViewEl?.addEventListener('keydown', (event) => {
 
 nbViewEl?.addEventListener('click', nbClick);
 nbViewEl?.addEventListener('change', nbChange);
-
-document.getElementById('ws-switch')?.addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-ws]');
-  if (btn) setWorkspace(btn.dataset.ws);
-});
 
 applyWorkspace();
 

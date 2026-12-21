@@ -1747,8 +1747,17 @@ test('front ends: Mini Map, Map, Glance and Core can match or use their own them
   assert.deepEqual(order, ['mini-map', 'map', 'glance', 'core']);
   assert.ok(side.includes('class="fe-nav-btn on" data-act="front-end" data-front="core"'));
   const top = topbarHtml({ state: seed, ui, todayKey: T });
-  const barOrder = [...top.matchAll(/class="fe-bar-btn[^"]*" data-act="front-end" data-front="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(barOrder, ['mini-map', 'map', 'glance', 'core']);
+  // The corner section switch lists the same four front ends, in the same order.
+  assert.ok(!top.includes('fe-bar-btn'));
+  const switchOrder = [...top.matchAll(/class="fe-sw-item[^"]*" data-act="front-pick" data-front="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(switchOrder, ['mini-map', 'map', 'glance', 'core']);
+  assert.ok(top.includes('class="fe-sw-btn"'));
+  assert.ok(top.includes('<span class="fe-sw-name">Dashboard</span>') || top.includes('<span class="fe-sw-name">Core</span>'));
+  assert.ok(top.includes('id="fe-sw-menu" role="menu" aria-label="Sections" hidden>'));
+  assert.ok(!top.includes('fe-bar'));
+  const topOpen = topbarHtml({ state: seed, ui: { ...ui, frontMenu: true }, todayKey: T });
+  assert.ok(topOpen.includes('class="fe-sw open"'));
+  assert.ok(!topOpen.includes('id="fe-sw-menu" role="menu" aria-label="Sections" hidden>'));
   assert.deepEqual([...frontEndBarHtml(ui).matchAll(/data-front="([^"]+)"/g)].map((m) => m[1]), ['mini-map', 'map', 'glance', 'core']);
   assert.ok(top.includes('data-act="view-format-toggle"'));
   assert.ok(top.includes('data-next="mini-map"'));

@@ -2,7 +2,7 @@
 // pure CSS pattern (no image files), so the covers page and the small banner
 // on At a glance stay light and work offline.
 
-import { esc } from './logic.js?v=20261220e';
+import { esc } from './logic.js?v=20261221a';
 
 export const COVERS = [
   { id: 'floral', name: 'Wildflowers', cls: 'cover-floral' },

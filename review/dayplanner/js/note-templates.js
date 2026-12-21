@@ -1,7 +1,7 @@
 // Structured note templates and small note helpers. Pure data and functions,
 // so the tests can run them alone.
 
-import { uid } from './logic.js?v=20261220e';
+import { uid } from './logic.js?v=20261221a';
 
 export const NOTE_TEMPLATES = [
   {
