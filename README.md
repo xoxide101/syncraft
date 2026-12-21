@@ -225,6 +225,11 @@ Then open `http://localhost:8000/`.
   form. **Back to board** returns.
 - The menu bar has Home, File, Edit, View, Insert, Format and Help. File and View
   hold the usual commands: open, export, undo, copy, Workbench, zoom and fit.
+- The **⋯** menu and the menu bar lists fit the window and scroll inside it.
+  They use the Microsoft scroll style: no track and no up or down arrow
+  buttons. A slim rounded thumb shows while the pointer is on the menu or its
+  rows scroll, then fades away. The mouse wheel, touch and the keyboard scroll
+  the list.
 - The ribbon under the menu bar has three tabs: **Insert**, **Draw** and
   **History**. **Insert** puts an image, a spreadsheet (`.xlsx`, `.csv` or
   `.tsv`, as a table), a Word document (`.docx`, `.odt`, `.rtf` and other text

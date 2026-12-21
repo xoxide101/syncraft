@@ -16320,8 +16320,11 @@ menuBtn.addEventListener('click', (event) => {
   menuBtn.setAttribute('aria-expanded', String(open));
   if (open) {
     const rect = menuBtn.getBoundingClientRect();
-    menuEl.style.top = rect.bottom + 6 + 'px';
+    const top = Math.round(rect.bottom + 6);
+    menuEl.style.top = top + 'px';
+    menuEl.style.maxHeight = Math.max(180, window.innerHeight - top - 10) + 'px';
     menuEl.style.right = Math.max(8, window.innerWidth - rect.right) + 'px';
+    menuEl.scrollTop = 0;
   }
 });
 
@@ -16369,8 +16372,49 @@ document.addEventListener('click', (event) => {
 
 function closeMenu() {
   menuEl.hidden = true;
+  menuEl.classList.remove('scroll-on');
   menuBtn.setAttribute('aria-expanded', 'false');
 }
+
+// The floating menus scroll like Microsoft menus: no track or arrow buttons,
+// and a slim thumb that shows while the pointer is on the menu or its rows
+// scroll, then fades away.
+const MENU_SCROLL_SEL = '.menu, .app-menu, .board-menu, .context-menu, .group-menu';
+
+function menuThumb(el, keep = false) {
+  if (!el) return;
+  el.classList.add('scroll-on');
+  clearTimeout(el._thumbTimer);
+  if (!keep) {
+    el._thumbTimer = setTimeout(() => {
+      if (!el.matches(':hover')) el.classList.remove('scroll-on');
+    }, 900);
+  }
+}
+
+document.addEventListener('pointerover', (event) => {
+  const el = event.target instanceof Element ? event.target.closest(MENU_SCROLL_SEL) : null;
+  if (el) menuThumb(el, true);
+});
+
+document.addEventListener('pointerout', (event) => {
+  const el = event.target instanceof Element ? event.target.closest(MENU_SCROLL_SEL) : null;
+  if (!el) return;
+  const to = event.relatedTarget instanceof Element ? event.relatedTarget.closest(MENU_SCROLL_SEL) : null;
+  if (to === el) return;
+  clearTimeout(el._thumbTimer);
+  el.classList.remove('scroll-on');
+});
+
+document.addEventListener('scroll', (event) => {
+  const el = event.target instanceof Element ? event.target.closest(MENU_SCROLL_SEL) : null;
+  if (el) menuThumb(el);
+}, true);
+
+document.addEventListener('focusin', (event) => {
+  const el = event.target instanceof Element ? event.target.closest(MENU_SCROLL_SEL) : null;
+  if (el) menuThumb(el, true);
+});
 
 /* ------------------------------------------------------------- object bar */
 
