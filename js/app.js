@@ -14829,6 +14829,7 @@ let researchSubject = researchPrefs.subject;
 let researchSubjects = [];
 let researchMulti = false;
 let researchBusy = false;
+let researchRan = false;
 let researchMadeNew = false;
 
 function researchStatus(text, tone) {
@@ -15221,7 +15222,9 @@ function buildResearchDialog() {
   limitEl.addEventListener('change', () => {
     saveResearchPrefs();
     paintResearchDepth();
-    if (researchBase.text && !researchBusy) runResearchSearch();
+    // A Results change runs the current search again at the new depth. If a
+    // search is busy, the end of that run sees the new depth and runs again.
+    if (researchRan && !researchBusy) runResearchSearch();
   });
   depthEl.addEventListener('change', () => {
     if (depthEl.value !== 'custom') dialog.querySelector('#res-maxchars').value = String(importChars(depthEl.value, readResearchMaxChars()));
@@ -15512,6 +15515,7 @@ async function runResearchSearch() {
     q.focus();
     return;
   }
+  researchRan = true;
   const go = dialog.querySelector('#res-go');
   const count = dialog.querySelector('#res-count');
   const label = query || researchSubject.name;
@@ -15579,6 +15583,8 @@ async function runResearchSearch() {
       go.disabled = false;
       dialog.querySelector('#res-subgo').disabled = false;
       go.textContent = 'Search';
+      // Results changed while this search ran: run again at the new depth.
+      if (readResearchDepth().id !== depth.id) runResearchSearch();
     }
   }
 }

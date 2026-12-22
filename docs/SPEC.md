@@ -429,7 +429,8 @@ A new Idea from Listen starts a new work. It is not the same work as the Product
   picks the kinds of information to collect (Abstract, Authors, Subjects,
   Keywords, Details, Links), sets the result depth (10, 25 or 50; All sources
   up to 30, 60 or 90) and the text limit for each abstract (Summary, Standard,
-  Deep or any number of characters), remembers the last search, keeps the
+  Deep or any number of characters), runs the search again when the result
+  depth changes, remembers the last search, keeps the
   last 6 searches for a quick run again, and exports records as BibTeX, RIS,
   JSON, Markdown or CSV), and the board that Play needs.
 - **Partly:** Name (an Idea or a Group can have a name; an Outline cannot), Rest

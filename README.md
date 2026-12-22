@@ -143,7 +143,8 @@ Then open `http://localhost:8000/`.
   abstract (0 leaves it out). A search that reaches its result limit says so.
   Zenodo sends at most 25 records per answer, so a deeper Zenodo search reads
   more pages. The line under the controls says what Syncraft collects and how
-  far it goes.
+  far it goes. A change to **Results** runs the current search again at the new
+  depth, also when a search is still running or the last search did not work.
 - **Recent and memory**: the window remembers the last field, source, words,
   subject, filters, Content and Depth, and opens the same way next time.
   **Recent** lists the last 6 searches; press one to run it again, or
