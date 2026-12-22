@@ -748,3 +748,26 @@ test('exports follow the content choices and the text limit', () => {
   assert.equal(file.text, toBibtex([one], { content: bare }));
   assert.match(file.name, /\.bib$/);
 });
+
+test('a research card keeps the search that made it, and drops a broken one', () => {
+  const record = { source: 'openalex', sourceName: 'OpenAlex', id: 'W1', title: 'A paper' };
+  const kept = cleanResearch({
+    sources: [record],
+    search: {
+      field: 'computing', source: 'all', sourceName: 'All sources', query: 'quantum computing',
+      subject: { name: 'Quantum computing', id: 'T12010', native: 'topic', note: 'Physics', count: 42 },
+    },
+  });
+  assert.deepEqual(kept.search, {
+    field: 'computing', source: 'all', sourceName: 'All sources', query: 'quantum computing',
+    subject: { name: 'Quantum computing', id: 'T12010', native: 'topic', note: 'Physics', count: 42 },
+  });
+  assert.equal(cleanResearch({ sources: [record] }).search, undefined);
+  assert.equal(cleanResearch({ sources: [record], search: { query: 'no source' } }).search, undefined);
+  const plain = cleanResearch({
+    sources: [record],
+    search: { field: 'all', source: 'openalex', sourceName: 'OpenAlex', query: 'quantum', subject: { name: '' } },
+  });
+  assert.equal(plain.search.subject, null);
+  assert.equal(plain.sources.length, 1);
+});

@@ -431,7 +431,10 @@ A new Idea from Listen starts a new work. It is not the same work as the Product
   up to 30, 60 or 90) and the text limit for each abstract (Summary, Standard,
   Deep or any number of characters), runs the search again when the result
   depth changes, remembers the last search, keeps the
-  last 6 searches for a quick run again, and exports records as BibTeX, RIS,
+  last 6 searches for a quick run again, saves up to 12 searches, shows results
+  10 at a time with Load more, picks several records to save or merge at once,
+  keeps the search that made a research card so it can run again, and exports
+  records as BibTeX, RIS,
   JSON, Markdown or CSV), and the board that Play needs.
 - **Partly:** Name (an Idea or a Group can have a name; an Outline cannot), Rest
   (pause the work and resume it; no reminder yet), See (open a Group and fit it),

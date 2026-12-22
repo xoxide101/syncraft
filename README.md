@@ -145,10 +145,13 @@ Then open `http://localhost:8000/`.
   more pages. The line under the controls says what Syncraft collects and how
   far it goes. A change to **Results** runs the current search again at the new
   depth, also when a search is still running or the last search did not work.
+  Results show 10 at a time; **Load more** shows the next 10.
 - **Recent and memory**: the window remembers the last field, source, words,
   subject, filters, Content and Depth, and opens the same way next time.
   **Recent** lists the last 6 searches; press one to run it again, or
-  **Clear** to forget them.
+  **Clear** to forget them. **Saved** keeps up to 12 searches: press **Save
+  this search** to keep the search as it is now, press a saved chip to run it
+  again, or press **×** to remove it.
 - **Subject search**: the **Subjects** row finds the subjects of the picked
   source. OpenAlex topics come from the OpenAlex subject index, with a work
   count and field; Europe PMC and PubMed use MeSH names from the U.S. National
@@ -165,12 +168,18 @@ Then open `http://localhost:8000/`.
   card, the picked card or any plain note card on the board, and **Merge into
   card** adds the record's sections, joins its tags and keeps every record on
   the card, so one card can collect several sources for one subject. The same
-  record is not added twice, and a full card says so. A research card keeps its
+  record is not added twice, and a full card says so. Tick **Pick** on one or
+  more results and press **Save picked** to save them as one new card, or
+  **Merge picked** to merge them into the card picked in Into. A research card
+  keeps the search that made it: right-click the card and pick **Gather more
+  from this search…** to open the window with that search and run it again. A
+  research card keeps its
   size and the words scroll inside it; resize it by hand to see more.
 - **Export research**: pick BibTeX, RIS, JSON, Markdown or CSV, then press
   **Export results** to download the results on screen, or pick a research card
   in **Into** and press **Export card** to download the records the card keeps.
-  Cards keep their records in `research`, also in export and import.
+  Cards keep their records in `research`, also in export and import, with the
+  search that made the card.
 - A source must let the browser read it: CORE and BASE need an API key, Google
   Scholar, DBLP, OpenReview, NASA NTRS, OSTI and CERN CDS block browser reads,
   USGS Publications does not send a browser read header (its works come through

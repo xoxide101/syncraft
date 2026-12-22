@@ -1156,7 +1156,30 @@ export function cleanResearch(raw) {
     records.push(record);
     if (records.length >= 40) break;
   }
-  return records.length ? { sources: records } : null;
+  // The search that made the card, so it can run again from the card menu.
+  const searchRaw = raw.search && typeof raw.search === 'object' ? raw.search : null;
+  const subjRaw = searchRaw && searchRaw.subject && typeof searchRaw.subject === 'object' ? searchRaw.subject : null;
+  const search = searchRaw && text(searchRaw.source, 30)
+    ? {
+      field: text(searchRaw.field, 20) || 'all',
+      source: text(searchRaw.source, 30),
+      sourceName: text(searchRaw.sourceName, 60),
+      query: text(searchRaw.query, 200),
+      subject: subjRaw && text(subjRaw.name, 160)
+        ? {
+          name: text(subjRaw.name, 160),
+          id: text(subjRaw.id, 20),
+          native: text(subjRaw.native, 20),
+          note: text(subjRaw.note, 120),
+          count: Math.max(0, Math.round(Number(subjRaw.count) || 0)),
+        }
+        : null,
+    }
+    : null;
+  if (!records.length) return null;
+  const out = { sources: records };
+  if (search) out.search = search;
+  return out;
 }
 
 export function cleanNotes(list) {

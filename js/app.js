@@ -14430,6 +14430,7 @@ function linkMenuItems(target) {
         ? { key: 'draft', label: 'Make a draft from this chain' }
         : null,
       note && note.class !== 'index' ? { key: 'source', label: 'Add the source…' } : null,
+      note && note.research && note.research.search ? { key: 'research-again', label: 'Gather more from this search…' } : null,
       note && note.class !== 'index' ? { key: 'kind-fleeting', label: (note.noteKind === 'fleeting' ? '✓ ' : '') + 'Note type: fleeting' } : null,
       note && note.class !== 'index' ? { key: 'kind-literature', label: (note.noteKind === 'literature' ? '✓ ' : '') + 'Note type: literature' } : null,
       note && note.class !== 'index' ? { key: 'kind-permanent', label: (note.noteKind === 'permanent' ? '✓ ' : '') + 'Note type: permanent' } : null,
@@ -14768,6 +14769,9 @@ async function mindMapFromWeb() {
 
 const RESEARCH_PREFS_KEY = 'syncraft.research.v1';
 const RESEARCH_RECENT_MAX = 6;
+const RESEARCH_SAVED_MAX = 12;
+// How many results the window shows at first. Load more shows the next batch.
+const RESEARCH_PAGE = 10;
 
 function cleanResearchSubject(raw) {
   if (!raw || typeof raw !== 'object' || !raw.name) return null;
@@ -14780,17 +14784,33 @@ function cleanResearchSubject(raw) {
   };
 }
 
+// One recent or saved search, cleaned for the window.
+function cleanResearchEntry(one) {
+  if (!one || typeof one !== 'object' || !one.source) return null;
+  return {
+    key: String(one.key || ''),
+    field: RESEARCH_FIELDS.some((item) => item.id === one.field) ? one.field : 'all',
+    source: String(one.source || '').slice(0, 30),
+    sourceName: String(one.sourceName || '').slice(0, 60),
+    query: String(one.query || '').slice(0, 200),
+    subject: cleanResearchSubject(one.subject),
+  };
+}
+
 // The last research search and its settings live in localStorage, so the
 // window opens the way the user left it.
 function loadResearchPrefs() {
   const base = {
     field: 'all', source: '', query: '', subject: null,
     filters: { openAccess: false, pdf: false, yearFrom: 0 },
-    content: cleanContent(), results: 'standard', chars: 2400, recent: [],
+    content: cleanContent(), results: 'standard', chars: 2400, recent: [], saved: [],
   };
   try {
     const raw = JSON.parse(localStorage.getItem(RESEARCH_PREFS_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return base;
+    const list = (value, max) => (Array.isArray(value)
+      ? value.map(cleanResearchEntry).filter(Boolean).slice(0, max)
+      : []);
     return {
       field: RESEARCH_FIELDS.some((one) => one.id === raw.field) ? raw.field : 'all',
       source: String(raw.source || '').slice(0, 30),
@@ -14800,19 +14820,8 @@ function loadResearchPrefs() {
       content: cleanContent(raw.content),
       results: RESULT_DEPTHS.some((one) => one.id === raw.results) ? raw.results : 'standard',
       chars: cleanMaxChars(raw.chars),
-      recent: Array.isArray(raw.recent)
-        ? raw.recent
-          .filter((one) => one && typeof one === 'object' && one.source)
-          .slice(0, RESEARCH_RECENT_MAX)
-          .map((one) => ({
-            key: String(one.key || ''),
-            field: RESEARCH_FIELDS.some((item) => item.id === one.field) ? one.field : 'all',
-            source: String(one.source || ''),
-            sourceName: String(one.sourceName || ''),
-            query: String(one.query || '').slice(0, 200),
-            subject: cleanResearchSubject(one.subject),
-          }))
-        : [],
+      recent: list(raw.recent, RESEARCH_RECENT_MAX),
+      saved: list(raw.saved, RESEARCH_SAVED_MAX),
     };
   } catch (error) {
     return base;
@@ -14831,6 +14840,9 @@ let researchMulti = false;
 let researchBusy = false;
 let researchRan = false;
 let researchMadeNew = false;
+let researchShown = RESEARCH_PAGE;
+let researchPicked = new Set();
+let researchLastSearch = null;
 
 function researchStatus(text, tone) {
   const el = researchDialog && researchDialog.querySelector('#res-status');
@@ -14874,6 +14886,7 @@ function saveResearchPrefs() {
     results: readResearchDepth().id,
     chars: readResearchMaxChars(),
     recent: researchPrefs.recent,
+    saved: researchPrefs.saved,
   };
   try { localStorage.setItem(RESEARCH_PREFS_KEY, JSON.stringify(researchPrefs)); } catch (error) { /* a full store forgets it */ }
 }
@@ -14923,10 +14936,72 @@ function paintResearchRecent() {
     return;
   }
   box.innerHTML = list.map((entry, index) => {
-    const label = [entry.query, entry.subject ? (entry.query ? 'in ' + entry.subject.name : entry.subject.name) : ''].filter(Boolean).join(' ');
+    const label = researchEntryLabel(entry);
     const title = 'Search again: ' + (label || 'search') + ' · ' + (entry.sourceName || entry.source);
     return `<button type="button" class="res-subject-chip res-recent-chip" data-res-recent="${index}" title="${esc(title)}">${esc(label || 'All')} <small>${esc(entry.sourceName || entry.source)}</small></button>`;
   }).join('') + '<button type="button" class="res-link-btn" data-res-recent-clear title="Forget the recent searches">Clear</button>';
+}
+
+// The label of a recent or saved search: its words and its subject.
+function researchEntryLabel(entry) {
+  return [entry.query, entry.subject ? (entry.query ? 'in ' + entry.subject.name : entry.subject.name) : ''].filter(Boolean).join(' ');
+}
+
+// The searches the user kept: press one to run it again, or × to remove it.
+function paintResearchSaved() {
+  if (!researchDialog) return;
+  const box = researchDialog.querySelector('#res-saved');
+  if (!box) return;
+  const list = researchPrefs.saved || [];
+  box.innerHTML = list.map((entry, index) => {
+    const label = researchEntryLabel(entry);
+    const title = 'Run this saved search: ' + (label || 'search') + ' · ' + (entry.sourceName || entry.source);
+    return `<span class="res-saved-chip"><button type="button" class="res-subject-chip res-recent-chip" data-res-saved="${index}" title="${esc(title)}">${esc(label || 'All')} <small>${esc(entry.sourceName || entry.source)}</small></button><button type="button" class="res-saved-x" data-res-saved-del="${index}" aria-label="Remove saved search" title="Remove this saved search">×</button></span>`;
+  }).join('');
+}
+
+// The key of a search: the same words, field, source and subject match.
+function researchEntryKey(entry) {
+  return [
+    entry.field,
+    entry.source,
+    entry.query || '',
+    entry.subject ? entry.subject.name : '',
+    entry.subject ? entry.subject.id || '' : '',
+  ].join('|').toLowerCase();
+}
+
+// The search that the controls hold now, ready to save or to keep on a card.
+function researchEntryFromControls() {
+  if (!researchDialog) return null;
+  const dialog = researchDialog;
+  const source = dialog.querySelector('#res-source').value || 'openalex';
+  const multi = source === 'all';
+  const meta = multi ? null : sourceById(source);
+  return {
+    field: researchField,
+    source,
+    sourceName: multi ? 'All sources' : meta ? meta.name : source,
+    query: dialog.querySelector('#res-q').value.trim().slice(0, 200),
+    subject: researchSubject ? { ...researchSubject } : null,
+  };
+}
+
+// Keep the search as it is now, so it can run again from the Saved row.
+function saveCurrentResearch() {
+  if (!researchDialog) return;
+  const entry = researchEntryFromControls();
+  if (!entry) return;
+  if (!entry.query && !entry.subject) {
+    researchStatus('Type words or pick a subject to save a search.', 'warn');
+    researchDialog.querySelector('#res-q').focus();
+    return;
+  }
+  const key = researchEntryKey(entry);
+  researchPrefs.saved = [{ key, ...entry }, ...(researchPrefs.saved || []).filter((one) => one.key !== key)].slice(0, RESEARCH_SAVED_MAX);
+  saveResearchPrefs();
+  paintResearchSaved();
+  researchStatus('Saved this search. Press it under Saved to run it again.', '');
 }
 
 // Remember a search that just ran. The words and subject are the ones the
@@ -14937,7 +15012,7 @@ function rememberResearch(field, sourceValue, multi, meta, words, subject) {
   const subj = subject ? { ...subject } : null;
   if (!query && !subj) return;
   const sourceName = multi ? 'All sources' : meta ? meta.name : sourceValue;
-  const key = [field, sourceValue, query, subj ? subj.name : '', subj ? subj.id : ''].join('|').toLowerCase();
+  const key = researchEntryKey({ field, source: sourceValue, query, subject: subj });
   researchPrefs.recent = [{ key, field, source: sourceValue, sourceName, query, subject: subj }, ...researchPrefs.recent.filter((one) => one.key !== key)].slice(0, RESEARCH_RECENT_MAX);
   saveResearchPrefs();
   paintResearchRecent();
@@ -14999,6 +15074,21 @@ function paintResearchSaveLabels() {
     btn.textContent = merge ? 'Merge into card' : 'Save as card';
   }
   paintResearchExport();
+  paintResearchPicked();
+}
+
+// The Save picked button: how many records are picked, and what the press does.
+function paintResearchPicked() {
+  if (!researchDialog) return;
+  const btn = researchDialog.querySelector('#res-save-picked');
+  if (!btn) return;
+  const merge = (researchDialog.querySelector('#res-target').value || 'new') !== 'new';
+  const n = researchResults.filter((record) => researchPicked.has(recordKey(record))).length;
+  btn.disabled = !n;
+  btn.textContent = (merge ? 'Merge picked' : 'Save picked') + (n ? ' (' + n + ')' : '');
+  btn.title = n
+    ? (merge ? 'Merge the ' + n + (n === 1 ? ' picked record' : ' picked records') + ' into the picked card.' : 'Save the ' + n + (n === 1 ? ' picked record' : ' picked records') + ' as one new card.')
+    : 'Pick records in the list first.';
 }
 
 function researchLineHtml(line) {
@@ -15021,7 +15111,10 @@ function renderResearchResults() {
   const content = readResearchContent();
   const maxChars = readResearchMaxChars();
   const snippetMax = maxChars > 0 ? Math.max(60, Math.min(260, maxChars)) : 260;
-  list.innerHTML = researchResults.map((record, index) => {
+  const total = researchResults.length;
+  const shownCount = Math.min(total, Math.max(RESEARCH_PAGE, researchShown || RESEARCH_PAGE));
+  researchShown = shownCount;
+  const items = researchResults.slice(0, shownCount).map((record, index) => {
     const meta = [
       researchMulti ? record.sourceName : '',
       content.authors ? authorsLine(record.authors, 3) : '',
@@ -15036,6 +15129,7 @@ function renderResearchResults() {
     const open = href ? `<a class="btn small" href="${esc(href)}" target="_blank" rel="noopener">Open source</a>` : '';
     const detailBtn = sections ? `<button type="button" class="btn small" data-res-toggle="${index}" aria-expanded="false">Details</button>` : '';
     const detailBlock = sections ? `<div class="res-detail" id="res-detail-${index}" hidden>${sections}</div>` : '';
+    const picked = researchPicked.has(recordKey(record));
     return `<article class="res-item" data-res="${index}">
       <button type="button" class="res-title" data-res-toggle="${index}" aria-expanded="false">${esc(record.title || 'Untitled')}</button>
       ${meta ? `<p class="res-meta">${esc(meta)}</p>` : ''}
@@ -15043,12 +15137,17 @@ function renderResearchResults() {
       ${abs}
       ${detailBlock}
       <div class="res-acts">
+        <label class="res-check res-pick"><input type="checkbox" data-res-pick="${index}"${picked ? ' checked' : ''} /> Pick</label>
         ${detailBtn}
         <button type="button" class="btn small primary" data-res-save="${index}">Save as card</button>
         ${open}
       </div>
     </article>`;
   }).join('');
+  const rest = total - shownCount;
+  list.innerHTML = items + (rest > 0
+    ? `<div class="res-more-row"><button type="button" class="btn" data-res-more>Load more (${rest} more)</button></div>`
+    : '');
   paintResearchSaveLabels();
 }
 
@@ -15099,6 +15198,13 @@ function buildResearchDialog() {
         <span>Recent</span>
         <div id="res-recent" class="res-subjects" role="group" aria-label="Recent searches"></div>
       </div>
+      <div class="ai-row" id="res-saved-row">
+        <span>Saved</span>
+        <div class="res-saved-box">
+          <div id="res-saved" class="res-subjects" role="group" aria-label="Saved searches"></div>
+          <button type="button" class="res-link-btn" data-res-saved-add title="Keep the search as it is now">Save this search</button>
+        </div>
+      </div>
       <div class="ai-row">
         <span>Subjects</span>
         <div class="res-subject-box">
@@ -15146,6 +15252,7 @@ function buildResearchDialog() {
           <select id="res-export-format" aria-label="Export format"></select>
           <button type="button" class="btn small" id="res-export-results" disabled>Export results</button>
           <button type="button" class="btn small" id="res-export-card" disabled>Export card</button>
+          <button type="button" class="btn small" id="res-save-picked" disabled>Save picked</button>
         </div>
         <button type="button" class="btn" id="res-done">Done</button>
       </div>
@@ -15255,11 +15362,29 @@ function buildResearchDialog() {
   dialog.querySelector('#res-target').addEventListener('change', () => { paintResearchSaveLabels(); paintResearchExport(); });
   dialog.querySelector('#res-export-results').addEventListener('click', exportResearchResults);
   dialog.querySelector('#res-export-card').addEventListener('click', exportResearchCard);
+  dialog.querySelector('#res-save-picked').addEventListener('click', savePickedResearch);
+  dialog.querySelector('#res-saved').addEventListener('click', (event) => {
+    const del = event.target.closest('[data-res-saved-del]');
+    if (del) {
+      researchPrefs.saved = (researchPrefs.saved || []).filter((one, index) => index !== Number(del.dataset.resSavedDel));
+      saveResearchPrefs();
+      paintResearchSaved();
+      return;
+    }
+    const pick = event.target.closest('[data-res-saved]');
+    if (pick) runResearchEntry((researchPrefs.saved || [])[Number(pick.dataset.resSaved)]);
+  });
+  dialog.querySelector('[data-res-saved-add]').addEventListener('click', saveCurrentResearch);
   dialog.querySelector('#res-close').addEventListener('click', () => dialog.close());
   dialog.querySelector('#res-done').addEventListener('click', () => dialog.close());
 
   const list = dialog.querySelector('#res-list');
   list.addEventListener('click', (event) => {
+    if (event.target.closest('[data-res-more]')) {
+      researchShown += RESEARCH_PAGE;
+      paintResearchResults();
+      return;
+    }
     const toggle = event.target.closest('[data-res-toggle]');
     const wrap = event.target.closest('.res-item');
     if (toggle && wrap) {
@@ -15268,6 +15393,16 @@ function buildResearchDialog() {
     }
     const save = event.target.closest('[data-res-save]');
     if (save) saveResearchResult(Number(save.dataset.resSave));
+  });
+  list.addEventListener('change', (event) => {
+    const box = event.target.closest('[data-res-pick]');
+    if (!box) return;
+    const record = researchResults[Number(box.dataset.resPick)];
+    if (!record) return;
+    const key = recordKey(record);
+    if (box.checked) researchPicked.add(key);
+    else researchPicked.delete(key);
+    paintResearchPicked();
   });
 
   dialog.addEventListener('close', () => {
@@ -15306,13 +15441,13 @@ function applyResearchPrefs() {
   dialog.querySelector('#res-maxchars').value = String(prefs.chars);
   paintResearchDepth();
   paintResearchRecent();
+  paintResearchSaved();
 }
 
-// Run a recent search again: put its source, words and subject back, then go.
-function runResearchRecent(index) {
-  if (!researchDialog || researchBusy) return;
-  const entry = researchPrefs.recent[index];
-  if (!entry) return;
+// Run a recent or saved search again: put its field, source, words and subject
+// back, then go.
+function runResearchEntry(entry) {
+  if (!researchDialog || researchBusy || !entry) return;
   const dialog = researchDialog;
   researchField = RESEARCH_FIELDS.some((one) => one.id === entry.field) ? entry.field : 'all';
   for (const chip of dialog.querySelectorAll('[data-res-field]')) {
@@ -15328,6 +15463,11 @@ function runResearchRecent(index) {
   paintResearchSubject();
   paintResearchDepth();
   runResearchSearch();
+}
+
+// Run a recent search again.
+function runResearchRecent(index) {
+  runResearchEntry((researchPrefs.recent || [])[index]);
 }
 
 function paintResearchSubject() {
@@ -15385,10 +15525,12 @@ function paintResearchResults() {
   if (!researchDialog) return;
   const shown = filterRecords(researchAll, readResearchFilters());
   researchResults = shown;
+  researchShown = Math.min(shown.length, Math.max(RESEARCH_PAGE, researchShown || RESEARCH_PAGE));
   renderResearchResults();
   const count = researchDialog.querySelector('#res-count');
   count.textContent = shown.length ? String(shown.length) : '';
   const hidden = researchAll.length - shown.length;
+  const more = shown.length > researchShown;
   let text = researchBase.text;
   let tone = researchBase.tone;
   if (researchAll.length && hidden > 0) {
@@ -15397,6 +15539,8 @@ function paintResearchResults() {
   if (researchAll.length && !shown.length) {
     text = researchBase.text.replace(/\.$/, '') + ', but none pass the filters. Clear a filter and try again.';
     tone = 'warn';
+  } else if (more) {
+    text = text.replace(/\.$/, '') + ' · showing ' + researchShown + ' of ' + shown.length + '. Press Load more for the rest.';
   }
   researchStatus(text, tone);
   paintResearchExport();
@@ -15457,6 +15601,7 @@ async function runResearchSubjectLookup() {
   if (!meta) return;
   const btn = dialog.querySelector('#res-subgo');
   researchBusy = true;
+  researchLastSearch = null;
   btn.disabled = true;
   dialog.querySelector('#res-go').disabled = true;
   btn.textContent = 'Finding…';
@@ -15473,6 +15618,8 @@ async function runResearchSubjectLookup() {
     if (out.records && out.records.length) {
       researchMulti = false;
       researchAll = out.records;
+      researchShown = RESEARCH_PAGE;
+      researchPicked = new Set();
       researchBase = {
         text: out.records.length + (out.records.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + text + '”'
           + (researchSubjects.length ? '. Pick a subject below to narrow them.' : '. No subjects were found in them.'),
@@ -15516,6 +15663,9 @@ async function runResearchSearch() {
     return;
   }
   researchRan = true;
+  researchShown = RESEARCH_PAGE;
+  researchPicked = new Set();
+  researchLastSearch = null;
   const go = dialog.querySelector('#res-go');
   const count = dialog.querySelector('#res-count');
   const label = query || researchSubject.name;
@@ -15568,6 +15718,13 @@ async function runResearchSearch() {
       };
     }
     rememberResearch(startedField, sourceValue, multi, meta, query, startedSubject);
+    researchLastSearch = {
+      field: startedField,
+      source: sourceValue,
+      sourceName: multi ? 'All sources' : meta.name,
+      query,
+      subject: startedSubject ? { ...startedSubject } : null,
+    };
     paintResearchResults();
   } catch (error) {
     if (researchDialog !== dialog) return;
@@ -15589,88 +15746,170 @@ async function runResearchSearch() {
   }
 }
 
-// Save one record as a new card on this board, or merge it into a plain note
-// card. A merge keeps every record on the card, so it can grow into a
-// collection of sources for one subject.
+// The search that made the last records, kept on the card so it can run again.
+function researchMemory() {
+  if (!researchLastSearch) return null;
+  return {
+    ...researchLastSearch,
+    subject: researchLastSearch.subject ? { ...researchLastSearch.subject } : null,
+  };
+}
+
+// Save the records that are picked in the list: as one new card, or merged
+// into the card picked in Into.
+function savePickedResearch() {
+  if (!researchDialog) return;
+  const records = researchResults.filter((record) => researchPicked.has(recordKey(record)));
+  if (!records.length) {
+    researchStatus('Pick records in the list first.', 'warn');
+    return;
+  }
+  if (saveResearchRecords(records)) {
+    researchPicked = new Set();
+    renderResearchResults();
+  }
+}
+
+// Save one record as a new card or merge it into the picked card.
 function saveResearchResult(index) {
   const record = researchResults[index];
   if (!record || !researchDialog) return;
+  if (saveResearchRecords([record])) {
+    if (researchPicked.delete(recordKey(record))) {
+      renderResearchResults();
+      paintResearchPicked();
+    }
+  }
+}
+
+// Save one or more records as a new card on this board, or merge them into a
+// plain note card. A merge keeps every record on the card, so it can grow into
+// a collection of sources for one subject. Answers true when it changed a card.
+function saveResearchRecords(records) {
+  if (!researchDialog || !records || !records.length) return false;
   const target = researchDialog.querySelector('#res-target').value || 'new';
+  const opts = readResearchOptions();
+  const many = records.length > 1;
   if (target === 'new') {
+    const kept = [];
+    let block = '';
+    let cut = 0;
+    for (const record of records) {
+      if (kept.length >= 40) { cut += 1; continue; }
+      const one = recordBlock(record, { ...opts, index: kept.length + 1 });
+      const next = joinBlock(block, one, NOTE_TEXT_MAX);
+      if (!next) { cut += 1; continue; }
+      block = next;
+      kept.push(record);
+    }
+    if (!kept.length) {
+      researchStatus('The card text is full. Pick what to collect in Content, or pick a shorter Text limit.', 'warn');
+      return false;
+    }
     mark('Gather research');
     const notes = activeNotes();
     const center = boardCenter();
     const width = 380;
-    const block = recordBlock(record, readResearchOptions());
     const lines = block.split('\n').length;
     const height = Math.min(420, Math.max(220, 110 + Math.round(lines * 15.5)));
     const spot = freeSpot(center.x, center.y, width, height);
+    const first = kept[0];
+    const title = many
+      ? truncateTitle((first.title || 'Research records') + ' + ' + (kept.length - 1) + ' more')
+      : truncateTitle(first.title);
     const note = makeNote(block, spot.x - width / 2, spot.y - height / 2, width, height, 'coral', {
       parentId: viewParent || null,
-      title: truncateTitle(record.title) || 'Research record',
-      subcategory: truncateTitle(record.subjects[0] || record.sourceName || 'Research') || 'Research',
-      info: recordInfo(record),
-      tags: recordTags(record),
-      source: recordSource(record),
+      title: title || 'Research record',
+      subcategory: truncateTitle(first.subjects[0] || first.sourceName || 'Research') || 'Research',
+      info: many ? collectionInfo(kept) : recordInfo(first),
+      tags: many ? cleanTags(kept.flatMap((record) => recordTags(record))) : recordTags(first),
+      source: recordSource(first),
       // The card keeps its size and the words scroll inside it, so a record
       // never grows into a tall tower on the board.
       sized: true,
     });
-    note.research = { sources: [record] };
+    const memory = researchMemory();
+    note.research = memory ? { sources: kept, search: memory } : { sources: kept };
     notes.push(note);
     persist();
     renderAll();
     researchMadeNew = true;
     fillResearchTargets();
     paintResearchSaveLabels();
-    researchStatus('Saved card #' + cardNumber(note) + '. Close Gather research to see it on the board.', '');
-    toast('Saved research as card #' + cardNumber(note) + '.');
-    return;
+    researchStatus(many
+      ? 'Saved card #' + cardNumber(note) + ' with ' + kept.length + ' records' + (cut ? ' (' + cut + ' did not fit)' : '') + '. Close Gather research to see it on the board.'
+      : 'Saved card #' + cardNumber(note) + '. Close Gather research to see it on the board.', cut ? 'warn' : '');
+    toast(many ? 'Saved ' + kept.length + ' records as card #' + cardNumber(note) + '.' : 'Saved research as card #' + cardNumber(note) + '.');
+    return true;
   }
-  if (!target.startsWith('card:')) return;
+  if (!target.startsWith('card:')) return false;
   const id = target.slice(5);
   const note = activeNotes().find((item) => item && item.id === id && item.class === 'note');
   if (!note) {
     fillResearchTargets();
     researchStatus('That card is not on this board now. Pick another card.', 'warn');
-    return;
+    return false;
   }
   if (note.kind && note.kind !== 'note') {
     researchStatus('That card is a ' + (note.kind === 'doc' ? 'document' : 'list') + ' card. Pick a plain note card, or save a new card.', 'warn');
-    return;
+    return false;
   }
   const old = note.research && Array.isArray(note.research.sources) ? note.research.sources : [];
-  if (old.some((item) => recordKey(item) === recordKey(record))) {
-    researchStatus('That record is already in card #' + cardNumber(note) + '.', 'warn');
-    return;
+  const have = new Set(old.map(recordKey));
+  const added = [];
+  let text = note.text;
+  let dup = 0;
+  let maxed = 0;
+  let full = 0;
+  for (const record of records) {
+    const key = recordKey(record);
+    if (have.has(key)) { dup += 1; continue; }
+    if (old.length + added.length >= 40) { maxed += 1; continue; }
+    const block = recordBlock(record, { ...opts, index: old.length + added.length + 1 });
+    const next = joinBlock(text, block, NOTE_TEXT_MAX);
+    if (!next && added.length) { full += 1; continue; }
+    if (!next) { full += 1; continue; }
+    text = next;
+    have.add(key);
+    added.push({ record, block });
   }
-  if (old.length >= 40) {
-    researchStatus('Card #' + cardNumber(note) + ' holds the most records it can (40). Save a new card instead.', 'warn');
-    return;
-  }
-  const block = recordBlock(record, { ...readResearchOptions(), index: old.length + 1 });
-  const nextText = joinBlock(note.text, block, NOTE_TEXT_MAX);
-  if (!nextText) {
-    researchStatus('Card #' + cardNumber(note) + ' is full (' + NOTE_TEXT_MAX.toLocaleString('en-US') + ' characters). Save it as a new card instead.', 'warn');
-    return;
+  if (!added.length) {
+    if (dup === records.length) {
+      researchStatus(many ? 'Those records are already in card #' + cardNumber(note) + '.' : 'That record is already in card #' + cardNumber(note) + '.', 'warn');
+    } else if (maxed) {
+      researchStatus('Card #' + cardNumber(note) + ' holds the most records it can (40). Save a new card instead.', 'warn');
+    } else {
+      researchStatus('Card #' + cardNumber(note) + ' is full (' + NOTE_TEXT_MAX.toLocaleString('en-US') + ' characters). Save it as a new card instead.', 'warn');
+    }
+    return false;
   }
   mark('Merge research');
-  note.text = nextText;
+  note.text = text;
   // Keep the card at its own size: the new words scroll inside it.
   note.sized = true;
-  if (note.html) note.html = note.html + textToHtml(block);
-  const sources = [...old, record];
-  note.research = { sources };
-  note.tags = cleanTags([...(Array.isArray(note.tags) ? note.tags : []), ...recordTags(record)]);
-  if (!note.subcategory || note.subcategory === 'General') note.subcategory = truncateTitle(record.subjects[0] || record.sourceName || 'Research') || 'Research';
+  if (note.html) {
+    for (const item of added) note.html = note.html + textToHtml(item.block);
+  }
+  const sources = [...old, ...added.map((item) => item.record)];
+  const research = { sources };
+  const memory = (note.research && note.research.search) || researchMemory();
+  if (memory) research.search = memory;
+  note.research = research;
+  note.tags = cleanTags([...(Array.isArray(note.tags) ? note.tags : []), ...added.flatMap((item) => recordTags(item.record))]);
+  if (!note.subcategory || note.subcategory === 'General') note.subcategory = truncateTitle(added[0].record.subjects[0] || added[0].record.sourceName || 'Research') || 'Research';
   note.info = collectionInfo(sources);
-  if (!note.source || (!note.source.author && !note.source.title)) note.source = recordSource(record);
+  if (!note.source || (!note.source.author && !note.source.title)) note.source = recordSource(added[0].record);
   persist();
   renderAll();
   fillResearchTargets();
   paintResearchSaveLabels();
-  researchStatus('Merged into card #' + cardNumber(note) + '. It now holds ' + sources.length + ' sources.', '');
-  toast('Merged into card #' + cardNumber(note) + ' (' + sources.length + ' sources).');
+  let extra = '';
+  if (maxed) extra = ' ' + maxed + ' did not fit: the card holds up to 40 records.';
+  else if (full) extra = ' ' + full + ' did not fit: the card text is full.';
+  else if (dup) extra = ' ' + dup + (dup === 1 ? ' was' : ' were') + ' already there.';
+  researchStatus((many ? 'Merged ' + added.length + ' records into card #' + cardNumber(note) + '.' : 'Merged into card #' + cardNumber(note) + '.') + ' It now holds ' + sources.length + ' sources.' + extra, extra ? 'warn' : '');
+  toast(many ? 'Merged ' + added.length + ' records into card #' + cardNumber(note) + ' (' + sources.length + ' sources).' : 'Merged into card #' + cardNumber(note) + ' (' + sources.length + ' sources).');
+  return true;
 }
 
 function openResearch() {
@@ -15690,6 +15929,22 @@ function openResearch() {
       if (q.value) q.select();
     }
   }, 0);
+}
+
+// Run the search that a research card was made with, so the card can grow.
+function reopenResearchSearch(noteId) {
+  const note = activeNotes().find((item) => item && item.id === noteId);
+  const memory = note && note.research && note.research.search;
+  if (!memory) {
+    toast('This card has no saved search.');
+    return;
+  }
+  openResearch();
+  if (researchBusy) {
+    researchStatus('Wait for the running search to finish, then pick the card search again.', 'warn');
+    return;
+  }
+  runResearchEntry(memory);
 }
 
 // A 3D look at the board: the same cards and strings, with the depth of each
@@ -16620,6 +16875,10 @@ function runLinkMenu(key, target) {
   }
   if (key === 'source' && target.kind === 'note') {
     openSourceDialog(target.noteId);
+    return;
+  }
+  if (key === 'research-again' && target.kind === 'note') {
+    reopenResearchSearch(target.noteId);
     return;
   }
   if (key === 'see' && target.kind === 'note') {

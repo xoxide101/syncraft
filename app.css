@@ -6886,6 +6886,40 @@ body.space3d-on {
   max-width: 100%;
 }
 
+.res-saved-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.res-saved-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.res-saved-x {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #b9c0c9;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.res-saved-x:hover {
+  color: #fff;
+}
+
+.res-more-row {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 4px;
+}
+
 .res-actions {
   display: flex;
   flex-wrap: wrap;
