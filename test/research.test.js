@@ -11,6 +11,8 @@ import {
   cleanResearchFilters, EXPORT_FORMATS, exportRecords, exportFile, toBibtex, toRis, toCsv,
   toMarkdown, parsePubmedXml, recordKey, recordSections, recordBlock, recordTags, recordInfo,
   collectionInfo, recordSource, authorsLine, researchText, joinBlock, snippet, stripTags, safeUrl,
+  CONTENT_FIELDS, RESULT_DEPTHS, IMPORT_DEPTHS, resultDepth, cleanContent, cleanMaxChars,
+  importDepthFor, importChars,
 } from '../js/research.js';
 import { cleanResearch, cleanNotes } from '../js/model.js';
 
@@ -569,4 +571,180 @@ test('exports make BibTeX, RIS, CSV, Markdown and JSON files', () => {
   assert.match(exportFile([one], 'markdown').name, /\.md$/);
   assert.match(exportFile([one], 'bibtex').name, /\.bib$/);
   assert.equal(EXPORT_FORMATS.length, 5);
+});
+
+test('content choices pick the kinds of information in sections, blocks and previews', () => {
+  const record = {
+    source: 'openalex', sourceName: 'OpenAlex', title: 'A paper', year: '2024', authors: ['Ada Lovelace', 'Alan Turing'],
+    venue: 'Journal of Things', doi: '10.1234/things', abstract: 'The abstract words.', subjects: ['Physics'], keywords: ['things'],
+    url: 'https://example.org/paper', pdf: 'https://example.org/paper.pdf', extra: [{ label: 'Volume', value: '3' }],
+  };
+  assert.equal(CONTENT_FIELDS.length, 6);
+  assert.deepEqual(Object.keys(cleanContent()), ['abstract', 'authors', 'subjects', 'keywords', 'details', 'links']);
+  assert.ok(Object.values(cleanContent()).every(Boolean), 'every kind is on by default');
+  assert.deepEqual(cleanContent({ authors: false, links: false }), { abstract: true, authors: false, subjects: true, keywords: true, details: true, links: false });
+  assert.deepEqual(cleanContent(['abstract', 'links']), { abstract: true, authors: false, subjects: false, keywords: false, details: false, links: true });
+  assert.ok(Object.values(cleanContent('nope')).every(Boolean));
+  const headings = (content) => recordSections(record, { content }).map((section) => section.heading);
+  assert.deepEqual(headings(), ['Abstract', 'Authors', 'Subjects', 'Keywords', 'Details', 'Links']);
+  assert.deepEqual(headings({ authors: false, keywords: false, links: false }), ['Abstract', 'Subjects', 'Details']);
+  assert.deepEqual(headings({ abstract: false, subjects: false, details: false }), ['Authors', 'Keywords', 'Links']);
+  assert.deepEqual(headings({ abstract: false, authors: false, subjects: false, keywords: false, details: false, links: false }), []);
+  const block = recordBlock(record, { content: { abstract: false, subjects: false, details: false, keywords: false, links: false } });
+  assert.match(block, /^A paper \(2024\) — OpenAlex\nAuthors: Ada Lovelace, Alan Turing/);
+  assert.ok(!/Abstract|Subjects|Details|Source:|PDF:/.test(block));
+  assert.ok(!recordBlock(record, { content: { authors: false } }).includes('Authors:'));
+  assert.match(recordBlock(record, { content: { links: true } }), /PDF: https:\/\/example\.org\/paper\.pdf$/);
+});
+
+test('depth presets set the result limit and the text limit for each abstract', () => {
+  assert.deepEqual(RESULT_DEPTHS.map((one) => [one.id, one.single]), [['quick', 10], ['standard', 25], ['deep', 50]]);
+  assert.equal(IMPORT_DEPTHS.length, 4);
+  assert.equal(resultDepth('deep').single, 50);
+  assert.equal(resultDepth('deep').multi, 8);
+  assert.equal(resultDepth('deep').cap, 90);
+  assert.equal(resultDepth('quick').multi, 3);
+  assert.equal(resultDepth('nope').id, 'standard');
+  assert.equal(resultDepth(null).id, 'standard');
+  assert.equal(cleanMaxChars('3000'), 3000);
+  assert.equal(cleanMaxChars(0), 0);
+  assert.equal(cleanMaxChars(-5), 0);
+  assert.equal(cleanMaxChars(99999), 20000);
+  assert.equal(cleanMaxChars('soon'), 2400);
+  assert.equal(cleanMaxChars(''), 2400);
+  assert.equal(cleanMaxChars(undefined, 10), 10);
+  assert.equal(importDepthFor(0), 'summary');
+  assert.equal(importDepthFor(2400), 'standard');
+  assert.equal(importDepthFor(4000), 'deep');
+  assert.equal(importDepthFor(3200), 'custom');
+  assert.equal(importChars('summary'), 0);
+  assert.equal(importChars('deep'), 4000);
+  assert.equal(importChars('custom', 3200), 3200);
+  assert.equal(importChars('nope', 1500), 1500);
+});
+
+test('the text limit cuts or drops the abstract in sections, blocks and text', () => {
+  const long = { source: 'openalex', sourceName: 'OpenAlex', title: 'Long one', abstract: 'word '.repeat(900).trim() };
+  const part = recordBlock(long, { maxChars: 60 }).split('Abstract\n')[1];
+  assert.ok(part.length <= 62, 'abstract is cut near 60 characters');
+  assert.ok(part.endsWith('…'));
+  assert.ok(recordBlock(long).split('Abstract\n')[1].length <= 2402, 'the default keeps 2,400 characters');
+  assert.ok(recordBlock(long, { maxChars: 4000 }).split('Abstract\n')[1].length > 3000, 'Deep keeps the full abstract');
+  assert.equal(recordBlock(long, { maxChars: 0 }), 'Long one — OpenAlex', 'Summary leaves the abstract out');
+  assert.deepEqual(recordSections(long, { maxChars: 0 }), []);
+  const cut = recordSections(long, { maxChars: 30 })[0].lines[0];
+  assert.ok(cut.length <= 31 && cut.endsWith('…'));
+  assert.equal(researchText([long, long], { maxChars: 0 }).includes('Abstract'), false);
+});
+
+test('a deeper search asks for up to 50 results and reads more Zenodo pages', async () => {
+  assert.match(searchUrl('openalex', 'x', 50), /per-page=50/);
+  assert.match(searchUrl('zenodo', 'x', 50), /size=25&sort=bestmatch/);
+  const seen = [];
+  const open = await searchSource('openalex', 'x', {
+    limit: 99,
+    fetch: async (url) => {
+      seen.push(url);
+      const results = Array.from({ length: 50 }, (_, i) => ({ id: 'W' + i, title: 'Paper ' + i }));
+      return { ok: true, status: 200, json: async () => ({ results }) };
+    },
+  });
+  assert.equal(open.length, 50);
+  assert.match(seen[0], /per-page=50/);
+  const pages = [];
+  const zen = await searchSource('zenodo', 'x', {
+    limit: 30,
+    fetch: async (url) => {
+      pages.push(url);
+      const page = /page=(\d+)/.exec(url)[1];
+      const start = page === '1' ? 0 : 25;
+      const count = page === '1' ? 25 : 5;
+      const hits = Array.from({ length: count }, (_, i) => ({ id: start + i + 1, metadata: { title: 'Zen ' + (start + i) }, links: {} }));
+      return { ok: true, status: 200, json: async () => ({ hits: { hits } }) };
+    },
+  });
+  assert.equal(pages.length, 2);
+  assert.match(pages[0], /size=25/);
+  assert.match(pages[1], /size=25/);
+  assert.match(pages[1], /page=2/);
+  assert.equal(zen.length, 30);
+  assert.equal(zen[29].title, 'Zen 29');
+  const short = await searchSource('zenodo', 'x', {
+    limit: 30,
+    fetch: async (url) => {
+      if (/page=2/.test(url)) return { ok: false, status: 502 };
+      const hits = Array.from({ length: 25 }, (_, i) => ({ id: i + 1, metadata: { title: 'Z ' + i }, links: {} }));
+      return { ok: true, status: 200, json: async () => ({ hits: { hits } }) };
+    },
+  });
+  assert.equal(short.length, 25, 'a broken later page keeps the records already found');
+});
+
+test('All sources goes deeper by depth: per-source limit and total cap', async () => {
+  const fetchFor = async (url) => {
+    if (/crossref/.test(url)) {
+      const items = Array.from({ length: 8 }, (_, i) => ({ DOI: '10.5555/c' + i, title: ['C paper ' + i] }));
+      return { ok: true, status: 200, json: async () => ({ message: { items } }) };
+    }
+    const tag = /S4306400194/.test(url) ? 'A' : 'O';
+    const results = Array.from({ length: 8 }, (_, i) => ({ id: 'W' + i, title: tag + ' paper ' + i }));
+    return { ok: true, status: 200, json: async () => ({ results }) };
+  };
+  const out = await searchAllSources(['openalex', 'arxiv', 'crossref'], 'x', { limit: 8, cap: 5, fetch: fetchFor });
+  assert.equal(out.total, 3);
+  assert.equal(out.answered, 3);
+  assert.equal(out.records.length, 5, 'the cap stops the merge');
+  assert.deepEqual(out.records.map((r) => r.title), ['O paper 0', 'A paper 0', 'C paper 0', 'O paper 1', 'A paper 1']);
+  const all = await searchAllSources(['openalex', 'arxiv'], 'x', { limit: 8, fetch: fetchFor });
+  assert.equal(all.records.length, 16, 'a deeper per-source limit gives more records');
+});
+
+test('exports follow the content choices and the text limit', () => {
+  const one = {
+    source: 'openalex', sourceName: 'OpenAlex', id: 'W1', title: 'A paper', year: '2024',
+    authors: ['Ada Lovelace', 'Alan Turing'], venue: 'Journal of Things', type: 'article',
+    abstract: 'The abstract words.', subjects: ['Physics'], keywords: ['things'], doi: '10.1234/things',
+    url: 'https://example.org/paper', pdf: 'https://example.org/paper.pdf', citations: 12, openAccess: 'yes',
+    publisher: 'Press', language: 'en', extra: [],
+  };
+  const bare = { abstract: false, authors: false, subjects: false, keywords: false, details: false, links: false };
+  const bib = toBibtex([one], { content: bare });
+  assert.match(bib, /title = \{A paper\},/);
+  assert.match(bib, /year = \{2024\},/);
+  assert.ok(!/author =|journal =|publisher =|doi =|url =|keywords =|abstract =/.test(bib));
+  const found = toBibtex([one], { content: { subjects: false }, maxChars: 8 });
+  assert.match(found, /keywords = \{things\},/);
+  assert.ok(!/Physics/.test(found));
+  assert.match(found, /abstract = \{The…\},/);
+  assert.ok(!/abstract =/.test(toBibtex([one], { maxChars: 0 })));
+  const ris = toRis([one], { content: bare });
+  assert.ok(!/AU  -|JO  -|DO  -|UR  -|L1  -|KW  -|AB  -|PB  -|LA  -/.test(ris));
+  assert.match(ris, /TI  - A paper\nPY  - 2024/);
+  assert.ok(!/AB  -/.test(toRis([one], { maxChars: 0 })));
+  assert.match(toRis([one], { maxChars: 8 }), /AB  - The…\n/);
+  const csv = toCsv([one], { content: { authors: false, keywords: false, links: false, details: false } });
+  assert.match(csv, /\r\nA paper,,2024,,,OpenAlex,,,,,,,,Physics,\r\n$/);
+  assert.match(toCsv([one], { content: { subjects: false } }), /,things\r\n$/);
+  const md = toMarkdown([one], { content: { subjects: false }, maxChars: 8 });
+  assert.ok(!/\*\*Subjects\*\*/.test(md));
+  assert.match(md, /\*\*Abstract\*\*\n\nThe…/);
+  assert.ok(!/\*\*Abstract\*\*/.test(toMarkdown([one], { maxChars: 0 })));
+  const json = JSON.parse(exportRecords([one], 'json', { content: { links: false, keywords: false, details: false }, maxChars: 10 }));
+  const row = json.records[0];
+  assert.equal(row.title, 'A paper');
+  assert.equal(row.year, '2024');
+  assert.equal(row.authors.length, 2);
+  assert.equal(row.url, undefined);
+  assert.equal(row.pdf, undefined);
+  assert.equal(row.keywords, undefined);
+  assert.equal(row.doi, undefined);
+  assert.equal(row.venue, undefined);
+  assert.ok(row.abstract.length <= 11 && row.abstract.endsWith('…'));
+  assert.equal(row.subjects.length, 1);
+  const summary = JSON.parse(exportRecords([one], 'json', { maxChars: 0 }));
+  assert.equal(summary.records[0].abstract, undefined);
+  assert.equal(summary.records[0].doi, '10.1234/things', 'JSON keeps details when nothing is turned off');
+  const file = exportFile([one], 'bibtex', { content: bare });
+  assert.equal(file.text, toBibtex([one], { content: bare }));
+  assert.match(file.name, /\.bib$/);
 });

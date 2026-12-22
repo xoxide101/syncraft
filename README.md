@@ -130,6 +130,24 @@ Then open `http://localhost:8000/`.
   named in the status line. Each result shows its title, authors, year, venue,
   citation count and subject chips. **Details** opens the full sections:
   Abstract, Authors, Subjects, Keywords, Details and Links.
+- **Content**: the **Content** row picks what Syncraft looks for: Abstract,
+  Authors, Subjects, Keywords, Details and Links. The choice shapes the result
+  cards, the **Details** view, the saved card text and the files exported while
+  that choice is on.
+- **Depth and limits**: the **Depth** row sets how far a search goes and how
+  much text each record keeps. **Results** is Quick (10), Standard (25) or Deep
+  (50); **All sources** takes 3, 5 or 8 records from each source, with a cap of
+  30, 60 or 90 results. **Import** is Summary (no abstract), Standard (abstract
+  up to 2,400 characters) or Deep (the full abstract, up to 4,000 characters);
+  **Text limit** takes any number from 0 to 20,000 characters for each
+  abstract (0 leaves it out). A search that reaches its result limit says so.
+  Zenodo sends at most 25 records per answer, so a deeper Zenodo search reads
+  more pages. The line under the controls says what Syncraft collects and how
+  far it goes.
+- **Recent and memory**: the window remembers the last field, source, words,
+  subject, filters, Content and Depth, and opens the same way next time.
+  **Recent** lists the last 6 searches; press one to run it again, or
+  **Clear** to forget them.
 - **Subject search**: the **Subjects** row finds the subjects of the picked
   source. OpenAlex topics come from the OpenAlex subject index, with a work
   count and field; Europe PMC and PubMed use MeSH names from the U.S. National

@@ -426,8 +426,12 @@ A new Idea from Listen starts a new work. It is not the same work as the Product
 - **Built:** Notice, Gather sources (Insert → Research… pulls the words of
   18 open research sources into cards, as new cards or merged into one card,
   searches their subjects, filters results by open access, PDF link and year,
-  and exports records as BibTeX, RIS, JSON, Markdown or CSV), and the board
-  that Play needs.
+  picks the kinds of information to collect (Abstract, Authors, Subjects,
+  Keywords, Details, Links), sets the result depth (10, 25 or 50; All sources
+  up to 30, 60 or 90) and the text limit for each abstract (Summary, Standard,
+  Deep or any number of characters), remembers the last search, keeps the
+  last 6 searches for a quick run again, and exports records as BibTeX, RIS,
+  JSON, Markdown or CSV), and the board that Play needs.
 - **Partly:** Name (an Idea or a Group can have a name; an Outline cannot), Rest
   (pause the work and resume it; no reminder yet), See (open a Group and fit it),
   Share (JSON export only).

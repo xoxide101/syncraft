@@ -18,6 +18,35 @@ export const RESEARCH_FIELDS = [
 
 const EVERY = ['computing', 'physics', 'bio', 'earth', 'education', 'data', 'history'];
 
+// What Syncraft looks for in a record: the sections a card or a file can hold.
+export const CONTENT_FIELDS = [
+  { id: 'abstract', name: 'Abstract' },
+  { id: 'authors', name: 'Authors' },
+  { id: 'subjects', name: 'Subjects' },
+  { id: 'keywords', name: 'Keywords' },
+  { id: 'details', name: 'Details' },
+  { id: 'links', name: 'Links' },
+];
+
+// How many results one search asks for, and the most it can keep.
+export const RESULT_DEPTHS = [
+  { id: 'quick', name: 'Quick — 10 results', single: 10, multi: 3, cap: 30 },
+  { id: 'standard', name: 'Standard — 25 results', single: 25, multi: 5, cap: 60 },
+  { id: 'deep', name: 'Deep — 50 results', single: 50, multi: 8, cap: 90 },
+];
+
+export const DEFAULT_RESULT_DEPTH = 'standard';
+export const DEFAULT_MAX_CHARS = 2400;
+
+// How much text Syncraft keeps from each record. Deep keeps the full abstract
+// the sources send (up to 4,000 characters); a custom limit allows more.
+export const IMPORT_DEPTHS = [
+  { id: 'summary', name: 'Summary — no abstract', chars: 0 },
+  { id: 'standard', name: 'Standard — abstract up to 2,400 chars', chars: 2400 },
+  { id: 'deep', name: 'Deep — full abstract (up to 4,000 chars)', chars: 4000 },
+  { id: 'custom', name: 'Custom text limit', chars: -1 },
+];
+
 export const RESEARCH_SOURCES = [
   {
     id: 'openalex', name: 'OpenAlex', fields: EVERY,
@@ -960,7 +989,7 @@ function pubmedTerm(words, subject) {
 export function searchUrl(sourceId, query, limit = 10, subject = null) {
   const words = cleanText(query, 200);
   const subj = normalizeSubject(subject);
-  const n = Math.max(1, Math.min(25, Math.round(Number(limit) || 10)));
+  const n = Math.max(1, Math.min(50, Math.round(Number(limit) || 10)));
   const q = encodeURIComponent(words);
   const openalex = (fixed) => {
     const filter = [fixed, subj && subj.id ? 'primary_topic.id:' + subj.id : ''].filter(Boolean).join(',');
@@ -996,7 +1025,8 @@ export function searchUrl(sourceId, query, limit = 10, subject = null) {
     case 'doaj':
       return 'https://doaj.org/api/search/articles/' + e + '?pageSize=' + n;
     case 'zenodo':
-      return 'https://zenodo.org/api/records?q=' + e + '&size=' + n + '&sort=bestmatch';
+      // Zenodo takes at most 25 records in one answer; more come on later pages.
+      return 'https://zenodo.org/api/records?q=' + e + '&size=' + Math.min(25, n) + '&sort=bestmatch';
     case 'datacite':
       return 'https://api.datacite.org/dois?query=' + e + '&page%5Bsize%5D=' + n;
     case 'hal':
@@ -1096,10 +1126,11 @@ export async function searchSource(sourceId, query, opts = {}) {
   const words = cleanText(query, 200);
   const subject = normalizeSubject(opts.subject);
   if (!words && !subject) throw new Error('Type a subject or words to search.');
-  const limit = Math.max(1, Math.min(25, Math.round(Number(opts.limit) || 10)));
+  const limit = Math.max(1, Math.min(50, Math.round(Number(opts.limit) || 10)));
   const doFetch = opts.fetch || (typeof fetch === 'function' ? fetch : null);
   if (!doFetch) throw new Error('This browser cannot fetch the research source.');
   if (sourceId === 'pubmed') return searchPubMed(words, limit, subject, doFetch, meta);
+  if (sourceId === 'zenodo') return searchZenodo(words, limit, subject, doFetch, meta);
   const url = searchUrl(sourceId, words, limit, subject);
   const json = await fetchResearchJson(url, meta, doFetch);
   let records;
@@ -1111,11 +1142,49 @@ export async function searchSource(sourceId, query, opts = {}) {
   return records.filter((record) => record && (record.title || record.doi)).slice(0, limit);
 }
 
+// Zenodo sends at most 25 records per page, so a deeper search reads more
+// pages. A later page that fails leaves the records already found.
+async function searchZenodo(words, limit, subject, doFetch, meta) {
+  const size = Math.min(25, limit);
+  const pages = Math.ceil(limit / size);
+  const out = [];
+  const seen = new Set();
+  for (let page = 1; page <= pages && out.length < limit; page += 1) {
+    const url = searchUrl('zenodo', words, size, subject) + '&page=' + page;
+    let json;
+    try {
+      json = await fetchResearchJson(url, meta, doFetch);
+    } catch (error) {
+      if (page > 1) break;
+      throw error;
+    }
+    let rows;
+    try {
+      rows = parseZenodo(json);
+    } catch (error) {
+      throw new Error(meta.name + ' sent data in a new shape. Syncraft could not read it.');
+    }
+    let added = 0;
+    for (const record of rows) {
+      if (!record || !(record.title || record.doi)) continue;
+      const key = recordKey(record);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(record);
+      added += 1;
+      if (out.length >= limit) break;
+    }
+    if (added < size) break;
+  }
+  return out.slice(0, limit);
+}
+
 // Search several sources at once. One source that fails does not stop the
 // rest: the answer says how many worked and which did not.
 export async function searchAllSources(sourceIds, query, opts = {}) {
   const ids = (Array.isArray(sourceIds) ? sourceIds : []).filter((id) => SOURCE_BY_ID[id]);
   const limit = Math.max(1, Math.min(10, Math.round(Number(opts.limit) || 5)));
+  const cap = Math.max(1, Math.min(90, Math.round(Number(opts.cap) || 40)));
   const settled = await Promise.allSettled(ids.map((id) => searchSource(id, query, { ...opts, limit })));
   const lists = [];
   const failed = [];
@@ -1133,7 +1202,7 @@ export async function searchAllSources(sourceIds, query, opts = {}) {
   // near the top. A record that two sources both send is kept once.
   const records = [];
   const seen = new Set();
-  for (let round = 0; round < limit && records.length < 40; round += 1) {
+  for (let round = 0; round < limit && records.length < cap; round += 1) {
     for (const list of lists) {
       const record = list[round];
       if (!record) continue;
@@ -1141,7 +1210,7 @@ export async function searchAllSources(sourceIds, query, opts = {}) {
       if (seen.has(key)) continue;
       seen.add(key);
       records.push(record);
-      if (records.length >= 40) break;
+      if (records.length >= cap) break;
     }
   }
   return { records, answered, failed, total: ids.length };
@@ -1231,6 +1300,56 @@ export async function lookupSubjects(sourceId, text, opts = {}) {
   return { kind: native ? 'subjects' : 'words', subjects, records, sourceName: meta.name };
 }
 
+/* --------------------------------------------- content choices and depth */
+
+// The result depth preset by id. An unknown id gets the standard depth.
+export function resultDepth(id) {
+  return RESULT_DEPTHS.find((one) => one.id === id)
+    || RESULT_DEPTHS.find((one) => one.id === DEFAULT_RESULT_DEPTH);
+}
+
+// What to look for: every kind is on unless it is turned off. A list of ids
+// turns on only those ids.
+export function cleanContent(raw) {
+  const out = {};
+  const list = Array.isArray(raw) ? raw.map((value) => String(value).toLowerCase()) : null;
+  for (const field of CONTENT_FIELDS) {
+    if (!raw || typeof raw !== 'object') out[field.id] = true;
+    else if (list) out[field.id] = list.includes(field.id);
+    else out[field.id] = raw[field.id] === undefined ? true : !!raw[field.id];
+  }
+  return out;
+}
+
+// The text limit for one abstract, in characters. 0 means no abstract.
+export function cleanMaxChars(value, fallback = DEFAULT_MAX_CHARS) {
+  if (value === '' || value === null || value === undefined) return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(20000, Math.round(n)));
+}
+
+// The import depth preset that matches a text limit, or 'custom'.
+export function importDepthFor(chars) {
+  const n = cleanMaxChars(chars);
+  const hit = IMPORT_DEPTHS.find((one) => one.id !== 'custom' && one.chars === n);
+  return hit ? hit.id : 'custom';
+}
+
+// The text limit of an import depth preset. 'custom' keeps the old limit.
+export function importChars(id, fallback = DEFAULT_MAX_CHARS) {
+  const hit = IMPORT_DEPTHS.find((one) => one.id === id);
+  return hit && hit.id !== 'custom' ? hit.chars : cleanMaxChars(fallback);
+}
+
+// Cut text to a limit at a word end. null means no cut; 0 means no text.
+function cutText(text, max) {
+  const clean = String(text == null ? '' : text);
+  if (max === null || max === undefined || clean.length <= max) return clean;
+  if (max <= 0) return '';
+  return clean.slice(0, max).replace(/\s+\S*$/, '') + '…';
+}
+
 /* ------------------------------------------------------- cards and sections */
 
 export function recordKey(record) {
@@ -1305,68 +1424,78 @@ export function recordSource(record) {
   return { author, title, page: '' };
 }
 
-export function recordSections(record) {
+export function recordSections(record, opts = {}) {
   if (!record) return [];
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
+  // No maxChars means the full abstract. 0 means leave the abstract out.
+  const maxChars = o.maxChars === null || o.maxChars === undefined ? null : cleanMaxChars(o.maxChars);
   const out = [];
-  if (record.abstract) out.push({ heading: 'Abstract', lines: [record.abstract] });
-  if (record.authors && record.authors.length) out.push({ heading: 'Authors', lines: [authorsLine(record.authors, 12, true)] });
-  if (record.subjects && record.subjects.length) out.push({ heading: 'Subjects', lines: [record.subjects.join('; ')] });
-  if (record.keywords && record.keywords.length) out.push({ heading: 'Keywords', lines: [record.keywords.join('; ')] });
-  const details = [];
-  if (record.venue) details.push('Venue: ' + record.venue);
-  if (record.type) details.push('Type: ' + record.type);
-  if (record.year) details.push('Year: ' + record.year);
-  if (record.publisher) details.push('Publisher: ' + record.publisher);
-  if (record.doi) details.push('DOI: ' + record.doi);
-  if (record.citations != null) details.push('Cited by: ' + record.citations);
-  if (record.openAccess) details.push('Open access: ' + record.openAccess);
-  if (record.language) details.push('Language: ' + record.language);
-  for (const item of Array.isArray(record.extra) ? record.extra : []) {
-    const line = item && item.label && item.value ? item.label + ': ' + item.value : '';
-    if (line && !details.includes(line)) details.push(line);
+  if (content.abstract && record.abstract && maxChars !== 0) {
+    const text = cutText(record.abstract, maxChars);
+    if (text) out.push({ heading: 'Abstract', lines: [text] });
   }
-  if (details.length) out.push({ heading: 'Details', lines: details });
-  const links = [];
-  if (record.url) links.push(record.url);
-  if (record.pdf && record.pdf !== record.url) links.push('PDF: ' + record.pdf);
-  if (links.length) out.push({ heading: 'Links', lines: links });
+  if (content.authors && record.authors && record.authors.length) out.push({ heading: 'Authors', lines: [authorsLine(record.authors, 12, true)] });
+  if (content.subjects && record.subjects && record.subjects.length) out.push({ heading: 'Subjects', lines: [record.subjects.join('; ')] });
+  if (content.keywords && record.keywords && record.keywords.length) out.push({ heading: 'Keywords', lines: [record.keywords.join('; ')] });
+  if (content.details) {
+    const details = [];
+    if (record.venue) details.push('Venue: ' + record.venue);
+    if (record.type) details.push('Type: ' + record.type);
+    if (record.year) details.push('Year: ' + record.year);
+    if (record.publisher) details.push('Publisher: ' + record.publisher);
+    if (record.doi) details.push('DOI: ' + record.doi);
+    if (record.citations != null) details.push('Cited by: ' + record.citations);
+    if (record.openAccess) details.push('Open access: ' + record.openAccess);
+    if (record.language) details.push('Language: ' + record.language);
+    for (const item of Array.isArray(record.extra) ? record.extra : []) {
+      const line = item && item.label && item.value ? item.label + ': ' + item.value : '';
+      if (line && !details.includes(line)) details.push(line);
+    }
+    if (details.length) out.push({ heading: 'Details', lines: details });
+  }
+  if (content.links) {
+    const links = [];
+    if (record.url) links.push(record.url);
+    if (record.pdf && record.pdf !== record.url) links.push('PDF: ' + record.pdf);
+    if (links.length) out.push({ heading: 'Links', lines: links });
+  }
   return out;
 }
 
 // One record as plain text sections, ready for a card body. The abstract is
-// kept to a size that lets several records share one card.
+// kept to a size that lets several records share one card; opts.maxChars sets
+// that size (0 leaves the abstract out) and opts.content picks the sections.
 export function recordBlock(record, opts = {}) {
   if (!record) return '';
-  const index = Math.max(0, Math.round(Number(opts.index) || 0));
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
+  const maxChars = o.maxChars === null || o.maxChars === undefined ? DEFAULT_MAX_CHARS : cleanMaxChars(o.maxChars);
+  const index = Math.max(0, Math.round(Number(o.index) || 0));
   const head = (index > 1 ? '[' + index + '] ' : '')
     + (record.title || 'Untitled')
     + (record.year ? ' (' + record.year + ')' : '')
     + ' — ' + (record.sourceName || record.source || 'Source');
   const lines = [head];
-  if (record.authors && record.authors.length) lines.push('Authors: ' + authorsLine(record.authors, 4));
-  if (record.url) lines.push('Source: ' + (record.sourceName || 'Source') + ' — ' + record.url);
-  const sections = recordSections(record).filter((sec) => sec.heading !== 'Authors' && sec.heading !== 'Links');
+  if (content.authors && record.authors && record.authors.length) lines.push('Authors: ' + authorsLine(record.authors, 4));
+  if (content.links && record.url) lines.push('Source: ' + (record.sourceName || 'Source') + ' — ' + record.url);
+  const sections = recordSections(record, { content, maxChars }).filter((sec) => sec.heading !== 'Authors' && sec.heading !== 'Links');
   for (const sec of sections) {
     lines.push('');
     lines.push(sec.heading);
-    for (const line of sec.lines) {
-      if (sec.heading === 'Abstract' && line.length > 2400) {
-        lines.push(line.slice(0, 2400).replace(/\s+\S*$/, '') + '…');
-      } else {
-        lines.push(line);
-      }
-    }
+    for (const line of sec.lines) lines.push(line);
   }
-  if (record.pdf && record.pdf !== record.url) {
+  if (content.links && record.pdf && record.pdf !== record.url) {
     lines.push('');
     lines.push('PDF: ' + record.pdf);
   }
   return lines.join('\n').trim();
 }
 
-export function researchText(records) {
+export function researchText(records, opts = {}) {
   const list = Array.isArray(records) ? records.filter(Boolean) : [];
-  return list.map((record, i) => recordBlock(record, { index: i + 1 })).join('\n\n');
+  const o = opts && typeof opts === 'object' ? opts : {};
+  return list.map((record, i) => recordBlock(record, { ...o, index: i + 1 })).join('\n\n');
 }
 
 // Add a block to a card body. It answers '' when the card has no room left,
@@ -1455,9 +1584,12 @@ function uniqueKeys(list) {
   });
 }
 
-export function toBibtex(records) {
+export function toBibtex(records, opts = {}) {
   const list = (Array.isArray(records) ? records : []).filter(Boolean);
   if (!list.length) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
+  const maxChars = o.maxChars === null || o.maxChars === undefined ? 1200 : cleanMaxChars(o.maxChars);
   const keys = uniqueKeys(list);
   return list.map((record, index) => {
     const kind = bibtexType(record);
@@ -1467,20 +1599,27 @@ export function toBibtex(records) {
       if (text) fields.push('  ' + name + ' = {' + text + '},');
     };
     add('title', record.title, 500);
-    const authors = (Array.isArray(record.authors) ? record.authors : []).map((name) => plainField(name, 160)).filter(Boolean);
-    if (authors.length) fields.push('  author = {' + authors.join(' and ') + '},');
+    if (content.authors) {
+      const authors = (Array.isArray(record.authors) ? record.authors : []).map((name) => plainField(name, 160)).filter(Boolean);
+      if (authors.length) fields.push('  author = {' + authors.join(' and ') + '},');
+    }
     add('year', record.year, 12);
-    if (kind === 'article') add('journal', record.venue, 240);
-    else add('howpublished', [record.sourceName, record.venue].filter(Boolean).join(' · '), 240);
-    add('publisher', record.publisher, 160);
-    add('doi', record.doi, 200);
-    if (record.url) {
+    if (content.details) {
+      if (kind === 'article') add('journal', record.venue, 240);
+      else add('howpublished', [record.sourceName, record.venue].filter(Boolean).join(' · '), 240);
+      add('publisher', record.publisher, 160);
+      add('doi', record.doi, 200);
+    }
+    if (content.links && record.url) {
       const url = str(record.url, 800).replace(/[{}]/g, '');
       if (url) fields.push('  url = {' + url + '},');
     }
-    const keywords = [...new Set([...(record.subjects || []), ...(record.keywords || [])].map((word) => plainField(word, 90)).filter(Boolean))];
+    const keywords = [...new Set([
+      ...(content.subjects ? record.subjects || [] : []),
+      ...(content.keywords ? record.keywords || [] : []),
+    ].map((word) => plainField(word, 90)).filter(Boolean))];
     if (keywords.length) fields.push('  keywords = {' + keywords.join(', ') + '},');
-    if (record.abstract) add('abstract', record.abstract, 1200);
+    if (content.abstract && maxChars > 0) add('abstract', cutText(record.abstract, maxChars), maxChars + 2);
     return '@' + kind + '{' + keys[index] + ',\n' + fields.join('\n') + '\n}';
   }).join('\n\n') + '\n';
 }
@@ -1496,9 +1635,12 @@ function risType(record) {
   return 'GEN';
 }
 
-export function toRis(records) {
+export function toRis(records, opts = {}) {
   const list = (Array.isArray(records) ? records : []).filter(Boolean);
   if (!list.length) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
+  const maxChars = o.maxChars === null || o.maxChars === undefined ? 4000 : cleanMaxChars(o.maxChars);
   return list.map((record) => {
     const lines = ['TY  - ' + risType(record)];
     const add = (tag, value, max = 2000) => {
@@ -1506,16 +1648,27 @@ export function toRis(records) {
       if (text) lines.push(tag + '  - ' + text);
     };
     add('TI', record.title, 500);
-    for (const author of Array.isArray(record.authors) ? record.authors : []) add('AU', author, 160);
+    if (content.authors) {
+      for (const author of Array.isArray(record.authors) ? record.authors : []) add('AU', author, 160);
+    }
     add('PY', record.year, 12);
-    if (record.venue) add('JO', record.venue, 240);
-    add('PB', record.publisher, 160);
-    add('AB', record.abstract, 4000);
-    for (const word of [...new Set([...(record.subjects || []), ...(record.keywords || [])])]) add('KW', word, 90);
-    add('DO', record.doi, 200);
-    add('UR', record.url, 800);
-    add('L1', record.pdf, 800);
-    add('LA', record.language, 40);
+    if (content.details) {
+      if (record.venue) add('JO', record.venue, 240);
+      add('PB', record.publisher, 160);
+    }
+    if (content.abstract && maxChars > 0) add('AB', cutText(record.abstract, maxChars), maxChars + 2);
+    for (const word of [...new Set([
+      ...(content.subjects ? record.subjects || [] : []),
+      ...(content.keywords ? record.keywords || [] : []),
+    ])]) add('KW', word, 90);
+    if (content.details) {
+      add('DO', record.doi, 200);
+    }
+    if (content.links) {
+      add('UR', record.url, 800);
+      add('L1', record.pdf, 800);
+    }
+    if (content.details) add('LA', record.language, 40);
     lines.push('ER  - ');
     return lines.join('\n');
   }).join('\n\n') + '\n';
@@ -1526,25 +1679,42 @@ function csvCell(value) {
   return /[",]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 }
 
-export function toCsv(records) {
+export function toCsv(records, opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
   const head = ['Title', 'Authors', 'Year', 'Venue', 'Type', 'Source', 'DOI', 'URL', 'PDF', 'Citations', 'Open access', 'Publisher', 'Language', 'Subjects', 'Keywords'];
   const rows = (Array.isArray(records) ? records : []).filter(Boolean).map((record) => [
-    record.title, (record.authors || []).join('; '), record.year, record.venue, record.type, record.sourceName, record.doi, record.url, record.pdf,
-    record.citations == null ? '' : record.citations, record.openAccess, record.publisher, record.language,
-    (record.subjects || []).join('; '), (record.keywords || []).join('; '),
+    record.title,
+    content.authors ? (record.authors || []).join('; ') : '',
+    record.year,
+    content.details ? record.venue : '',
+    content.details ? record.type : '',
+    record.sourceName,
+    content.details ? record.doi : '',
+    content.links ? record.url : '',
+    content.links ? record.pdf : '',
+    content.details && record.citations != null ? record.citations : '',
+    content.details ? record.openAccess : '',
+    content.details ? record.publisher : '',
+    content.details ? record.language : '',
+    content.subjects ? (record.subjects || []).join('; ') : '',
+    content.keywords ? (record.keywords || []).join('; ') : '',
   ].map(csvCell).join(','));
   return '\uFEFF' + [head.join(','), ...rows].join('\r\n') + '\r\n';
 }
 
-export function toMarkdown(records) {
+export function toMarkdown(records, opts = {}) {
   const list = (Array.isArray(records) ? records : []).filter(Boolean);
   if (!list.length) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const content = cleanContent(o.content);
+  const maxChars = o.maxChars === null || o.maxChars === undefined ? null : cleanMaxChars(o.maxChars);
   return list.map((record) => {
     const head = '## ' + (str(record.title, 500) || 'Untitled')
       + (record.year ? ' (' + record.year + ')' : '')
       + ' — ' + (record.sourceName || record.source || 'Source');
     const parts = [head];
-    for (const section of recordSections(record)) {
+    for (const section of recordSections(record, { content, maxChars })) {
       parts.push('**' + section.heading + '**');
       parts.push(section.lines.map((line) => line.replace(/\*\*/g, '')).join('\n\n'));
     }
@@ -1552,19 +1722,43 @@ export function toMarkdown(records) {
   }).join('\n\n---\n\n') + '\n';
 }
 
-export function exportRecords(records, format) {
-  const list = (Array.isArray(records) ? records : []).filter(Boolean);
-  const id = EXPORT_META[format] ? format : 'bibtex';
-  if (id === 'ris') return toRis(list);
-  if (id === 'json') return JSON.stringify({ format: 'syncraft-research', version: 1, exportedAt: new Date().toISOString(), count: list.length, records: list }, null, 2) + '\n';
-  if (id === 'markdown') return toMarkdown(list);
-  if (id === 'csv') return toCsv(list);
-  return toBibtex(list);
+// One record with only the chosen kinds of information, for a JSON file.
+function pickRecord(record, content, maxChars) {
+  const out = { ...record };
+  if (!content.abstract || maxChars === 0) delete out.abstract;
+  else if (maxChars !== null && out.abstract) out.abstract = cutText(out.abstract, maxChars);
+  if (!content.authors) delete out.authors;
+  if (!content.subjects) delete out.subjects;
+  if (!content.keywords) delete out.keywords;
+  if (!content.links) {
+    delete out.url;
+    delete out.pdf;
+  }
+  if (!content.details) {
+    for (const key of ['venue', 'type', 'publisher', 'doi', 'citations', 'openAccess', 'language', 'extra']) delete out[key];
+  }
+  return out;
 }
 
-export function exportFile(records, format) {
+export function exportRecords(records, format, opts = {}) {
+  const list = (Array.isArray(records) ? records : []).filter(Boolean);
+  const id = EXPORT_META[format] ? format : 'bibtex';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  if (id === 'ris') return toRis(list, o);
+  if (id === 'json') {
+    const content = cleanContent(o.content);
+    const maxChars = o.maxChars === null || o.maxChars === undefined ? null : cleanMaxChars(o.maxChars);
+    const picked = list.map((record) => pickRecord(record, content, maxChars));
+    return JSON.stringify({ format: 'syncraft-research', version: 1, exportedAt: new Date().toISOString(), count: picked.length, records: picked }, null, 2) + '\n';
+  }
+  if (id === 'markdown') return toMarkdown(list, o);
+  if (id === 'csv') return toCsv(list, o);
+  return toBibtex(list, o);
+}
+
+export function exportFile(records, format, opts = {}) {
   const id = EXPORT_META[format] ? format : 'bibtex';
   const meta = EXPORT_META[id];
   const stamp = new Date().toISOString().slice(0, 10);
-  return { name: 'syncraft-research-' + stamp + '.' + meta.ext, mime: meta.mime, text: exportRecords(records, id) };
+  return { name: 'syncraft-research-' + stamp + '.' + meta.ext, mime: meta.mime, text: exportRecords(records, id, opts) };
 }

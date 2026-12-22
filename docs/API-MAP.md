@@ -113,7 +113,7 @@ another app on the same web address.
 | the two copies | `js/core/storage.js` |
 | the optional server | `js/core/sync.js` |
 | the clip-art calls | `js/vendor/clipart-picker.js` |
-| the research gather | `js/research.js` · `RESEARCH_SOURCES`, `searchSource()`, `searchAllSources()`, `lookupSubjects()`, `filterRecords()`, `exportRecords()`, `recordBlock()` |
+| the research gather | `js/research.js` · `RESEARCH_SOURCES`, `CONTENT_FIELDS`, `RESULT_DEPTHS`, `IMPORT_DEPTHS`, `searchSource()`, `searchAllSources()`, `lookupSubjects()`, `filterRecords()`, `exportRecords()`, `recordBlock()` |
 | the board itself | `js/model.js` · `normalize()`, `cleanLinks()`, `markLinkLoops()` |
 | the numbers and the tree | `js/strings.js` · `flowMap()`, and `inferTree()` in `js/app.js` |
 

@@ -6827,6 +6827,65 @@ body.space3d-on {
   min-width: 0;
 }
 
+.res-depth-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.res-depth {
+  gap: 6px 14px;
+}
+
+.res-depth-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.res-depth-field select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.res-depth-field input {
+  width: 86px;
+  min-width: 0;
+}
+
+.res-unit {
+  font-size: 12px;
+  color: #9aa3ae;
+}
+
+.res-depth-about {
+  margin: 0;
+}
+
+.research-dialog .ai-row[hidden] {
+  display: none;
+}
+
+.res-link-btn {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: #8fc7ff;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.res-recent-chip {
+  max-width: 100%;
+}
+
 .res-actions {
   display: flex;
   flex-wrap: wrap;
@@ -6991,6 +7050,15 @@ body.space3d-on {
 
   .research-dialog .ai-row > span {
     padding-top: 0;
+  }
+
+  .res-depth-field {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .res-depth-field select {
+    width: 100%;
   }
 }
 

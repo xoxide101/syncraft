@@ -19,7 +19,7 @@ import { aiConfig, saveAiConfig, aiReady, askBoard, AI_PROVIDERS, aiProvider } f
 import { drawInk, pathOf, strokeEl, addStroke, popStroke, clearStrokes } from './ink.js?v=2';
 import { showcasePage } from './showcase.js?v=4';
 import { blockLabel, pageBlocks, siblingBlocks, lineKindAfter, insertDocLine, removeDocLine, newCardSpot, marksHtml, pageCountLabel, notebookPath } from './notebook.js?v=3';
-import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, searchAllSources, lookupSubjects, filterRecords, EXPORT_FORMATS, exportFile, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=3';
+import { RESEARCH_FIELDS, sourceById, sourcesForField, searchSource, searchAllSources, lookupSubjects, filterRecords, cleanResearchFilters, CONTENT_FIELDS, RESULT_DEPTHS, IMPORT_DEPTHS, resultDepth, cleanContent, cleanMaxChars, importDepthFor, importChars, EXPORT_FORMATS, exportFile, recordKey, recordSections, recordBlock, recordTags, recordInfo, collectionInfo, recordSource, authorsLine, snippet, safeUrl, joinBlock } from './research.js?v=4';
 
 const KEY = 'syncraft.v1';
 const LINK_RULES_KEY = 'syncraft.link-rules.v1';
@@ -14766,12 +14766,66 @@ async function mindMapFromWeb() {
 
 /* ------------------------------------------------------------ gather research */
 
+const RESEARCH_PREFS_KEY = 'syncraft.research.v1';
+const RESEARCH_RECENT_MAX = 6;
+
+function cleanResearchSubject(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.name) return null;
+  return {
+    name: String(raw.name).slice(0, 160),
+    id: String(raw.id || '').slice(0, 20),
+    native: String(raw.native || '').slice(0, 20),
+    note: String(raw.note || '').slice(0, 120),
+    count: Math.max(0, Math.round(Number(raw.count) || 0)),
+  };
+}
+
+// The last research search and its settings live in localStorage, so the
+// window opens the way the user left it.
+function loadResearchPrefs() {
+  const base = {
+    field: 'all', source: '', query: '', subject: null,
+    filters: { openAccess: false, pdf: false, yearFrom: 0 },
+    content: cleanContent(), results: 'standard', chars: 2400, recent: [],
+  };
+  try {
+    const raw = JSON.parse(localStorage.getItem(RESEARCH_PREFS_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return base;
+    return {
+      field: RESEARCH_FIELDS.some((one) => one.id === raw.field) ? raw.field : 'all',
+      source: String(raw.source || '').slice(0, 30),
+      query: String(raw.query || '').slice(0, 200),
+      subject: cleanResearchSubject(raw.subject),
+      filters: cleanResearchFilters(raw.filters),
+      content: cleanContent(raw.content),
+      results: RESULT_DEPTHS.some((one) => one.id === raw.results) ? raw.results : 'standard',
+      chars: cleanMaxChars(raw.chars),
+      recent: Array.isArray(raw.recent)
+        ? raw.recent
+          .filter((one) => one && typeof one === 'object' && one.source)
+          .slice(0, RESEARCH_RECENT_MAX)
+          .map((one) => ({
+            key: String(one.key || ''),
+            field: RESEARCH_FIELDS.some((item) => item.id === one.field) ? one.field : 'all',
+            source: String(one.source || ''),
+            sourceName: String(one.sourceName || ''),
+            query: String(one.query || '').slice(0, 200),
+            subject: cleanResearchSubject(one.subject),
+          }))
+        : [],
+    };
+  } catch (error) {
+    return base;
+  }
+}
+
+let researchPrefs = loadResearchPrefs();
 let researchDialog = null;
 let researchResults = [];
 let researchAll = [];
 let researchBase = { text: '', tone: '' };
-let researchField = 'all';
-let researchSubject = null;
+let researchField = researchPrefs.field;
+let researchSubject = researchPrefs.subject;
 let researchSubjects = [];
 let researchMulti = false;
 let researchBusy = false;
@@ -14782,6 +14836,110 @@ function researchStatus(text, tone) {
   if (!el) return;
   el.textContent = text || '';
   el.className = 'res-status' + (tone ? ' ' + tone : '');
+}
+
+function readResearchDepth() {
+  const select = researchDialog && researchDialog.querySelector('#res-limit');
+  return resultDepth(select ? select.value : researchPrefs.results);
+}
+
+// What to look for: the content checkboxes that are on.
+function readResearchContent() {
+  if (!researchDialog) return cleanContent();
+  const raw = {};
+  for (const box of researchDialog.querySelectorAll('[data-res-content]')) raw[box.dataset.resContent] = box.checked;
+  return cleanContent(raw);
+}
+
+function readResearchMaxChars() {
+  const input = researchDialog && researchDialog.querySelector('#res-maxchars');
+  if (!input) return researchPrefs.chars;
+  return cleanMaxChars(input.value);
+}
+
+function readResearchOptions() {
+  return { content: readResearchContent(), maxChars: readResearchMaxChars() };
+}
+
+function saveResearchPrefs() {
+  if (!researchDialog) return;
+  researchPrefs = {
+    field: researchField,
+    source: researchDialog.querySelector('#res-source').value || '',
+    query: researchDialog.querySelector('#res-q').value.trim().slice(0,200),
+    subject: researchSubject,
+    filters: readResearchFilters(),
+    content: readResearchContent(),
+    results: readResearchDepth().id,
+    chars: readResearchMaxChars(),
+    recent: researchPrefs.recent,
+  };
+  try { localStorage.setItem(RESEARCH_PREFS_KEY, JSON.stringify(researchPrefs)); } catch (error) { /* a full store forgets it */ }
+}
+
+// The line under the Depth controls: what Syncraft collects and how far it goes.
+function paintResearchDepth() {
+  if (!researchDialog) return;
+  const dialog = researchDialog;
+  const chars = readResearchMaxChars();
+  const preset = importDepthFor(chars);
+  const select = dialog.querySelector('#res-depth');
+  let customOpt = select.querySelector('option[value="custom"]');
+  if (preset === 'custom') {
+    if (!customOpt) {
+      customOpt = document.createElement('option');
+      customOpt.value = 'custom';
+      select.append(customOpt);
+    }
+    customOpt.textContent = 'Custom — up to ' + chars.toLocaleString('en-US') + ' chars';
+  } else if (customOpt) {
+    customOpt.remove();
+  }
+  select.value = preset;
+  const depth = readResearchDepth();
+  const content = readResearchContent();
+  const picked = CONTENT_FIELDS.filter((field) => content[field.id]).map((field) => field.name.toLowerCase());
+  const multi = (dialog.querySelector('#res-source').value || '') === 'all';
+  const limitText = multi
+    ? depth.multi + ' from each source, up to ' + depth.cap + ' results'
+    : depth.single + ' results';
+  const textText = !content.abstract || chars === 0
+    ? 'no abstract text'
+    : 'abstract text kept to ' + chars.toLocaleString('en-US') + ' characters';
+  const about = dialog.querySelector('#res-depth-about');
+  about.textContent = 'Collects ' + (picked.length ? picked.join(', ') : 'nothing yet') + ' · ' + limitText + ' per search · ' + textText + '.';
+}
+
+function paintResearchRecent() {
+  if (!researchDialog) return;
+  const row = researchDialog.querySelector('#res-recent-row');
+  const box = researchDialog.querySelector('#res-recent');
+  if (!row || !box) return;
+  const list = researchPrefs.recent || [];
+  row.hidden = !list.length;
+  if (!list.length) {
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = list.map((entry, index) => {
+    const label = [entry.query, entry.subject ? (entry.query ? 'in ' + entry.subject.name : entry.subject.name) : ''].filter(Boolean).join(' ');
+    const title = 'Search again: ' + (label || 'search') + ' · ' + (entry.sourceName || entry.source);
+    return `<button type="button" class="res-subject-chip res-recent-chip" data-res-recent="${index}" title="${esc(title)}">${esc(label || 'All')} <small>${esc(entry.sourceName || entry.source)}</small></button>`;
+  }).join('') + '<button type="button" class="res-link-btn" data-res-recent-clear title="Forget the recent searches">Clear</button>';
+}
+
+// Remember a search that just ran. The words and subject are the ones the
+// search started with, so a late answer never takes newer words from the box.
+function rememberResearch(field, sourceValue, multi, meta, words, subject) {
+  if (!researchDialog) return;
+  const query = String(words || '').trim().slice(0, 200);
+  const subj = subject ? { ...subject } : null;
+  if (!query && !subj) return;
+  const sourceName = multi ? 'All sources' : meta ? meta.name : sourceValue;
+  const key = [field, sourceValue, query, subj ? subj.name : '', subj ? subj.id : ''].join('|').toLowerCase();
+  researchPrefs.recent = [{ key, field, source: sourceValue, sourceName, query, subject: subj }, ...researchPrefs.recent.filter((one) => one.key !== key)].slice(0, RESEARCH_RECENT_MAX);
+  saveResearchPrefs();
+  paintResearchRecent();
 }
 
 function paintResearchAbout() {
@@ -14858,27 +15016,33 @@ function renderResearchResults() {
     list.innerHTML = '';
     return;
   }
+  // What the user picked in Content and Depth shapes the preview too.
+  const content = readResearchContent();
+  const maxChars = readResearchMaxChars();
+  const snippetMax = maxChars > 0 ? Math.max(60, Math.min(260, maxChars)) : 260;
   list.innerHTML = researchResults.map((record, index) => {
     const meta = [
       researchMulti ? record.sourceName : '',
-      authorsLine(record.authors, 3),
+      content.authors ? authorsLine(record.authors, 3) : '',
       record.year,
-      record.venue,
-      record.citations != null ? record.citations + (record.citations === 1 ? ' citation' : ' citations') : '',
+      content.details ? record.venue : '',
+      content.details && record.citations != null ? record.citations + (record.citations === 1 ? ' citation' : ' citations') : '',
     ].filter(Boolean).join(' · ');
-    const chips = record.subjects.slice(0, 4).map((subject) => `<span class="res-chip">${esc(subject)}</span>`).join('');
-    const abs = record.abstract ? `<p class="res-abs">${esc(snippet(record.abstract, 260))}</p>` : '';
-    const sections = recordSections(record).map((section) => `<div class="res-sec"><h4>${esc(section.heading)}</h4>${section.lines.map((line) => `<p>${researchLineHtml(line)}</p>`).join('')}</div>`).join('');
+    const chips = content.subjects ? record.subjects.slice(0, 4).map((subject) => `<span class="res-chip">${esc(subject)}</span>`).join('') : '';
+    const abs = content.abstract && maxChars !== 0 && record.abstract ? `<p class="res-abs">${esc(snippet(record.abstract, snippetMax))}</p>` : '';
+    const sections = recordSections(record, { content, maxChars }).map((section) => `<div class="res-sec"><h4>${esc(section.heading)}</h4>${section.lines.map((line) => `<p>${researchLineHtml(line)}</p>`).join('')}</div>`).join('');
     const href = safeUrl(record.url);
     const open = href ? `<a class="btn small" href="${esc(href)}" target="_blank" rel="noopener">Open source</a>` : '';
+    const detailBtn = sections ? `<button type="button" class="btn small" data-res-toggle="${index}" aria-expanded="false">Details</button>` : '';
+    const detailBlock = sections ? `<div class="res-detail" id="res-detail-${index}" hidden>${sections}</div>` : '';
     return `<article class="res-item" data-res="${index}">
       <button type="button" class="res-title" data-res-toggle="${index}" aria-expanded="false">${esc(record.title || 'Untitled')}</button>
       ${meta ? `<p class="res-meta">${esc(meta)}</p>` : ''}
       ${chips ? `<div class="res-chips">${chips}</div>` : ''}
       ${abs}
-      <div class="res-detail" id="res-detail-${index}" hidden>${sections}</div>
+      ${detailBlock}
       <div class="res-acts">
-        <button type="button" class="btn small" data-res-toggle="${index}" aria-expanded="false">Details</button>
+        ${detailBtn}
         <button type="button" class="btn small primary" data-res-save="${index}">Save as card</button>
         ${open}
       </div>
@@ -14911,7 +15075,7 @@ function buildResearchDialog() {
         <span class="research-count" id="res-count"></span>
         <button type="button" class="btn" id="res-close">Close</button>
       </div>
-      <p class="ai-note">Pull the words from open research sources into a card: abstract, authors, subjects, keywords and details. Save a record as a new card, merge it into a card you are building to expand it, or export records as a file.</p>
+      <p class="ai-note">Pull the words from open research sources into a card: abstract, authors, subjects, keywords and details. Pick the kinds of information to collect and how deep to go. Save a record as a new card, merge it into a card you are building to expand it, or export records as a file.</p>
       <div class="ai-row">
         <span>Subject</span>
         <div id="res-fields" class="ai-chips" role="group" aria-label="Subject"></div>
@@ -14930,6 +15094,10 @@ function buildResearchDialog() {
           <button type="button" class="btn primary" id="res-go">Search</button>
         </div>
       </div>
+      <div class="ai-row" id="res-recent-row" hidden>
+        <span>Recent</span>
+        <div id="res-recent" class="res-subjects" role="group" aria-label="Recent searches"></div>
+      </div>
       <div class="ai-row">
         <span>Subjects</span>
         <div class="res-subject-box">
@@ -14947,6 +15115,23 @@ function buildResearchDialog() {
           <label class="res-check"><input type="checkbox" id="res-f-oa" /> Open access only</label>
           <label class="res-check"><input type="checkbox" id="res-f-pdf" /> With PDF link</label>
           <label class="res-check res-year"><span>Year from</span><input id="res-f-year" type="number" min="1000" max="2100" step="1" placeholder="Any" inputmode="numeric" aria-label="Year from" /></label>
+        </div>
+      </div>
+      <div class="ai-row">
+        <span>Content</span>
+        <div id="res-content" class="res-filters" role="group" aria-label="What to collect">
+          ${CONTENT_FIELDS.map((field) => `<label class="res-check"><input type="checkbox" data-res-content="${esc(field.id)}" checked /> ${esc(field.name)}</label>`).join('')}
+        </div>
+      </div>
+      <div class="ai-row">
+        <span>Depth</span>
+        <div class="res-depth-box">
+          <div class="res-filters res-depth">
+            <label class="res-depth-field"><span>Results</span><select id="res-limit" aria-label="Result depth"></select></label>
+            <label class="res-depth-field"><span>Import</span><select id="res-depth" aria-label="Import depth"></select></label>
+            <label class="res-check res-depth-field"><span>Text limit</span><input id="res-maxchars" type="number" min="0" max="20000" step="100" inputmode="numeric" aria-label="Text limit in characters" /><span class="res-unit">chars</span></label>
+          </div>
+          <p id="res-depth-about" class="ai-note res-depth-about"></p>
         </div>
       </div>
       <div class="ai-row">
@@ -14978,11 +15163,20 @@ function buildResearchDialog() {
     researchSubjects = [];
     for (const one of fields.querySelectorAll('[data-res-field]')) one.setAttribute('aria-pressed', one === chip ? 'true' : 'false');
     fillResearchSources();
+    paintResearchDepth();
+    saveResearchPrefs();
   });
 
   const formatEl = dialog.querySelector('#res-export-format');
   formatEl.innerHTML = EXPORT_FORMATS.map((one) => `<option value="${esc(one.id)}">${esc(one.name)}</option>`).join('');
   formatEl.value = 'bibtex';
+  const limitEl = dialog.querySelector('#res-limit');
+  limitEl.innerHTML = RESULT_DEPTHS.map((one) => `<option value="${esc(one.id)}">${esc(one.name)}</option>`).join('');
+  limitEl.value = resultDepth(researchPrefs.results).id;
+  const depthEl = dialog.querySelector('#res-depth');
+  depthEl.innerHTML = IMPORT_DEPTHS.filter((one) => one.id !== 'custom').map((one) => `<option value="${esc(one.id)}">${esc(one.name)}</option>`).join('');
+  depthEl.value = importDepthFor(researchPrefs.chars);
+  dialog.querySelector('#res-maxchars').value = String(researchPrefs.chars);
 
   const sourceEl = dialog.querySelector('#res-source');
   sourceEl.addEventListener('change', () => {
@@ -14990,6 +15184,8 @@ function buildResearchDialog() {
     researchSubjects = [];
     paintResearchSubject();
     paintResearchAbout();
+    paintResearchDepth();
+    saveResearchPrefs();
   });
   dialog.querySelector('#res-q').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
@@ -15009,6 +15205,7 @@ function buildResearchDialog() {
     if (event.target.closest('[data-res-subclear]')) {
       researchSubject = null;
       paintResearchSubject();
+      saveResearchPrefs();
       return;
     }
     const pick = event.target.closest('[data-res-sub]');
@@ -15019,8 +15216,39 @@ function buildResearchDialog() {
     paintResearchSubject();
     runResearchSearch();
   });
-  for (const id of ['#res-f-oa', '#res-f-pdf']) dialog.querySelector(id).addEventListener('change', () => { if (researchBase.text) paintResearchResults(); });
-  dialog.querySelector('#res-f-year').addEventListener('input', () => { if (researchBase.text) paintResearchResults(); });
+  for (const id of ['#res-f-oa', '#res-f-pdf']) dialog.querySelector(id).addEventListener('change', () => { saveResearchPrefs(); if (researchBase.text) paintResearchResults(); });
+  dialog.querySelector('#res-f-year').addEventListener('input', () => { saveResearchPrefs(); if (researchBase.text) paintResearchResults(); });
+  limitEl.addEventListener('change', () => {
+    saveResearchPrefs();
+    paintResearchDepth();
+    if (researchBase.text && !researchBusy) runResearchSearch();
+  });
+  depthEl.addEventListener('change', () => {
+    if (depthEl.value !== 'custom') dialog.querySelector('#res-maxchars').value = String(importChars(depthEl.value, readResearchMaxChars()));
+    saveResearchPrefs();
+    paintResearchDepth();
+    if (researchBase.text) paintResearchResults();
+  });
+  dialog.querySelector('#res-maxchars').addEventListener('input', () => {
+    saveResearchPrefs();
+    paintResearchDepth();
+    if (researchBase.text) paintResearchResults();
+  });
+  dialog.querySelector('#res-content').addEventListener('change', () => {
+    saveResearchPrefs();
+    paintResearchDepth();
+    if (researchBase.text) paintResearchResults();
+  });
+  dialog.querySelector('#res-recent').addEventListener('click', (event) => {
+    if (event.target.closest('[data-res-recent-clear]')) {
+      researchPrefs.recent = [];
+      saveResearchPrefs();
+      paintResearchRecent();
+      return;
+    }
+    const pick = event.target.closest('[data-res-recent]');
+    if (pick) runResearchRecent(Number(pick.dataset.resRecent));
+  });
   dialog.querySelector('#res-target').addEventListener('change', () => { paintResearchSaveLabels(); paintResearchExport(); });
   dialog.querySelector('#res-export-results').addEventListener('click', exportResearchResults);
   dialog.querySelector('#res-export-card').addEventListener('click', exportResearchCard);
@@ -15040,11 +15268,63 @@ function buildResearchDialog() {
   });
 
   dialog.addEventListener('close', () => {
+    saveResearchPrefs();
     if (researchMadeNew) {
       researchMadeNew = false;
       fitSoon();
     }
   });
+  applyResearchPrefs();
+}
+
+// Put the remembered search back into the window when it is built.
+function applyResearchPrefs() {
+  if (!researchDialog) return;
+  const dialog = researchDialog;
+  const prefs = researchPrefs;
+  researchField = prefs.field;
+  for (const chip of dialog.querySelectorAll('[data-res-field]')) {
+    chip.setAttribute('aria-pressed', chip.dataset.resField === researchField ? 'true' : 'false');
+  }
+  researchSubject = prefs.subject;
+  researchSubjects = [];
+  fillResearchSources();
+  const select = dialog.querySelector('#res-source');
+  if ([...select.options].some((option) => option.value === prefs.source)) select.value = prefs.source;
+  paintResearchAbout();
+  paintResearchSubject();
+  dialog.querySelector('#res-q').value = prefs.query || '';
+  dialog.querySelector('#res-f-oa').checked = !!prefs.filters.openAccess;
+  dialog.querySelector('#res-f-pdf').checked = !!prefs.filters.pdf;
+  dialog.querySelector('#res-f-year').value = prefs.filters.yearFrom ? String(prefs.filters.yearFrom) : '';
+  const content = cleanContent(prefs.content);
+  for (const box of dialog.querySelectorAll('[data-res-content]')) box.checked = !!content[box.dataset.resContent];
+  dialog.querySelector('#res-limit').value = resultDepth(prefs.results).id;
+  dialog.querySelector('#res-maxchars').value = String(prefs.chars);
+  paintResearchDepth();
+  paintResearchRecent();
+}
+
+// Run a recent search again: put its source, words and subject back, then go.
+function runResearchRecent(index) {
+  if (!researchDialog || researchBusy) return;
+  const entry = researchPrefs.recent[index];
+  if (!entry) return;
+  const dialog = researchDialog;
+  researchField = RESEARCH_FIELDS.some((one) => one.id === entry.field) ? entry.field : 'all';
+  for (const chip of dialog.querySelectorAll('[data-res-field]')) {
+    chip.setAttribute('aria-pressed', chip.dataset.resField === researchField ? 'true' : 'false');
+  }
+  researchSubject = entry.subject ? { ...entry.subject } : null;
+  researchSubjects = [];
+  fillResearchSources();
+  const select = dialog.querySelector('#res-source');
+  if ([...select.options].some((option) => option.value === entry.source)) select.value = entry.source;
+  paintResearchAbout();
+  dialog.querySelector('#res-q').value = entry.query || '';
+  paintResearchSubject();
+  paintResearchDepth();
+  runResearchSearch();
 }
 
 function paintResearchSubject() {
@@ -15119,8 +15399,8 @@ function paintResearchResults() {
   paintResearchExport();
 }
 
-function downloadResearchRecords(records, format) {
-  const file = exportFile(records, format);
+function downloadResearchRecords(records, format, opts) {
+  const file = exportFile(records, format, opts);
   const blob = new Blob([file.text], { type: file.mime + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -15136,7 +15416,7 @@ function downloadResearchRecords(records, format) {
 function exportResearchResults() {
   if (!researchDialog || !researchResults.length) return;
   const format = researchDialog.querySelector('#res-export-format').value || 'bibtex';
-  const name = downloadResearchRecords(researchResults, format);
+  const name = downloadResearchRecords(researchResults, format, readResearchOptions());
   const how = EXPORT_FORMATS.find((one) => one.id === format);
   const recordLine = researchResults.length + (researchResults.length === 1 ? ' record' : ' records');
   researchStatus('Exported ' + recordLine + ' as ' + name + '.', '');
@@ -15151,7 +15431,7 @@ function exportResearchCard() {
     return;
   }
   const format = researchDialog.querySelector('#res-export-format').value || 'bibtex';
-  const name = downloadResearchRecords(records, format);
+  const name = downloadResearchRecords(records, format, readResearchOptions());
   const recordLine = records.length + (records.length === 1 ? ' record' : ' records');
   const cardText = note ? 'card #' + cardNumber(note) : 'the card';
   researchStatus('Exported ' + recordLine + ' from ' + cardText + ' as ' + name + '.', '');
@@ -15244,13 +15524,16 @@ async function runResearchSearch() {
   researchAll = [];
   researchBase = { text: '', tone: '' };
   researchResults = [];
+  const depth = readResearchDepth();
+  const startedField = researchField;
+  const startedSubject = researchSubject;
   researchStatus(multi ? 'Searching every source…' : 'Searching ' + meta.name + '…', '');
   dialog.querySelector('#res-list').innerHTML = '';
   paintResearchExport();
   try {
     if (multi) {
       const ids = sourcesForField(researchField).map((source) => source.id);
-      const out = await searchAllSources(ids, query, { limit: 5, subject: researchSubject });
+      const out = await searchAllSources(ids, query, { limit: depth.multi, cap: depth.cap, subject: researchSubject });
       if (researchDialog !== dialog) return;
       researchMulti = true;
       researchAll = out.records;
@@ -15263,21 +15546,24 @@ async function runResearchSearch() {
       researchBase = {
         text: out.records.length
           ? out.records.length + (out.records.length === 1 ? ' result' : ' results') + ' for “' + label + '”' + subjectNote + ' · ' + who + '.'
+            + (out.records.length >= depth.cap ? ' Limit reached: pick a deeper Depth for more.' : '')
           : 'No results for “' + label + '”' + subjectNote + '. Try other words or another subject.',
         tone: out.failed.length || !out.records.length ? 'warn' : '',
       };
     } else {
-      const found = await searchSource(meta.id, query, { limit: 10, subject: researchSubject });
+      const found = await searchSource(meta.id, query, { limit: depth.single, subject: researchSubject });
       if (researchDialog !== dialog) return;
       researchMulti = false;
       researchAll = found;
       researchBase = {
         text: found.length
           ? found.length + (found.length === 1 ? ' result' : ' results') + ' from ' + meta.name + ' for “' + label + '”' + subjectNote + '.'
+            + (found.length >= depth.single ? ' Limit reached: pick a deeper Depth for more.' : '')
           : 'No results from ' + meta.name + ' for “' + label + '”' + subjectNote + '. Try other words or another source.',
         tone: found.length ? '' : 'warn',
       };
     }
+    rememberResearch(startedField, sourceValue, multi, meta, query, startedSubject);
     paintResearchResults();
   } catch (error) {
     if (researchDialog !== dialog) return;
@@ -15309,7 +15595,7 @@ function saveResearchResult(index) {
     const notes = activeNotes();
     const center = boardCenter();
     const width = 380;
-    const block = recordBlock(record);
+    const block = recordBlock(record, readResearchOptions());
     const lines = block.split('\n').length;
     const height = Math.min(420, Math.max(220, 110 + Math.round(lines * 15.5)));
     const spot = freeSpot(center.x, center.y, width, height);
@@ -15356,7 +15642,7 @@ function saveResearchResult(index) {
     researchStatus('Card #' + cardNumber(note) + ' holds the most records it can (40). Save a new card instead.', 'warn');
     return;
   }
-  const block = recordBlock(record, { index: old.length + 1 });
+  const block = recordBlock(record, { ...readResearchOptions(), index: old.length + 1 });
   const nextText = joinBlock(note.text, block, NOTE_TEXT_MAX);
   if (!nextText) {
     researchStatus('Card #' + cardNumber(note) + ' is full (' + NOTE_TEXT_MAX.toLocaleString('en-US') + ' characters). Save it as a new card instead.', 'warn');
