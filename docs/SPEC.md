@@ -3,6 +3,9 @@
 Status: concept v0.2, working prototype.
 The words are provisional. The shape is the part to keep.
 
+Where the project lives, the state of the build, the checks and the ship steps
+are in [HANDOFF.md](HANDOFF.md).
+
 ## 1. The problem
 
 People keep thoughts in three shapes, and no tool holds all three well:

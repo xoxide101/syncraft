@@ -587,7 +587,12 @@ vendor file drops the change, so run `node check-vendor.mjs` after you update
 one. The check fails when the change is missing.
 
 The full model, the class ladder and the rules for wrap and open are in
-[docs/SPEC.md](docs/SPEC.md).
+[docs/SPEC.md](docs/SPEC.md). Where the project lives, what is built now, how
+to check and ship it, and what comes next are in
+[docs/HANDOFF.md](docs/HANDOFF.md). The other docs are
+[docs/API-MAP.md](docs/API-MAP.md) (the doors for another tool),
+[docs/BOARD-MAP.md](docs/BOARD-MAP.md) (cards, strings and numbers) and
+[docs/SESSION-MAP.md](docs/SESSION-MAP.md) (the Build 70/71 review fixes).
 
 ## Limit of this version
 
